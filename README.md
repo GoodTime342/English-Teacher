@@ -32,18 +32,19 @@ If the API is not reachable the frontend falls back to a built-in **offline demo
 ## Layout
 
 - `web/src/backend.ts` is the typed API client plus the offline fallback; `voice.ts` is the Pipecat client (and a mock)
-- `web/src/Chat.tsx`, `Screens.tsx`, `Onboarding.tsx`, `App.tsx` are the UI; `nocturne.css` is the design system
+- `web/src/Chat.tsx`, `Screens.tsx`, `Onboarding.tsx`, `App.tsx` are the UI; `organic.css` is the design system
 - `api/app/` is the FastAPI app (`routers/`, `services/` for the rules, `models.py`); `api/alembic/` has migrations; `api/scripts/` has the seed and importers
-- `render.yaml` and `api/Dockerfile` are ready for Render
+- `render.yaml` and the root `Dockerfile` are ready for Render
 
 ## Deploy on Render
 
-`render.yaml` defines two services: `talkwise-api` (Docker, from `api/`) and `talkwise-web` (static site, from `web/`, which proxies `/api` to the API).
+`render.yaml` defines one Docker service, `talkwise`. The root `Dockerfile` builds the Vite app and bakes it into the FastAPI image, so the page and `/api` share one origin (no CORS, no second service).
 
-1. In Render choose **New → Blueprint**, connect this GitHub repo and apply `render.yaml`.
-2. When asked, set `DATABASE_URL` (the Neon connection string) on `talkwise-api`. `ANTHROPIC_API_KEY` is optional. Set `CORS_ORIGINS` to the `talkwise-web` URL.
-3. If Render names the API something other than `talkwise-api.onrender.com`, update the rewrite `destination` in `render.yaml` and redeploy.
-4. The API container runs the migrations and seed on every start. Import the vocabulary once from your machine: `cd api && uv run python -m scripts.import_vocab` (it uses the `DATABASE_URL` in `api/.env`).
+1. In Render choose **New → Blueprint**, pick this repo and the branch you want (`dev` or `main`), and apply `render.yaml`.
+2. Set `DATABASE_URL` (the Neon connection string). `ANTHROPIC_API_KEY` is optional.
+3. Open the service URL. The container runs the migrations and seed on every start. Import the vocabulary once from your machine: `cd api && uv run python -m scripts.import_vocab` (it uses the `DATABASE_URL` in `api/.env`).
+
+A **502** from Render means the container is not answering: check the service **Logs**. The usual causes are a missing or wrong `DATABASE_URL`, or the free instance still waking up (wait about a minute).
 
 ## Open items
 

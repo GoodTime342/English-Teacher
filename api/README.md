@@ -51,4 +51,4 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 
 ## Deploy
 
-`Dockerfile` and `../render.yaml` are ready for Render. Set `DATABASE_URL`, `CORS_ORIGINS` and optionally `ANTHROPIC_API_KEY` in the dashboard. The container runs migrations and the seed on each start.
+The root `Dockerfile` and `../render.yaml` build one image that serves this API and the built frontend (from `api/static`, which exists only in the image). Set `DATABASE_URL` and optionally `ANTHROPIC_API_KEY` in Render. The container runs migrations and the seed on each start.

@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from .config import get_settings
@@ -23,3 +26,9 @@ def health():
     with engine.connect() as conn:
         conn.execute(text("select 1"))
     return {"ok": True}
+
+
+# In the Docker image the built frontend sits in ./static; serve it last so it never shadows the API.
+STATIC = Path(__file__).resolve().parent.parent / "static"
+if STATIC.is_dir():
+    app.mount("/", StaticFiles(directory=STATIC, html=True), name="web")
