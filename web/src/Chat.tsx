@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { GENERIC_REPLIES, checkGrammar, type ChatMsg, type Scenario } from './data'
+import type { Backend } from './backend'
+import { GENERIC_REPLIES, checkGrammar } from './data'
+import type { ChatMsg, Scenario, SessionResult } from './types'
 import { createMockSession, createPipecatSession, type VoiceSession, type VoiceStatus } from './voice'
 
-export type Result = { messages: ChatMsg[]; seconds: number; scenario: Scenario }
-type Props = { scenario: Scenario; level: string; demo: boolean; fixOn: boolean; setFixOn: (v: boolean) => void; onEnd: (r: Result) => void }
+type Props = { backend: Backend; scenario: Scenario; level: string; demo: boolean; fixOn: boolean; setFixOn: (v: boolean) => void; onEnd: (r: SessionResult) => void }
 
-export default function Chat({ scenario, level, demo, fixOn, setFixOn, onEnd }: Props) {
+export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, onEnd }: Props) {
   const [messages, setMessages] = useState<ChatMsg[]>([{ who: 'ai', text: scenario.opener }])
   const [draft, setDraft] = useState('')
   const [interim, setInterim] = useState('')
@@ -13,12 +14,20 @@ export default function Chat({ scenario, level, demo, fixOn, setFixOn, onEnd }: 
   const [detail, setDetail] = useState('')
   const [speaking, setSpeaking] = useState<'user' | 'bot' | null>(null)
   const [hint, setHint] = useState('')
+  const [ending, setEnding] = useState(false)
+  const [endError, setEndError] = useState('')
   const session = useRef<VoiceSession | null>(null)
+  const sessionId = useRef<Promise<string> | null>(null)
   const turn = useRef(0)
   const startedAt = useRef(Date.now())
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => { box.current && (box.current.scrollTop = box.current.scrollHeight) }, [messages, interim])
   useEffect(() => () => session.current?.disconnect(), [])
+  // Register the session with the server as soon as the chat opens.
+  useEffect(() => {
+    sessionId.current = backend.startSession(scenario.id).then((s) => s.id)
+    sessionId.current.catch(() => undefined) // surfaced when ending
+  }, [backend, scenario.id])
 
   const used = messages.filter((m) => m.who === 'me').map((m) => m.text.toLowerCase()).join(' ')
   const live = status === 'live' || status === 'connecting'
@@ -55,13 +64,22 @@ export default function Chat({ scenario, level, demo, fixOn, setFixOn, onEnd }: 
     await session.current.connect({ level, scenario })
   }
 
-  function end() {
+  async function end() {
     session.current?.disconnect()
-    onEnd({ messages, seconds: (Date.now() - startedAt.current) / 1000, scenario })
+    setEnding(true)
+    setEndError('')
+    try {
+      const id = await sessionId.current!
+      onEnd(await backend.completeSession(id, messages, (Date.now() - startedAt.current) / 1000))
+    } catch (e) {
+      setEndError(`Could not save the session: ${(e as Error).message}`)
+      setEnding(false)
+    }
   }
 
   const statusText =
-    status === 'error' ? detail : status === 'connecting' ? 'Connecting…' : speaking === 'user' ? 'Listening to you…' : speaking === 'bot' ? 'Emma is speaking' : `Emma is listening · ${scenario.level}`
+    endError || (status === 'error' ? detail : status === 'connecting' ? 'Connecting…' : ending ? 'Analysing your session…' : speaking === 'user' ? 'Listening to you…' : speaking === 'bot' ? 'Emma is speaking' : `Emma is listening · ${scenario.level}`)
+  const bad = !!endError || status === 'error'
 
   return (
     <div className="chatgrid">
@@ -70,9 +88,9 @@ export default function Chat({ scenario, level, demo, fixOn, setFixOn, onEnd }: 
           <div className="avatar">E</div>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 14, fontWeight: 500 }}>{scenario.title}</div>
-            <div style={{ fontSize: 12, color: status === 'error' ? '#e58a8a' : 'var(--color-accent-400)' }}>{statusText}</div>
+            <div style={{ fontSize: 12, color: bad ? 'var(--color-danger)' : 'var(--color-accent-400)' }}>{statusText}</div>
           </div>
-          <button className="btn btn-secondary" onClick={end}>End session</button>
+          <button className="btn btn-secondary" disabled={ending} onClick={end}>{ending ? 'Saving…' : 'End session'}</button>
         </div>
         <div ref={box} className="msgs">
           {messages.map((m, i) => (
@@ -87,7 +105,7 @@ export default function Chat({ scenario, level, demo, fixOn, setFixOn, onEnd }: 
               )}
             </div>
           ))}
-          {interim && <div style={{ alignSelf: 'flex-end' }} className="bubble" ><span style={{ opacity: 0.6 }}>{interim}</span></div>}
+          {interim && <div style={{ alignSelf: 'flex-end' }} className="bubble"><span style={{ opacity: 0.6 }}>{interim}</span></div>}
         </div>
         <div className="composer">
           <button onClick={toggleMic} aria-label="Microphone" className={`micbtn ${live ? 'on' : ''}`}>
@@ -112,7 +130,7 @@ export default function Chat({ scenario, level, demo, fixOn, setFixOn, onEnd }: 
         <div className="card elev-sm" style={{ gap: 10 }}>
           <div className="card-kicker">Target words</div>
           {scenario.targets.map((w) => {
-            const d = used.includes(w)
+            const d = used.includes(w.toLowerCase())
             return (
               <div key={w} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: d ? 'var(--color-text)' : 'var(--color-neutral-400)' }}>
                 <i className={`ph ${d ? 'ph-check-circle' : 'ph-circle'}`} style={{ color: d ? 'var(--color-accent)' : 'var(--color-neutral-600)' }} />

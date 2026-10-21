@@ -1,0 +1,164 @@
+import { OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
+import type { Analysis, ChatMsg, Dashboard, Level, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabWord } from './types'
+import { LEVELS } from './types'
+
+/** Everything the UI needs from the server. Two implementations: the real API and an in-memory offline demo. */
+export interface Backend {
+  readonly offline: boolean
+  me(): Promise<User>
+  updateMe(patch: { name?: string; goal?: string; settings?: Partial<User['settings']> }): Promise<User>
+  placementQuestions(): Promise<Question[]>
+  submitPlacement(answers: { question_id: number; choice: number }[]): Promise<PlacementResult>
+  scenarios(): Promise<Scenario[]>
+  dashboard(): Promise<Dashboard>
+  startSession(scenarioId: string): Promise<{ id: string }>
+  completeSession(id: string, messages: ChatMsg[], seconds: number): Promise<SessionResult>
+  vocab(): Promise<VocabList>
+  reviewWord(id: number, grade: 'again' | 'good'): Promise<VocabWord>
+  addWords(words: string[]): Promise<void>
+  progress(): Promise<Progress>
+}
+
+const toApiMessages = (msgs: ChatMsg[]) => msgs.map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', text: m.text, fix: m.fix ?? null }))
+
+function deviceId(): string {
+  try {
+    let id = localStorage.getItem('talkwise.device')
+    if (!id) {
+      id = crypto.randomUUID()
+      localStorage.setItem('talkwise.device', id)
+    }
+    return id
+  } catch {
+    return (memoryId ??= crypto.randomUUID())
+  }
+}
+let memoryId: string | undefined
+
+const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api'
+
+async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const r = await fetch(BASE + path, {
+    method: init.method ?? 'GET',
+    headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId() },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  })
+  if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
+  return (await r.json()) as T
+}
+
+export const apiBackend: Backend = {
+  offline: false,
+  me: () => call('/users/me'),
+  updateMe: (patch) => call('/users/me', { method: 'PATCH', body: patch }),
+  placementQuestions: () => call('/placement/questions'),
+  submitPlacement: (answers) => call('/placement', { method: 'POST', body: { answers } }),
+  scenarios: () => call('/scenarios'),
+  dashboard: () => call('/dashboard'),
+  startSession: (scenario_id) => call('/sessions', { method: 'POST', body: { scenario_id } }),
+  completeSession: (id, messages, seconds) => call(`/sessions/${id}/complete`, { method: 'POST', body: { messages: toApiMessages(messages), seconds: Math.round(seconds) } }),
+  vocab: () => call('/vocab'),
+  reviewWord: (id, grade) => call(`/vocab/${id}/review`, { method: 'POST', body: { grade } }),
+  addWords: async (words) => void (await call('/vocab', { method: 'POST', body: { words } })),
+  progress: () => call('/progress'),
+}
+
+/** In-memory stand-in so the UI is fully usable without a server. Nothing is persisted. */
+export function createOfflineBackend(): Backend {
+  let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English' } }
+  const names: Record<string, string> = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient' }
+  const setLevel = (l: Level) => {
+    const i = LEVELS.indexOf(l)
+    user = { ...user, level: l, level_name: names[l], next_level: LEVELS[i + 1] ?? null }
+  }
+  const words = new Map<number, { w: VocabWord; reps: number; due: boolean }>(OFFLINE_VOCAB.map((v) => [v.id, { w: { ...v, level: v.level as Level, status: 'due_now', reps: 0 }, reps: 0, due: true }]))
+  const wordList = (): VocabWord[] => [...words.values()].map(({ w, reps, due }) => ({ ...w, reps, status: reps >= 3 ? 'learned' : due ? 'due_now' : 'due_soon' }))
+  const history: Progress['history'] = []
+  let seconds = 0
+
+  const analyze = (scenario: Scenario, msgs: ChatMsg[]): Analysis => {
+    const text = msgs.filter((m) => m.who === 'me').map((m) => m.text.toLowerCase()).join(' ')
+    const used = scenario.targets.filter((t) => text.includes(t))
+    const turns = msgs.filter((m) => m.who === 'me').length
+    const fixes = msgs.flatMap((m) => (m.who === 'me' && m.fix ? [m.fix] : []))
+    const ratio = scenario.targets.length ? used.length / scenario.targets.length : 1
+    const score = turns === 0 ? 0 : Math.max(0, Math.min(100, Math.round(55 + 35 * ratio + Math.min(turns, 6) - 4 * fixes.length)))
+    const title = turns === 0 ? 'Session ended before you spoke.' : fixes.length === 0 ? 'Good session. No corrections needed.' : 'Good session. Review the corrections below.'
+    return { score, title, corrections: fixes, used_targets: used, new_words: scenario.targets.filter((t) => !used.includes(t)).map((word) => ({ word, definition: '' })), notes: '', source: 'heuristic' }
+  }
+
+  return {
+    offline: true,
+    me: async () => user,
+    updateMe: async (p) => ((user = { ...user, name: p.name ?? user.name, goal: p.goal ?? user.goal, settings: { ...user.settings, ...p.settings } }), user),
+    placementQuestions: async () => OFFLINE_QUESTIONS.map(({ id, prompt, options }) => ({ id, prompt, options })),
+    submitPlacement: async (answers) => {
+      const score = answers.filter((a) => OFFLINE_QUESTIONS.find((q) => q.id === a.question_id)?.answer === a.choice).length
+      const share = score / OFFLINE_QUESTIONS.length
+      setLevel(share >= 0.9 ? 'B2' : share >= 0.5 ? 'B1' : 'A2')
+      user = { ...user, onboarded: true, level_progress: 0 }
+      return { score, total: OFFLINE_QUESTIONS.length, level: user.level, level_name: user.level_name, user }
+    },
+    scenarios: async () => OFFLINE_SCENARIOS,
+    dashboard: async () => {
+      const recs = [...OFFLINE_SCENARIOS].sort((a, b) => Math.abs(LEVELS.indexOf(a.level) - LEVELS.indexOf(user.level)) - Math.abs(LEVELS.indexOf(b.level) - LEVELS.indexOf(user.level))).slice(0, 3)
+      return {
+        user,
+        next: recs[0],
+        recommended: recs,
+        streak: seconds >= 60 ? 1 : 0,
+        words_learned: wordList().filter((w) => w.status === 'learned').length,
+        daily: [
+          { key: 'speak', value: Math.floor(seconds / 60), target: user.settings.daily_goal_min, unit: 'min', done: seconds / 60 >= user.settings.daily_goal_min },
+          { key: 'review', value: [...words.values()].filter((w) => w.reps > 0).length, target: 5, unit: 'words', done: false },
+          { key: 'scenario', value: history.length, target: 1, unit: 'scenario', done: history.length > 0 },
+        ],
+      }
+    },
+    startSession: async () => ({ id: `offline-${Date.now()}` }),
+    completeSession: async (id, messages, secs) => {
+      const scenario = OFFLINE_SCENARIOS.find((s) => messages.length && s.opener === messages[0].text) ?? OFFLINE_SCENARIOS[0]
+      const analysis = analyze(scenario, messages)
+      seconds += secs
+      history.unshift({ id, title: scenario.title, ended_at: new Date().toISOString(), score: analysis.score })
+      return { id, scenario, seconds: Math.round(secs), score: analysis.score, analysis, messages: toApiMessages(messages) as SessionResult['messages'], level_change: null, user }
+    },
+    vocab: async () => {
+      const list = wordList()
+      return { due_now: list.filter((w) => w.status === 'due_now').length, learned: list.filter((w) => w.status === 'learned').length, words: list }
+    },
+    reviewWord: async (id, grade) => {
+      const e = words.get(id)!
+      e.reps = grade === 'good' ? e.reps + 1 : 0
+      e.due = grade === 'again'
+      return wordList().find((w) => w.id === id)!
+    },
+    addWords: async () => undefined,
+    progress: async () => {
+      const cur = LEVELS.indexOf(user.level)
+      const today = new Date()
+      return {
+        levels: LEVELS.map((level, i) => ({ level, words: ['500 words', '1,000', '2,000', '4,000', '8,000', '16,000'][i], state: i < cur ? 'done' : i === cur ? 'current' : 'locked', percent: i === cur ? user.level_progress : i < cur ? 100 : 0 })),
+        week: Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(today.getTime() - (6 - i) * 86400000)
+          return { date: d.toISOString().slice(0, 10), day: d.toLocaleDateString('en-GB', { weekday: 'short' }), minutes: i === 6 ? Math.round(seconds / 60) : 0 }
+        }),
+        history: history.slice(0, 10),
+      }
+    },
+  }
+}
+
+/** Use the API if it answers, otherwise fall back to the offline demo. */
+export async function detectBackend(): Promise<Backend> {
+  try {
+    const ctrl = new AbortController()
+    const t = setTimeout(() => ctrl.abort(), 2500)
+    const r = await fetch(BASE + '/placement/questions', { signal: ctrl.signal })
+    clearTimeout(t)
+    if (r.ok) return apiBackend
+  } catch {
+    /* unreachable */
+  }
+  return createOfflineBackend()
+}

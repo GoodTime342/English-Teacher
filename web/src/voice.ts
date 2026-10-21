@@ -1,7 +1,7 @@
 import { PipecatClient, RTVIEvent } from '@pipecat-ai/client-js'
 import { SmallWebRTCTransport } from '@pipecat-ai/small-webrtc-transport'
 import { config } from './config'
-import type { Scenario } from './data'
+import type { Scenario } from './types'
 
 export type Msg = { role: 'user' | 'assistant'; content: string }
 export type VoiceStatus = 'idle' | 'connecting' | 'live' | 'error'

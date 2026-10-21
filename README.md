@@ -1,39 +1,52 @@
-# Talkwise (frontend)
+# Talkwise
 
-An AI English teacher you speak with one-on-one. Vite, React and TypeScript, using the Nocturne design from the Talkwise Claude Design project.
-This repo is **frontend only**. The realtime voice agent (STT, LLM, TTS) lives in the Pipecat repo, and the FE connects to it with `@pipecat-ai/client-js` over WebRTC.
+An AI English teacher you speak with one-on-one. Vite + React frontend (`web/`), FastAPI + Postgres app API (`api/`), and a separate Pipecat voice bot (another repo) for the live conversation.
 
 ![Dashboard](docs/home.png)
 
 ![Chat session with a live correction](docs/chat.png)
 
+![Session summary](docs/summary.png)
+
 ## Run
 
 ```bash
-cd web
-npm install
-npm run dev
+# 1. API (see api/README.md for the database and importers)
+cd api && uv sync
+uv run python -m scripts.seed
+uv run uvicorn app.main:app --reload --port 8010
+
+# 2. Frontend (proxies /api to :8010)
+cd web && npm install && npm run dev
 ```
 
-With no `VITE_BOT_URL` the app starts in **demo mode** (toggle in Settings). Demo mode uses browser speech recognition and TTS and canned teacher replies, so every screen works without a backend. To use the real bot, copy `web/env.example` to a file named `.env` in `web/`, set the URL, and turn demo mode off.
+If the API is not reachable the frontend falls back to a built-in **offline demo** (nothing is saved). With no `VITE_BOT_URL` the voice chat runs in **voice demo mode** (browser speech recognition and TTS, canned teacher replies); turn it off in Settings once the Pipecat bot is configured.
 
-## Screens
+## How the pieces fit
 
-Onboarding with a placement test, Home, Scenarios, the Chat session (voice plus live corrections), Session summary, Vocabulary review, Progress and Settings.
+- The frontend identifies the learner with an anonymous device id (header `X-Device-Id`). Real auth comes later.
+- A chat starts a session (`POST /api/sessions`), talks to the Pipecat bot over WebRTC, and on **End session** posts the transcript (`POST /api/sessions/{id}/complete`). The API analyses it (Claude, or heuristics without a key) and updates score, level, streak and the vocabulary queue.
+- The Pipecat bot gets a scenario's opener, goal, targets and level from the public `GET /api/scenarios/{id}`.
+- Full endpoint list, progress rules and importers are in [api/README.md](api/README.md).
 
 ## Layout
 
-- `web/src/voice.ts` has the `VoiceSession` interface with two implementations: Pipecat (real) and mock
-- `web/src/data.ts` has scenarios, placement questions, vocabulary and demo grammar rules (placeholders until the real data exists)
-- `web/src/Chat.tsx`, `Screens.tsx`, `Onboarding.tsx` and `App.tsx` are the UI
-- `web/src/nocturne.css` is the design system
+- `web/src/backend.ts` is the typed API client plus the offline fallback; `voice.ts` is the Pipecat client (and a mock)
+- `web/src/Chat.tsx`, `Screens.tsx`, `Onboarding.tsx`, `App.tsx` are the UI; `nocturne.css` is the design system
+- `api/app/` is the FastAPI app (`routers/`, `services/` for the rules, `models.py`); `api/alembic/` has migrations; `api/scripts/` has the seed and importers
+- `render.yaml` and `api/Dockerfile` are ready for Render
 
-## Placeholder data
+## Deploy on Render
 
-Streak, words learned, weekly minutes and history are hard-coded. They will come from the user database.
+`render.yaml` defines two services: `talkwise-api` (Docker, from `api/`) and `talkwise-web` (static site, from `web/`, which proxies `/api` to the API).
 
-## Open contracts to agree with the backend team
+1. In Render choose **New → Blueprint**, connect this GitHub repo and apply `render.yaml`.
+2. When asked, set `DATABASE_URL` (the Neon connection string) on `talkwise-api`. `ANTHROPIC_API_KEY` is optional. Set `CORS_ORIGINS` to the `talkwise-web` URL.
+3. If Render names the API something other than `talkwise-api.onrender.com`, update the rewrite `destination` in `render.yaml` and redeploy.
+4. The API container runs the migrations and seed on every start. Import the vocabulary once from your machine: `cd api && uv run python -m scripts.import_vocab` (it uses the `DATABASE_URL` in `api/.env`).
 
-- Pipecat: connect endpoint and transport (SmallWebRTC assumed), the connect request fields (`level`, `scenario`), and how transcripts, corrections and errors are sent
-- Typed chat messages are demo-only until the bot accepts text input
-- Corrections shown in the chat and summary come from local demo rules until the bot sends them
+## Open items
+
+- Pipecat contract: connect endpoint and transport (SmallWebRTC assumed), request fields (`level`, `scenario`), and text input for typed messages
+- Real auth, and timezone-aware streaks (days are UTC today)
+- Scenarios and vocabulary beyond the seed need the importers run against the real database

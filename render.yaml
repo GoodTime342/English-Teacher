@@ -1,0 +1,28 @@
+services:
+  # FastAPI backend (Docker). Talks to the Neon database.
+  - type: web
+    name: talkwise-api
+    runtime: docker
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Neon connection string, paste it in the Render dashboard
+      - key: ANTHROPIC_API_KEY
+        sync: false # optional; without it session analysis uses heuristics
+      - key: CORS_ORIGINS
+        sync: false # the frontend URL once it exists, e.g. https://talkwise-web.onrender.com
+
+  # Vite frontend (static). /api is proxied to the backend so the browser stays same-origin.
+  # If Render gives the API a different hostname than talkwise-api.onrender.com, edit the destination below.
+  - type: web
+    name: talkwise-web
+    runtime: static
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://talkwise-api.onrender.com/api/*

@@ -1,0 +1,78 @@
+export type Level = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'
+export const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
+
+export type Scenario = {
+  id: string
+  title: string
+  level: Level
+  minutes: number
+  description: string
+  goal: string
+  opener: string
+  targets: string[]
+  /** Teacher lines used by demo mode when you type instead of speak. */
+  replies?: string[] | null
+}
+
+export type Settings = { fix_on: boolean; pace: string; daily_goal_min: number; ui_lang: string }
+
+export type User = {
+  id: string
+  name: string
+  goal: string
+  level: Level
+  level_name: string
+  next_level: Level | null
+  /** percent toward the next level */
+  level_progress: number
+  onboarded: boolean
+  settings: Settings
+}
+
+export type Daily = { key: 'speak' | 'review' | 'scenario'; value: number; target: number; unit: string; done: boolean }
+export type Dashboard = { user: User; next: Scenario | null; recommended: Scenario[]; streak: number; words_learned: number; daily: Daily[] }
+
+export type Fix = { wrong: string; right: string; why: string }
+export type ChatMsg = { who: 'ai' | 'me'; text: string; fix?: Fix }
+
+export type Analysis = {
+  score: number
+  title: string
+  corrections: Fix[]
+  used_targets: string[]
+  new_words: { word: string; definition: string }[]
+  notes: string
+  source: 'heuristic' | 'llm'
+}
+export type SessionResult = {
+  id: string
+  scenario: Scenario
+  seconds: number
+  score: number | null
+  analysis: Analysis
+  messages: { role: 'user' | 'assistant'; text: string; fix?: Fix | null }[]
+  level_change: { from: Level; to: Level } | null
+  user: User
+}
+
+export type Question = { id: number; prompt: string; options: string[] }
+export type PlacementResult = { score: number; total: number; level: Level; level_name: string; user: User }
+
+export type VocabWord = {
+  id: number
+  word: string
+  pos: string
+  level: Level
+  phonetic: string | null
+  definition: string
+  example: string
+  status: 'learned' | 'due_now' | 'due_soon'
+  reps: number
+}
+export type VocabList = { due_now: number; learned: number; words: VocabWord[] }
+
+export type Progress = {
+  levels: { level: Level; words: string; state: 'done' | 'current' | 'locked'; percent: number }[]
+  week: { date: string; day: string; minutes: number }[]
+  history: { id: string; title: string; ended_at: string; score: number | null }[]
+}

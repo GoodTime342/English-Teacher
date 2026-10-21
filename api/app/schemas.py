@@ -1,0 +1,125 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from .models import Scenario, Session, User, UserVocab
+from .services.levels import LEVEL_NAMES, next_level
+
+Role = Literal["user", "assistant"]
+
+
+class FixIn(BaseModel):
+    wrong: str = Field(max_length=300)
+    right: str = Field(max_length=300)
+    why: str = Field("", max_length=300)
+
+
+class MessageIn(BaseModel):
+    role: Role
+    text: str = Field(min_length=1, max_length=2000)
+    fix: FixIn | None = None
+
+
+class SessionCreate(BaseModel):
+    scenario_id: str
+
+
+class SessionComplete(BaseModel):
+    messages: list[MessageIn] = Field(max_length=200)
+    seconds: int = Field(ge=0, le=6 * 3600)
+
+
+class UserPatch(BaseModel):
+    name: str | None = Field(None, max_length=80)
+    goal: str | None = Field(None, max_length=40)
+    settings: dict | None = None
+
+
+class PlacementAnswer(BaseModel):
+    question_id: int
+    choice: int = Field(ge=0, le=9)
+
+
+class PlacementSubmit(BaseModel):
+    answers: list[PlacementAnswer]
+
+
+class ReviewIn(BaseModel):
+    grade: Literal["again", "good"]
+
+
+class VocabAdd(BaseModel):
+    word_ids: list[int] = Field(default_factory=list, max_length=50)
+    words: list[str] = Field(default_factory=list, max_length=50)
+
+
+ALLOWED_SETTINGS = {
+    "fix_on": bool,
+    "pace": str,
+    "daily_goal_min": int,
+    "ui_lang": str,
+}
+
+
+def user_out(u: User) -> dict:
+    return {
+        "id": str(u.id),
+        "name": u.name,
+        "goal": u.goal,
+        "level": u.level,
+        "level_name": LEVEL_NAMES[u.level],
+        "next_level": next_level(u.level),
+        "level_progress": u.level_points,  # percent toward the next level
+        "onboarded": u.onboarded,
+        "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", **(u.settings or {})},
+    }
+
+
+def scenario_out(s: Scenario) -> dict:
+    return {
+        "id": s.id,
+        "title": s.title,
+        "level": s.level,
+        "minutes": s.minutes,
+        "description": s.description,
+        "goal": s.goal,
+        "opener": s.opener,
+        "targets": s.targets,
+        "replies": s.replies,
+    }
+
+
+def iso(d: datetime | None) -> str | None:
+    return d.isoformat() if d else None
+
+
+def session_out(s: Session) -> dict:
+    return {
+        "id": str(s.id),
+        "scenario": scenario_out(s.scenario),
+        "status": s.status,
+        "started_at": iso(s.started_at),
+        "ended_at": iso(s.ended_at),
+        "seconds": s.seconds,
+        "score": s.score,
+        "analysis": s.analysis,
+        "messages": [{"role": m.role, "text": m.text, "fix": m.fix} for m in s.messages],
+    }
+
+
+def vocab_out(uv: UserVocab, learned: bool, now: datetime) -> dict:
+    w = uv.word
+    due = uv.due_at if uv.due_at.tzinfo else uv.due_at.replace(tzinfo=now.tzinfo)
+    return {
+        "id": w.id,
+        "word": w.word,
+        "pos": w.pos,
+        "level": w.level,
+        "phonetic": w.phonetic,
+        "definition": w.definition,
+        "example": w.example,
+        "status": "learned" if learned else ("due_now" if due <= now else "due_soon"),
+        "due_at": iso(uv.due_at),
+        "reps": uv.reps,
+    }

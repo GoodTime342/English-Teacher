@@ -1,0 +1,118 @@
+import uuid
+from datetime import date, datetime, timezone
+
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    # Anonymous identity until real auth exists: the browser's device id.
+    device_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(80), default="")
+    goal: Mapped[str] = mapped_column(String(40), default="")
+    level: Mapped[str] = mapped_column(String(2), default="B1")
+    level_points: Mapped[int] = mapped_column(Integer, default=0)
+    placement_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    onboarded: Mapped[bool] = mapped_column(Boolean, default=False)
+    settings: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class PlacementQuestion(Base):
+    __tablename__ = "placement_questions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, index=True)
+    prompt: Mapped[str] = mapped_column(Text)
+    options: Mapped[list] = mapped_column(JSON)
+    answer: Mapped[int] = mapped_column(Integer)
+
+
+class Scenario(Base):
+    __tablename__ = "scenarios"
+
+    id: Mapped[str] = mapped_column(String(60), primary_key=True)  # slug
+    title: Mapped[str] = mapped_column(String(120))
+    level: Mapped[str] = mapped_column(String(2), index=True)
+    minutes: Mapped[int] = mapped_column(Integer)
+    description: Mapped[str] = mapped_column(Text)
+    goal: Mapped[str] = mapped_column(Text)
+    opener: Mapped[str] = mapped_column(Text)
+    targets: Mapped[list] = mapped_column(JSON)
+    replies: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    source: Mapped[str] = mapped_column(String(30), default="seed")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class VocabWord(Base):
+    __tablename__ = "vocab_words"
+    __table_args__ = (UniqueConstraint("word", "pos"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    word: Mapped[str] = mapped_column(String(80), index=True)
+    pos: Mapped[str] = mapped_column(String(20), default="")
+    level: Mapped[str] = mapped_column(String(2), index=True)
+    phonetic: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    definition: Mapped[str] = mapped_column(Text, default="")
+    example: Mapped[str] = mapped_column(Text, default="")
+
+
+class UserVocab(Base):
+    __tablename__ = "user_vocab"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    word_id: Mapped[int] = mapped_column(ForeignKey("vocab_words.id", ondelete="CASCADE"), primary_key=True)
+    ease: Mapped[float] = mapped_column(Float, default=2.5)
+    interval_days: Mapped[int] = mapped_column(Integer, default=0)
+    reps: Mapped[int] = mapped_column(Integer, default=0)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+    last_reviewed: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    word: Mapped[VocabWord] = relationship(lazy="joined")
+
+
+class Session(Base):
+    __tablename__ = "sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    scenario_id: Mapped[str] = mapped_column(ForeignKey("scenarios.id"))
+    status: Mapped[str] = mapped_column(String(10), default="active")  # active | done
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    seconds: Mapped[int] = mapped_column(Integer, default=0)
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    analysis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+    scenario: Mapped[Scenario] = relationship(lazy="joined")
+    messages: Mapped[list["Message"]] = relationship(order_by="Message.idx", cascade="all, delete-orphan")
+
+
+class Message(Base):
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
+    idx: Mapped[int] = mapped_column(Integer)
+    role: Mapped[str] = mapped_column(String(10))  # user | assistant
+    text: Mapped[str] = mapped_column(Text)
+    fix: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class DailyActivity(Base):
+    __tablename__ = "daily_activity"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    seconds: Mapped[int] = mapped_column(Integer, default=0)

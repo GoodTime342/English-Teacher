@@ -1,13 +1,25 @@
-@keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(145,132,217,.55) } 100% { box-shadow: 0 0 0 18px rgba(145,132,217,0) } }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(198,113,57,.5) } 100% { box-shadow: 0 0 0 18px rgba(198,113,57,0) } }
 #root { width: 100%; max-width: none; margin: 0; border: 0; text-align: left; display: block; }
 
-.shell { display: flex; min-height: 100vh; color: var(--color-text); background: radial-gradient(50rem 30rem at 0% 0%, var(--color-accent-900), transparent 60%), var(--color-bg); }
+/* The screens were laid out against a dark ramp (100 = darkest surface). Organic is a light theme, so the
+   shell flips each ramp: a step-100 reference resolves to the 900 value, and so on. */
+.theme-root {
+  --r-n100: var(--color-neutral-100); --r-n200: var(--color-neutral-200); --r-n300: var(--color-neutral-300); --r-n400: var(--color-neutral-400); --r-n500: var(--color-neutral-500); --r-n600: var(--color-neutral-600); --r-n700: var(--color-neutral-700); --r-n800: var(--color-neutral-800); --r-n900: var(--color-neutral-900);
+  --r-a100: var(--color-accent-100); --r-a200: var(--color-accent-200); --r-a300: var(--color-accent-300); --r-a400: var(--color-accent-400); --r-a500: var(--color-accent-500); --r-a600: var(--color-accent-600); --r-a700: var(--color-accent-700); --r-a800: var(--color-accent-800); --r-a900: var(--color-accent-900);
+  display: contents;
+}
+.theme-root > .shell {
+  --color-neutral-100: var(--r-n900); --color-neutral-200: var(--r-n800); --color-neutral-300: var(--r-n700); --color-neutral-400: var(--r-n600); --color-neutral-500: var(--r-n500); --color-neutral-600: var(--r-n400); --color-neutral-700: var(--r-n300); --color-neutral-800: var(--r-n200); --color-neutral-900: var(--r-n100);
+  --color-accent-100: var(--r-a900); --color-accent-200: var(--r-a800); --color-accent-300: var(--r-a700); --color-accent-400: var(--r-a700); --color-accent-500: var(--r-a500); --color-accent-600: var(--r-a400); --color-accent-700: var(--r-a300); --color-accent-800: var(--r-a200); --color-accent-900: var(--r-a100);
+}
+
+.shell { display: flex; min-height: 100vh; color: var(--color-text); font-family: var(--font-body); background: radial-gradient(40rem 26rem at 0% 0%, var(--color-accent-2-200), transparent 60%), var(--color-bg); }
 .shell > main { flex: 1; min-width: 0; padding: 32px 40px 48px; max-width: 1120px; }
 aside { width: 208px; flex: none; padding: 20px 12px; display: flex; flex-direction: column; gap: 24px; position: sticky; top: 0; height: 100vh; }
 .brand { display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 18px; font-weight: 500; letter-spacing: -.015em; }
 .brand i { color: var(--color-accent); font-size: 22px; }
 aside nav { display: flex; flex-direction: column; gap: 2px; }
-aside nav button { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 0; background: transparent; color: var(--color-neutral-300); font: 500 14px Inter; cursor: pointer; text-align: left; }
+aside nav button { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-md); border: 0; background: transparent; color: var(--color-neutral-300); font: 500 14px var(--font-body); cursor: pointer; text-align: left; }
 aside nav button i { font-size: 18px; }
 aside nav button:hover { background: var(--color-accent-900); color: var(--color-text); }
 aside nav button.active { background: var(--color-accent-900); color: var(--color-accent-200); box-shadow: inset 2px 0 0 var(--color-accent); }
@@ -19,19 +31,19 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .hovercard:hover, .option:hover { background: var(--color-accent-900); }
-.option { border: 0; color: inherit; font: 400 14px Inter; cursor: pointer; text-align: left; padding: 10px 12px; }
+.option { border: 0; color: inherit; font: 400 14px var(--font-body); cursor: pointer; text-align: left; padding: 10px 12px; }
 .option:hover { box-shadow: inset 0 0 0 1px var(--color-accent); }
 
 .chatgrid { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; height: calc(100vh - 80px); min-height: 540px; }
-.chatmain { display: flex; flex-direction: column; border-radius: 8px; background: var(--color-surface); min-height: 0; overflow: hidden; }
+.chatmain { display: flex; flex-direction: column; border-radius: calc(var(--radius-lg) * 1.15); background: var(--color-surface); min-height: 0; overflow: hidden; }
 .chathead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; box-shadow: 0 1px 0 var(--color-neutral-800); }
 .msgs { flex: 1; overflow: auto; padding: 20px 16px; display: flex; flex-direction: column; gap: 14px; }
-.bubble { max-width: 76%; padding: 9px 13px; border-radius: 8px; font-size: 14px; line-height: 1.5; background: var(--color-neutral-800); }
-.fixbox { max-width: 76%; padding: 8px 12px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--color-accent-700); font-size: 13px; line-height: 1.5; }
+.bubble { max-width: 76%; padding: 9px 13px; border-radius: var(--radius-md); font-size: 14px; line-height: 1.5; background: var(--color-neutral-800); }
+.fixbox { max-width: 76%; padding: 8px 12px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--color-accent-700); font-size: 13px; line-height: 1.5; }
 .composer { padding: 12px 16px; display: flex; align-items: center; gap: 10px; box-shadow: 0 -1px 0 var(--color-neutral-800); }
 .micbtn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--color-accent); background: transparent; color: var(--color-accent); font-size: 20px; cursor: pointer; flex: none; display: grid; place-items: center; }
 .micbtn.on { background: var(--color-accent); color: var(--color-bg); animation: ring 1.2s infinite; }
-.togglerow { display: flex; justify-content: space-between; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: 14px Inter; cursor: pointer; }
+.togglerow { display: flex; justify-content: space-between; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: 14px var(--font-body); cursor: pointer; }
 .switch { width: 34px; height: 20px; border-radius: 10px; position: relative; display: inline-block; }
 .switch span { position: absolute; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--color-neutral-100); }
 
