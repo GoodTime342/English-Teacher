@@ -1,0 +1,148 @@
+import { PipecatClient, RTVIEvent } from '@pipecat-ai/client-js'
+import { SmallWebRTCTransport } from '@pipecat-ai/small-webrtc-transport'
+import { config } from './config'
+import type { Scenario } from './data'
+
+export type Msg = { role: 'user' | 'assistant'; content: string }
+export type VoiceStatus = 'idle' | 'connecting' | 'live' | 'error'
+
+export interface VoiceHandlers {
+  onStatus(s: VoiceStatus, detail?: string): void
+  /** `final` false means interim text that will be replaced */
+  onUserText(text: string, final: boolean): void
+  onBotText(text: string): void
+  onSpeaking(who: 'user' | 'bot' | null): void
+}
+
+/** What the UI needs from a realtime voice backend. */
+export interface VoiceSession {
+  connect(opts: { level: string; scenario: Scenario }): Promise<void>
+  disconnect(): void
+  setMuted(muted: boolean): void
+}
+
+/** Real backend: the Pipecat bot over WebRTC. */
+export function createPipecatSession(h: VoiceHandlers): VoiceSession {
+  const audio = new Audio()
+  audio.autoplay = true
+  const client = new PipecatClient({
+    transport: new SmallWebRTCTransport(),
+    enableMic: true,
+    callbacks: {
+      onTransportStateChanged: (s) => {
+        if (s === 'ready') h.onStatus('live')
+        else if (s === 'error') h.onStatus('error', 'Transport error')
+        else if (s === 'disconnected') h.onStatus('idle')
+        else h.onStatus('connecting')
+      },
+      onUserTranscript: (d) => h.onUserText(d.text, d.final),
+      onBotTranscript: (d) => h.onBotText(d.text),
+      onUserStartedSpeaking: () => h.onSpeaking('user'),
+      onBotStartedSpeaking: () => h.onSpeaking('bot'),
+      onUserStoppedSpeaking: () => h.onSpeaking(null),
+      onBotStoppedSpeaking: () => h.onSpeaking(null),
+      onError: (m) => h.onStatus('error', String(m.data ?? 'Bot error')),
+    },
+  })
+  // Bot audio arrives as a remote track.
+  client.on(RTVIEvent.TrackStarted, (track, p) => {
+    if (p?.local || track.kind !== 'audio') return
+    audio.srcObject = new MediaStream([track])
+  })
+
+  return {
+    async connect({ level, scenario }) {
+      if (!config.botUrl) throw new Error('VITE_BOT_URL is not set')
+      h.onStatus('connecting')
+      try {
+        // requestData is forwarded to the bot; field names are a contract to agree with the pipecat repo.
+        await client.connect({ webrtcRequestParams: { endpoint: config.botUrl, requestData: { level, scenario: scenario.id } } } as never)
+      } catch (e) {
+        h.onStatus('error', String(e))
+      }
+    },
+    disconnect: () => void client.disconnect(),
+    setMuted: (m) => client.enableMic(!m),
+  }
+}
+
+const COACH = [
+  'Nice! Tip: say "I went" instead of "I go" for past events. What did you do yesterday?',
+  'That sounds fun. Where do you usually go on weekends?',
+  'Great answer! Tell me about your favourite food and why you like it.',
+  'Good job. Can you describe your hometown in two sentences?',
+]
+const FALLBACK_USER = ['I go to the park yesterday', 'I like pizza very much', 'My hometown is small and quiet']
+
+type SR = {
+  lang: string
+  interimResults: boolean
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null
+  onend: (() => void) | null
+  start(): void
+  stop(): void
+}
+
+/** Mock backend: browser speech recognition + canned coach replies + browser TTS. */
+export function createMockSession(h: VoiceHandlers): VoiceSession {
+  let turn = 0
+  let live = false
+  let muted = false
+  let rec: SR | null = null
+  const Ctor = (window as unknown as { webkitSpeechRecognition?: new () => SR }).webkitSpeechRecognition
+
+  const say = (text: string) => {
+    h.onBotText(text)
+    speechSynthesis.cancel()
+    const u = new SpeechSynthesisUtterance(text)
+    u.lang = 'en-US'
+    u.onstart = () => h.onSpeaking('bot')
+    u.onend = () => (h.onSpeaking(null), listen())
+    speechSynthesis.speak(u)
+  }
+
+  const heard = (text: string) => {
+    h.onUserText(text, true)
+    setTimeout(() => live && say(COACH[turn++ % COACH.length]), 600)
+  }
+
+  function listen() {
+    if (!live || muted) return
+    if (!Ctor) return void setTimeout(() => live && heard(FALLBACK_USER[turn % 3]), 2500)
+    rec = new Ctor()
+    rec.lang = 'en-US'
+    rec.interimResults = true
+    let final = ''
+    rec.onresult = (e) => {
+      const r = e.results[e.results.length - 1]
+      final = r[0].transcript
+      if (r.isFinal) heard(final)
+      else h.onUserText(final, false)
+    }
+    rec.onend = () => !final && live && !muted && listen()
+    h.onSpeaking('user')
+    rec.start()
+  }
+
+  return {
+    async connect({ scenario }) {
+      h.onStatus('connecting')
+      await new Promise((r) => setTimeout(r, 500))
+      live = true
+      h.onStatus('live')
+      say(scenario.opener)
+    },
+    disconnect() {
+      live = false
+      rec?.stop()
+      speechSynthesis.cancel()
+      h.onSpeaking(null)
+      h.onStatus('idle')
+    },
+    setMuted(m) {
+      muted = m
+      if (m) rec?.stop()
+      else listen()
+    },
+  }
+}
