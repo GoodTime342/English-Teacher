@@ -3,6 +3,7 @@ services:
   - type: web
     name: talkwise
     runtime: docker
+    plan: free # without this Render picks the paid Starter plan and asks for a card
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
