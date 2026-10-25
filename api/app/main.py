@@ -7,7 +7,7 @@ from sqlalchemy import text
 
 from .config import get_settings
 from .db import engine
-from .routers import dashboard, placement, progress, scenarios, sessions, users, vocab
+from .routers import achievements, dashboard, placement, progress, scenarios, sessions, users, vocab
 
 app = FastAPI(title="Talkwise API", version="0.1.0")
 app.add_middleware(
@@ -17,7 +17,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (users.router, placement.router, scenarios.router, dashboard.router, sessions.router, vocab.router, progress.router):
+for r in (users.router, placement.router, scenarios.router, dashboard.router, sessions.router, vocab.router, progress.router, achievements.router):
     app.include_router(r, prefix="/api")
 
 
