@@ -6,6 +6,8 @@ import LangSwitch from './LangSwitch'
 import { BadgeGrid, StreakCard, useBadgeText } from './Achievements'
 import Quiz from './Quiz'
 import Segmented from './Segmented'
+import { useTheme } from './ThemeProvider'
+import { THEME_PREFS } from './theme'
 import { VERSION } from './version'
 import { PACES, SAMPLE, setPace, setVoicePref, speak, supported, getVoicePref, useEnglishVoices, type Pace } from './speech'
 import type { MockSession } from './session'
@@ -375,6 +377,7 @@ const GOAL_PRESETS = [5, 10, 15, 20, 30]
 
 export function Settings({ user, session, demo, setDemo, offline, onSetting, replay, onLogout }: SettingsProps) {
   const { t } = useI18n()
+  const { pref, setPref } = useTheme()
   const s = user.settings
   const voices = useEnglishVoices()
   const [voiceURI, setVoiceURI] = useState(getVoicePref() ?? '')
@@ -409,6 +412,7 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, rep
       <div className="card elev-sm" style={{ padding: '6px 16px', gap: 0 }}>
         {row(t('set.account'), session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
         {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
+        {row(t('set.theme'), t('set.themeSub'), <Segmented label={t('set.theme')} value={pref} onChange={setPref} options={THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}` as Key) }))} />)}
         {row(t('set.teacher'), t('set.teacherSub'), <span className="tag tag-neutral">{t('set.teacherVal')}</span>)}
         {row(t('set.pace'), t('set.paceSub'), <Segmented label={t('set.pace')} value={pace} onChange={choosePace} options={PACES.map((p) => ({ value: p, label: t(`pace.${p}` as Key) }))} />)}
         {row(
