@@ -99,9 +99,9 @@ def me(c):
 # ---- config and nonces ----
 
 def test_the_sign_in_screen_is_told_the_client_id_only_when_google_is_set_up(client, monkeypatch):
-    assert client.get("/api/auth/config").json() == {"google_client_id": None}
+    assert client.get("/api/auth/config").json() == {"google_client_id": None, "password_login": True}
     monkeypatch.setattr(get_settings(), "google_client_id", CLIENT_ID)
-    assert client.get("/api/auth/config").json() == {"google_client_id": CLIENT_ID}
+    assert client.get("/api/auth/config").json() == {"google_client_id": CLIENT_ID, "password_login": True}
 
 
 def test_nonces_are_random_and_kept_briefly(client):

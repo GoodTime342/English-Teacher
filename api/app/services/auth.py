@@ -12,6 +12,7 @@ gives them an account that follows them to any device:
 import hashlib
 import json
 import os
+import re
 import secrets
 import time
 import uuid
@@ -21,10 +22,11 @@ from datetime import datetime, timedelta, timezone
 from google.auth.exceptions import GoogleAuthError, TransportError
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, or_, select
 
 from ..config import get_settings
 from ..models import AuthNonce, AuthSession, User
+from .passwords import hash_password, password_problem, verify_password
 
 SESSION_COOKIE = "tw_session"
 NONCE_MINUTES = 5
@@ -32,7 +34,8 @@ TOUCH_EVERY = timedelta(minutes=10)  # how often a session's "last used" is writ
 
 
 class AuthError(Exception):
-    """code: invalid_google_token, google_unavailable, google_off, email_not_verified, invalid_nonce."""
+    """code: invalid_google_token, google_unavailable, google_off, email_not_verified, invalid_nonce, invalid_email, weak_password,
+    email_taken, invalid_credentials."""
 
     def __init__(self, code: str):
         super().__init__(code)
@@ -165,6 +168,49 @@ def user_for_identity(db, ident: GoogleIdentity, guest: User | None) -> tuple[Us
     user = User(device_id=account_device_id(), google_sub=ident.sub, email=ident.email, name=ident.name)
     db.add(user)
     return user, "created"
+
+
+# ---- accounts with an email and a password ----
+
+EMAIL = re.compile(r"^[^@\s]{1,100}@[^@\s]+\.[^@\s]+$")
+
+
+def normalise_email(raw: str) -> str:
+    """The email as it is compared (trimmed, lower case). Raises AuthError('invalid_email')."""
+    email = (raw or "").strip().lower()
+    if len(email) > 200 or not EMAIL.match(email):
+        raise AuthError("invalid_email")
+    return email
+
+
+def email_in_use(db, email: str) -> bool:
+    """Any account, made either way, already has this address."""
+    return db.scalar(select(User.id).where(or_(User.email_key == email, func.lower(User.email) == email)).limit(1)) is not None
+
+
+def register_user(db, email: str, password: str, name: str, guest: User | None) -> tuple[User, str]:
+    """A new account with an email and password. A guest profile becomes the account (so it keeps all its progress, and its device
+    id is replaced so the old id no longer opens it); without one a new account is made. Raises AuthError."""
+    if password_problem(password, email):
+        raise AuthError("weak_password")
+    if email_in_use(db, email):
+        raise AuthError("email_taken")
+    name = " ".join(name.split())[:80]
+    if guest is not None and guest.google_sub is None and guest.password_hash is None:
+        guest.email, guest.email_key, guest.password_hash, guest.device_id = email, email, hash_password(password), account_device_id()
+        if not guest.name:
+            guest.name = name
+        return guest, "claimed"
+    user = User(device_id=account_device_id(), email=email, email_key=email, password_hash=hash_password(password), name=name)
+    db.add(user)
+    return user, "created"
+
+
+def user_for_password(db, email: str, password: str) -> User | None:
+    """The account these credentials open, or None. An unknown address costs the same time as a wrong password."""
+    user = db.scalar(select(User).where(User.email_key == email))
+    ok = verify_password(password, user.password_hash if user else None)
+    return user if user is not None and ok else None
 
 
 # ---- sessions ----

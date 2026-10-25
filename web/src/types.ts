@@ -30,7 +30,7 @@ export type User = {
   onboarded: boolean
   avatar?: string | null // where to fetch the profile picture, if there is one
   avatars_enabled?: boolean // whether pictures can be kept (the image bucket is set up)
-  account?: { provider: 'google'; email: string } | null // set when signed in with Google; null for a guest
+  account?: { provider: 'google' | 'password'; email: string } | null // set when signed in to an account; null for a guest
   settings: Settings
 }
 

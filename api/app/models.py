@@ -29,6 +29,9 @@ class User(Base):
     avatar_key: Mapped[str | None] = mapped_column(String(200), nullable=True)  # the profile picture's name in the image bucket
     google_sub: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)  # Google's id for the account signed in with
     email: Mapped[str | None] = mapped_column(String(200), nullable=True)  # that account's verified email
+    # An account made with an email and password (not verified: there is no way to send email yet, and no password reset)
+    email_key: Mapped[str | None] = mapped_column(String(200), unique=True, index=True, nullable=True)  # the email, lower case: one account per address
+    password_hash: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

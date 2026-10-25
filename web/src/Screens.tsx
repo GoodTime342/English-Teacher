@@ -7,7 +7,8 @@ import { BadgeGrid, StreakCard, useBadgeText } from './Achievements'
 import Quiz from './Quiz'
 import Segmented from './Segmented'
 import DictionaryTab from './DictionaryTab'
-import { authConfig } from './auth'
+import { authConfig, type AuthConfig } from './auth'
+import EmailForm from './EmailForm'
 import type { SignIn } from './auth'
 import GoogleButton from './GoogleButton'
 import ImageCredits from './ImageCredits'
@@ -423,15 +424,16 @@ export function Progress({ backend }: Common) {
   )
 }
 
-type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onProfile: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null) => Promise<void>; onGoogleSignedIn: (r: SignIn) => void; replay: () => void; onLogout: () => void }
+type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onProfile: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null) => Promise<void>; onSignedIn: (r: SignIn) => void; replay: () => void; onLogout: () => void }
 
 const GOAL_PRESETS = [5, 10, 15, 20, 30]
 
-export function Settings({ user, session, demo, setDemo, offline, onSetting, onProfile, onAvatar, onGoogleSignedIn, replay, onLogout }: SettingsProps) {
+export function Settings({ user, session, demo, setDemo, offline, onSetting, onProfile, onAvatar, onSignedIn, replay, onLogout }: SettingsProps) {
   const { t } = useI18n()
-  const [googleId, setGoogleId] = useState<string | null>(null)
+  const [auth, setAuth] = useState<AuthConfig | null>(null) // what kinds of account the API offers
+  const googleId = auth?.google_client_id ?? null
   useEffect(() => {
-    authConfig().then((c) => setGoogleId(c.google_client_id))
+    authConfig().then(setAuth)
   }, [])
   const { pref, setPref } = useTheme()
   const s = user.settings
@@ -467,9 +469,24 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onP
       {heading(t('set.kicker'), t('set.title'))}
       <ProfileCard user={user} onSave={onProfile} onAvatar={onAvatar} />
       <ProfileLook user={user} onSetting={onSetting} />
+      {!user.account && !offline && auth?.password_login && (
+        <div className="card elev-sm" data-settings-signup style={{ padding: 18, gap: 14 }}>
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 500 }}>{t('set.signupTitle')}</div>
+            <div style={{ fontSize: 12, color: 'var(--color-neutral-400)', marginTop: 2 }}>{t('set.signupSub')}</div>
+          </div>
+          {googleId && (
+            <div data-settings-google>
+              <GoogleButton clientId={googleId} onSignedIn={onSignedIn} />
+              <div className="divider" style={{ marginTop: 12 }}><span>{t('login.orEmail')}</span></div>
+            </div>
+          )}
+          <EmailForm mode="signup" onDone={onSignedIn} />
+        </div>
+      )}
       <div className="card elev-sm" style={{ padding: '6px 16px', gap: 0 }}>
-        {row(t('set.account'), user.account ? t('set.googleAs', { email: user.account.email }) : session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
-        {!user.account && googleId && !offline && <div data-settings-google>{row(t('set.googleTitle'), t('set.googleSub'), <GoogleButton clientId={googleId} onSignedIn={onGoogleSignedIn} />)}</div>}
+        {row(t('set.account'), user.account?.provider === 'google' ? t('set.googleAs', { email: user.account.email }) : user.account ? t('set.signedInAs', { email: user.account.email }) : session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
+        {!user.account && googleId && !offline && !auth?.password_login && <div data-settings-google>{row(t('set.googleTitle'), t('set.googleSub'), <GoogleButton clientId={googleId} onSignedIn={onSignedIn} />)}</div>}
         {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
         {row(t('set.theme'), t('set.themeSub'), <Segmented label={t('set.theme')} value={pref} onChange={setPref} options={THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}` as Key) }))} />)}
         {row(t('set.teacher'), t('set.teacherSub'), <span className="tag tag-neutral">{t('set.teacherVal')}</span>)}

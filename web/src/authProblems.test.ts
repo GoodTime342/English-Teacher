@@ -10,6 +10,14 @@ test('each reason the API gives has its own message', () => {
   assert.equal(signInProblem(new AuthApiError('rate_limited', 429)), 'login.googleRate')
 })
 
+test('the email and password reasons have their own messages', () => {
+  assert.equal(signInProblem(new AuthApiError('invalid_credentials', 401)), 'login.errCreds')
+  assert.equal(signInProblem(new AuthApiError('email_taken', 409)), 'login.errTaken')
+  assert.equal(signInProblem(new AuthApiError('weak_password', 422)), 'login.errWeak')
+  assert.equal(signInProblem(new AuthApiError('invalid_email', 422)), 'login.errEmail')
+  assert.equal(signInProblem(new AuthApiError('already_signed_in', 409)), 'login.errSignedIn')
+})
+
 test('anything else is a plain failure', () => {
   assert.equal(signInProblem(new AuthApiError('invalid_google_token', 401)), 'login.googleFailed')
   assert.equal(signInProblem(new Error('network down')), 'login.googleFailed')
