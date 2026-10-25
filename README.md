@@ -22,6 +22,12 @@ Settings control the speaking pace, the voice and the daily goal:
 
 ![Settings](docs/settings.png)
 
+The vocabulary quiz (multiple choice, fill in the blank, and listening) with feedback after each answer, then a score and the words to review:
+
+![Vocabulary quiz](docs/quiz.png)
+
+![Quiz results](docs/quiz-result.png)
+
 ## Run
 
 ```bash
@@ -32,6 +38,10 @@ uv run uvicorn app.main:app --reload --port 8010
 
 # 2. Frontend (proxies /api to :8010)
 cd web && npm install && npm run dev
+
+# Tests
+cd api && uv run pytest        # API
+cd web && npm test             # quiz logic (Node's built-in test runner, no extra packages)
 ```
 
 If the API is not reachable the frontend falls back to a built-in **offline demo** (nothing is saved). With no `VITE_BOT_URL` the voice chat runs in **voice demo mode** (browser speech recognition and TTS, canned teacher replies); turn it off in Settings once the Pipecat bot is configured.
@@ -40,6 +50,7 @@ If the API is not reachable the frontend falls back to a built-in **offline demo
 
 - The frontend identifies the learner with an anonymous device id (header `X-Device-Id`). Real auth comes later.
 - **Login is a mock.** The login screen only checks the form (a valid email, a password of 6+ characters) and remembers a name and email in this browser. Nothing is sent to a server, so it protects nothing; it is there so the screen and flow exist before real accounts do. "Continue as guest" skips it.
+- **Vocabulary quiz.** The Vocabulary page has a Flashcards / Quiz switch. A quiz is up to 10 questions on the learner's own words, one per word and a balanced mix of three kinds: pick the meaning, type the word missing from its example sentence (the sentence form or the base word is accepted), and listen and pick the word (read aloud at the learner's pace and voice). Every answer is also a spaced-repetition review through the existing endpoint: a right answer counts as "good", a wrong one resets the word and brings it back in about 10 minutes, and both count toward the daily review goal. A quiz is offered once four different words have a definition. Questions are built in the browser by `web/src/quizEngine.ts` (pure functions with tests), so no new API is needed.
 - **Settings that act.** *Speaking pace* (Slow 0.75x, Normal, Fast 1.25x) sets how fast everything read aloud is spoken (vocabulary pronunciation, the practice call) and is sent to the Pipecat bot as `pace`. *Voice* lists the English voices installed on the device, with a preview; it is remembered on this device only because voices differ per device. *Daily goal* (5 to 30 minutes) is saved on the API and drives the progress card on the home screen. Changes show at once and roll back if the API refuses them.
 - **Mobile layout.** One breakpoint at 860px (in `web/src/App.css`): fixed bottom tab bar, tap targets of at least 44px, 16px inputs so iPhones do not zoom on focus, and a full-screen chat that hides the tab bar. Safe-area insets are respected (`viewport-fit=cover`). Desktop is unchanged.
 - **Vietnamese UI.** `web/src/i18n.tsx` holds every English string and its Vietnamese translation (a missing one fails the build). The language comes from the device (choice, else the browser language) and is copied to the API as the `ui_lang` setting, so the session analysis (headline, explanations) is written in Vietnamese too. Scenario titles, descriptions and goals have Vietnamese text; the English practice lines (the teacher's opener, target words, placement questions, definitions) stay English because that is what is being learned. Vietnamese pages use Fraunces and Be Vietnam Pro, because the design's own fonts have no Vietnamese letters.
