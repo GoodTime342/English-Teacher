@@ -6,6 +6,7 @@ import LangSwitch from './LangSwitch'
 import { BadgeGrid, StreakCard, useBadgeText } from './Achievements'
 import Quiz from './Quiz'
 import Segmented from './Segmented'
+import DictionaryTab from './DictionaryTab'
 import ImageCredits from './ImageCredits'
 import WordList from './WordList'
 import { resizeImage } from './image'
@@ -239,8 +240,9 @@ export function Vocab({ backend }: Common) {
   const [updates, setUpdates] = useState<Record<number, VocabWord>>({})
   const [flipped, setFlipped] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [view, setView] = useState<'cards' | 'quiz' | 'list'>('cards')
+  const [view, setView] = useState<'cards' | 'quiz' | 'list' | 'dict'>('cards')
   const [adding, setAdding] = useState(false)
+  const [prefill, setPrefill] = useState({ word: '', n: 0 }) // a word typed in the dictionary that is not in it: starts the add form
   if (!data) return <Pending error={error} reload={reload} />
 
   const words = data.words.map((w) => updates[w.id] ?? w)
@@ -282,13 +284,14 @@ export function Vocab({ backend }: Common) {
     <div style={stack}>
       {heading(t('vocab.kicker', { n: q.length }), t('vocab.title'))}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <Segmented label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }, { value: 'list', label: t('vocab.tabList') }]} />
+        <Segmented wrap label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }, { value: 'list', label: t('vocab.tabList') }, { value: 'dict', label: t('vocab.tabDict') }]} />
         {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
       </div>
-      {adding && <WordsPanel backend={backend} imagesEnabled={!!data.images_enabled} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
+      {adding && <WordsPanel key={prefill.n} backend={backend} imagesEnabled={!!data.images_enabled} initialWord={prefill.word} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
       {view === 'quiz' && (
         <Quiz backend={backend} words={words} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('cards'), setQueue(null))} />
       )}
+      {view === 'dict' && <DictionaryTab backend={backend} onAdded={() => (setQueue(null), setFlipped(false), reload())} onAddOwn={(word) => (setPrefill((p) => ({ word, n: p.n + 1 })), setAdding(true))} />}
       {view === 'list' && <WordList words={words} imagesEnabled={!!data.images_enabled} onRemove={removeWord} onPicture={changePicture} />}
       <div className="grid2" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', alignItems: 'start', display: view === 'cards' ? undefined : 'none' }}>
         <div className="card elev-md" style={{ padding: 28, gap: 14, minHeight: 260, justifyContent: 'center' }}>

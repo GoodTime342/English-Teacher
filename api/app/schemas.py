@@ -153,6 +153,21 @@ def word_image(w) -> str | None:
     return w.image_url or None
 
 
+def dictionary_out(w, in_my_list: bool) -> dict:
+    """A word of the app dictionary (the shared list) as the search shows it, with whether the learner already has it."""
+    return {
+        "id": w.id,
+        "word": w.word,
+        "pos": w.pos,
+        "level": w.level,
+        "phonetic": w.phonetic,
+        "definition": w.definition,
+        "example": w.example,
+        "image": word_image(w),
+        "in_my_list": in_my_list,
+    }
+
+
 def vocab_out(uv: UserVocab, learned: bool, now: datetime) -> dict:
     w = uv.word
     due = uv.due_at if uv.due_at.tzinfo else uv.due_at.replace(tzinfo=now.tzinfo)

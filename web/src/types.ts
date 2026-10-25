@@ -77,6 +77,9 @@ export type VocabWord = {
 }
 export type NewWord = { word: string; pos: string; level: Level; definition?: string; example?: string; image_key?: string }
 export type ImportReport = { added: number; existing: number; skipped: { row: number; word: string; reason: string }[] }
+/** A word of the app dictionary (the shared list) as the search shows it. */
+export type DictionaryWord = { id: number; word: string; pos: string; level: Level; phonetic: string | null; definition: string; example: string; image: string | null; in_my_list: boolean }
+export type DictionaryPage = { total: number; items: DictionaryWord[] }
 export type VocabList = { due_now: number; learned: number; images_enabled?: boolean; words: VocabWord[] }
 
 export type Progress = {
