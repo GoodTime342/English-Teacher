@@ -1,13 +1,14 @@
 import re
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from sqlalchemy import func, or_, select
 
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
-from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, vocab_out
+from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, vocab_out
 from ..services import srs
+from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, owns_key
 
 router = APIRouter(prefix="/vocab", tags=["vocab"])
@@ -59,7 +60,7 @@ def my_vocab(user: CurrentUser, db: DbDep):
     now = _now()
     rows = _rows(db, user)
     words = [vocab_out(uv, srs.is_learned(uv), now) for uv in rows]
-    return {"due_now": sum(1 for w in words if w["status"] == "due_now"), "learned": sum(1 for w in words if w["status"] == "learned"), "images_enabled": get_storage() is not None, "words": words}
+    return {"due_now": sum(1 for w in words if w["status"] == "due_now"), "learned": sum(1 for w in words if w["status"] == "learned"), "images_enabled": get_storage() is not None, "picture_search": search_available(), "words": words}
 
 
 @router.get("/review")
@@ -69,6 +70,38 @@ def review_queue(user: CurrentUser, db: DbDep, limit: int = 20):
     now = _now()
     rows = [uv for uv in _rows(db, user) if (uv.due_at if uv.due_at.tzinfo else uv.due_at.replace(tzinfo=timezone.utc)) <= now]
     return [vocab_out(uv, srs.is_learned(uv), now) for uv in rows[: max(1, min(limit, 100))]]
+
+
+@router.get("/dictionary")
+def search_dictionary(user: CurrentUser, db: DbDep, q: str = Query("", max_length=80), limit: int = Query(8, ge=1, le=50), offset: int = Query(0, ge=0, le=10_000)):
+    """Search the app dictionary: the shared word list, which every learner sees and none can change. Words that start with
+    `q`, the exact word first, then the more common (lower level) ones. Each says whether it is already in the learner's own
+    list. A learner's own words are never part of it. With no `q` only the size of the dictionary is returned."""
+    q = " ".join(q.split()).lower()
+    base = select(VocabWord).where(VocabWord.user_id.is_(None))
+    if not q:
+        return {"total": db.scalar(select(func.count()).select_from(base.subquery())), "items": []}
+    base = base.where(VocabWord.word.startswith(q, autoescape=True))
+    total = db.scalar(select(func.count()).select_from(base.subquery()))
+    rows = db.scalars(base.order_by((VocabWord.word == q).desc(), VocabWord.level, VocabWord.word, VocabWord.pos).offset(offset).limit(limit)).all()
+    mine = set(db.scalars(select(UserVocab.word_id).where(UserVocab.user_id == user.id, UserVocab.word_id.in_([w.id for w in rows]))))
+    return {"total": total, "items": [dictionary_out(w, w.id in mine) for w in rows]}
+
+
+@router.post("/dictionary/{word_id}")
+def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep):
+    """Put a word of the app dictionary into the learner's own list (it is not copied: the learner's list points at it)."""
+    row = db.get(VocabWord, word_id)
+    if row is None or row.user_id is not None:
+        raise HTTPException(404, "Word not found")
+    ensure_starter_words(db, user)
+    already = db.get(UserVocab, (user.id, row.id)) is not None
+    enroll(db, user, [row.id])
+    db.flush()
+    uv = db.get(UserVocab, (user.id, row.id))
+    out = vocab_out(uv, srs.is_learned(uv), _now())
+    db.commit()
+    return {"word": out, "already": already}
 
 
 @router.post("/{word_id}/review")

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Backend } from './backend'
 import { useI18n, type Key } from './i18n'
+import { nextIndex, splitMatch } from './dictionary'
 import { imageProblem, resizeImage, type ImageProblem } from './image'
 import PictureButton from './PictureButton'
-import { LEVELS, type Level } from './types'
+import { LEVELS, type DictionaryWord, type Level } from './types'
+import { useDictionarySearch } from './useDictionary'
 import { POS_LIST, WORD_MAX, apiErrorCode, checkWord, normalizeWord } from './wordForm'
 
 const API_ERRORS: Record<string, Key> = { word_invalid: 'vocab.errLetters', pos_invalid: 'vocab.errPos', level_invalid: 'vocab.errGeneric', already_in_list: 'vocab.errDup', too_many_words: 'vocab.errLimit', image_invalid: 'vocab.errImage', image_too_big: 'vocab.errImageBig', images_disabled: 'vocab.errImagesOff' }
@@ -14,18 +16,54 @@ type Note = { kind: 'ok' | 'error'; text: string }
 type Picture = { imageKey: string; preview: string } // imageKey is the name the picture has in storage
 
 /** One word of the learner's own: the word, its part of speech and level, and optionally a meaning, an example and a picture. */
-export default function AddWord({ backend, defaultLevel, imagesEnabled, onAdded }: { backend: Backend; defaultLevel: Level; imagesEnabled: boolean; onAdded: () => void }) {
+export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureSearch, initialWord, onAdded }: { backend: Backend; defaultLevel: Level; imagesEnabled: boolean; pictureSearch: boolean; initialWord?: string; onAdded: () => void }) {
   const { t } = useI18n()
-  const [word, setWord] = useState('')
+  const [word, setWord] = useState(initialWord ?? '')
+  const [focused, setFocused] = useState(false)
+  const [dismissed, setDismissed] = useState(false) // Escape closes the suggestions until the next key
+  const [active, setActive] = useState(-1)
   const [pos, setPos] = useState('')
   const [level, setLevel] = useState<Level | ''>('') // empty until the learner picks one: then it is the learner's own level
   const [meaning, setMeaning] = useState('')
   const [example, setExample] = useState('')
   const [picture, setPicture] = useState<Picture | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [autoFind, setAutoFind] = useState(true) // look for a picture on the web for a word added without one
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<Note | null>(null)
   const wordInput = useRef<HTMLInputElement>(null)
+
+  // While typing, the app dictionary suggests words that start with it: picking one puts that word on the learner's own list.
+  const dict = useDictionarySearch(backend, word, { limit: 6, minChars: 2 })
+  const open = focused && !dismissed && dict.items.length > 0
+
+  async function addSuggestion(w: DictionaryWord) {
+    if (w.in_my_list) return
+    setNote(null)
+    try {
+      await backend.addDictionaryWord(w.id)
+      dict.markAdded(w.id)
+      setNote({ kind: 'ok', text: t('dict.added', { word: w.word }) })
+      setWord('')
+      setActive(-1)
+      onAdded()
+      wordInput.current?.focus()
+    } catch {
+      setNote({ kind: 'error', text: t('vocab.errGeneric') })
+    }
+  }
+
+  function onWordKey(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Escape') return setDismissed(true)
+    if (!open) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActive((i) => nextIndex(i, dict.items.length, e.key as 'ArrowDown' | 'ArrowUp'))
+    } else if (e.key === 'Enter' && active >= 0) {
+      e.preventDefault() // choosing a suggestion, not submitting the form
+      addSuggestion(dict.items[active])
+    }
+  }
 
   // free the preview when the picture is replaced, removed or the form goes away
   useEffect(() => () => { if (picture) URL.revokeObjectURL(picture.preview) }, [picture])
@@ -44,6 +82,17 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, onAdded 
     }
   }
 
+  async function findPicture(id: number, name: string) {
+    setNote({ kind: 'ok', text: t('pic.looking', { word: name }) })
+    try {
+      await backend.autoPicture(id)
+      setNote({ kind: 'ok', text: t('pic.found', { word: name }) })
+      onAdded() // the list now has the picture
+    } catch {
+      setNote({ kind: 'error', text: t('pic.notFound', { word: name }) })
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     const problem = checkWord(word)
@@ -56,8 +105,10 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, onAdded 
       setWord('')
       setMeaning('')
       setExample('')
+      const hadPicture = !!picture
       setPicture(null) // the picture belongs to the word just added
       onAdded()
+      if (pictureSearch && autoFind && !hadPicture && !r.word.image) findPicture(r.word.id, r.word.word) // in the background: the form stays usable
       wordInput.current?.focus() // the part of speech and level stay, since a batch of words is often alike
     } catch (err) {
       setNote({ kind: 'error', text: t(API_ERRORS[apiErrorCode(err) ?? ''] ?? 'vocab.errGeneric') })
@@ -68,9 +119,38 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, onAdded 
 
   return (
     <form data-add-word onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
-      <div className="field">
+      <div className="field" style={{ position: 'relative' }}>
         <label htmlFor="aw-word">{t('vocab.fWord')}</label>
-        <input id="aw-word" ref={wordInput} className="input" value={word} maxLength={WORD_MAX} autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus onChange={(e) => (setWord(e.target.value), setNote(null))} />
+        <input
+          id="aw-word" ref={wordInput} className="input" value={word} maxLength={WORD_MAX} autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus
+          role="combobox" aria-expanded={open} aria-controls="aw-suggest" aria-autocomplete="list" aria-activedescendant={open && active >= 0 ? `aw-opt-${active}` : undefined}
+          onChange={(e) => (setWord(e.target.value), setNote(null), setDismissed(false), setActive(-1))}
+          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onKeyDown={onWordKey}
+        />
+        {open && (
+          <ul id="aw-suggest" role="listbox" aria-label={t('dict.suggest')} data-suggest className="card elev-md" style={{ position: 'absolute', left: 0, right: 0, top: '100%', marginTop: 4, zIndex: 10, listStyle: 'none', padding: 6, gap: 0, maxHeight: 320, overflowY: 'auto' }}>
+            <li role="presentation" className="card-kicker" style={{ padding: '4px 8px' }}>{t('dict.suggest')}</li>
+            {dict.items.map((w, i) => {
+              const [typed, rest] = splitMatch(w.word, word)
+              return (
+                <li
+                  key={w.id} id={`aw-opt-${i}`} role="option" aria-selected={i === active} aria-disabled={w.in_my_list} data-suggest-option={`${w.word}|${w.pos}`}
+                  onMouseDown={(e) => e.preventDefault()} onClick={() => addSuggestion(w)} onMouseEnter={() => setActive(i)}
+                  style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px', borderRadius: 12, cursor: w.in_my_list ? 'default' : 'pointer', opacity: w.in_my_list ? 0.6 : 1, background: i === active ? 'color-mix(in srgb, var(--color-accent) 14%, transparent)' : 'transparent' }}
+                >
+                  {w.image && <img src={w.image} alt="" loading="lazy" referrerPolicy="no-referrer" width={28} height={28} style={{ width: 28, height: 28, objectFit: 'contain', background: '#fff', borderRadius: 6, flexShrink: 0 }} />}
+                  <span style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <b style={{ fontWeight: 600 }}>{typed}</b>{rest} <i style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{(POS_LIST as readonly string[]).includes(w.pos) ? t(`pos.${w.pos}` as Key) : w.pos}</i>
+                    {w.definition && <span style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}> · {w.definition}</span>}
+                  </span>
+                  <span className="tag tag-neutral">{w.level}</span>
+                  {w.in_my_list ? <span style={{ fontSize: 12, color: 'var(--color-neutral-400)', whiteSpace: 'nowrap' }}><i className="ph ph-check" /> {t('dict.inList')}</span> : <i className="ph ph-plus" aria-hidden />}
+                </li>
+              )
+            })}
+            <li role="presentation" style={{ padding: '6px 8px', fontSize: 12, color: 'var(--color-neutral-400)' }}>{t('dict.suggestHint')}</li>
+          </ul>
+        )}
       </div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
         <div className="field" style={{ flex: '1 1 160px' }}>
@@ -95,6 +175,12 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, onAdded 
         <label htmlFor="aw-example">{t('vocab.fExample')}</label>
         <input id="aw-example" className="input" value={example} maxLength={300} onChange={(e) => setExample(e.target.value)} />
       </div>
+      {pictureSearch && (
+        <label data-auto-find style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+          <input type="checkbox" checked={autoFind} onChange={(e) => setAutoFind(e.target.checked)} />
+          {t('pic.auto')}
+        </label>
+      )}
       {imagesEnabled && (
         <div className="field" data-picture-field>
           <label>{t('vocab.fImage')}</label>

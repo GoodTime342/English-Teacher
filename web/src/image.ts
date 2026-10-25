@@ -40,6 +40,15 @@ export async function resizeImage(file: Blob): Promise<Blob> {
   throw new Error('image_too_big')
 }
 
+export type PictureProblem = 'search_quota' | 'search_failed' | 'rate_limited' | 'picture_search_off' | 'has_picture' | 'fetch_blocked' | 'fetch_failed' | 'fetch_not_image' | 'fetch_too_big' | 'no_picture_found'
+const PICTURE_PROBLEMS: PictureProblem[] = ['search_quota', 'search_failed', 'rate_limited', 'picture_search_off', 'has_picture', 'fetch_blocked', 'fetch_failed', 'fetch_not_image', 'fetch_too_big', 'no_picture_found']
+
+/** What went wrong while searching for a picture on the web or keeping the one picked (the API's reason code). */
+export function pictureProblem(err: unknown): PictureProblem {
+  const code = apiErrorCode(err)
+  return PICTURE_PROBLEMS.find((c) => c === code) ?? 'search_failed'
+}
+
 export type ImageProblem = 'image_unreadable' | 'image_too_big' | 'image_invalid' | 'images_disabled' | 'upload_failed'
 
 /** What went wrong, from an error thrown while shrinking, uploading or attaching a picture. */

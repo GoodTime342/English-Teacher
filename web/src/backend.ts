@@ -1,6 +1,7 @@
-import { OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, Analysis, ChatMsg, Dashboard, ImportReport, Level, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabWord } from './types'
+import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
+import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabWord } from './types'
 import { LEVELS } from './types'
+import { normalizeQuery } from './dictionary'
 import { apiErrorCode, cleanRow } from './wordForm'
 
 /** Everything the UI needs from the server. Two implementations: the real API and an in-memory offline demo. */
@@ -17,11 +18,21 @@ export interface Backend {
   vocab(): Promise<VocabList>
   reviewWord(id: number, grade: 'again' | 'good'): Promise<VocabWord>
   addWords(words: string[]): Promise<void>
+  /** Search the app dictionary (the shared list) for words that start with `q`. No `q`: just its size. */
+  searchDictionary(q: string, limit: number, offset: number): Promise<DictionaryPage>
+  /** Put a word of the app dictionary into the learner's own list. */
+  addDictionaryWord(id: number): Promise<{ word: VocabWord; already: boolean }>
   createWord(input: NewWord): Promise<{ word: VocabWord; existing: boolean }>
   importWords(rows: Record<string, unknown>[]): Promise<ImportReport>
   /** Send a (shrunk) picture to storage; returns the key to give createWord or setWordImage. */
   uploadImage(image: Blob): Promise<string>
   setWordImage(id: number, imageKey: string | null): Promise<VocabWord>
+  /** Pictures found on the web for a word (an empty `q` searches for the word and the first words of its meaning). */
+  pictureCandidates(id: number, q: string): Promise<{ query: string; provider: string; items: PictureCandidate[] }>
+  /** The learner picked one: the server downloads, shrinks and keeps it. */
+  choosePicture(id: number, picked: { url: string; credit?: string | null }): Promise<VocabWord>
+  /** The same without choosing: the first result that works. */
+  autoPicture(id: number): Promise<VocabWord>
   deleteWord(id: number): Promise<void>
   progress(): Promise<Progress>
   achievements(): Promise<Achievements>
@@ -71,6 +82,8 @@ export const apiBackend: Backend = {
   addWords: async (words) => void (await call('/vocab', { method: 'POST', body: { words } })),
   createWord: (input) => call('/vocab/words', { method: 'POST', body: input }),
   importWords: (rows) => call('/vocab/words/import', { method: 'POST', body: { rows } }),
+  searchDictionary: (q, limit, offset) => call(`/vocab/dictionary?q=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}`),
+  addDictionaryWord: (id) => call(`/vocab/dictionary/${id}`, { method: 'POST' }),
   uploadImage: async (image) => {
     const r = await call<{ image_key: string; url: string; headers: Record<string, string> }>('/vocab/images', { method: 'POST', body: { content_type: image.type, size: image.size } })
     // straight to the bucket: the picture never passes through the API, and the bucket gets no Talkwise headers
@@ -78,6 +91,9 @@ export const apiBackend: Backend = {
     if (!put.ok) throw new Error(`${put.status} {"detail":"upload_failed"}`)
     return r.image_key
   },
+  pictureCandidates: (id, q) => call(`/vocab/${id}/picture-candidates?q=${encodeURIComponent(q)}`),
+  choosePicture: (id, picked) => call(`/vocab/${id}/picture`, { method: 'POST', body: picked }),
+  autoPicture: (id) => call(`/vocab/${id}/auto-picture`, { method: 'POST' }),
   setWordImage: (id, imageKey) => (imageKey === null ? call(`/vocab/${id}/image`, { method: 'DELETE' }) : call(`/vocab/${id}/image`, { method: 'PUT', body: { image_key: imageKey } })),
   deleteWord: (id) => call(`/vocab/${id}`, { method: 'DELETE' }),
   progress: () => call('/progress'),
@@ -177,6 +193,22 @@ export function createOfflineBackend(): Backend {
       return wordList().find((w) => w.id === id)!
     },
     addWords: async () => undefined,
+    searchDictionary: async (q, limit, offset) => {
+      const n = normalizeQuery(q)
+      const all = [...OFFLINE_VOCAB, ...OFFLINE_DICTIONARY]
+      if (!n) return { total: all.length, items: [] }
+      const hits = all
+        .filter((d) => d.word.startsWith(n))
+        .sort((a, b) => Number(b.word === n) - Number(a.word === n) || a.level.localeCompare(b.level) || a.word.localeCompare(b.word) || a.pos.localeCompare(b.pos))
+      return { total: hits.length, items: hits.slice(offset, offset + limit).map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, example: d.example, image: null, in_my_list: words.has(d.id) })) }
+    },
+    addDictionaryWord: async (id) => {
+      const d = [...OFFLINE_VOCAB, ...OFFLINE_DICTIONARY].find((x) => x.id === id)
+      if (!d) throw new Error('404 {"detail":"Word not found"}')
+      const already = words.has(id)
+      if (!already) words.set(id, { w: { id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, example: d.example, custom: false, status: 'due_now', reps: 0 }, reps: 0, due: true })
+      return { word: wordList().find((w) => w.id === id)!, already }
+    },
     createWord: async (input) => {
       const w = addOwn(input)
       return { word: w, existing: false }
@@ -204,6 +236,10 @@ export function createOfflineBackend(): Backend {
       e.w = { ...e.w, image: imageKey ? (pictures.get(imageKey) ?? null) : null }
       return wordList().find((w) => w.id === id)!
     },
+    // the offline demo has no web to search
+    pictureCandidates: async () => { throw new Error('503 {"detail":"picture_search_off"}') },
+    choosePicture: async () => { throw new Error('503 {"detail":"picture_search_off"}') },
+    autoPicture: async () => { throw new Error('503 {"detail":"picture_search_off"}') },
     deleteWord: async (id) => {
       if (words.get(id)?.w.custom) words.delete(id)
     },

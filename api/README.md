@@ -29,9 +29,14 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | POST | `/sessions` | start a session for a scenario |
 | POST | `/sessions/{id}/complete` | `{messages:[{role,text,fix?}], seconds}` runs the analysis, updates score, level, streak, vocab, and returns `new_badges` (ids of badges this session earned) |
 | GET | `/sessions`, `/sessions/{id}` | history and one session with transcript and analysis |
-| GET | `/vocab`, `/vocab/review` | all words with status (each has `image`, a link or null), and the cards due now; `/vocab` also says `images_enabled` |
+| GET | `/vocab`, `/vocab/review` | all words with status (each has `image`, a link or null), and the cards due now; `/vocab` also says `images_enabled` and `picture_search` |
 | POST | `/vocab/{word_id}/review` | `{grade: "again" | "good"}` |
 | POST | `/vocab` | add words to review by `word_ids` or `words` |
+| GET | `/vocab/dictionary?q=&limit=&offset=` | search the **app dictionary** (the shared words; a learner's own words are never in it): words that start with `q`, the exact word first, then lower levels, then alphabetical. Returns `{total, items}`, each item `{id, word, pos, level, phonetic, definition, example, image, in_my_list}`. `limit` 1 to 50 (default 8). With no `q` only `total` (the size of the dictionary) comes back |
+| POST | `/vocab/dictionary/{word_id}` | put a word of the app dictionary on the learner's own list (nothing is copied; adding twice keeps the progress). Returns `{word, already}`. 404 for a word that is not in the app dictionary (a learner's own, someone else's, or unknown) |
+| GET | `/vocab/{word_id}/picture-candidates?q=&count=` | pictures found on the web for a word on the learner's list (an empty `q` searches for the word plus the first telling words of its meaning). Returns `{query, provider, items: [{url, thumb, title, page, credit, width, height}]}`. 503 `picture_search_off`, 429 `search_quota` or `rate_limited`, 502 `search_failed`, 409 `has_picture` (a shared word that already has one) |
+| POST | `/vocab/{word_id}/picture` | `{url, credit?}` the learner picked one: the server downloads it, shrinks it to a WebP of at most 150 KB, stores it in the bucket and attaches it (the old file of a word the learner made is deleted). 422 `fetch_blocked`, `fetch_not_image`, `fetch_too_big`; 502 `fetch_failed` |
+| POST | `/vocab/{word_id}/auto-picture` | the same without choosing: the first of the top 4 results that downloads. 404 `no_picture_found` |
 | POST | `/vocab/words` | `{word, pos, level, definition?, example?}` a learner adds a word of their own (private to them). `pos` is one of noun, verb, adjective, adverb, pronoun, preposition, conjunction, determiner, interjection, phrase (short forms like `adj.` are accepted); `level` is A1 to C2. Returns `{word, existing}`; `existing` is true when the shared list already had that word and part of speech and it was just added to their review. Errors: 422 `word_invalid`, `pos_invalid`, `level_invalid`, `text_too_long`; 409 `already_in_list` or `too_many_words` (300 per learner) |
 | POST | `/vocab/words/import` | `{rows: [{word, pos, level, definition?, example?}, ...]}` (up to 300; the page reads a CSV or JSON file into these). Each row is added on its own; returns `{added, existing, skipped: [{row, word, reason}]}` with the same reason codes as above |
 | POST | `/vocab/images` | `{content_type, size}` step 1 of adding a picture: returns `{image_key, url, headers}`, a link (valid 5 minutes) to `PUT` the file to. 503 `images_disabled` when no bucket is set up; 422 `image_invalid` (only `image/webp`, `image/jpeg`, `image/png`) or `image_too_big` (over 150 KB) |
@@ -109,3 +114,28 @@ The shared word list (about 9,800 words) can show pictures taken from two open s
 **Before turning on `arasaac`, check you may:** the licence excludes commercial products, services and publications. If Talkwise is, or may become, commercial, use `openmoji` only or ask ARASAAC (info@arasaac.org) for permission. The page shows the credit line under the vocabulary whenever a picture from a set is on screen.
 
 **Which word gets which picture** is `data/word_images.csv` (`set,word,pos,url`). It is built from the sets' own lists by `uv run python -m scripts.build_word_images` (needs the network; about a minute). A word is matched on its spelling and part of speech; ARASAAC pictograms must be tagged with the same part of speech, a pictogram whose main keyword is the word beats one where it is a synonym, and OpenMoji is used only for an exact match with an emoji's own name (its loose tags are not). A random sample checked by eye was right for roughly 85 to 90% of words; some words with several meanings get a picture for another meaning. Put any wrong ones in `data/word_images_exclude.txt` (`word|pos`, with a `#` comment) and rebuild.
+
+## Finding pictures on the web
+
+Words without a picture can be given one found on the web: `GET /vocab/{id}/picture-candidates` offers a handful, `POST /vocab/{id}/picture` keeps the one picked, `POST /vocab/{id}/auto-picture` takes the first that works. The server downloads the picture, shrinks it (Pillow) and stores it in the R2 bucket ("Pictures (Cloudflare R2)" above), so the search only works when that bucket is set up.
+
+**Which search** (`IMAGE_SEARCH`, default `auto`):
+
+| Value | What | Needs |
+|---|---|---|
+| `auto` | Google when both Google values are set, otherwise Openverse | |
+| `google` | Google Images through the Custom Search JSON API | `GOOGLE_CSE_API_KEY`, `GOOGLE_CSE_ID`; 100 free searches a day, then $5 per 1,000 (up to 10,000 a day) |
+| `openverse` | [Openverse](https://openverse.org), openly licensed pictures; the author and licence are stored and shown under the picture | nothing |
+| `off` | no search | |
+
+**Setting up Google** (once; the values are secrets, so they are only environment variables, in Render too):
+
+1. [Programmable Search Engine](https://programmablesearchengine.google.com): create a search engine, choose **Search the entire web**, and turn **Image search** on. Copy its **Search engine ID** into `GOOGLE_CSE_ID`.
+2. [Google Cloud console](https://console.cloud.google.com): create (or pick) a project, enable the **Custom Search API**, create an **API key** (restrict it to that API) and put it in `GOOGLE_CSE_API_KEY`.
+3. Restart. A search that hits the daily allowance says so in the page ("used up for today").
+
+**Licence, honestly:** pictures from Google Images belong to whoever made them, and the Custom Search terms do not let results be kept, which is why only the one picture a learner picks is downloaded. Keeping a copy for your own private study is a different matter from publishing it. If Talkwise stops being just for you, use `IMAGE_SEARCH=openverse`.
+
+**What the server protects itself from.** The address of the picture comes from the browser, so `app/services/image_fetch.py` only accepts `http` and `https` on ports 80 and 443, resolves the name first and refuses it if any address is not public (so it cannot be pointed at the server's own network or a cloud metadata address), connects to that checked address, follows redirects by hand and checks each one, reads at most 8 MB, accepts only `image/*` (not SVG), refuses a picture of more than 50 million pixels, and each learner may search or download 40 times an hour. `IMAGE_FETCH_ALLOW_PRIVATE=1` lifts the address check and is for local testing only; `IMAGE_SEARCH=fake` with `IMAGE_SEARCH_FAKE_URLS` offers fixed links for the same purpose.
+
+**Who may give a word a picture:** the learner who made it (and may replace it), and any learner who has a shared word that has none yet. A shared word's picture, from a set or found here, is never replaced.

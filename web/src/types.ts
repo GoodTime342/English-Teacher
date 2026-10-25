@@ -72,12 +72,18 @@ export type VocabWord = {
   example: string
   custom?: boolean // a word this learner added (the API always sends it; the offline demo does too)
   image?: string | null // where to fetch the word's picture, if it has one
+  image_credit?: string | null // who a picture found on the web is credited to
   status: 'learned' | 'due_now' | 'due_soon'
   reps: number
 }
 export type NewWord = { word: string; pos: string; level: Level; definition?: string; example?: string; image_key?: string }
 export type ImportReport = { added: number; existing: number; skipped: { row: number; word: string; reason: string }[] }
-export type VocabList = { due_now: number; learned: number; images_enabled?: boolean; words: VocabWord[] }
+/** A word of the app dictionary (the shared list) as the search shows it. */
+export type DictionaryWord = { id: number; word: string; pos: string; level: Level; phonetic: string | null; definition: string; example: string; image: string | null; in_my_list: boolean }
+export type DictionaryPage = { total: number; items: DictionaryWord[] }
+/** A picture found on the web for a word, to choose from. */
+export type PictureCandidate = { url: string; thumb: string; title: string; page: string; credit: string; width: number | null; height: number | null }
+export type VocabList = { due_now: number; learned: number; images_enabled?: boolean; picture_search?: boolean; words: VocabWord[] }
 
 export type Progress = {
   levels: { level: Level; words: string; state: 'done' | 'current' | 'locked'; percent: number }[]

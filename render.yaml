@@ -26,3 +26,11 @@ services:
       # Read the licences in api/README.md ("Pictures for the shared words") before setting this.
       - key: WORD_IMAGE_SETS
         sync: false
+      # Finding a picture on the web for a word (needs the R2 values above). Without the two Google values it uses Openverse.
+      # IMAGE_SEARCH: auto (default), google, openverse or off. See "Finding pictures on the web" in api/README.md.
+      - key: GOOGLE_CSE_API_KEY
+        sync: false
+      - key: GOOGLE_CSE_ID
+        sync: false
+      - key: IMAGE_SEARCH
+        sync: false

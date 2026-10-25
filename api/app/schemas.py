@@ -74,6 +74,13 @@ class ImageUpload(BaseModel):
     size: int = Field(ge=1)
 
 
+class PictureChoice(BaseModel):
+    """A picture the learner picked from the search results: where to download it, and who it is credited to."""
+
+    url: str = Field(max_length=1000)
+    credit: str | None = Field(None, max_length=400)
+
+
 class ImageAttach(BaseModel):
     image_key: str = Field(max_length=200)
 
@@ -153,6 +160,22 @@ def word_image(w) -> str | None:
     return w.image_url or None
 
 
+def dictionary_out(w, in_my_list: bool) -> dict:
+    """A word of the app dictionary (the shared list) as the search shows it, with whether the learner already has it."""
+    return {
+        "id": w.id,
+        "word": w.word,
+        "pos": w.pos,
+        "level": w.level,
+        "phonetic": w.phonetic,
+        "definition": w.definition,
+        "example": w.example,
+        "image": word_image(w),
+        "image_credit": w.image_credit,
+        "in_my_list": in_my_list,
+    }
+
+
 def vocab_out(uv: UserVocab, learned: bool, now: datetime) -> dict:
     w = uv.word
     due = uv.due_at if uv.due_at.tzinfo else uv.due_at.replace(tzinfo=now.tzinfo)
@@ -166,6 +189,7 @@ def vocab_out(uv: UserVocab, learned: bool, now: datetime) -> dict:
         "example": w.example,
         "custom": w.user_id is not None,
         "image": word_image(w),
+        "image_credit": w.image_credit,
         "status": "learned" if learned else ("due_now" if due <= now else "due_soon"),
         "due_at": iso(uv.due_at),
         "reps": uv.reps,

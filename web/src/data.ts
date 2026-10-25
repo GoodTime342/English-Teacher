@@ -40,6 +40,28 @@ export const OFFLINE_QUESTIONS: (Question & { answer: number })[] = [
   { id: 4, prompt: 'By the time we arrived, the film ___.', options: ['already started', 'has already started', 'had already started', 'was already start'], answer: 2 },
 ]
 
+/** The offline demo's app dictionary: words the learner does not have yet (the five above are already on their list). */
+export const OFFLINE_DICTIONARY: { id: number; word: string; pos: string; level: string; definition: string; example: string }[] = [
+  { id: 2001, word: 'run', pos: 'verb', level: 'A1', definition: 'To move quickly on foot.', example: 'I run every morning.' },
+  { id: 2002, word: 'run', pos: 'noun', level: 'A1', definition: 'An act of running.', example: 'We went for a run.' },
+  { id: 2003, word: 'runner', pos: 'noun', level: 'A2', definition: 'A person who runs.', example: 'She is a fast runner.' },
+  { id: 2004, word: 'running', pos: 'noun', level: 'A2', definition: 'The sport of moving fast on foot.', example: 'Running keeps me fit.' },
+  { id: 2005, word: 'runaway', pos: 'noun', level: 'B1', definition: 'A person who has left home without telling anyone.', example: 'The runaway was found safe.' },
+  { id: 2006, word: 'runway', pos: 'noun', level: 'B1', definition: 'The long strip where planes take off and land.', example: 'The plane waited on the runway.' },
+  { id: 2007, word: 'rule', pos: 'noun', level: 'A1', definition: 'A statement of what you must or must not do.', example: 'Follow the rules.' },
+  { id: 2008, word: 'ruler', pos: 'noun', level: 'A1', definition: 'A straight strip for measuring.', example: 'Draw a line with a ruler.' },
+  { id: 2009, word: 'rude', pos: 'adjective', level: 'A1', definition: 'Not polite.', example: 'It is rude to interrupt.' },
+  { id: 2010, word: 'rural', pos: 'adjective', level: 'B2', definition: 'Of the countryside.', example: 'They live in a rural area.' },
+  { id: 2011, word: 'rubbish', pos: 'noun', level: 'B1', definition: 'Things you throw away.', example: 'Put the rubbish in the bin.' },
+  { id: 2012, word: 'rugby', pos: 'noun', level: 'A2', definition: 'A team sport played with an oval ball.', example: 'He plays rugby on Saturdays.' },
+  { id: 2013, word: 'sprint', pos: 'noun', level: 'B2', definition: 'A short race run at full speed.', example: 'She won the 100 metre sprint.' },
+  { id: 2014, word: 'spring', pos: 'noun', level: 'A1', definition: 'The season after winter.', example: 'Flowers grow in spring.' },
+  { id: 2015, word: 'spread', pos: 'verb', level: 'B2', definition: 'To cover a larger area.', example: 'The news spread quickly.' },
+  { id: 2016, word: 'receive', pos: 'verb', level: 'A1', definition: 'To get something that is sent or given.', example: 'I received your letter.' },
+  { id: 2017, word: 'recipe', pos: 'noun', level: 'A2', definition: 'Instructions for cooking a dish.', example: 'I followed the recipe.' },
+  { id: 2018, word: 'reception', pos: 'noun', level: 'B1', definition: 'The desk where guests arrive and check in.', example: 'Ask at reception.' },
+]
+
 export const OFFLINE_VOCAB = [
   { id: 1, word: 'refill', pos: 'noun', level: 'B1', phonetic: '/ˈriːfɪl/', definition: 'Another serving of the same drink.', example: 'Could I get a refill, please?' },
   { id: 2, word: 'receipt', pos: 'noun', level: 'A2', phonetic: '/rɪˈsiːt/', definition: 'A paper showing what you paid.', example: 'Do you need a receipt?' },

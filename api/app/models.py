@@ -80,6 +80,7 @@ class VocabWord(Base):
     # a picture for the word: either one the learner uploaded (a key in the image bucket) or a link from an imported file
     image_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    image_credit: Mapped[str | None] = mapped_column(String(400), nullable=True)  # who made a picture found on the web, and where
 
 
 class UserVocab(Base):
