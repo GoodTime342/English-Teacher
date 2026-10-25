@@ -3,6 +3,7 @@ import type { Backend } from './backend'
 import { splitMatch } from './dictionary'
 import { useI18n, type Key } from './i18n'
 import type { DictionaryWord, VocabWord } from './types'
+import PronounceButtons from './PronounceButtons'
 import { POS_LIST } from './wordForm'
 import { useDictionarySearch } from './useDictionary'
 
@@ -62,6 +63,7 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
                     <span style={{ fontSize: 16 }}><b data-typed style={{ fontWeight: 600 }}>{typed}</b>{rest}</span>
                     {w.pos && <span style={{ fontSize: 12, fontStyle: 'italic', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
                     <span className="tag tag-neutral">{w.level}</span>
+                    <PronounceButtons word={w.word} />
                   </div>
                   {w.definition && <div style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}
                   {w.example && <div style={{ fontSize: 12, color: 'var(--color-accent-300)', overflowWrap: 'anywhere' }}>“{w.example}”</div>}

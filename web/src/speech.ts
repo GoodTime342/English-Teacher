@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 
 export type Pace = 'Slow' | 'Normal' | 'Fast'
+export type Accent = 'uk' | 'us'
 export const PACES: Pace[] = ['Slow', 'Normal', 'Fast']
 export const PACE_RATE: Record<Pace, number> = { Slow: 0.75, Normal: 1, Fast: 1.25 }
 export const SAMPLE = "Hello! I'm Emma. Let's practise English together."
@@ -66,9 +67,33 @@ export function useEnglishVoices(): SpeechSynthesisVoice[] {
   return voices
 }
 
-type Callbacks = { onstart?: () => void; onend?: () => void }
+/** The part of a voice the choice looks at (a SpeechSynthesisVoice has all of it). */
+export type VoiceInfo = { lang: string; name: string; voiceURI: string; localService: boolean; default: boolean }
+const ACCENT_LANG: Record<Accent, string> = { uk: 'en-GB', us: 'en-US' }
 
-/** Read English text aloud at the learner's pace, in their chosen voice. Replaces anything still being spoken. */
+/** Does a voice's language tag mean this accent? Android writes "en_GB", and some systems say "en-UK". */
+export function matchesAccent(lang: string, accent: Accent): boolean {
+  const l = lang.toLowerCase().replace('_', '-')
+  return accent === 'uk' ? l === 'en-gb' || l === 'en-uk' : l === 'en-us'
+}
+
+/** The best voice for an accent: the learner's own choice when it is of that accent, else one built into the device (it
+ *  works offline and starts at once), else the device's default, else the first. Undefined when there is none. */
+export function pickVoice<T extends VoiceInfo>(voices: readonly T[], accent: Accent, preferredURI?: string | null): T | undefined {
+  const of = voices.filter((v) => matchesAccent(v.lang, accent))
+  return of.find((v) => v.voiceURI === preferredURI) ?? of.find((v) => v.localService && v.default) ?? of.find((v) => v.localService) ?? of.find((v) => v.default) ?? of[0]
+}
+
+/** Which accents this device can speak, as the voices arrive. */
+export function useAccents(): Record<Accent, boolean> {
+  const voices = useEnglishVoices()
+  return { uk: voices.some((v) => matchesAccent(v.lang, 'uk')), us: voices.some((v) => matchesAccent(v.lang, 'us')) }
+}
+
+type Callbacks = { onstart?: () => void; onend?: () => void; accent?: Accent }
+
+/** Read English text aloud at the learner's pace, in their chosen voice (or a British or American one when `accent` is
+ *  given). Replaces anything still being spoken. */
 export function speak(text: string, cb: Callbacks = {}): void {
   if (!supported()) {
     setTimeout(() => cb.onend?.(), 0) // no speech on this device: let the caller carry on
@@ -76,12 +101,12 @@ export function speak(text: string, cb: Callbacks = {}): void {
   }
   speechSynthesis.cancel()
   const u = new SpeechSynthesisUtterance(text)
-  const voice = chosenVoice()
+  const voice = cb.accent ? pickVoice(englishVoices(), cb.accent, savedVoiceURI()) : chosenVoice()
   if (voice) {
     u.voice = voice
     u.lang = voice.lang
   } else {
-    u.lang = 'en-US'
+    u.lang = cb.accent ? ACCENT_LANG[cb.accent] : 'en-US'
   }
   u.rate = PACE_RATE[pace]
   if (cb.onstart) u.onstart = cb.onstart
