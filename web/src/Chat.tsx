@@ -17,6 +17,7 @@ export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, 
   const [detail, setDetail] = useState('')
   const [speaking, setSpeaking] = useState<'user' | 'bot' | null>(null)
   const [hintWord, setHintWord] = useState('')
+  const [info, setInfo] = useState(false) // goal and words panel, shown from the header on phones
   const [ending, setEnding] = useState(false)
   const [endError, setEndError] = useState('')
   const session = useRef<VoiceSession | null>(null)
@@ -94,6 +95,7 @@ export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, 
             <div style={{ fontSize: 14, fontWeight: 500 }}>{shown.title}</div>
             <div style={{ fontSize: 12, color: bad ? 'var(--color-danger)' : 'var(--color-accent-400)' }}>{statusText}</div>
           </div>
+          <button className="btn btn-ghost only-mobile" aria-label={t('chat.info')} aria-expanded={info} onClick={() => setInfo(!info)} style={{ padding: 8 }}><i className={`ph ${info ? 'ph-x' : 'ph-info'}`} style={{ fontSize: 22 }} /></button>
           <button className="btn btn-secondary" disabled={ending} onClick={end}>{ending ? t('chat.saving') : t('chat.end')}</button>
         </div>
         <div ref={box} className="msgs">
@@ -129,7 +131,7 @@ export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, 
           </button>
         </div>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'auto' }}>
+      <div className={`chatside${info ? ' open' : ''}`} style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'auto' }}>
         <div className="card elev-sm"><div className="card-kicker">{t('chat.goal')}</div><div style={{ fontSize: 14, lineHeight: 1.5 }}>{shown.goal}</div></div>
         <div className="card elev-sm" style={{ gap: 10 }}>
           <div className="card-kicker">{t('chat.targetWords')}</div>

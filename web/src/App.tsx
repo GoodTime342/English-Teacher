@@ -82,14 +82,14 @@ export default function App() {
 
   return (
     <div className="theme-root">
-    <div className="shell">
+    <div className={`shell${screen === 'chat' ? ' in-chat' : ''}`}>
       {screen !== 'onboard' && (
         <aside>
           <div className="brand"><i className="ph ph-waveform" />Talkwise</div>
           <nav>
             {NAV.map(([k, icon, label]) => (
               <button key={k} className={active(k) ? 'active' : ''} onClick={() => setScreen(k)}>
-                <i className={`ph ${icon}`} />{t(label)}
+                <i className={`ph ${icon}`} /><span className="nav-label">{t(label)}</span>
               </button>
             ))}
           </nav>
