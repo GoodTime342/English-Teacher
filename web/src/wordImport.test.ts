@@ -24,6 +24,12 @@ test('a CSV becomes rows keyed by the columns the API expects', () => {
   assert.deepEqual(r.rows, [{ word: 'Book', pos: 'n', level: 'a1', definition: 'a thing', example: 'I read a book.' }])
 })
 
+test('a picture column under its usual names', () => {
+  const r = parseWordFile('w.csv', 'word,pos,level,Photo\nbook,noun,A1,https://example.com/b.jpg\n')
+  assert.ok(r.ok)
+  assert.deepEqual(r.rows, [{ word: 'book', pos: 'noun', level: 'A1', image: 'https://example.com/b.jpg' }])
+})
+
 test('missing required columns are named', () => {
   const r = parseWordFile('w.csv', 'word,definition\nbook,a thing')
   assert.ok(r.ok)

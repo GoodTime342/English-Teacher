@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from .models import Scenario, Session, User, UserVocab
 from .services.levels import LEVEL_NAMES, next_level
+from .services.storage import get_storage
 
 Role = Literal["user", "assistant"]
 
@@ -64,6 +65,17 @@ class WordCreate(BaseModel):
     level: str = Field(max_length=10)
     definition: str = Field("", max_length=MAX_TEXT)
     example: str = Field("", max_length=MAX_TEXT)
+    image_key: str | None = Field(None, max_length=200)  # a picture the learner uploaded (see POST /vocab/images)
+    image: str | None = Field(None, max_length=500)  # or a link to one
+
+
+class ImageUpload(BaseModel):
+    content_type: str = Field(max_length=50)
+    size: int = Field(ge=1)
+
+
+class ImageAttach(BaseModel):
+    image_key: str = Field(max_length=200)
 
 
 class WordImport(BaseModel):
@@ -133,6 +145,14 @@ def session_out(s: Session) -> dict:
     }
 
 
+def word_image(w) -> str | None:
+    """Where the browser can fetch the word's picture, if it has one."""
+    storage = get_storage()
+    if w.image_key and storage is not None:
+        return storage.view_url(w.image_key)
+    return w.image_url or None
+
+
 def vocab_out(uv: UserVocab, learned: bool, now: datetime) -> dict:
     w = uv.word
     due = uv.due_at if uv.due_at.tzinfo else uv.due_at.replace(tzinfo=now.tzinfo)
@@ -145,6 +165,7 @@ def vocab_out(uv: UserVocab, learned: bool, now: datetime) -> dict:
         "definition": w.definition,
         "example": w.example,
         "custom": w.user_id is not None,
+        "image": word_image(w),
         "status": "learned" if learned else ("due_now" if due <= now else "due_soon"),
         "due_at": iso(uv.due_at),
         "reps": uv.reps,

@@ -11,3 +11,14 @@ services:
         sync: false # Neon connection string, paste it in the Render dashboard
       - key: ANTHROPIC_API_KEY
         sync: false # optional; without it session analysis uses heuristics
+      # Word pictures on Cloudflare R2 (see "Pictures" in api/README.md). Without the first four, pictures are simply off.
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_PUBLIC_URL
+        sync: false # optional

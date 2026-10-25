@@ -6,8 +6,9 @@ from sqlalchemy import func, or_, select
 
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
-from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ReviewIn, VocabAdd, WordCreate, WordImport, vocab_out
+from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, vocab_out
 from ..services import srs
+from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, owns_key
 
 router = APIRouter(prefix="/vocab", tags=["vocab"])
 
@@ -58,7 +59,7 @@ def my_vocab(user: CurrentUser, db: DbDep):
     now = _now()
     rows = _rows(db, user)
     words = [vocab_out(uv, srs.is_learned(uv), now) for uv in rows]
-    return {"due_now": sum(1 for w in words if w["status"] == "due_now"), "learned": sum(1 for w in words if w["status"] == "learned"), "words": words}
+    return {"due_now": sum(1 for w in words if w["status"] == "due_now"), "learned": sum(1 for w in words if w["status"] == "learned"), "images_enabled": get_storage() is not None, "words": words}
 
 
 @router.get("/review")
@@ -125,19 +126,42 @@ def clean_row(raw: dict) -> dict:
     definition, example = text("definition"), text("example")
     if len(definition) > MAX_TEXT or len(example) > MAX_TEXT:
         raise WordError("text_too_long")
-    return {"word": word, "pos": pos, "level": level, "definition": definition, "example": example}
+    image = text("image")
+    if image and (len(image) > 500 or not re.fullmatch(r"https://\S+", image)):
+        raise WordError("image_invalid")
+    return {"word": word, "pos": pos, "level": level, "definition": definition, "example": example, "image_key": text("image_key") or None, "image_url": image or None}
+
+
+def check_image_key(user: User, image_key: str) -> None:
+    """A picture the learner uploaded: it must be in their own folder, exist, and be a small image. Else WordError."""
+    storage = get_storage()
+    if storage is None:
+        raise WordError("images_disabled")
+    if not owns_key(user.id, image_key):
+        raise WordError("image_invalid")
+    found = storage.head(image_key)
+    if found is None:
+        raise WordError("image_invalid")
+    size, content_type = found
+    if content_type not in ALLOWED_TYPES or size > MAX_IMAGE_BYTES:
+        storage.delete(image_key)  # something else was uploaded than was announced
+        raise WordError("image_too_big" if content_type in ALLOWED_TYPES else "image_invalid")
 
 
 def add_word(db, user: User, row: dict) -> tuple[VocabWord, bool]:
     """Add a cleaned word to the learner's list. Returns (word, True) when it was already in the shared list and was
     only added to their review, (word, False) when it is a new word of their own."""
     ensure_starter_words(db, user)
+    if row["image_key"]:
+        check_image_key(user, row["image_key"])
     have = select(UserVocab.word_id).where(UserVocab.user_id == user.id)
     same = (func.lower(VocabWord.word) == row["word"]) & (VocabWord.pos == row["pos"])
     if db.scalar(select(VocabWord.id).where(VocabWord.id.in_(have), same)) is not None:
         raise WordError("already_in_list")
     shared = db.scalar(select(VocabWord).where(VocabWord.user_id.is_(None), same).order_by(VocabWord.id))
     if shared is not None:
+        if row["image_key"]:  # the shared word keeps its own picture, so the one just uploaded is not needed
+            get_storage().delete(row["image_key"])
         enroll(db, user, [shared.id])
         db.flush()
         return shared, True
@@ -157,7 +181,7 @@ def create_word(body: WordCreate, user: CurrentUser, db: DbDep):
     try:
         word, shared = add_word(db, user, clean_row(body.model_dump()))
     except WordError as e:
-        raise HTTPException(409 if e.code in ("already_in_list", "too_many_words") else 422, e.code)
+        raise HTTPException(409 if e.code in ("already_in_list", "too_many_words") else 503 if e.code == "images_disabled" else 422, e.code)
     out = vocab_out(db.get(UserVocab, (user.id, word.id)), False, _now())
     db.commit()
     return {"word": out, "existing": shared}
@@ -189,6 +213,61 @@ def delete_word(word_id: int, user: CurrentUser, db: DbDep):
     uv = db.get(UserVocab, (user.id, word_id))
     if uv is not None:
         db.delete(uv)
+    old = row.image_key
     db.delete(row)
     db.commit()
+    if old and get_storage() is not None:
+        get_storage().delete(old)
     return Response(status_code=204)
+
+
+@router.post("/images")
+def start_image_upload(body: ImageUpload, user: CurrentUser):
+    """Step 1 of adding a picture: get a short lived link to upload the file to, and the name it will have."""
+    storage = get_storage()
+    if storage is None:
+        raise HTTPException(503, "images_disabled")
+    if body.content_type not in ALLOWED_TYPES:
+        raise HTTPException(422, "image_invalid")
+    if body.size > MAX_IMAGE_BYTES:
+        raise HTTPException(422, "image_too_big")
+    name = new_key(user.id, body.content_type)
+    return {"image_key": name, **storage.upload(name, body.content_type)}
+
+
+def _own_word(db, user: User, word_id: int) -> VocabWord:
+    row = db.get(VocabWord, word_id)
+    if row is None or row.user_id != user.id:
+        raise HTTPException(404, "Word not found")
+    return row
+
+
+def _word_out(db, user: User, word_id: int) -> dict:
+    return vocab_out(db.get(UserVocab, (user.id, word_id)), False, _now())
+
+
+@router.put("/{word_id}/image")
+def set_word_image(word_id: int, body: ImageAttach, user: CurrentUser, db: DbDep):
+    """Step 2: attach an uploaded picture to a word the learner added (replacing its old one)."""
+    row = _own_word(db, user, word_id)
+    try:
+        check_image_key(user, body.image_key)
+    except WordError as e:
+        raise HTTPException(503 if e.code == "images_disabled" else 422, e.code)
+    old = row.image_key
+    row.image_key, row.image_url = body.image_key, None
+    db.commit()
+    if old and old != body.image_key:
+        get_storage().delete(old)
+    return _word_out(db, user, word_id)
+
+
+@router.delete("/{word_id}/image")
+def remove_word_image(word_id: int, user: CurrentUser, db: DbDep):
+    row = _own_word(db, user, word_id)
+    old = row.image_key
+    row.image_key = row.image_url = None
+    db.commit()
+    if old and get_storage() is not None:
+        get_storage().delete(old)
+    return _word_out(db, user, word_id)

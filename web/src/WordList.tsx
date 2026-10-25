@@ -1,14 +1,19 @@
 import { useMemo, useState } from 'react'
+import { IMAGE_ERRORS } from './AddWord'
 import { useI18n, type Key } from './i18n'
+import { imageProblem } from './image'
+import PictureButton from './PictureButton'
 import Segmented from './Segmented'
 import type { VocabWord } from './types'
 import { POS_LIST } from './wordForm'
 
 /** Every word on the learner's list, with its part of speech, level, meaning and status. Search, or show only the ones they added. */
-export default function WordList({ words, onRemove }: { words: VocabWord[]; onRemove: (w: VocabWord) => void }) {
+export default function WordList({ words, imagesEnabled, onRemove, onPicture }: { words: VocabWord[]; imagesEnabled: boolean; onRemove: (w: VocabWord) => void; onPicture: (w: VocabWord, file: File | null) => Promise<void> }) {
   const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<'all' | 'mine'>('all')
+  const [busyId, setBusyId] = useState<number | null>(null) // the word whose picture is being changed
+  const [problem, setProblem] = useState<string | null>(null)
   const mine = words.filter((w) => w.custom)
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -16,6 +21,17 @@ export default function WordList({ words, onRemove }: { words: VocabWord[]; onRe
       .filter((w) => !q || w.word.toLowerCase().includes(q) || w.definition.toLowerCase().includes(q))
       .sort((a, b) => a.word.localeCompare(b.word) || a.pos.localeCompare(b.pos))
   }, [words, mine, query, scope])
+  async function picture(w: VocabWord, file: File | null) {
+    setBusyId(w.id)
+    setProblem(null)
+    try {
+      await onPicture(w, file)
+    } catch (err) {
+      setProblem(t(IMAGE_ERRORS[imageProblem(err)]))
+    } finally {
+      setBusyId(null)
+    }
+  }
   const pos = (p: string) => ((POS_LIST as readonly string[]).includes(p) ? t(`pos.${p}` as Key) : p)
 
   return (
@@ -24,11 +40,13 @@ export default function WordList({ words, onRemove }: { words: VocabWord[]; onRe
         <input className="input" type="search" aria-label={t('list.search')} placeholder={t('list.search')} value={query} onChange={(e) => setQuery(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 320 }} />
         <Segmented label={t('vocab.tabList')} value={scope} onChange={setScope} options={[{ value: 'all', label: t('list.all', { n: words.length }) }, { value: 'mine', label: t('list.mine', { n: mine.length }) }]} />
       </div>
+      {problem && <div role="alert" data-picture-error style={{ fontSize: 13, color: 'var(--color-danger)' }}>{problem}</div>}
       <div className="card elev-sm" style={{ padding: '4px 16px', gap: 0 }}>
         {shown.length === 0 && <div data-empty style={{ padding: '14px 0', color: 'var(--color-neutral-400)' }}>{t(scope === 'mine' && !query ? 'list.emptyMine' : 'list.empty')}</div>}
         {shown.map((w) => (
-          <div key={w.id} data-word-row={w.word} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--color-divider)' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+          <div key={w.id} data-word-row={w.word} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--color-divider)' }}>
+            {w.image && <img data-word-image src={w.image} alt={t('vocab.imageAlt', { word: w.word })} loading="lazy" referrerPolicy="no-referrer" width={64} height={64} style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 12, flexShrink: 0 }} />}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: '1 1 160px' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 16, fontWeight: 500 }}>{w.word}</span>
                 {w.pos && <span data-pos style={{ fontSize: 12, fontStyle: 'italic', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
@@ -38,8 +56,14 @@ export default function WordList({ words, onRemove }: { words: VocabWord[]; onRe
               {w.definition && <div style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}
               {w.example && <div style={{ fontSize: 12, color: 'var(--color-accent-300)', overflowWrap: 'anywhere' }}>“{w.example}”</div>}
             </div>
-            <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0 }}>
+            <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0, marginLeft: 'auto' }}>
               <span style={{ fontSize: 12, color: w.status === 'learned' ? 'var(--color-accent-300)' : 'var(--color-neutral-400)' }}>{t(`vocab.${w.status}` as Key)}</span>
+              {w.custom && imagesEnabled && (
+                <>
+                  <PictureButton busy={busyId === w.id} ariaLabel={t(w.image ? 'vocab.imageChange' : 'vocab.imageChoose')} onFile={(f) => picture(w, f)}><i className="ph ph-image" /></PictureButton>
+                  {w.image && <button className="btn btn-ghost" data-picture-remove aria-label={t('vocab.imageRemove')} disabled={busyId === w.id} onClick={() => picture(w, null)}><i className="ph ph-image-broken" /></button>}
+                </>
+              )}
               {w.custom && <button className="btn btn-ghost" aria-label={t('vocab.remove', { word: w.word })} onClick={() => onRemove(w)}><i className="ph ph-trash" /></button>}
             </div>
           </div>

@@ -71,12 +71,13 @@ export type VocabWord = {
   definition: string
   example: string
   custom?: boolean // a word this learner added (the API always sends it; the offline demo does too)
+  image?: string | null // where to fetch the word's picture, if it has one
   status: 'learned' | 'due_now' | 'due_soon'
   reps: number
 }
-export type NewWord = { word: string; pos: string; level: Level; definition?: string; example?: string }
+export type NewWord = { word: string; pos: string; level: Level; definition?: string; example?: string; image_key?: string }
 export type ImportReport = { added: number; existing: number; skipped: { row: number; word: string; reason: string }[] }
-export type VocabList = { due_now: number; learned: number; words: VocabWord[] }
+export type VocabList = { due_now: number; learned: number; images_enabled?: boolean; words: VocabWord[] }
 
 export type Progress = {
   levels: { level: Level; words: string; state: 'done' | 'current' | 'locked'; percent: number }[]

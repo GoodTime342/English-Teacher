@@ -13,6 +13,7 @@ const COLUMNS: Record<string, string> = {
   level: 'level', cefr: 'level',
   definition: 'definition', meaning: 'definition', def: 'definition',
   example: 'example', sentence: 'example', 'example sentence': 'example',
+  image: 'image', picture: 'image', photo: 'image', 'image url': 'image', 'image link': 'image',
 }
 
 export function canonicalColumn(name: string): string | null {
