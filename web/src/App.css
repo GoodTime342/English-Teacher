@@ -157,3 +157,26 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 
 /* The selected segment outline was clipped by the pill-shaped container. */
 .seg-opt { border-radius: 999px; }
+
+/* Study buddies and profile frames (Mascot.tsx, MascotRoamer.tsx, Avatar.tsx, ProfileLook.tsx) */
+@keyframes mascot-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
+@keyframes mascot-step { 0%, 100% { transform: translateY(0) rotate(-4deg) } 50% { transform: translateY(-9px) rotate(4deg) } }
+.mascot-idle { animation: mascot-bob 3s ease-in-out infinite; }
+.mascot-walk { animation: mascot-step .5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .mascot-idle, .mascot-walk { animation: none; } }
+
+.avatar-frame { display: inline-grid; place-items: center; border-radius: 50%; flex: none; box-sizing: border-box; }
+.frame-sunny { background: linear-gradient(135deg, #f6c453, #e8962e); }
+.frame-leaf { background: linear-gradient(135deg, var(--color-accent-2), var(--color-accent-2-300)); }
+.frame-berry { background: linear-gradient(135deg, #d6567a, #8f2f5a); }
+.frame-sky { background: linear-gradient(135deg, #6cc3ee, #3b7fd6); }
+.frame-rainbow { background: conic-gradient(#f2645a, #f6c453, #8cc863, #5bb8e8, #9a78e0, #f2645a); }
+.frame-dashed { border: 2px dashed var(--color-accent); background: transparent; }
+.avatar-frame .avatar { box-shadow: 0 0 0 2px var(--color-bg); }
+.frame-dashed .avatar { box-shadow: none; }
+
+.look-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.look-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; border: 2px solid var(--color-divider); border-radius: var(--radius-lg); background: transparent; color: var(--color-text); font: 500 13px var(--font-body); cursor: pointer; text-align: center; }
+.look-pick:hover { background: var(--color-accent-900); }
+.look-pick[aria-pressed='true'] { border-color: var(--color-accent); background: var(--color-accent-900); }
+.look-pick:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }

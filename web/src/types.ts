@@ -16,7 +16,7 @@ export type Scenario = {
   i18n?: { vi?: { title: string; description: string; goal: string } } | null
 }
 
-export type Settings = { fix_on: boolean; pace: string; daily_goal_min: number; ui_lang: string }
+export type Settings = { fix_on: boolean; pace: string; daily_goal_min: number; ui_lang: string; mascot: string; mascot_on: boolean; frame: string } // mascot and frame: an id from mascots.ts, or '' for none
 
 export type User = {
   id: string

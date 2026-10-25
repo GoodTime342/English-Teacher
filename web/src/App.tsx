@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { signOut } from './auth'
 import { detectBackend, type Backend } from './backend'
 import Avatar from './Avatar'
+import MascotRoamer from './MascotRoamer'
+import { isMascot } from './mascots'
 import Brand from './Brand'
 import Chat from './Chat'
 import { config } from './config'
@@ -121,7 +123,7 @@ export default function App() {
             ))}
           </nav>
           <div className="me">
-            <Avatar user={user} size={32} />
+            <Avatar user={user} size={32} frame={user.settings.frame} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name || t('common.learner')}</div>
               <div style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{t('common.levelLabel', { level: user.level })}{backend.offline ? ` · ${t('common.offline')}` : ''}</div>
@@ -152,6 +154,7 @@ export default function App() {
         {screen === 'progress' && <Progress backend={backend} />}
         {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onProfile={saveProfile} onAvatar={changeAvatar} onGoogleSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, google: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>
+      {screen !== 'onboard' && screen !== 'chat' && user.settings.mascot_on !== false && isMascot(user.settings.mascot) && <MascotRoamer id={user.settings.mascot} />}
       {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} onReview={() => setScreen('vocab')} />}
     </div>
     </div>

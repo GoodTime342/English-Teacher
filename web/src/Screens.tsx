@@ -12,6 +12,7 @@ import type { SignIn } from './auth'
 import GoogleButton from './GoogleButton'
 import ImageCredits from './ImageCredits'
 import ProfileCard from './ProfileCard'
+import ProfileLook from './ProfileLook'
 import PictureSearch from './PictureSearch'
 import WordList from './WordList'
 import { resizeImage } from './image'
@@ -465,6 +466,7 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onP
     <div style={{ ...stack, maxWidth: 560 }}>
       {heading(t('set.kicker'), t('set.title'))}
       <ProfileCard user={user} onSave={onProfile} onAvatar={onAvatar} />
+      <ProfileLook user={user} onSetting={onSetting} />
       <div className="card elev-sm" style={{ padding: '6px 16px', gap: 0 }}>
         {row(t('set.account'), user.account ? t('set.googleAs', { email: user.account.email }) : session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
         {!user.account && googleId && !offline && <div data-settings-google>{row(t('set.googleTitle'), t('set.googleSub'), <GoogleButton clientId={googleId} onSignedIn={onGoogleSignedIn} />)}</div>}
