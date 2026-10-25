@@ -1,26 +1,27 @@
 // Bundled content for the offline fallback (used when the API isn't reachable) and for demo-mode chat.
 import type { Fix, Question, Scenario } from './types'
 
+/** `t` is the English label that gets saved as the learner's goal; `key` picks the translated text to show. */
 export const GOALS = [
-  { icon: 'ph-briefcase', t: 'Work and career', d: 'Meetings, interviews, presentations' },
-  { icon: 'ph-airplane-tilt', t: 'Travel', d: 'Hotels, transport, ordering food' },
-  { icon: 'ph-graduation-cap', t: 'Study or exams', d: 'Academic speaking and IELTS-style practice' },
-  { icon: 'ph-users-three', t: 'Everyday conversation', d: 'Friends, neighbours, small talk' },
-]
+  { key: 'work', icon: 'ph-briefcase', t: 'Work and career' },
+  { key: 'travel', icon: 'ph-airplane-tilt', t: 'Travel' },
+  { key: 'study', icon: 'ph-graduation-cap', t: 'Study or exams' },
+  { key: 'daily', icon: 'ph-users-three', t: 'Everyday conversation' },
+] as const
 
 export const GENERIC_REPLIES = ['Interesting! Tell me a little more.', 'I see. Can you give me an example?', 'Good. And how do you feel about that?', 'Nice. What would you say next?', "Great job today! Let's wrap up when you're ready."]
 
 /** Demo-mode grammar rules for typed messages; with the API running, corrections come from the analysis. */
-const RULES: [RegExp, string, string][] = [
-  [/\bi want\b/i, "I'd like", 'Use "would like" to sound polite when ordering.'],
-  [/\bi am agree\b/i, 'I agree', '"Agree" is a verb, so it does not need "am".'],
-  [/\bmore better\b/i, 'better', '"Better" is already comparative.'],
-  [/\bi go (to .+ )?yesterday\b/i, 'I went', 'Use the past tense for finished events.'],
+const RULES: [RegExp, string, { en: string; vi: string }][] = [
+  [/\bi want\b/i, "I'd like", { en: 'Use "would like" to sound polite when ordering.', vi: 'Dùng "would like" để nghe lịch sự hơn khi gọi món.' }],
+  [/\bi am agree\b/i, 'I agree', { en: '"Agree" is a verb, so it does not need "am".', vi: '"Agree" đã là động từ nên không cần "am".' }],
+  [/\bmore better\b/i, 'better', { en: '"Better" is already comparative.', vi: '"Better" đã là dạng so sánh hơn rồi.' }],
+  [/\bi go (to .+ )?yesterday\b/i, 'I went', { en: 'Use the past tense for finished events.', vi: 'Dùng thì quá khứ cho việc đã xảy ra.' }],
 ]
 
-export function checkGrammar(text: string): Fix | undefined {
+export function checkGrammar(text: string, lang: 'en' | 'vi' = 'en'): Fix | undefined {
   const r = RULES.find((x) => x[0].test(text))
-  return r && { wrong: text.match(r[0])![0], right: r[1], why: r[2] }
+  return r && { wrong: text.match(r[0])![0], right: r[1], why: r[2][lang] }
 }
 
 export const OFFLINE_SCENARIOS: Scenario[] = [

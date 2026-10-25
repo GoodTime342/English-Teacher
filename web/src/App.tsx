@@ -3,22 +3,27 @@ import { detectBackend, type Backend } from './backend'
 import Chat from './Chat'
 import { config } from './config'
 import { Pending } from './hooks'
+import { toApiLang, useI18n, type Key } from './i18n'
+import Login from './Login'
 import Onboarding from './Onboarding'
 import { Home, Progress, Scenarios, Settings, Summary, Vocab } from './Screens'
+import { clearSession, getSession, saveSession, type MockSession } from './session'
 import type { Scenario, SessionResult, User } from './types'
 import './App.css'
 
 type Screen = 'onboard' | 'home' | 'scen' | 'chat' | 'summary' | 'vocab' | 'progress' | 'settings'
 
-const NAV: [Screen, string, string][] = [
-  ['home', 'ph-house', 'Home'],
-  ['scen', 'ph-chats-circle', 'Scenarios'],
-  ['vocab', 'ph-cards', 'Vocabulary'],
-  ['progress', 'ph-chart-line-up', 'Progress'],
-  ['settings', 'ph-gear', 'Settings'],
+const NAV: [Screen, string, Key][] = [
+  ['home', 'ph-house', 'nav.home'],
+  ['scen', 'ph-chats-circle', 'nav.scenarios'],
+  ['vocab', 'ph-cards', 'nav.vocabulary'],
+  ['progress', 'ph-chart-line-up', 'nav.progress'],
+  ['settings', 'ph-gear', 'nav.settings'],
 ]
 
 export default function App() {
+  const { t, lang } = useI18n()
+  const [session, setSession] = useState<MockSession | null>(getSession)
   const [backend, setBackend] = useState<Backend | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [bootError, setBootError] = useState('')
@@ -29,7 +34,9 @@ export default function App() {
   // Demo mode fakes the voice bot; it starts on until VITE_BOT_URL is configured.
   const [demo, setDemo] = useState(!config.botUrl)
 
+  // Load the learner once someone is signed in (no server call happens on the login screen).
   useEffect(() => {
+    if (!session) return
     setBootError('')
     detectBackend()
       .then(async (b) => {
@@ -39,7 +46,26 @@ export default function App() {
         setScreen(u.onboarded ? 'home' : 'onboard')
       })
       .catch((e) => setBootError(String(e.message ?? e)))
-  }, [boot])
+  }, [boot, session])
+
+  // Keep the API's copy of the interface language equal to this device's, so session feedback is written in it.
+  useEffect(() => {
+    if (backend && user && user.settings.ui_lang !== toApiLang(lang)) {
+      backend.updateMe({ settings: { ui_lang: toApiLang(lang) } }).then(setUser, () => undefined)
+    }
+  }, [lang, backend, user])
+
+  const login = (s: MockSession) => (saveSession(s), setSession(s))
+  const logout = () => {
+    clearSession()
+    setSession(null)
+    setUser(null)
+    setBackend(null)
+    setScenario(null)
+    setResult(null)
+  }
+
+  if (!session) return <Login onLogin={login} />
 
   if (!backend || !user) {
     return (
@@ -63,21 +89,22 @@ export default function App() {
           <nav>
             {NAV.map(([k, icon, label]) => (
               <button key={k} className={active(k) ? 'active' : ''} onClick={() => setScreen(k)}>
-                <i className={`ph ${icon}`} />{label}
+                <i className={`ph ${icon}`} />{t(label)}
               </button>
             ))}
           </nav>
           <div className="me">
             <div className="avatar" style={{ width: 32, height: 32, fontSize: 13 }}>{(user.name || '?').slice(0, 2).toUpperCase()}</div>
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 500 }}>{user.name || 'Learner'}</div>
-              <div style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>Level {user.level}{backend.offline ? ' · offline demo' : ''}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name || t('common.learner')}</div>
+              <div style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{t('common.levelLabel', { level: user.level })}{backend.offline ? ` · ${t('common.offline')}` : ''}</div>
             </div>
+            <button className="btn btn-ghost" onClick={logout} aria-label={t('common.logout')} title={t('common.logout')} style={{ padding: 6 }}><i className="ph ph-sign-out" style={{ fontSize: 18 }} /></button>
           </div>
         </aside>
       )}
       <main>
-        {screen === 'onboard' && <Onboarding backend={backend} user={user} onDone={(u) => (setUser(u), setScreen('home'))} />}
+        {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} onDone={(u) => (setUser(u), setScreen('home'))} />}
         {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} />}
         {screen === 'scen' && <Scenarios backend={backend} onStart={start} />}
         {screen === 'chat' && scenario && (
@@ -95,7 +122,7 @@ export default function App() {
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
         {screen === 'vocab' && <Vocab backend={backend} />}
         {screen === 'progress' && <Progress backend={backend} />}
-        {screen === 'settings' && <Settings user={user} demo={demo} setDemo={setDemo} offline={backend.offline} setFixOn={setFixOn} replay={() => setScreen('onboard')} />}
+        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} setFixOn={setFixOn} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>
     </div>
     </div>

@@ -1,5 +1,7 @@
 /* Organic design system (from the Talkwise Claude Design project): tokens and component classes. */
 @import url('https://fonts.googleapis.com/css2?family=Caprasimo:wght@400&family=Figtree:wght@400;600;700&display=swap');
+/* Caprasimo and Figtree have no Vietnamese glyphs; these two do, and are used when the page language is vi. */
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600;800&family=Be+Vietnam+Pro:wght@400;600;700&display=swap');
 
 :root {
   --color-bg: #f5ead8;
