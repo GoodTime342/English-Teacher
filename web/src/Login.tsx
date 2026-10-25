@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { authConfig, type AuthConfig } from './auth'
+import EmailForm from './EmailForm'
 import GoogleButton from './GoogleButton'
 import { useI18n, type Key } from './i18n'
 import LangSwitch from './LangSwitch'
 import Brand from './Brand'
 import { isEmail, nameFromEmail, type MockSession } from './session'
+import type { SignIn } from './auth'
 
 type Mode = 'login' | 'signup'
 
@@ -55,7 +57,36 @@ export default function Login({ onLogin, notice }: { onLogin: (s: MockSession) =
     return frame(<div className="card elev-md login-card" data-login-loading><Brand style={{ padding: 0 }} /><p role="status" style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.loading')}</p></div>)
   }
 
-  // Google sign-in is set up: the real thing, or a guest. (The demo form below is only for when it is not.)
+  // Accounts are on: Google (when set up), an email and password, or a guest. The demo form below is only for when the API cannot
+  // be reached, or when neither kind of account is set up.
+  const finish = (r: SignIn) => onLogin({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true })
+  if (cfg.password_login) {
+    return frame(
+      <div className="card elev-md login-card" data-login-account {...(cfg.google_client_id ? { 'data-login-google': '' } : {})}>
+        <Brand style={{ padding: 0 }} />
+        <div>
+          <h2 style={{ margin: '4px 0 6px' }}>{t(mode === 'login' ? 'login.welcome' : 'login.createTitle')}</h2>
+          <p style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.sub')}</p>
+        </div>
+        {notice && <div role="status" data-login-notice style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>{t(notice)}</div>}
+        {cfg.google_client_id && (
+          <>
+            <GoogleButton clientId={cfg.google_client_id} onSignedIn={finish} />
+            <div className="divider"><span>{t('login.orEmail')}</span></div>
+          </>
+        )}
+        <EmailForm key={mode} mode={mode} askName={mode === 'signup'} onDone={finish} />
+        <div style={{ textAlign: 'center', fontSize: 13 }}>
+          <span style={{ color: 'var(--color-neutral-400)' }}>{t(mode === 'login' ? 'login.noAccount' : 'login.haveAccount')} </span>
+          <button type="button" className="btn btn-ghost" data-ef-switch onClick={() => setMode(mode === 'login' ? 'signup' : 'login')} style={{ padding: '2px 6px', fontSize: 13 }}>{t(mode === 'login' ? 'login.signupLink' : 'login.loginLink')}</button>
+        </div>
+        <div className="divider"><span>{t('login.or')}</span></div>
+        <button className="btn btn-secondary" type="button" data-guest onClick={() => onLogin({ email: '', name: '', guest: true })}>{t('login.guest')}</button>
+      </div>,
+    )
+  }
+
+  // Google sign-in is set up and email accounts are off: Google, or a guest.
   if (cfg.google_client_id) {
     return frame(
       <div className="card elev-md login-card" data-login-google>
@@ -65,7 +96,7 @@ export default function Login({ onLogin, notice }: { onLogin: (s: MockSession) =
           <p style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.sub')}</p>
         </div>
         {notice && <div role="status" data-login-notice style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>{t(notice)}</div>}
-        <GoogleButton clientId={cfg.google_client_id} onSignedIn={(r) => onLogin({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, google: true })} />
+        <GoogleButton clientId={cfg.google_client_id} onSignedIn={finish} />
         <div className="divider"><span>{t('login.or')}</span></div>
         <button className="btn btn-secondary" type="button" data-guest onClick={() => onLogin({ email: '', name: '', guest: true })}>{t('login.guest')}</button>
         <p className="card-meta" style={{ margin: 0, lineHeight: 1.5 }}>{t('login.googleNote')}</p>

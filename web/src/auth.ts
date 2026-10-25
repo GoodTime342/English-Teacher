@@ -7,7 +7,7 @@ import type { User } from './types'
 
 export { AuthApiError, signInProblem } from './authProblems'
 
-export type AuthConfig = { google_client_id: string | null }
+export type AuthConfig = { google_client_id: string | null; password_login: boolean } // password_login: accounts with an email and password are on
 export type SignIn = { user: User; how: 'login' | 'claimed' | 'created' }
 
 async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -39,10 +39,12 @@ export async function authConfig(): Promise<AuthConfig> {
   try {
     return (config = await call<AuthConfig>('/auth/config'))
   } catch {
-    return { google_client_id: null }
+    return { google_client_id: null, password_login: false }
   }
 }
 
 export const fetchNonce = async () => (await call<{ nonce: string }>('/auth/nonce')).nonce
 export const signInWithGoogle = (credential: string) => call<SignIn>('/auth/google', { method: 'POST', body: { credential } })
+export const registerWithEmail = (email: string, password: string, name = '') => call<SignIn>('/auth/register', { method: 'POST', body: { email, password, name } })
+export const loginWithEmail = (email: string, password: string) => call<SignIn>('/auth/login', { method: 'POST', body: { email, password } })
 export const signOut = () => call<void>('/auth/logout', { method: 'POST' })

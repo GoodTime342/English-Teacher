@@ -50,7 +50,7 @@ export default function App() {
     detectBackend()
       .then(async (b) => {
         const u = await b.me()
-        if (session.google && !u.account) {
+        if (session.account && !u.account) {
           // signed in with Google here, but the server no longer has the session (it ran out, or was ended elsewhere)
           clearSession()
           setSession(null)
@@ -79,7 +79,7 @@ export default function App() {
 
   const login = (s: MockSession) => (saveSession(s), setSession(s))
   const logout = () => {
-    if (session?.google || user?.account) signOut().catch(() => undefined) // ends the session on the server and clears its cookie
+    if (session?.account || user?.account) signOut().catch(() => undefined) // ends the session on the server and clears its cookie
     clearSession()
     setSession(null)
     setUser(null)
@@ -152,7 +152,7 @@ export default function App() {
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
         {screen === 'vocab' && <Vocab backend={backend} />}
         {screen === 'progress' && <Progress backend={backend} />}
-        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onProfile={saveProfile} onAvatar={changeAvatar} onGoogleSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, google: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
+        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onProfile={saveProfile} onAvatar={changeAvatar} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>
       {screen !== 'onboard' && screen !== 'chat' && user.settings.mascot_on !== false && isMascot(user.settings.mascot) && <MascotRoamer id={user.settings.mascot} />}
       {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} onReview={() => setScreen('vocab')} />}

@@ -24,6 +24,8 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | GET | `/auth/config` | `{google_client_id}`; null when Google sign-in is not set up |
 | GET | `/auth/nonce` | a one-time nonce (5 minutes) the Google credential must carry |
 | POST | `/auth/google` | `{credential}` from Google's button: verifies it, signs in (or creates / claims the account) and sets the `tw_session` cookie. Returns `{user, how}`, `how` = `login`, `claimed` or `created` |
+| POST | `/auth/register` | `{email, password, name?}`: makes an account (a guest profile becomes it and keeps its progress) and signs in. 422 `invalid_email` / `weak_password`, 409 `email_taken` / `already_signed_in`. Returns `{user, how}` |
+| POST | `/auth/login` | `{email, password}`: signs in; 401 `invalid_credentials` (the same for a wrong password and an unknown email), 429 after 8 wrong passwords for an address in 15 minutes |
 | POST | `/auth/logout` | ends the session and clears the cookie (204) |
 | GET, PATCH | `/users/me` | profile, settings (`fix_on`; `pace` = `Slow`, `Normal` or `Fast`; `daily_goal_min` 1 to 240; `ui_lang` = `English` or `Vietnamese`). Invalid values are rejected with 422 |
 | GET | `/placement/questions` | questions without answers (no header needed) |
@@ -93,6 +95,12 @@ Without it every browser is a separate guest profile (a random id in the browser
 **How it works:** the page asks `/auth/nonce`, gives it to Google's button, and posts the credential to `/auth/google`. The API verifies it with `google-auth` (Google's public certificates, cached an hour), requires a verified email, consumes the nonce, then starts a 30-day session: a random token in an **HttpOnly, SameSite=Lax** cookie (`Secure` over https), stored only as a sha256 hash in `auth_sessions`. Every request still needs `X-Device-Id`, which also acts as a CSRF guard. A guest who signs in **for the first time keeps their progress** (the guest profile becomes the account); signing in to an account that exists already opens that account, and the browser's guest data stays behind as a separate guest profile (merging is not built). Log out ends the session on the server.
 
 Settings: `SESSION_DAYS` (default 30), `COOKIE_SECURE` (`auto`, `true`, `false`). `GOOGLE_FAKE_TOKENS` is a test switch and the API refuses to start with it on Render. Migration 0010 adds `users.google_sub`, `users.email`, `auth_sessions`, `auth_nonces`. Not built: email and password accounts, an allow list, account deletion.
+
+## Accounts with an email and password
+
+Next to Google, on by default (`EMAIL_SIGNUP=false` turns it off; `/auth/config` tells the page with `password_login`). A guest who registers keeps their progress, exactly as with Google; a session is the same HttpOnly cookie. The password is checked as 8 to 128 characters and must not be the email; it is stored as `scrypt$n$r$p$salt$hash` (Python's `hashlib`, 16 MB and about 50 ms a check, a fresh random salt each time) and never returned by any endpoint. One account per address, whatever its case, counting Google accounts too. Logging in with an unknown address costs as long as a wrong password and gets the same answer. Wrong passwords are counted per address (8 per 15 minutes, in memory, so it resets on a restart and is per server process) on top of the 20 requests a minute per client.
+
+**Not built, and worth knowing:** the email is not verified (nothing can send mail yet), so anyone can register any address that is still free, and there is **no password reset**: a forgotten password cannot be recovered. Logging in to an account from a browser that has guest progress does not merge it. Migration 0011 adds `users.email_key` (unique) and `users.password_hash`.
 
 ## Pictures (Cloudflare R2)
 
