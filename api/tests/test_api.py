@@ -163,3 +163,22 @@ def test_llm_prompt_asks_for_the_learners_language(monkeypatch):
     assert "natural Vietnamese" in seen["system"] and "{language_rule}" not in seen["system"]
     analysis.analyze(scenario, "B1", msgs, 30, "English")
     assert "plain English" in seen["system"] and "Vietnamese" not in seen["system"]
+
+
+def test_pace_setting_is_validated_and_saved(client):
+    assert client.get("/api/users/me").json()["settings"]["pace"] == "Normal"
+    for pace in ("Slow", "Fast", "Normal"):
+        assert client.patch("/api/users/me", json={"settings": {"pace": pace}}).json()["settings"]["pace"] == pace
+    assert client.patch("/api/users/me", json={"settings": {"pace": "Warp"}}).status_code == 422
+    assert client.get("/api/users/me").json()["settings"]["pace"] == "Normal"  # the bad value changed nothing
+
+
+def test_daily_goal_drives_the_dashboard(client):
+    speak = lambda: next(d for d in client.get("/api/dashboard").json()["daily"] if d["key"] == "speak")  # noqa: E731
+    assert speak()["target"] == 10 and speak()["done"] is False
+    client.patch("/api/users/me", json={"settings": {"daily_goal_min": 1}})
+    s = client.post("/api/sessions", json={"scenario_id": "cafe"}).json()
+    client.post(f"/api/sessions/{s['id']}/complete", json={"messages": CAFE_MESSAGES, "seconds": 75})
+    assert speak()["target"] == 1 and speak()["value"] == 1 and speak()["done"] is True  # one minute spoken meets a 1 minute goal
+    client.patch("/api/users/me", json={"settings": {"daily_goal_min": 30}})
+    assert speak()["target"] == 30 and speak()["done"] is False

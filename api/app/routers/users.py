@@ -6,6 +6,7 @@ from ..schemas import ALLOWED_SETTINGS, UserPatch, user_out
 router = APIRouter(prefix="/users", tags=["users"])
 
 UI_LANGS = ("English", "Vietnamese")
+PACES = ("Slow", "Normal", "Fast")
 
 
 @router.get("/me")
@@ -27,6 +28,8 @@ def patch_me(body: UserPatch, user: CurrentUser, db: DbDep):
                 raise HTTPException(422, f"Unknown or invalid setting: {key}")
             if key == "ui_lang" and value not in UI_LANGS:
                 raise HTTPException(422, f"ui_lang must be one of {UI_LANGS}")
+            if key == "pace" and value not in PACES:
+                raise HTTPException(422, f"pace must be one of {PACES}")
             if key == "daily_goal_min" and not 1 <= value <= 240:
                 raise HTTPException(422, "daily_goal_min must be 1-240")
             merged[key] = value
