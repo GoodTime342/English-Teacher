@@ -208,3 +208,6 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 .words-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .words-split-side { display: flex; flex-direction: column; gap: 12px; }
 @media (max-width: 860px) { .words-split { grid-template-columns: minmax(0, 1fr); } }
+
+.me-open { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 4px; border: 0; background: none; color: inherit; font: inherit; border-radius: 14px; cursor: pointer; }
+.me-open:hover { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }

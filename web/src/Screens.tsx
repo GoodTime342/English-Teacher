@@ -12,7 +12,6 @@ import EmailForm from './EmailForm'
 import type { SignIn } from './auth'
 import GoogleButton from './GoogleButton'
 import ImageCredits from './ImageCredits'
-import ProfileCard from './ProfileCard'
 import PictureSearch from './PictureSearch'
 import WordList from './WordList'
 import { resizeImage } from './image'
@@ -425,11 +424,11 @@ export function Progress({ backend }: Common) {
   )
 }
 
-type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onProfile: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null) => Promise<void>; onSignedIn: (r: SignIn) => void; replay: () => void; onLogout: () => void }
+type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onOpenProfile: () => void; onSignedIn: (r: SignIn) => void; replay: () => void; onLogout: () => void }
 
 const GOAL_PRESETS = [5, 10, 15, 20, 30]
 
-export function Settings({ user, session, demo, setDemo, offline, onSetting, onProfile, onAvatar, onSignedIn, replay, onLogout }: SettingsProps) {
+export function Settings({ user, session, demo, setDemo, offline, onSetting, onOpenProfile, onSignedIn, replay, onLogout }: SettingsProps) {
   const { t } = useI18n()
   const [auth, setAuth] = useState<AuthConfig | null>(null) // what kinds of account the API offers
   const googleId = auth?.google_client_id ?? null
@@ -469,7 +468,7 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onP
   return (
     <div style={{ ...stack, maxWidth: 560 }}>
       {heading(t('set.kicker'), t('set.title'))}
-      <ProfileCard user={user} onSave={onProfile} onAvatar={onAvatar} onSetting={onSetting} />
+      <button type="button" className="btn btn-secondary" data-edit-profile onClick={onOpenProfile} style={{ alignSelf: 'flex-start' }}><i className="ph ph-user-circle" />{t('prof.title')}</button>
       {!user.account && !offline && auth?.password_login && (
         <div className="card elev-sm" data-settings-signup style={{ padding: 18, gap: 14 }}>
           <div>
