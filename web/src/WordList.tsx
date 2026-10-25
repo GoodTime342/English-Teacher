@@ -3,6 +3,7 @@ import { IMAGE_ERRORS } from './AddWord'
 import { useI18n, type Key } from './i18n'
 import { imageProblem } from './image'
 import PictureButton from './PictureButton'
+import PronounceButtons from './PronounceButtons'
 import Segmented from './Segmented'
 import type { VocabWord } from './types'
 import { POS_LIST } from './wordForm'
@@ -51,6 +52,7 @@ export default function WordList({ words, imagesEnabled, pictureSearch, onFind, 
                 <span style={{ fontSize: 16, fontWeight: 500 }}>{w.word}</span>
                 {w.pos && <span data-pos style={{ fontSize: 12, fontStyle: 'italic', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
                 <span className="tag tag-neutral">{w.level}</span>
+                <PronounceButtons word={w.word} />
                 {w.custom && <span className="tag tag-neutral" data-mine>{t('vocab.mine')}</span>}
               </div>
               {w.definition && <div style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}

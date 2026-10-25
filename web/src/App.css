@@ -53,6 +53,9 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 .pw-toggle { position: absolute; right: 2px; top: 0; bottom: 0; margin: auto 0; width: 36px; height: 32px; padding: 0; }
 
 /* Phones and small tablets: a bottom tab bar replaces the sidebar, and the chat takes the whole screen. */
+/* a small button for a row of actions (hear a word); the phone block below makes it 44px tall again */
+.btn.btn-sm { padding: 2px 8px; min-height: 28px; font-size: 12px; gap: 4px; }
+
 @media (max-width: 860px) {
   .only-mobile { display: inline-flex !important; }
   .shell { flex-direction: column; }
@@ -75,6 +78,7 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
   /* Comfortable tap targets, and 16px inputs so iPhones do not zoom in on focus. */
   .btn { min-height: 44px; min-width: 44px; padding-inline: 16px; }
   .btn-ghost { padding-inline: 10px; }
+  .btn.btn-sm { min-height: 44px; padding-inline: 12px; }
   .input { min-height: 44px; font-size: 16px; }
   .seg-opt { min-height: 40px; min-width: 44px; justify-content: center; padding: 8px 14px; white-space: nowrap; flex: none; }
   .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
