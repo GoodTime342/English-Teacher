@@ -71,6 +71,10 @@ If the API is not reachable the frontend falls back to a built-in **offline demo
 - `api/app/` is the FastAPI app (`routers/`, `services/` for the rules, `models.py`); `api/alembic/` has migrations; `api/scripts/` has the seed and importers
 - `render.yaml` and the root `Dockerfile` are ready for Render
 
+## Versioning
+
+The app shows its version in small type next to the logo (and at the bottom of Settings, since phones hide the logo): `v0.<n>` where **n is the number of the pull request that ships the change**. PR #4 is `v0.4`. The single source is `web/src/version.ts`; every PR sets it to its own number before it is opened, and `npm test` checks the format. If GitHub assigns a different number than expected, update the file to match.
+
 ## Deploy on Render
 
 `render.yaml` defines one Docker service, `talkwise`. The root `Dockerfile` builds the Vite app and bakes it into the FastAPI image, so the page and `/api` share one origin (no CORS, no second service).

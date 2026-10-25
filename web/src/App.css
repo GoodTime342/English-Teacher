@@ -24,6 +24,7 @@ aside nav button i { font-size: 18px; }
 aside nav button:hover { background: var(--color-accent-900); color: var(--color-text); }
 aside nav button.active { background: var(--color-accent-900); color: var(--color-accent-200); box-shadow: inset 2px 0 0 var(--color-accent); }
 .me { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px; }
+.brand .ver { align-self: flex-end; margin-bottom: 2px; padding: 0 7px; border: 1px solid var(--color-divider); border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 18px; letter-spacing: .02em; color: var(--color-neutral-400); }
 .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--color-accent-800); display: grid; place-items: center; color: var(--color-accent-200); font-weight: 500; flex: none; }
 
 .grid2 { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; }

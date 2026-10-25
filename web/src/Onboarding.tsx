@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Backend } from './backend'
+import Brand from './Brand'
 import { GOALS } from './data'
 import { Pending, useLoad } from './hooks'
 import { useI18n, type Key } from './i18n'
@@ -53,10 +54,7 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
   return (
     <div style={{ maxWidth: 560, marginTop: 32, display: 'flex', flexDirection: 'column', gap: 24 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 18, fontWeight: 500 }}>
-          <i className="ph ph-waveform" style={{ color: 'var(--color-accent)', fontSize: 22 }} />
-          Talkwise
-        </div>
+        <Brand style={{ padding: 0 }} />
         <LangSwitch />
       </div>
       <div style={{ display: 'flex', gap: 6 }}>
