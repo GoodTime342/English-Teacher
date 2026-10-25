@@ -21,7 +21,7 @@ import WordsPanel from './WordsPanel'
 import { useTheme } from './ThemeProvider'
 import { THEME_PREFS } from './theme'
 import { VERSION } from './version'
-import { PACES, SAMPLE, setPace, setVoicePref, speak, supported, getVoicePref, useEnglishVoices, type Pace } from './speech'
+import { PACES, SAMPLE, VOICE_SLOTS, availableSlots, setPace, setVoicePref, slotKey, speak, supported, getVoicePref, useEnglishVoices, DEFAULT_SLOT, type Pace, type VoiceSlot } from './speech'
 import type { MockSession } from './session'
 import { LEVELS, type Level, type Scenario, type SessionResult, type Settings as UserSettings, type User, type VocabWord } from './types'
 
@@ -278,7 +278,7 @@ export function Vocab({ backend }: Common) {
     }
   }
   async function removeWord(w: VocabWord) {
-    if (!window.confirm(t('vocab.removeConfirm', { word: w.word }))) return
+    if (!window.confirm(t(w.custom ? 'vocab.removeConfirm' : 'vocab.removeSharedConfirm', { word: w.word }))) return
     try {
       await backend.deleteWord(w.id)
     } catch {
@@ -356,7 +356,7 @@ export function Vocab({ backend }: Common) {
                   <td><span className="tag tag-neutral">{v.level}</span></td>
                   <td style={{ color: v.status === 'learned' ? 'var(--color-accent-300)' : 'var(--color-neutral-400)' }}>{t(`vocab.${v.status}` as Key)}</td>
                   <td style={{ width: 1 }}>
-                    {v.custom && <button className="btn btn-ghost" aria-label={t('vocab.remove', { word: v.word })} onClick={() => removeWord(v)}><i className="ph ph-trash" /></button>}
+                    <button className="btn btn-ghost" data-remove-word aria-label={t('vocab.remove', { word: v.word })} onClick={() => removeWord(v)}><i className="ph ph-trash" /></button>
                   </td>
                 </tr>
               ))}
@@ -438,7 +438,8 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onP
   const { pref, setPref } = useTheme()
   const s = user.settings
   const voices = useEnglishVoices()
-  const [voiceURI, setVoiceURI] = useState(getVoicePref() ?? '')
+  const [slot, setSlot] = useState<VoiceSlot>(getVoicePref() ?? DEFAULT_SLOT)
+  const slots = availableSlots(voices)
   const pace = (PACES as string[]).includes(s.pace) ? (s.pace as Pace) : 'Normal'
   // A saved goal that is not one of the presets (set elsewhere) stays selectable.
   const goals = [...new Set([...GOAL_PRESETS, s.daily_goal_min])].sort((a, b) => a - b)
@@ -448,9 +449,9 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onP
     onSetting({ pace: p })
     speak(SAMPLE)
   }
-  const chooseVoice = (uri: string) => {
-    setVoiceURI(uri)
-    setVoicePref(uri || null)
+  const chooseVoice = (s: VoiceSlot) => {
+    setSlot(s)
+    setVoicePref(s)
     speak(SAMPLE)
   }
   const toggle = (on: boolean, flip: () => void, label: string) => (
@@ -495,12 +496,13 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onP
           t('set.voice'),
           supported() && voices.length ? t('set.voiceSub') : t('set.voiceNone'),
           supported() && voices.length > 0 && (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', maxWidth: '100%' }}>
-              <select className="input" aria-label={t('set.voice')} value={voiceURI} onChange={(e) => chooseVoice(e.target.value)} style={{ width: 'auto', maxWidth: 200 }}>
-                <option value="">{t('set.voiceAuto')}</option>
-                {voices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}
-              </select>
-              <button className="btn btn-secondary" onClick={() => speak(SAMPLE)} aria-label={t('set.preview')}><i className="ph ph-speaker-high" /></button>
+            <div data-voice-slots style={{ display: 'grid', gridTemplateColumns: 'repeat(2, auto)', gap: 6, maxWidth: '100%' }}>
+              {VOICE_SLOTS.map((s) => (
+                <button key={slotKey(s)} type="button" className="look-pick" data-voice-slot={slotKey(s)} aria-pressed={slotKey(s) === slotKey(slot)} disabled={!slots[slotKey(s)]} title={slots[slotKey(s)] ? undefined : t('set.voiceMissing')} onClick={() => chooseVoice(s)} style={{ flexDirection: 'row', gap: 8, padding: '8px 12px', opacity: slots[slotKey(s)] ? 1 : 0.45 }}>
+                  <i className={`ph ${s.gender === 'female' ? 'ph-gender-female' : 'ph-gender-male'}`} />
+                  <span>{t(`voice.${s.gender}` as Key)} · {s.accent.toUpperCase()}</span>
+                </button>
+              ))}
             </div>
           ),
         )}

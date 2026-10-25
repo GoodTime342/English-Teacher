@@ -92,14 +92,11 @@ def test_words_are_private(client):
     assert my_words(client)["secretword"]["definition"] == "mine"
 
 
-def test_remove_only_your_own_words(client):
+def test_a_word_you_added_is_deleted(client):
     w = add(client, word="temporary").json()["word"]
     assert client.delete(f"/api/vocab/{w['id']}").status_code == 204
     assert "temporary" not in my_words(client)
     assert client.delete(f"/api/vocab/{w['id']}").status_code == 404
-    shared = next(x for x in client.get("/api/vocab").json()["words"] if not x["custom"])
-    assert client.delete(f"/api/vocab/{shared['id']}").status_code == 404  # the shared list is not the learner's to delete
-    assert shared["word"] in my_words(client)
 
 
 def test_a_limit_per_learner(client, monkeypatch):

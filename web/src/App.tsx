@@ -3,6 +3,7 @@ import { signOut } from './auth'
 import { detectBackend, type Backend } from './backend'
 import Avatar from './Avatar'
 import MascotRoamer from './MascotRoamer'
+import TopBar from './TopBar'
 import { isMascot } from './mascots'
 import Brand from './Brand'
 import Chat from './Chat'
@@ -133,6 +134,7 @@ export default function App() {
         </aside>
       )}
       <main>
+        {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
         {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} onDone={(u) => (setUser(u), setScreen('home'))} />}
         {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} />}
         {screen === 'scen' && <Scenarios backend={backend} onStart={start} />}
