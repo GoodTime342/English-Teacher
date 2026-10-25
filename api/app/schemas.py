@@ -50,14 +50,26 @@ class ReviewIn(BaseModel):
 
 
 WORD_PATTERN = r"^[A-Za-z]+(?:[ '\-][A-Za-z]+)*$"  # English letters, with single spaces, hyphens or apostrophes inside
+POS_LIST = ("noun", "verb", "adjective", "adverb", "pronoun", "preposition", "conjunction", "determiner", "interjection", "phrase")
+POS_ALIASES = {"n": "noun", "v": "verb", "adj": "adjective", "adv": "adverb", "pron": "pronoun", "prep": "preposition", "conj": "conjunction", "det": "determiner", "interj": "interjection", "phr": "phrase"}
+CEFR_LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
+MAX_TEXT = 300  # meaning and example
 
 
 class WordCreate(BaseModel):
+    """A word the learner adds. pos and level are required; they are checked (and tidied) in routers/vocab.py."""
+
     word: str = Field(min_length=1, max_length=80)
-    definition: str = Field("", max_length=300)
-    example: str = Field("", max_length=300)
-    pos: str = Field("", max_length=20)
-    level: Literal["A1", "A2", "B1", "B2", "C1", "C2"] | None = None  # defaults to the learner's level
+    pos: str = Field(max_length=30)
+    level: str = Field(max_length=10)
+    definition: str = Field("", max_length=MAX_TEXT)
+    example: str = Field("", max_length=MAX_TEXT)
+
+
+class WordImport(BaseModel):
+    """Rows read from a CSV or JSON file by the page: {word, pos, level, definition?, example?}. Each row is checked on its own."""
+
+    rows: list[dict] = Field(max_length=300)
 
 
 class VocabAdd(BaseModel):

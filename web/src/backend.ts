@@ -1,7 +1,7 @@
 import { OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, Analysis, ChatMsg, Dashboard, Level, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabWord } from './types'
+import type { Achievements, Analysis, ChatMsg, Dashboard, ImportReport, Level, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabWord } from './types'
 import { LEVELS } from './types'
-import { checkWord, normalizeWord } from './wordForm'
+import { apiErrorCode, cleanRow } from './wordForm'
 
 /** Everything the UI needs from the server. Two implementations: the real API and an in-memory offline demo. */
 export interface Backend {
@@ -18,6 +18,7 @@ export interface Backend {
   reviewWord(id: number, grade: 'again' | 'good'): Promise<VocabWord>
   addWords(words: string[]): Promise<void>
   createWord(input: NewWord): Promise<{ word: VocabWord; existing: boolean }>
+  importWords(rows: Record<string, unknown>[]): Promise<ImportReport>
   deleteWord(id: number): Promise<void>
   progress(): Promise<Progress>
   achievements(): Promise<Achievements>
@@ -66,6 +67,7 @@ export const apiBackend: Backend = {
   reviewWord: (id, grade) => call(`/vocab/${id}/review`, { method: 'POST', body: { grade } }),
   addWords: async (words) => void (await call('/vocab', { method: 'POST', body: { words } })),
   createWord: (input) => call('/vocab/words', { method: 'POST', body: input }),
+  importWords: (rows) => call('/vocab/words/import', { method: 'POST', body: { rows } }),
   deleteWord: (id) => call(`/vocab/${id}`, { method: 'DELETE' }),
   progress: () => call('/progress'),
   achievements: () => call('/achievements'),
@@ -91,6 +93,16 @@ export function createOfflineBackend(): Backend {
   const wordList = (): VocabWord[] => [...words.values()].map(({ w, reps, due }) => ({ ...w, reps, status: reps >= 3 ? 'learned' : due ? 'due_now' : 'due_soon' }))
   const history: Progress['history'] = []
   let nextWordId = 1000
+  /** What the API does for a learner's own word (the offline list has no shared words to merge with). */
+  const addOwn = (raw: Record<string, unknown>): VocabWord => {
+    const c = cleanRow(raw)
+    if ('issue' in c) throw new Error(`422 {"detail":"${c.issue}"}`)
+    if (wordList().some((w) => w.word.toLowerCase() === c.row.word && w.pos === c.row.pos)) throw new Error('409 {"detail":"already_in_list"}')
+    if (wordList().filter((w) => w.custom).length >= 300) throw new Error('409 {"detail":"too_many_words"}')
+    const w: VocabWord = { id: nextWordId++, ...c.row, phonetic: null, custom: true, status: 'due_now', reps: 0 }
+    words.set(w.id, { w, reps: 0, due: true })
+    return w
+  }
   let seconds = 0
 
   const analyze = (scenario: Scenario, msgs: ChatMsg[]): Analysis => {
@@ -152,12 +164,20 @@ export function createOfflineBackend(): Backend {
     },
     addWords: async () => undefined,
     createWord: async (input) => {
-      const word = normalizeWord(input.word)
-      if (checkWord(input.word)) throw new Error('422 {"detail":"word_invalid"}')
-      if (wordList().some((w) => w.word.toLowerCase() === word)) throw new Error('409 {"detail":"already_in_list"}')
-      const w: VocabWord = { id: nextWordId++, word, pos: '', level: user.level, phonetic: null, definition: (input.definition ?? '').trim(), example: (input.example ?? '').trim(), custom: true, status: 'due_now', reps: 0 }
-      words.set(w.id, { w, reps: 0, due: true })
+      const w = addOwn(input)
       return { word: w, existing: false }
+    },
+    importWords: async (rows) => {
+      const report: ImportReport = { added: 0, existing: 0, skipped: [] }
+      rows.forEach((raw, i) => {
+        try {
+          addOwn(raw)
+          report.added++
+        } catch (e) {
+          report.skipped.push({ row: i + 1, word: String(raw.word ?? '').slice(0, 80), reason: apiErrorCode(e) ?? 'word_invalid' })
+        }
+      })
+      return report
     },
     deleteWord: async (id) => {
       if (words.get(id)?.w.custom) words.delete(id)

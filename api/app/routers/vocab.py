@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select
 
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
-from ..schemas import WORD_PATTERN, ReviewIn, VocabAdd, WordCreate, vocab_out
+from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ReviewIn, VocabAdd, WordCreate, WordImport, vocab_out
 from ..services import srs
 
 router = APIRouter(prefix="/vocab", tags=["vocab"])
@@ -97,34 +97,87 @@ def add_words(body: VocabAdd, user: CurrentUser, db: DbDep):
     return {"added": added, "unknown": missing, "unknown_ids": sorted(ids - existing)}
 
 
-@router.post("/words")
-def create_word(body: WordCreate, user: CurrentUser, db: DbDep):
-    """A learner adds a word of their own. A word the shared list already has is just added to their review."""
-    word = " ".join(body.word.split()).lower()
-    if not re.match(WORD_PATTERN, word):
-        raise HTTPException(422, "word_invalid")
+class WordError(Exception):
+    """Why a word could not be added; the code is what the page turns into a message."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+def clean_row(raw: dict) -> dict:
+    """Tidy one submitted word (spaces, case, pos aliases like "adj") or raise WordError."""
+
+    def text(key: str) -> str:
+        v = raw.get(key)
+        return "" if v is None else str(v).strip()
+
+    word = " ".join(text("word").split()).lower()
+    if not word or len(word) > 80 or not re.match(WORD_PATTERN, word):
+        raise WordError("word_invalid")
+    pos = text("pos").lower().rstrip(".")
+    pos = POS_ALIASES.get(pos, pos)
+    if pos not in POS_LIST:
+        raise WordError("pos_invalid")
+    level = text("level").upper()
+    if level not in CEFR_LEVELS:
+        raise WordError("level_invalid")
+    definition, example = text("definition"), text("example")
+    if len(definition) > MAX_TEXT or len(example) > MAX_TEXT:
+        raise WordError("text_too_long")
+    return {"word": word, "pos": pos, "level": level, "definition": definition, "example": example}
+
+
+def add_word(db, user: User, row: dict) -> tuple[VocabWord, bool]:
+    """Add a cleaned word to the learner's list. Returns (word, True) when it was already in the shared list and was
+    only added to their review, (word, False) when it is a new word of their own."""
     ensure_starter_words(db, user)
     have = select(UserVocab.word_id).where(UserVocab.user_id == user.id)
-    if db.scalar(select(VocabWord.id).where(VocabWord.id.in_(have), func.lower(VocabWord.word) == word)) is not None:
-        raise HTTPException(409, "already_in_list")
-    existing = db.scalar(select(VocabWord).where(VocabWord.user_id.is_(None), func.lower(VocabWord.word) == word).order_by(VocabWord.id))
-    if existing is not None:
-        row, shared = existing, True
-    else:
-        if db.scalar(select(func.count()).select_from(VocabWord).where(VocabWord.user_id == user.id)) >= MAX_OWN_WORDS:
-            raise HTTPException(409, "too_many_words")
-        row = VocabWord(
-            user_id=user.id, word=word, pos=" ".join(body.pos.split()).lower(), level=body.level or user.level,
-            definition=body.definition.strip(), example=body.example.strip(),
-        )
-        db.add(row)
+    same = (func.lower(VocabWord.word) == row["word"]) & (VocabWord.pos == row["pos"])
+    if db.scalar(select(VocabWord.id).where(VocabWord.id.in_(have), same)) is not None:
+        raise WordError("already_in_list")
+    shared = db.scalar(select(VocabWord).where(VocabWord.user_id.is_(None), same).order_by(VocabWord.id))
+    if shared is not None:
+        enroll(db, user, [shared.id])
         db.flush()
-        shared = False
-    enroll(db, user, [row.id])
+        return shared, True
+    if db.scalar(select(func.count()).select_from(VocabWord).where(VocabWord.user_id == user.id)) >= MAX_OWN_WORDS:
+        raise WordError("too_many_words")
+    word = VocabWord(user_id=user.id, **row)
+    db.add(word)
     db.flush()
-    out = vocab_out(db.get(UserVocab, (user.id, row.id)), False, _now())
+    enroll(db, user, [word.id])
+    db.flush()
+    return word, False
+
+
+@router.post("/words")
+def create_word(body: WordCreate, user: CurrentUser, db: DbDep):
+    """A learner adds a word of their own (private to them). A word the shared list already has is just added to their review."""
+    try:
+        word, shared = add_word(db, user, clean_row(body.model_dump()))
+    except WordError as e:
+        raise HTTPException(409 if e.code in ("already_in_list", "too_many_words") else 422, e.code)
+    out = vocab_out(db.get(UserVocab, (user.id, word.id)), False, _now())
     db.commit()
     return {"word": out, "existing": shared}
+
+
+@router.post("/words/import")
+def import_words(body: WordImport, user: CurrentUser, db: DbDep):
+    """Add many words from a file. Rows that cannot be added are reported with the reason; the rest are added."""
+    added = existing = 0
+    skipped: list[dict] = []
+    for i, raw in enumerate(body.rows, start=1):
+        try:
+            _, shared = add_word(db, user, clean_row(raw))
+        except WordError as e:
+            skipped.append({"row": i, "word": str(raw.get("word") or "")[:80], "reason": e.code})
+            continue
+        existing += shared
+        added += not shared
+    db.commit()
+    return {"added": added, "existing": existing, "skipped": skipped}
 
 
 @router.delete("/{word_id}", status_code=204)

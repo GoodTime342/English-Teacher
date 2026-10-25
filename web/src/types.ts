@@ -74,7 +74,8 @@ export type VocabWord = {
   status: 'learned' | 'due_now' | 'due_soon'
   reps: number
 }
-export type NewWord = { word: string; definition?: string; example?: string }
+export type NewWord = { word: string; pos: string; level: Level; definition?: string; example?: string }
+export type ImportReport = { added: number; existing: number; skipped: { row: number; word: string; reason: string }[] }
 export type VocabList = { due_now: number; learned: number; words: VocabWord[] }
 
 export type Progress = {
