@@ -1,0 +1,77 @@
+/* Dark theme: warm browns in place of the cream, the same terracotta accent. Applied by data-theme="dark" on <html>
+   (see theme.ts). The colours were checked for contrast (every text pair is at least 4.5:1). */
+:root[data-theme='light'] { color-scheme: light; }
+
+:root[data-theme='dark'] {
+  color-scheme: dark; /* native inputs, selects and scrollbars follow */
+  --color-bg: #1c1713;
+  --color-surface: #2a231d;
+  --color-text: #f1e8da;
+  --color-accent: #e08a4e;
+  --color-accent-2: #8fb06a;
+  --color-divider: color-mix(in srgb, #f1e8da 16%, transparent);
+  --color-danger: #ee8a73;
+
+  /* the sage ramp is used for "correct": a dark tint to sit on, and light text to read on it */
+  --color-accent-2-100: #242e1a;
+  --color-accent-2-200: #2e3a21;
+  --color-accent-2-300: #44562e;
+  --color-accent-2-400: #5c7640;
+  --color-accent-2-500: #7a9a52;
+  --color-accent-2-600: #96b66e;
+  --color-accent-2-700: #b5d08f;
+  --color-accent-2-800: #cfe4b3;
+  --color-accent-2-900: #e8f3d8;
+
+  /* Organic's own orientation (100 = background side, 900 = text side), used by the login and onboarding screens */
+  --color-neutral-100: #2a241d;
+  --color-neutral-200: #3a3228;
+  --color-neutral-300: #5a5044;
+  --color-neutral-400: #7c705f;
+  --color-neutral-500: #968a77;
+  --color-neutral-600: #b0a38e;
+  --color-neutral-700: #cbbfab;
+  --color-neutral-800: #e3d9c8;
+  --color-neutral-900: #f1e8da;
+  --color-accent-100: #3b2414;
+  --color-accent-200: #5e3a1c;
+  --color-accent-300: #a8622b;
+  --color-accent-400: #eb9a62;
+  --color-accent-500: #e08a4e;
+  --color-accent-600: #f5a66d;
+  --color-accent-700: #ffc299;
+  --color-accent-800: #ffd9bd;
+  --color-accent-900: #ffe8d6;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 3px 10px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+}
+
+/* The screens read the neutral and accent ramps as 100 = darkest ... 900 = lightest (the light theme reverses Organic's ramps
+   to get that), so the dark theme sets them directly instead of reversing. */
+:root[data-theme='dark'] .theme-root > .shell {
+  --color-neutral-100: #f1e8da; /* switch knob */
+  --color-neutral-200: #e3d9c8;
+  --color-neutral-300: #cbbfab; /* menu text */
+  --color-neutral-400: #b0a38e; /* secondary text */
+  --color-neutral-500: #968a77;
+  --color-neutral-600: #7c705f;
+  --color-neutral-700: #5a5044; /* switch, off */
+  --color-neutral-800: #3a3228; /* tracks, chat bubbles, empty calendar days */
+  --color-neutral-900: #2a241d;
+
+  --color-accent-100: #4d2d17; /* chips */
+  --color-accent-200: #ffd9bd;
+  --color-accent-300: #ffc299;
+  --color-accent-400: #f5a66d;
+  --color-accent-500: #e08a4e;
+  --color-accent-600: #eb9a62; /* button hover */
+  --color-accent-700: #a8622b;
+  --color-accent-800: #5e3a1c; /* your chat bubble, avatars */
+  --color-accent-900: #3b2414; /* tints, card gradients */
+}
+
+/* Two places where a token is both a background and a text colour in the screens, so dark needs its own text colour. */
+:root[data-theme='dark'] .tag-accent { color: var(--color-accent-300); }
+:root[data-theme='dark'] .card-meta { color: color-mix(in srgb, var(--color-text) 65%, transparent); } /* small text: keep it above 4.5:1 */

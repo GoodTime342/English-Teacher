@@ -1,3 +1,5 @@
+from app.db import SessionLocal
+from app.seed_data import PLACEMENT_QUESTIONS
 from app.services import levels, srs
 
 
@@ -29,21 +31,35 @@ def test_patch_settings_validated(client):
 
 def test_placement_hides_answers_and_scores(client):
     qs = client.get("/api/placement/questions").json()
-    assert len(qs) == 4 and all("answer" not in q for q in qs)
-    perfect = [{"question_id": q["id"], "choice": a} for q, a in zip(qs, [1, 1, 1, 2])]
-    r = client.post("/api/placement", json={"answers": perfect}).json()
-    assert r["score"] == 4 and r["level"] == "B2" and r["user"]["onboarded"] is True
-    bad = [{"question_id": q["id"], "choice": 0} for q in qs]
-    assert client.post("/api/placement", json={"answers": bad}).json()["level"] == "A2"
+    assert len(qs) == 25 and all(set(q) == {"id", "prompt", "options"} for q in qs)  # no answer and no level leak out
+    right = [{"question_id": q["id"], "choice": k["answer"]} for q, k in zip(qs, PLACEMENT_QUESTIONS)]
+    r = client.post("/api/placement", json={"answers": right}).json()
+    assert r["score"] == 25 and r["total"] == 25 and r["level"] == "C1" and r["user"]["onboarded"] is True
+    assert r["by_level"]["A1"] == {"right": 5, "asked": 5}
+    wrong = [{"question_id": q["id"], "choice": (k["answer"] + 1) % 4} for q, k in zip(qs, PLACEMENT_QUESTIONS)]
+    r = client.post("/api/placement", json={"answers": wrong}).json()
+    assert r["score"] == 0 and r["level"] == "A1"
+    assert client.post("/api/placement", json={"answers": []}).json()["level"] == "A1"  # unanswered counts as wrong
     assert client.post("/api/placement", json={"answers": [{"question_id": 9999, "choice": 0}]}).status_code == 422
 
 
 def test_scenarios(client):
-    assert len(client.get("/api/scenarios").json()) == 6
-    assert [s["id"] for s in client.get("/api/scenarios?level=A1").json()] == ["intro"]
+    assert len(client.get("/api/scenarios").json()) == 20
+    assert {x["id"] for x in client.get("/api/scenarios?level=A1").json()} == {"intro", "family", "routine"}
     assert client.get("/api/scenarios?level=Z9").status_code == 422
-    assert client.get("/api/scenarios/cafe").json()["targets"][0] == "would like"
+    cafe = client.get("/api/scenarios/cafe").json()
+    assert cafe["targets"][0] == "would like"
+    assert cafe["i18n"]["vi"] == {"title": "Gọi đồ ở quán cà phê", "description": "Cách nhờ lịch sự và trò chuyện ngắn với nhân viên pha chế.", "goal": "Gọi một đồ uống và một món ăn nhẹ, rồi xin thêm một lượt nước."}
     assert client.get("/api/scenarios/nope").status_code == 404
+
+
+def test_a_scenario_without_a_translation_has_no_i18n(client):
+    from app.models import Scenario
+
+    with SessionLocal() as db:
+        db.add(Scenario(id="plain", title="Plain", level="B1", minutes=5, description="d", goal="g", opener="Hi?", targets=["a", "b", "c", "d"], source="import"))
+        db.commit()
+    assert client.get("/api/scenarios/plain").json()["i18n"] is None
 
 
 CAFE_MESSAGES = [
@@ -110,8 +126,11 @@ def test_add_words(client):
 
 
 def test_level_rules():
-    assert levels.placement_level(4, 4) == "B2" and levels.placement_level(2, 4) == "B1" and levels.placement_level(1, 4) == "A2"
     assert levels.points_for(40) == 0 and levels.points_for(100) == 10
+    assert levels.placement_level({}) == "A1"
+    assert levels.placement_level({"A1": (5, 5), "A2": (3, 5), "B1": (2, 5)}) == "A2"  # 3 of 5 is a pass, 2 of 5 is not
+    assert levels.placement_level({"A1": (2, 5), "A2": (5, 5)}) == "A1"  # stops at the first level failed
+    assert levels.placement_level({"B1": (5, 5)}) == "B1"  # levels with no questions are skipped
 
 
 def test_srs_intervals():
@@ -126,3 +145,59 @@ def test_srs_intervals():
         assert uv.interval_days == expected
     srs.review(uv, "again", at)
     assert uv.reps == 0 and uv.ease == 2.3
+
+
+def test_ui_lang_setting_is_validated(client):
+    assert client.patch("/api/users/me", json={"settings": {"ui_lang": "Vietnamese"}}).json()["settings"]["ui_lang"] == "Vietnamese"
+    assert client.patch("/api/users/me", json={"settings": {"ui_lang": "Klingon"}}).status_code == 422
+    assert client.get("/api/users/me").json()["settings"]["ui_lang"] == "Vietnamese"  # the bad value changed nothing
+
+
+def test_vietnamese_user_gets_a_vietnamese_headline(client):
+    client.patch("/api/users/me", json={"settings": {"ui_lang": "Vietnamese"}})
+    s = client.post("/api/sessions", json={"scenario_id": "cafe"}).json()
+    done = client.post(f"/api/sessions/{s['id']}/complete", json={"messages": CAFE_MESSAGES, "seconds": 60}).json()
+    assert done["analysis"]["title"] == "Buổi học tốt. Hãy xem lại các lỗi bên dưới."
+    # the learner's English phrases are never translated
+    assert done["analysis"]["corrections"][0]["wrong"] == "I want"
+
+
+def test_llm_prompt_asks_for_the_learners_language(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.services import analysis
+
+    seen = {}
+
+    def create(**kw):
+        seen.update(kw)
+        reply = '{"score": 80, "title": "Tốt lắm", "corrections": [], "used_targets": [], "new_words": [], "notes": ""}'
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text=reply)])
+
+    monkeypatch.setattr(analysis, "Anthropic", lambda **kw: SimpleNamespace(messages=SimpleNamespace(create=create)))
+    monkeypatch.setattr(analysis, "get_settings", lambda: SimpleNamespace(anthropic_api_key="k", analysis_model="m"))
+    scenario = {"title": "Café", "goal": "Order", "targets": ["refill"]}
+    msgs = [{"role": "user", "text": "hello"}]
+    assert analysis.analyze(scenario, "B1", msgs, 30, "Vietnamese").source == "llm"
+    assert "natural Vietnamese" in seen["system"] and "{language_rule}" not in seen["system"]
+    analysis.analyze(scenario, "B1", msgs, 30, "English")
+    assert "plain English" in seen["system"] and "Vietnamese" not in seen["system"]
+
+
+def test_pace_setting_is_validated_and_saved(client):
+    assert client.get("/api/users/me").json()["settings"]["pace"] == "Normal"
+    for pace in ("Slow", "Fast", "Normal"):
+        assert client.patch("/api/users/me", json={"settings": {"pace": pace}}).json()["settings"]["pace"] == pace
+    assert client.patch("/api/users/me", json={"settings": {"pace": "Warp"}}).status_code == 422
+    assert client.get("/api/users/me").json()["settings"]["pace"] == "Normal"  # the bad value changed nothing
+
+
+def test_daily_goal_drives_the_dashboard(client):
+    speak = lambda: next(d for d in client.get("/api/dashboard").json()["daily"] if d["key"] == "speak")  # noqa: E731
+    assert speak()["target"] == 10 and speak()["done"] is False
+    client.patch("/api/users/me", json={"settings": {"daily_goal_min": 1}})
+    s = client.post("/api/sessions", json={"scenario_id": "cafe"}).json()
+    client.post(f"/api/sessions/{s['id']}/complete", json={"messages": CAFE_MESSAGES, "seconds": 75})
+    assert speak()["target"] == 1 and speak()["value"] == 1 and speak()["done"] is True  # one minute spoken meets a 1 minute goal
+    client.patch("/api/users/me", json={"settings": {"daily_goal_min": 30}})
+    assert speak()["target"] == 30 and speak()["done"] is False

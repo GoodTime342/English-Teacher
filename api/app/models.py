@@ -34,6 +34,7 @@ class PlacementQuestion(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     position: Mapped[int] = mapped_column(Integer, index=True)
+    level: Mapped[str] = mapped_column(String(2), default="A1", server_default="A1")  # the CEFR level this question tests
     prompt: Mapped[str] = mapped_column(Text)
     options: Mapped[list] = mapped_column(JSON)
     answer: Mapped[int] = mapped_column(Integer)
@@ -51,6 +52,10 @@ class Scenario(Base):
     opener: Mapped[str] = mapped_column(Text)
     targets: Mapped[list] = mapped_column(JSON)
     replies: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # Vietnamese text for the interface; the practice lines (opener, targets) stay English. Null falls back to English.
+    title_vi: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    description_vi: Mapped[str | None] = mapped_column(Text, nullable=True)
+    goal_vi: Mapped[str | None] = mapped_column(Text, nullable=True)
     source: Mapped[str] = mapped_column(String(30), default="seed")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
@@ -116,3 +121,13 @@ class DailyActivity(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     seconds: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class UserBadge(Base):
+    """A badge the learner has earned. Rows are never removed, so a badge cannot be lost later."""
+
+    __tablename__ = "user_badges"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    badge_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    earned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

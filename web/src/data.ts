@@ -1,35 +1,36 @@
 // Bundled content for the offline fallback (used when the API isn't reachable) and for demo-mode chat.
 import type { Fix, Question, Scenario } from './types'
 
+/** `t` is the English label that gets saved as the learner's goal; `key` picks the translated text to show. */
 export const GOALS = [
-  { icon: 'ph-briefcase', t: 'Work and career', d: 'Meetings, interviews, presentations' },
-  { icon: 'ph-airplane-tilt', t: 'Travel', d: 'Hotels, transport, ordering food' },
-  { icon: 'ph-graduation-cap', t: 'Study or exams', d: 'Academic speaking and IELTS-style practice' },
-  { icon: 'ph-users-three', t: 'Everyday conversation', d: 'Friends, neighbours, small talk' },
-]
+  { key: 'work', icon: 'ph-briefcase', t: 'Work and career' },
+  { key: 'travel', icon: 'ph-airplane-tilt', t: 'Travel' },
+  { key: 'study', icon: 'ph-graduation-cap', t: 'Study or exams' },
+  { key: 'daily', icon: 'ph-users-three', t: 'Everyday conversation' },
+] as const
 
 export const GENERIC_REPLIES = ['Interesting! Tell me a little more.', 'I see. Can you give me an example?', 'Good. And how do you feel about that?', 'Nice. What would you say next?', "Great job today! Let's wrap up when you're ready."]
 
 /** Demo-mode grammar rules for typed messages; with the API running, corrections come from the analysis. */
-const RULES: [RegExp, string, string][] = [
-  [/\bi want\b/i, "I'd like", 'Use "would like" to sound polite when ordering.'],
-  [/\bi am agree\b/i, 'I agree', '"Agree" is a verb, so it does not need "am".'],
-  [/\bmore better\b/i, 'better', '"Better" is already comparative.'],
-  [/\bi go (to .+ )?yesterday\b/i, 'I went', 'Use the past tense for finished events.'],
+const RULES: [RegExp, string, { en: string; vi: string }][] = [
+  [/\bi want\b/i, "I'd like", { en: 'Use "would like" to sound polite when ordering.', vi: 'Dùng "would like" để nghe lịch sự hơn khi gọi món.' }],
+  [/\bi am agree\b/i, 'I agree', { en: '"Agree" is a verb, so it does not need "am".', vi: '"Agree" đã là động từ nên không cần "am".' }],
+  [/\bmore better\b/i, 'better', { en: '"Better" is already comparative.', vi: '"Better" đã là dạng so sánh hơn rồi.' }],
+  [/\bi go (to .+ )?yesterday\b/i, 'I went', { en: 'Use the past tense for finished events.', vi: 'Dùng thì quá khứ cho việc đã xảy ra.' }],
 ]
 
-export function checkGrammar(text: string): Fix | undefined {
+export function checkGrammar(text: string, lang: 'en' | 'vi' = 'en'): Fix | undefined {
   const r = RULES.find((x) => x[0].test(text))
-  return r && { wrong: text.match(r[0])![0], right: r[1], why: r[2] }
+  return r && { wrong: text.match(r[0])![0], right: r[1], why: r[2][lang] }
 }
 
 export const OFFLINE_SCENARIOS: Scenario[] = [
-  { id: 'cafe', title: 'Ordering at a café', level: 'B1', minutes: 8, description: 'Polite requests and small talk with a barista.', goal: 'Order a drink and a snack, and ask for a refill.', opener: 'Hi! Welcome to Blue Door Café. What can I get for you today?', targets: ['would like', 'to go', 'refill', 'receipt'], replies: ['Of course. What size would you like, and is that for here or to go?', 'Good choice. Would you like anything to eat with it?', 'One croissant, coming up. Anything else, or shall I ring you up?', 'That comes to six fifty. Do you need a receipt?', 'Have a great evening! Come back soon!'] },
-  { id: 'intro', title: 'Introducing yourself', level: 'A1', minutes: 5, description: 'Name, job, hometown and hobbies.', goal: 'Introduce yourself in four sentences.', opener: "Hi! I'm Emma, your English teacher. What's your name, and where are you from?", targets: ['from', 'work as', 'enjoy', 'nice to meet you'] },
-  { id: 'directions', title: 'Asking for directions', level: 'A2', minutes: 6, description: 'Find a station, a bank or a pharmacy.', goal: 'Ask the way and repeat the directions back.', opener: 'You look a little lost. Can I help you find somewhere?', targets: ['turn left', 'straight', 'block', 'opposite'] },
-  { id: 'interview', title: 'Job interview', level: 'B2', minutes: 12, description: 'Talk about experience, strengths and goals.', goal: 'Answer three common interview questions.', opener: 'Thanks for coming in. Could you start by telling me about yourself?', targets: ['responsible for', 'achieve', 'strength', 'deadline'] },
-  { id: 'hotel', title: 'Booking a hotel room', level: 'B1', minutes: 8, description: 'Dates, prices and special requests.', goal: 'Reserve a room for two nights.', opener: 'Good afternoon, Grand Hotel. How can I help you today?', targets: ['reservation', 'available', 'rate', 'check out'] },
-  { id: 'remote', title: 'Debating remote work', level: 'C1', minutes: 15, description: 'Defend a position and respond to counterpoints.', goal: 'Argue one side for five minutes.', opener: "Let's debate: should remote work be the default? Give me your opening argument.", targets: ['flexibility', 'on the other hand', 'productivity', 'whereas'] },
+  { id: 'cafe', title: 'Ordering at a café', level: 'B1', minutes: 8, description: 'Polite requests and small talk with a barista.', goal: 'Order a drink and a snack, and ask for a refill.', opener: 'Hi! Welcome to Blue Door Café. What can I get for you today?', targets: ['would like', 'to go', 'refill', 'receipt'], i18n: { vi: { title: 'Gọi đồ ở quán cà phê', description: 'Cách nhờ lịch sự và trò chuyện ngắn với nhân viên pha chế.', goal: 'Gọi một đồ uống và một món ăn nhẹ, rồi xin thêm một lượt nước.' } }, replies: ['Of course. What size would you like, and is that for here or to go?', 'Good choice. Would you like anything to eat with it?', 'One croissant, coming up. Anything else, or shall I ring you up?', 'That comes to six fifty. Do you need a receipt?', 'Have a great evening! Come back soon!'] },
+  { id: 'intro', title: 'Introducing yourself', level: 'A1', minutes: 5, description: 'Name, job, hometown and hobbies.', goal: 'Introduce yourself in four sentences.', opener: "Hi! I'm Emma, your English teacher. What's your name, and where are you from?", targets: ['from', 'work as', 'enjoy', 'nice to meet you'], i18n: { vi: { title: 'Giới thiệu bản thân', description: 'Tên, nghề nghiệp, quê quán và sở thích.', goal: 'Giới thiệu bản thân trong bốn câu.' } } },
+  { id: 'directions', title: 'Asking for directions', level: 'A2', minutes: 6, description: 'Find a station, a bank or a pharmacy.', goal: 'Ask the way and repeat the directions back.', opener: 'You look a little lost. Can I help you find somewhere?', targets: ['turn left', 'straight', 'block', 'opposite'], i18n: { vi: { title: 'Hỏi đường', description: 'Tìm một ga tàu, ngân hàng hoặc hiệu thuốc.', goal: 'Hỏi đường rồi nhắc lại chỉ dẫn để kiểm tra.' } } },
+  { id: 'interview', title: 'Job interview', level: 'B2', minutes: 12, description: 'Talk about experience, strengths and goals.', goal: 'Answer three common interview questions.', opener: 'Thanks for coming in. Could you start by telling me about yourself?', targets: ['responsible for', 'achieve', 'strength', 'deadline'], i18n: { vi: { title: 'Phỏng vấn xin việc', description: 'Nói về kinh nghiệm, điểm mạnh và mục tiêu.', goal: 'Trả lời ba câu hỏi phỏng vấn thường gặp.' } } },
+  { id: 'hotel', title: 'Booking a hotel room', level: 'B1', minutes: 8, description: 'Dates, prices and special requests.', goal: 'Reserve a room for two nights.', opener: 'Good afternoon, Grand Hotel. How can I help you today?', targets: ['reservation', 'available', 'rate', 'check out'], i18n: { vi: { title: 'Đặt phòng khách sạn', description: 'Ngày ở, giá phòng và các yêu cầu đặc biệt.', goal: 'Đặt một phòng cho hai đêm.' } } },
+  { id: 'remote', title: 'Debating remote work', level: 'C1', minutes: 15, description: 'Defend a position and respond to counterpoints.', goal: 'Argue one side for five minutes.', opener: "Let's debate: should remote work be the default? Give me your opening argument.", targets: ['flexibility', 'on the other hand', 'productivity', 'whereas'], i18n: { vi: { title: 'Tranh luận về làm việc từ xa', description: 'Bảo vệ một quan điểm và đáp lại phản biện.', goal: 'Bảo vệ một phía trong năm phút.' } } },
 ]
 
 export const OFFLINE_QUESTIONS: (Question & { answer: number })[] = [

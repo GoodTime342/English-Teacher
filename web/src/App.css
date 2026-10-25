@@ -24,6 +24,7 @@ aside nav button i { font-size: 18px; }
 aside nav button:hover { background: var(--color-accent-900); color: var(--color-text); }
 aside nav button.active { background: var(--color-accent-900); color: var(--color-accent-200); box-shadow: inset 2px 0 0 var(--color-accent); }
 .me { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px; }
+.brand .ver { align-self: flex-end; margin-bottom: 2px; padding: 0 7px; border: 1px solid var(--color-divider); border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 18px; letter-spacing: .02em; color: var(--color-neutral-400); }
 .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--color-accent-800); display: grid; place-items: center; color: var(--color-accent-200); font-weight: 500; flex: none; }
 
 .grid2 { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; }
@@ -47,13 +48,95 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 .switch { width: 34px; height: 20px; border-radius: 10px; position: relative; display: inline-block; }
 .switch span { position: absolute; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--color-neutral-100); }
 
+.only-mobile { display: none !important; }
+.nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.pw-toggle { position: absolute; right: 2px; top: 0; bottom: 0; margin: auto 0; width: 36px; height: 32px; padding: 0; }
+
+/* Phones and small tablets: a bottom tab bar replaces the sidebar, and the chat takes the whole screen. */
 @media (max-width: 860px) {
+  .only-mobile { display: inline-flex !important; }
   .shell { flex-direction: column; }
-  aside { width: auto; height: auto; position: static; flex-direction: row; align-items: center; overflow-x: auto; padding: 12px; }
-  aside nav { flex-direction: row; }
-  .me { display: none; }
-  .shell > main { padding: 20px 16px 40px; }
-  .grid2, .grid2b, .grid3, .grid4, .chatgrid { grid-template-columns: 1fr !important; }
-  .chatgrid { height: auto; }
-  .chatmain { min-height: 70vh; }
+  .shell > main { padding: 20px 16px calc(92px + env(safe-area-inset-bottom)); max-width: none; }
+
+  aside { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; top: auto; width: auto; height: auto; flex-direction: row; gap: 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--color-bg) 94%, transparent); backdrop-filter: blur(10px); box-shadow: 0 -1px 0 var(--color-divider); }
+  aside .brand, aside .me { display: none; }
+  aside nav { flex: 1; flex-direction: row; gap: 2px; min-width: 0; }
+  aside nav button { flex: 1; min-width: 0; flex-direction: column; justify-content: center; align-items: center; gap: 2px; min-height: 56px; padding: 6px 2px; font-size: 11px; text-align: center; box-shadow: none !important; }
+  aside nav button i { font-size: 22px; }
+
+  .grid2, .grid2b { grid-template-columns: 1fr !important; }
+  .grid3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important; }
+  .grid4 { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) !important; }
+
+  h1 { font-size: 30px; }
+  h2 { font-size: 26px; }
+  h4 { font-size: 18px; }
+
+  /* Comfortable tap targets, and 16px inputs so iPhones do not zoom in on focus. */
+  .btn { min-height: 44px; min-width: 44px; padding-inline: 16px; }
+  .btn-ghost { padding-inline: 10px; }
+  .input { min-height: 44px; font-size: 16px; }
+  .seg-opt { min-height: 40px; min-width: 44px; justify-content: center; padding: 8px 14px; white-space: nowrap; flex: none; }
+  .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .option { min-height: 48px; padding: 12px 16px; }
+  .togglerow { min-height: 44px; min-width: 44px; gap: 12px; }
+  .micbtn { width: 48px; height: 48px; }
+  .pw-toggle { width: 44px; height: 44px; right: 0; }
+
+  /* Chat fills the screen. The goal and words panel opens from the header instead of sitting below. */
+  .shell.in-chat > main { padding: 0; }
+  .shell.in-chat aside { display: none; }
+  .chatgrid { display: flex; flex-direction: column; gap: 0; height: 100vh; height: 100dvh; min-height: 0; }
+  .chatmain { flex: 1; border-radius: 0; box-shadow: none; }
+  .chathead { padding: 10px 12px; gap: 8px; }
+  .composer { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .bubble, .fixbox { max-width: 88%; }
+  .chatside { display: none !important; }
+  .chatside.open { display: flex !important; order: -1; max-height: 45vh; max-height: 45dvh; overflow: auto; padding: 12px; background: var(--color-bg); box-shadow: 0 1px 0 var(--color-divider); }
 }
+
+/* Streak calendar and badges */
+.cal { display: grid; grid-template-rows: repeat(7, auto); grid-auto-flow: column; gap: 3px; justify-content: start; } /* cells are at most 24px, and shrink to fit a narrow phone */
+.cal-cell { display: block; aspect-ratio: 1; min-width: 8px; border-radius: 3px; background: var(--color-neutral-800); }
+.cal-cell[data-l='1'] { background: color-mix(in srgb, var(--color-accent) 28%, var(--color-neutral-800)); }
+.cal-cell[data-l='2'] { background: color-mix(in srgb, var(--color-accent) 50%, var(--color-neutral-800)); }
+.cal-cell[data-l='3'] { background: color-mix(in srgb, var(--color-accent) 75%, var(--color-neutral-800)); }
+.cal-cell[data-l='4'] { background: var(--color-accent); }
+.cal-cell.today { box-shadow: 0 0 0 2px var(--color-text); }
+.cal-legend { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--color-neutral-400); align-self: flex-end; }
+.cal-legend .cal-cell { width: 12px; min-width: 12px; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.badge { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: calc(var(--radius-lg) * .8); background: var(--color-surface); box-shadow: var(--shadow-sm); opacity: .72; }
+.badge.on { opacity: 1; box-shadow: inset 0 0 0 1px var(--color-accent-2-300), var(--shadow-sm); }
+.badge-icon { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; background: var(--color-neutral-800); color: var(--color-neutral-400); }
+.badge.on .badge-icon { background: var(--color-accent); color: var(--color-bg); }
+
+/* Vocabulary quiz */
+.card.option { flex-direction: row; align-items: center; gap: 10px; }
+.option.correct { box-shadow: inset 0 0 0 2px var(--color-accent-2); background: var(--color-accent-2-100); }
+.option.wrong { box-shadow: inset 0 0 0 2px var(--color-danger); background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface)); }
+.option.dim { opacity: .55; }
+.option:disabled { cursor: default; }
+.option:disabled:hover { background: var(--color-surface); box-shadow: none; }
+.option.correct:disabled:hover { background: var(--color-accent-2-100); box-shadow: inset 0 0 0 2px var(--color-accent-2); }
+.option.wrong:disabled:hover { box-shadow: inset 0 0 0 2px var(--color-danger); }
+.blank { display: inline-block; min-width: 5.5em; padding: 0 6px; border-bottom: 2px solid var(--color-accent); text-align: center; font-weight: 600; }
+.blank.correct { border-bottom-color: var(--color-accent-2); color: var(--color-accent-2-700); }
+.blank.wrong { border-bottom-color: var(--color-danger); color: var(--color-danger); }
+.playbtn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 999px; border: 1px solid var(--color-accent); background: transparent; color: var(--color-accent); font: 600 16px var(--font-body); cursor: pointer; }
+.playbtn i { font-size: 24px; }
+.feedback { padding: 12px 14px; border-radius: var(--radius-md); font-size: 14px; line-height: 1.5; }
+.feedback.ok { background: var(--color-accent-2-100); box-shadow: inset 0 0 0 1px var(--color-accent-2-300); }
+.feedback.bad { background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-danger) 40%, transparent); }
+
+/* Vietnamese needs fonts with the full set of accented letters (see organic.css). */
+:root[lang='vi'] { --font-heading: 'Fraunces', Georgia, serif; --font-heading-weight: 700; --font-body: 'Be Vietnam Pro', system-ui, sans-serif; }
+
+/* Login */
+.login-card { width: 100%; max-width: 420px; margin: auto; padding: 28px; gap: 16px; }
+.divider { display: flex; align-items: center; gap: 12px; color: var(--color-neutral-400); font-size: 12px; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--color-divider); }
+.me { gap: 8px; }
+
+/* The selected segment outline was clipped by the pill-shaped container. */
+.seg-opt { border-radius: 999px; }

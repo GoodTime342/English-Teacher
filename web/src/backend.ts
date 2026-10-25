@@ -1,5 +1,5 @@
 import { OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Analysis, ChatMsg, Dashboard, Level, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabWord } from './types'
+import type { Achievements, Analysis, ChatMsg, Dashboard, Level, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabWord } from './types'
 import { LEVELS } from './types'
 
 /** Everything the UI needs from the server. Two implementations: the real API and an in-memory offline demo. */
@@ -17,6 +17,7 @@ export interface Backend {
   reviewWord(id: number, grade: 'again' | 'good'): Promise<VocabWord>
   addWords(words: string[]): Promise<void>
   progress(): Promise<Progress>
+  achievements(): Promise<Achievements>
 }
 
 const toApiMessages = (msgs: ChatMsg[]) => msgs.map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', text: m.text, fix: m.fix ?? null }))
@@ -61,7 +62,16 @@ export const apiBackend: Backend = {
   reviewWord: (id, grade) => call(`/vocab/${id}/review`, { method: 'POST', body: { grade } }),
   addWords: async (words) => void (await call('/vocab', { method: 'POST', body: { words } })),
   progress: () => call('/progress'),
+  achievements: () => call('/achievements'),
 }
+
+/** The same badges as the API's `BADGES`: [id, metric, target]. */
+const OFFLINE_BADGES: [string, string, number][] = [
+  ['first_session', 'sessions', 1], ['sessions_10', 'sessions', 10], ['sessions_25', 'sessions', 25],
+  ['streak_3', 'longest_streak', 3], ['streak_7', 'longest_streak', 7], ['streak_30', 'longest_streak', 30],
+  ['minutes_30', 'minutes', 30], ['minutes_120', 'minutes', 120],
+  ['words_10', 'words_learned', 10], ['words_50', 'words_learned', 50], ['high_score', 'best_score', 90],
+]
 
 /** In-memory stand-in so the UI is fully usable without a server. Nothing is persisted. */
 export function createOfflineBackend(): Backend {
@@ -121,7 +131,7 @@ export function createOfflineBackend(): Backend {
       const analysis = analyze(scenario, messages)
       seconds += secs
       history.unshift({ id, title: scenario.title, ended_at: new Date().toISOString(), score: analysis.score })
-      return { id, scenario, seconds: Math.round(secs), score: analysis.score, analysis, messages: toApiMessages(messages) as SessionResult['messages'], level_change: null, user }
+      return { id, scenario, seconds: Math.round(secs), score: analysis.score, analysis, messages: toApiMessages(messages) as SessionResult['messages'], level_change: null, new_badges: history.length === 1 ? ['first_session'] : [], user }
     },
     vocab: async () => {
       const list = wordList()
@@ -134,6 +144,26 @@ export function createOfflineBackend(): Backend {
       return wordList().find((w) => w.id === id)!
     },
     addWords: async () => undefined,
+    achievements: async () => {
+      const minutes = Math.floor(seconds / 60)
+      const stats: Record<string, number> = {
+        sessions: history.length,
+        best_score: Math.max(0, ...history.map((h) => h.score ?? 0)),
+        minutes,
+        longest_streak: minutes >= 1 ? 1 : 0,
+        words_learned: wordList().filter((w) => w.status === 'learned').length,
+      }
+      const today = new Date()
+      const calendar = Array.from({ length: 84 }, (_, i) => ({ date: new Date(today.getTime() - (83 - i) * 86400000).toISOString().slice(0, 10), minutes: i === 83 ? Math.round((seconds / 60) * 10) / 10 : 0 }))
+      return {
+        xp: minutes * 2 + history.length * 20,
+        streak: { current: stats.longest_streak, longest: stats.longest_streak },
+        totals: { sessions: stats.sessions, minutes, words_learned: stats.words_learned, best_score: stats.best_score },
+        calendar,
+        badges: OFFLINE_BADGES.map(([id, metric, target]) => ({ id, target, progress: Math.min(stats[metric], target), earned: stats[metric] >= target, earned_at: stats[metric] >= target ? new Date().toISOString() : null })),
+        new_badges: [],
+      }
+    },
     progress: async () => {
       const cur = LEVELS.indexOf(user.level)
       const today = new Date()

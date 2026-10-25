@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Backend } from './backend'
 import { GENERIC_REPLIES, checkGrammar } from './data'
+import { useI18n } from './i18n'
 import type { ChatMsg, Scenario, SessionResult } from './types'
 import { createMockSession, createPipecatSession, type VoiceSession, type VoiceStatus } from './voice'
 
-type Props = { backend: Backend; scenario: Scenario; level: string; demo: boolean; fixOn: boolean; setFixOn: (v: boolean) => void; onEnd: (r: SessionResult) => void }
+type Props = { backend: Backend; scenario: Scenario; level: string; pace: string; demo: boolean; fixOn: boolean; setFixOn: (v: boolean) => void; onEnd: (r: SessionResult) => void }
 
-export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, onEnd }: Props) {
+export default function Chat({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEnd }: Props) {
+  const { t, lang, scenario: localize } = useI18n()
+  const shown = localize(scenario)
   const [messages, setMessages] = useState<ChatMsg[]>([{ who: 'ai', text: scenario.opener }])
   const [draft, setDraft] = useState('')
   const [interim, setInterim] = useState('')
   const [status, setStatus] = useState<VoiceStatus>('idle')
   const [detail, setDetail] = useState('')
   const [speaking, setSpeaking] = useState<'user' | 'bot' | null>(null)
-  const [hint, setHint] = useState('')
+  const [hintWord, setHintWord] = useState('')
+  const [info, setInfo] = useState(false) // goal and words panel, shown from the header on phones
   const [ending, setEnding] = useState(false)
   const [endError, setEndError] = useState('')
   const session = useRef<VoiceSession | null>(null)
@@ -33,11 +37,11 @@ export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, 
   const live = status === 'live' || status === 'connecting'
 
   function sendText() {
-    const t = draft.trim()
-    if (!t) return
+    const text = draft.trim()
+    if (!text) return
     setDraft('')
-    setHint('')
-    setMessages((m) => [...m, { who: 'me', text: t, fix: checkGrammar(t) }])
+    setHintWord('')
+    setMessages((m) => [...m, { who: 'me', text, fix: checkGrammar(text, lang) }])
     const replies = scenario.replies ?? GENERIC_REPLIES
     const reply = replies[Math.min(turn.current++, replies.length - 1)]
     setTimeout(() => setMessages((m) => [...m, { who: 'ai', text: reply }]), 900)
@@ -55,13 +59,13 @@ export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, 
       onUserText: (text: string, final: boolean) => {
         if (!final) return setInterim(text)
         setInterim('')
-        setMessages((m) => [...m, { who: 'me', text, fix: checkGrammar(text) }])
+        setMessages((m) => [...m, { who: 'me', text, fix: checkGrammar(text, lang) }])
       },
       onBotText: (text: string) => setMessages((m) => [...m, { who: 'ai', text }]),
       onSpeaking: setSpeaking,
     }
     session.current = (demo ? createMockSession : createPipecatSession)(handlers)
-    await session.current.connect({ level, scenario })
+    await session.current.connect({ level, scenario, uiLang: lang, pace })
   }
 
   async function end() {
@@ -72,13 +76,14 @@ export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, 
       const id = await sessionId.current!
       onEnd(await backend.completeSession(id, messages, (Date.now() - startedAt.current) / 1000))
     } catch (e) {
-      setEndError(`Could not save the session: ${(e as Error).message}`)
+      setEndError(t('chat.saveError', { msg: (e as Error).message }))
       setEnding(false)
     }
   }
 
   const statusText =
-    endError || (status === 'error' ? detail : status === 'connecting' ? 'Connecting…' : ending ? 'Analysing your session…' : speaking === 'user' ? 'Listening to you…' : speaking === 'bot' ? 'Emma is speaking' : `Emma is listening · ${scenario.level}`)
+    endError ||
+    (status === 'error' ? detail : status === 'connecting' ? t('chat.connecting') : ending ? t('chat.analysing') : speaking === 'user' ? t('chat.listening') : speaking === 'bot' ? t('chat.speaking') : t('chat.idle', { level: scenario.level }))
   const bad = !!endError || status === 'error'
 
   return (
@@ -87,10 +92,11 @@ export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, 
         <div className="chathead">
           <div className="avatar">E</div>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 14, fontWeight: 500 }}>{scenario.title}</div>
+            <div style={{ fontSize: 14, fontWeight: 500 }}>{shown.title}</div>
             <div style={{ fontSize: 12, color: bad ? 'var(--color-danger)' : 'var(--color-accent-400)' }}>{statusText}</div>
           </div>
-          <button className="btn btn-secondary" disabled={ending} onClick={end}>{ending ? 'Saving…' : 'End session'}</button>
+          <button className="btn btn-ghost only-mobile" aria-label={t('chat.info')} aria-expanded={info} onClick={() => setInfo(!info)} style={{ padding: 8 }}><i className={`ph ${info ? 'ph-x' : 'ph-info'}`} style={{ fontSize: 22 }} /></button>
+          <button className="btn btn-secondary" disabled={ending} onClick={end}>{ending ? t('chat.saving') : t('chat.end')}</button>
         </div>
         <div ref={box} className="msgs">
           {messages.map((m, i) => (
@@ -108,7 +114,7 @@ export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, 
           {interim && <div style={{ alignSelf: 'flex-end' }} className="bubble"><span style={{ opacity: 0.6 }}>{interim}</span></div>}
         </div>
         <div className="composer">
-          <button onClick={toggleMic} aria-label="Microphone" className={`micbtn ${live ? 'on' : ''}`}>
+          <button onClick={toggleMic} aria-label={t('chat.mic')} className={`micbtn ${live ? 'on' : ''}`}>
             <i className={`ph ${live ? 'ph-stop' : 'ph-microphone'}`} />
           </button>
           <input
@@ -118,17 +124,17 @@ export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, 
             disabled={!demo || live}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && sendText()}
-            placeholder={!demo ? 'Voice only. Tap the mic to speak' : live ? 'Listening…' : 'Type or tap the mic to speak'}
+            placeholder={!demo ? t('chat.voiceOnly') : live ? t('chat.listeningPh') : t('chat.typePh')}
           />
           <button className="btn btn-primary" style={{ minHeight: 40 }} disabled={!demo || live} onClick={sendText}>
-            Send <i className="ph ph-paper-plane-right" />
+            {t('chat.send')} <i className="ph ph-paper-plane-right" />
           </button>
         </div>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'auto' }}>
-        <div className="card elev-sm"><div className="card-kicker">Goal</div><div style={{ fontSize: 14, lineHeight: 1.5 }}>{scenario.goal}</div></div>
+      <div className={`chatside${info ? ' open' : ''}`} style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'auto' }}>
+        <div className="card elev-sm"><div className="card-kicker">{t('chat.goal')}</div><div style={{ fontSize: 14, lineHeight: 1.5 }}>{shown.goal}</div></div>
         <div className="card elev-sm" style={{ gap: 10 }}>
-          <div className="card-kicker">Target words</div>
+          <div className="card-kicker">{t('chat.targetWords')}</div>
           {scenario.targets.map((w) => {
             const d = used.includes(w.toLowerCase())
             return (
@@ -140,17 +146,17 @@ export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, 
           })}
         </div>
         <div className="card elev-sm" style={{ gap: 10 }}>
-          <div className="card-kicker">Live corrections</div>
+          <div className="card-kicker">{t('chat.liveCorr')}</div>
           <button className="togglerow" onClick={() => setFixOn(!fixOn)}>
-            {fixOn ? 'Show during chat' : 'Hidden until the end'}
+            {fixOn ? t('chat.showCorr') : t('chat.hideCorr')}
             <span className="switch" style={{ background: fixOn ? 'var(--color-accent)' : 'var(--color-neutral-700)' }}>
               <span style={{ left: fixOn ? 17 : 3 }} />
             </span>
           </button>
-          <button className="btn btn-secondary" onClick={() => setHint(`Try: "${scenario.targets[0]}" in a full sentence.`)}>
-            <i className="ph ph-lightbulb" />Need a hint?
+          <button className="btn btn-secondary" onClick={() => setHintWord(scenario.targets[0])}>
+            <i className="ph ph-lightbulb" />{t('chat.hintBtn')}
           </button>
-          <div style={{ fontSize: 13, color: 'var(--color-accent-300)', lineHeight: 1.4 }}>{hint}</div>
+          <div style={{ fontSize: 13, color: 'var(--color-accent-300)', lineHeight: 1.4 }}>{hintWord && t('chat.hint', { word: hintWord })}</div>
         </div>
       </div>
     </div>
