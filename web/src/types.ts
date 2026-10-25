@@ -84,6 +84,12 @@ export type NewWord = { word: string; pos: string; level: Level; definition?: st
 export type ImportReport = { added: number; existing: number; skipped: { row: number; word: string; reason: string }[] }
 /** A word of the app dictionary (the shared list) as the search shows it. */
 export type DictionaryWord = { id: number; word: string; pos: string; level: Level; phonetic: string | null; definition: string; example: string; image: string | null; in_my_list: boolean }
+/** A word set (Vocabulary > Word sets): how many of its words the learner has put on their list, said they know, or has still to see. */
+export type PackSummary = { id: string; title: string; title_vi: string; description: string; description_vi: string; source: string; license: string; url: string; total: number; added: number; known: number; left: number }
+/** A set and the next word in it (null when the learner has been through it). */
+export type PackCard = { pack: PackSummary; word: DictionaryWord | null }
+/** How many of the words added lately have a picture (what the bell reports first). */
+export type PictureProgress = { days: number; recent: number; recent_with_picture: number; total: number; with_picture: number }
 export type DictionaryPage = { total: number; items: DictionaryWord[] }
 /** A picture found on the web for a word, to choose from. */
 export type PictureCandidate = { url: string; thumb: string; title: string; page: string; credit: string; width: number | null; height: number | null }

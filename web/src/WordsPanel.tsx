@@ -1,16 +1,12 @@
-import { useState } from 'react'
 import AddWord from './AddWord'
 import type { Backend } from './backend'
 import { useLoad } from './hooks'
 import { useI18n } from './i18n'
-import ImportWords from './ImportWords'
-import Segmented from './Segmented'
 import type { Level } from './types'
 
-/** Add words to your own list: one at a time, or many from a file. */
+/** Add a word of your own to your list. (Many words from a file: the upload button next to the one that opens this.) */
 export default function WordsPanel({ backend, imagesEnabled, pictureSearch, initialWord, onAdded, onClose }: { backend: Backend; imagesEnabled: boolean; pictureSearch: boolean; initialWord?: string; onAdded: () => void; onClose: () => void }) {
   const { t } = useI18n()
-  const [mode, setMode] = useState<'one' | 'file'>('one')
   const me = useLoad(() => backend.me()) // for the level the form starts on
   const defaultLevel: Level = me.data?.level ?? 'B1'
   return (
@@ -22,10 +18,7 @@ export default function WordsPanel({ backend, imagesEnabled, pictureSearch, init
         </div>
         <button type="button" className="btn btn-ghost" onClick={onClose}>{t('vocab.addClose')}</button>
       </div>
-      <div style={{ alignSelf: 'flex-start' }}>
-        <Segmented label={t('vocab.add')} value={mode} onChange={setMode} options={[{ value: 'one', label: t('vocab.modeOne') }, { value: 'file', label: t('vocab.modeFile') }]} />
-      </div>
-      {mode === 'one' ? <AddWord backend={backend} defaultLevel={defaultLevel} imagesEnabled={imagesEnabled} pictureSearch={pictureSearch} initialWord={initialWord} onAdded={onAdded} /> : <ImportWords backend={backend} onAdded={onAdded} />}
+      <AddWord backend={backend} defaultLevel={defaultLevel} imagesEnabled={imagesEnabled} pictureSearch={pictureSearch} initialWord={initialWord} onAdded={onAdded} />
     </div>
   )
 }

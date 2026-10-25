@@ -100,8 +100,19 @@ class UserVocab(Base):
     reps: Mapped[int] = mapped_column(Integer, default=0)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
     last_reviewed: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    added_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when it joined the list (not known for words that were there before this was kept)
 
     word: Mapped[VocabWord] = relationship(lazy="joined")
+
+
+class KnownWord(Base):
+    """A word of the app dictionary a learner said they already know, in a word set: it is not offered again."""
+
+    __tablename__ = "known_words"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    word_id: Mapped[int] = mapped_column(ForeignKey("vocab_words.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class Session(Base):

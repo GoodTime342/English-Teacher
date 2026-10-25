@@ -1,12 +1,12 @@
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query, Response
 from sqlalchemy import func, or_, select
 
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
-from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
+from ..schemas import CEFR_LEVELS, word_image, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
 from ..services import activity, srs
 from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
@@ -14,6 +14,7 @@ from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_
 router = APIRouter(prefix="/vocab", tags=["vocab"])
 
 STARTER_WORDS = 20
+PICTURE_DAYS = 3  # "recently added", for the picture progress
 MAX_OWN_WORDS = 300  # per learner; keeps a careless client from filling the table
 
 
@@ -28,7 +29,7 @@ def enroll(db, user: User, word_ids: list[int]) -> int:
     added = 0
     for wid in word_ids:
         if wid not in have:
-            db.add(UserVocab(user_id=user.id, word_id=wid, due_at=datetime.now(timezone.utc)))
+            db.add(UserVocab(user_id=user.id, word_id=wid, due_at=datetime.now(timezone.utc), added_at=datetime.now(timezone.utc)))
             added += 1
     return added
 
@@ -76,6 +77,22 @@ def my_vocab(user: CurrentUser, db: DbDep):
 def vocab_progress(user: CurrentUser, db: DbDep):
     """Today's word reviews against the daily goal, the streak of days that reached it, and the last 7 days."""
     return activity.vocab_progress(db, user, _now().date())
+
+
+@router.get("/pictures")
+def picture_progress(user: CurrentUser, db: DbDep):
+    """How many of the words the learner added in the last few days have a picture (what the bell reports first), and the same for the whole list."""
+    since = _now() - timedelta(days=PICTURE_DAYS)
+    recent = have = total = with_picture = 0
+    for uv in _rows(db, user):
+        pic = bool(word_image(uv.word))
+        total += 1
+        with_picture += pic
+        added = uv.added_at if uv.added_at is None or uv.added_at.tzinfo else uv.added_at.replace(tzinfo=timezone.utc)
+        if added is not None and added >= since:
+            recent += 1
+            have += pic
+    return {"days": PICTURE_DAYS, "recent": recent, "recent_with_picture": have, "total": total, "with_picture": with_picture}
 
 
 @router.get("/review")

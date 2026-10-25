@@ -46,6 +46,17 @@ test('the daily ones carry the day in their id so they come back tomorrow; the b
   assert.equal(new Set(a.map((x) => x.id)).size, a.length)
 })
 
+test('the picture progress of the words added lately comes first, and moves on as pictures arrive', () => {
+  const pics = (have: number) => ({ days: 3, recent: 10, recent_with_picture: have, total: 30, with_picture: have })
+  const a = buildNotices({ progress: progress(), due: 1, hasMascot: true, day: 'd', pictures: pics(6) })
+  assert.deepEqual(texts(a).slice(0, 2), ['notif.pictures', 'notif.goalTodo'])
+  assert.deepEqual([a[0].n, a[0].of, a[0].to], [6, 10, 'vocab'])
+  const b = buildNotices({ progress: progress(), due: 1, hasMascot: true, day: 'd', pictures: pics(7) })
+  assert.notEqual(a[0].id, b[0].id) // new numbers, unread again
+  assert.equal(buildNotices({ progress: null, due: 0, hasMascot: true, day: 'd', pictures: pics(10) })[0].text, 'notif.picturesDone')
+  assert.deepEqual(buildNotices({ progress: null, due: 0, hasMascot: true, day: 'd', pictures: { ...pics(0), recent: 0 } }), []) // nothing added lately
+})
+
 test('localDay is the local date, zero padded', () => {
   assert.equal(localDay(new Date(2026, 0, 5, 23, 59)), '2026-01-05')
   assert.equal(localDay(new Date(2026, 11, 31, 0, 0)), '2026-12-31')

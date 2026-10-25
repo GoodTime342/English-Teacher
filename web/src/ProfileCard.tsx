@@ -4,14 +4,17 @@ import { IMAGE_ERRORS } from './AddWord'
 import { GOALS } from './data'
 import { useI18n, type Key } from './i18n'
 import { imageProblem } from './image'
+import Modal from './Modal'
 import PictureButton from './PictureButton'
-import type { User } from './types'
+import ProfileLook from './ProfileLook'
+import type { Settings, User } from './types'
 
 type Note = { kind: 'ok' | 'error'; text: string }
 
 /** The learner's profile: photo, name and learning goal. */
-export default function ProfileCard({ user, onSave, onAvatar }: { user: User; onSave: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null) => Promise<void> }) {
+export default function ProfileCard({ user, onSave, onAvatar, onSetting }: { user: User; onSave: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null) => Promise<void>; onSetting: (patch: Partial<Pick<Settings, 'mascot' | 'mascot_on' | 'frame'>>) => void }) {
   const { t } = useI18n()
+  const [looking, setLooking] = useState(false)
   const [name, setName] = useState(user.name)
   const [goal, setGoal] = useState(user.goal)
   const [busy, setBusy] = useState(false)
@@ -63,8 +66,10 @@ export default function ProfileCard({ user, onSave, onAvatar }: { user: User; on
           ) : (
             <span data-no-photo style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{t('prof.noPhoto')}</span>
           )}
+          <button type="button" className="btn btn-secondary" data-look-open onClick={() => setLooking(true)}><i className="ph ph-palette" />{t('look.open')}</button>
         </div>
       </div>
+      {looking && <Modal title={t('look.title')} onClose={() => setLooking(false)} width={620}><ProfileLook user={user} onSetting={onSetting} /></Modal>}
       <div className="field">
         <label htmlFor="pf-name">{t('prof.name')}</label>
         <input id="pf-name" className="input" value={name} maxLength={80} autoComplete="name" onChange={(e) => (setName(e.target.value), setNote(null))} />

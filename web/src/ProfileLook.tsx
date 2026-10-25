@@ -6,7 +6,7 @@ import type { Settings, User } from './types'
 
 type Patch = Partial<Pick<Settings, 'mascot' | 'mascot_on' | 'frame'>>
 
-/** Settings card to make the profile your own: a frame for the profile picture, a study buddy, and whether the buddy walks around
+/** The inside of the pop-up (opened from the profile card) to make the profile your own: a frame for the profile picture, a study buddy, and whether the buddy walks around
  *  while you learn. A choice applies at once. */
 export default function ProfileLook({ user, onSetting }: { user: User; onSetting: (patch: Patch) => void }) {
   const { t } = useI18n()
@@ -15,9 +15,7 @@ export default function ProfileLook({ user, onSetting }: { user: User; onSetting
   const on = mascot_on !== false
 
   return (
-    <div className="card elev-sm" data-look style={{ padding: 18, gap: 18 }}>
-      <div style={{ fontSize: 15, fontWeight: 500 }}>{t('look.title')}</div>
-
+    <div data-look style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ fontSize: 13, fontWeight: 500 }}>{t('look.frame')}</div>
         <div className="look-grid" role="group" aria-label={t('look.frame')}>
