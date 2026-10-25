@@ -1,20 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Backend } from './backend'
 import { VOCAB_CHANGED } from './backend'
-import { useI18n, type Key, type Lang } from './i18n'
+import { useI18n, type Key } from './i18n'
 import { buildNotices, localDay, markRead, readIds, unread, type Notice, type Screen } from './notifications'
 import { useTheme } from './ThemeProvider'
 import type { VocabProgress } from './types'
 
-const LANGS: { value: Lang; label: string }[] = [
-  { value: 'en', label: 'English' },
-  { value: 'vi', label: 'Tiếng Việt' },
-]
+type Open = null | 'notif'
 
-type Open = null | 'lang' | 'notif'
-
-/** Three round buttons at the top right of the page: the interface language, notifications (a bell with the number not yet
- *  seen) and light / dark. A menu closes with Escape or a click anywhere else. */
+/** Three round buttons at the top right of the page: the interface language (one tap switches it), light / dark and notifications
+ *  (a bell with the number not yet seen). The notification panel closes with Escape or a click anywhere else. */
 export default function TopBar({ backend, hasMascot, goto }: { backend: Backend; hasMascot: boolean; goto: (s: Screen) => void }) {
   const { t, lang, setLang } = useI18n()
   const { theme, setPref } = useTheme()
@@ -66,22 +61,14 @@ export default function TopBar({ backend, hasMascot, goto }: { backend: Backend;
 
   return (
     <div className="topbar" data-topbar ref={box}>
-      <div className="topbar-item">
-        <button type="button" className="topbar-btn" data-top-lang aria-label={t('top.lang')} aria-haspopup="menu" aria-expanded={open === 'lang'} onClick={() => toggle('lang')}>
-          <i className="ph ph-translate" />
-          <span className="topbar-code">{lang.toUpperCase()}</span>
-        </button>
-        {open === 'lang' && (
-          <div className="card elev-md topbar-pop" role="menu" data-top-lang-menu style={{ padding: 6, gap: 2 }}>
-            {LANGS.map((l) => (
-              <button key={l.value} type="button" role="menuitemradio" aria-checked={lang === l.value} className="btn btn-ghost" data-lang-option={l.value} onClick={() => (setLang(l.value), setOpen(null))} style={{ justifyContent: 'space-between', gap: 16, color: lang === l.value ? 'var(--color-accent)' : undefined }}>
-                {l.label}
-                {lang === l.value && <i className="ph ph-check" />}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      <button type="button" className="topbar-btn" data-top-lang={lang} aria-label={t('top.lang')} title={t('top.lang')} onClick={() => setLang(lang === 'en' ? 'vi' : 'en')}>
+        <i className="ph ph-translate" />
+        <span className="topbar-code">{lang.toUpperCase()}</span>
+      </button>
+
+      <button type="button" className="topbar-btn" data-top-theme={theme} aria-label={t(dark ? 'top.toLight' : 'top.toDark')} title={t(dark ? 'top.toLight' : 'top.toDark')} onClick={() => setPref(dark ? 'light' : 'dark')}>
+        <i className={`ph ${dark ? 'ph-sun' : 'ph-moon'}`} />
+      </button>
 
       <div className="topbar-item">
         <button type="button" className="topbar-btn" data-top-notif aria-label={fresh ? t('top.notifNew', { n: fresh }) : t('top.notif')} aria-haspopup="dialog" aria-expanded={open === 'notif'} onClick={() => toggle('notif')}>
@@ -102,9 +89,6 @@ export default function TopBar({ backend, hasMascot, goto }: { backend: Backend;
         )}
       </div>
 
-      <button type="button" className="topbar-btn" data-top-theme={theme} aria-label={t(dark ? 'top.toLight' : 'top.toDark')} title={t(dark ? 'top.toLight' : 'top.toDark')} onClick={() => setPref(dark ? 'light' : 'dark')}>
-        <i className={`ph ${dark ? 'ph-sun' : 'ph-moon'}`} />
-      </button>
     </div>
   )
 }
