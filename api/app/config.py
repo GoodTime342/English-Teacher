@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     # Optional: the public address of the bucket (an r2.dev or custom domain). Pictures are then plain cacheable links;
     # without it each picture gets a signed link that expires after a few hours.
     r2_public_url: str | None = None
+    # Which open picture sets give the shared words a picture (see scripts/import_images.py for the licences). Empty = none.
+    word_image_sets: str = ""
 
     @property
     def origins(self) -> list[str]:

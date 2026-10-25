@@ -94,3 +94,18 @@ Set up (once, in the Cloudflare and Render dashboards; the values are secrets, s
 5. Optional: make the bucket public (R2 `r2.dev` address, or your own domain) and set `R2_PUBLIC_URL` to it. Pictures are then ordinary cacheable links instead of a fresh signed link on every page load. Names are random and unguessable, but anyone with a link can see that picture.
 
 To try pictures locally without Cloudflare, start the API with `IMAGE_STORAGE=memory`: files are kept in the API process (lost on restart) and served from `/api/dev-uploads/` (which answer 404 in any other mode). `IMAGE_STORAGE=off` turns pictures off even if the R2 values are set. A picture uploaded and then abandoned (the form closed before adding) stays in the bucket; it is a few KB.
+
+## Pictures for the shared words
+
+The shared word list (about 9,800 words) can show pictures taken from two open sets. They are links kept in `vocab_words.image_url`, so no storage is involved (the R2 bucket above is only for pictures learners upload).
+
+| Set | What | Licence | Words |
+|---|---|---|---|
+| `arasaac` | [ARASAAC](https://arasaac.org) pictograms, `https://static.arasaac.org/pictograms/<id>/<id>_300.png` | **CC BY-NC-SA 4.0: non-commercial use only**, credit "Sergio Palao, ARASAAC, Government of Aragon", derivatives must stay CC BY-NC-SA | about 3,130 (nouns, verbs, adjectives, adverbs) |
+| `openmoji` | [OpenMoji](https://openmoji.org) emoji, from jsDelivr, pinned to one release | CC BY-SA 4.0 (commercial use allowed), credit required | about 320 nouns |
+
+**Off by default.** Set `WORD_IMAGE_SETS` (comma separated, first = preferred, for example `arasaac,openmoji` or just `openmoji`) in the environment, in Render too, and restart. The Docker image runs `python -m scripts.import_images` on every start. It adds a picture to a shared word whose `image_url` is empty (or already one of these links), moves a word to another set if the preference changed, and removes the pictures of sets no longer listed. It never touches a word that has its own picture (`image_key`) or another link. Run it by hand from `api/` with `uv run python -m scripts.import_images`.
+
+**Before turning on `arasaac`, check you may:** the licence excludes commercial products, services and publications. If Talkwise is, or may become, commercial, use `openmoji` only or ask ARASAAC (info@arasaac.org) for permission. The page shows the credit line under the vocabulary whenever a picture from a set is on screen.
+
+**Which word gets which picture** is `data/word_images.csv` (`set,word,pos,url`). It is built from the sets' own lists by `uv run python -m scripts.build_word_images` (needs the network; about a minute). A word is matched on its spelling and part of speech; ARASAAC pictograms must be tagged with the same part of speech, a pictogram whose main keyword is the word beats one where it is a synonym, and OpenMoji is used only for an exact match with an emoji's own name (its loose tags are not). A random sample checked by eye was right for roughly 85 to 90% of words; some words with several meanings get a picture for another meaning. Put any wrong ones in `data/word_images_exclude.txt` (`word|pos`, with a `#` comment) and rebuild.
