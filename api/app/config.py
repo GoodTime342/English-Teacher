@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     # Optional: the public address of the bucket (an r2.dev or custom domain). Pictures are then plain cacheable links;
     # without it each picture gets a signed link that expires after a few hours.
     r2_public_url: str | None = None
+    # Finding a picture for a word on the web (services/image_search.py). "auto": Google when both Google values are set,
+    # otherwise Openverse. "off" turns it off. It also needs the picture storage above.
+    image_search: str = "auto"
+    google_cse_api_key: str | None = None
+    google_cse_id: str | None = None
+    image_search_fake_urls: str = ""  # with IMAGE_SEARCH=fake: comma separated picture links to offer (testing only)
+    image_fetch_allow_private: bool = False  # testing only: lets the server download from addresses on its own network
     # Which open picture sets give the shared words a picture (see scripts/import_images.py for the licences). Empty = none.
     word_image_sets: str = ""
 

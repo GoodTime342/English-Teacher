@@ -8,7 +8,7 @@ import type { VocabWord } from './types'
 import { POS_LIST } from './wordForm'
 
 /** Every word on the learner's list, with its part of speech, level, meaning and status. Search, or show only the ones they added. */
-export default function WordList({ words, imagesEnabled, onRemove, onPicture }: { words: VocabWord[]; imagesEnabled: boolean; onRemove: (w: VocabWord) => void; onPicture: (w: VocabWord, file: File | null) => Promise<void> }) {
+export default function WordList({ words, imagesEnabled, pictureSearch, onFind, onRemove, onPicture }: { words: VocabWord[]; imagesEnabled: boolean; pictureSearch: boolean; onFind: (w: VocabWord) => void; onRemove: (w: VocabWord) => void; onPicture: (w: VocabWord, file: File | null) => Promise<void> }) {
   const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<'all' | 'mine'>('all')
@@ -55,9 +55,11 @@ export default function WordList({ words, imagesEnabled, onRemove, onPicture }: 
               </div>
               {w.definition && <div style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}
               {w.example && <div style={{ fontSize: 12, color: 'var(--color-accent-300)', overflowWrap: 'anywhere' }}>“{w.example}”</div>}
+              {w.image && w.image_credit && <div className="card-meta" data-image-credit style={{ overflowWrap: 'anywhere' }}>{t('pic.credit', { credit: w.image_credit })}</div>}
             </div>
             <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0, marginLeft: 'auto' }}>
               <span style={{ fontSize: 12, color: w.status === 'learned' ? 'var(--color-accent-300)' : 'var(--color-neutral-400)' }}>{t(`vocab.${w.status}` as Key)}</span>
+              {pictureSearch && !w.image && <button className="btn btn-secondary" data-find-picture aria-label={`${t('pic.find')}: ${w.word}`} onClick={() => onFind(w)}><i className="ph ph-magnifying-glass" />{t('pic.find')}</button>}
               {w.custom && imagesEnabled && (
                 <>
                   <PictureButton busy={busyId === w.id} ariaLabel={t(w.image ? 'vocab.imageChange' : 'vocab.imageChoose')} onFile={(f) => picture(w, f)}><i className="ph ph-image" /></PictureButton>

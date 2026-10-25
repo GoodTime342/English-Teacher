@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fitWithin, imageProblem } from './image.ts'
+import { fitWithin, imageProblem, pictureProblem } from './image.ts'
 
 test('fitWithin shrinks the long side to the limit and keeps the shape', () => {
   assert.deepEqual(fitWithin(4000, 3000, 480), { width: 480, height: 360 })
@@ -15,4 +15,14 @@ test('imageProblem reads codes from the API and from the shrinking step', () => 
   assert.equal(imageProblem(new Error('image_unreadable')), 'image_unreadable')
   assert.equal(imageProblem(new Error('500 oops')), 'upload_failed')
   assert.equal(imageProblem('network down'), 'upload_failed')
+})
+
+test('pictureProblem reads the reason the API gives for a failed search or download', () => {
+  assert.equal(pictureProblem(new Error('429 {"detail":"search_quota"}')), 'search_quota')
+  assert.equal(pictureProblem(new Error('429 {"detail":"rate_limited"}')), 'rate_limited')
+  assert.equal(pictureProblem(new Error('422 {"detail":"fetch_not_image"}')), 'fetch_not_image')
+  assert.equal(pictureProblem(new Error('404 {"detail":"no_picture_found"}')), 'no_picture_found')
+  assert.equal(pictureProblem(new Error('409 {"detail":"has_picture"}')), 'has_picture')
+  assert.equal(pictureProblem(new Error('500 oops')), 'search_failed')
+  assert.equal(pictureProblem('network down'), 'search_failed')
 })

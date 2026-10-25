@@ -16,7 +16,7 @@ type Note = { kind: 'ok' | 'error'; text: string }
 type Picture = { imageKey: string; preview: string } // imageKey is the name the picture has in storage
 
 /** One word of the learner's own: the word, its part of speech and level, and optionally a meaning, an example and a picture. */
-export default function AddWord({ backend, defaultLevel, imagesEnabled, initialWord, onAdded }: { backend: Backend; defaultLevel: Level; imagesEnabled: boolean; initialWord?: string; onAdded: () => void }) {
+export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureSearch, initialWord, onAdded }: { backend: Backend; defaultLevel: Level; imagesEnabled: boolean; pictureSearch: boolean; initialWord?: string; onAdded: () => void }) {
   const { t } = useI18n()
   const [word, setWord] = useState(initialWord ?? '')
   const [focused, setFocused] = useState(false)
@@ -28,6 +28,7 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, initialW
   const [example, setExample] = useState('')
   const [picture, setPicture] = useState<Picture | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [autoFind, setAutoFind] = useState(true) // look for a picture on the web for a word added without one
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<Note | null>(null)
   const wordInput = useRef<HTMLInputElement>(null)
@@ -81,6 +82,17 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, initialW
     }
   }
 
+  async function findPicture(id: number, name: string) {
+    setNote({ kind: 'ok', text: t('pic.looking', { word: name }) })
+    try {
+      await backend.autoPicture(id)
+      setNote({ kind: 'ok', text: t('pic.found', { word: name }) })
+      onAdded() // the list now has the picture
+    } catch {
+      setNote({ kind: 'error', text: t('pic.notFound', { word: name }) })
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     const problem = checkWord(word)
@@ -93,8 +105,10 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, initialW
       setWord('')
       setMeaning('')
       setExample('')
+      const hadPicture = !!picture
       setPicture(null) // the picture belongs to the word just added
       onAdded()
+      if (pictureSearch && autoFind && !hadPicture && !r.word.image) findPicture(r.word.id, r.word.word) // in the background: the form stays usable
       wordInput.current?.focus() // the part of speech and level stay, since a batch of words is often alike
     } catch (err) {
       setNote({ kind: 'error', text: t(API_ERRORS[apiErrorCode(err) ?? ''] ?? 'vocab.errGeneric') })
@@ -161,6 +175,12 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, initialW
         <label htmlFor="aw-example">{t('vocab.fExample')}</label>
         <input id="aw-example" className="input" value={example} maxLength={300} onChange={(e) => setExample(e.target.value)} />
       </div>
+      {pictureSearch && (
+        <label data-auto-find style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+          <input type="checkbox" checked={autoFind} onChange={(e) => setAutoFind(e.target.checked)} />
+          {t('pic.auto')}
+        </label>
+      )}
       {imagesEnabled && (
         <div className="field" data-picture-field>
           <label>{t('vocab.fImage')}</label>

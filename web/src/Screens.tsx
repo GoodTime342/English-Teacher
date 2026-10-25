@@ -8,6 +8,7 @@ import Quiz from './Quiz'
 import Segmented from './Segmented'
 import DictionaryTab from './DictionaryTab'
 import ImageCredits from './ImageCredits'
+import PictureSearch from './PictureSearch'
 import WordList from './WordList'
 import { resizeImage } from './image'
 import WordsPanel from './WordsPanel'
@@ -242,6 +243,7 @@ export function Vocab({ backend }: Common) {
   const [busy, setBusy] = useState(false)
   const [view, setView] = useState<'cards' | 'quiz' | 'list' | 'dict'>('cards')
   const [adding, setAdding] = useState(false)
+  const [finding, setFinding] = useState<{ id: number; word: string } | null>(null) // the word a picture is being searched for
   const [prefill, setPrefill] = useState({ word: '', n: 0 }) // a word typed in the dictionary that is not in it: starts the add form
   if (!data) return <Pending error={error} reload={reload} />
 
@@ -287,12 +289,12 @@ export function Vocab({ backend }: Common) {
         <Segmented wrap label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }, { value: 'list', label: t('vocab.tabList') }, { value: 'dict', label: t('vocab.tabDict') }]} />
         {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
       </div>
-      {adding && <WordsPanel key={prefill.n} backend={backend} imagesEnabled={!!data.images_enabled} initialWord={prefill.word} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
+      {adding && <WordsPanel key={prefill.n} backend={backend} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} initialWord={prefill.word} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
       {view === 'quiz' && (
         <Quiz backend={backend} words={words} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('cards'), setQueue(null))} />
       )}
       {view === 'dict' && <DictionaryTab backend={backend} onAdded={() => (setQueue(null), setFlipped(false), reload())} onAddOwn={(word) => (setPrefill((p) => ({ word, n: p.n + 1 })), setAdding(true))} />}
-      {view === 'list' && <WordList words={words} imagesEnabled={!!data.images_enabled} onRemove={removeWord} onPicture={changePicture} />}
+      {view === 'list' && <WordList words={words} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} onFind={(w) => setFinding(w)} onRemove={removeWord} onPicture={changePicture} />}
       <div className="grid2" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', alignItems: 'start', display: view === 'cards' ? undefined : 'none' }}>
         <div className="card elev-md" style={{ padding: 28, gap: 14, minHeight: 260, justifyContent: 'center' }}>
           {!card ? (
@@ -303,7 +305,9 @@ export function Vocab({ backend }: Common) {
           ) : (
             <>
               <span className="tag tag-accent" style={{ alignSelf: 'flex-start' }}>{card.level}</span>
+              {!card.image && data.picture_search && <button className="btn btn-ghost" data-find-picture style={{ alignSelf: 'flex-start' }} onClick={() => setFinding(card)}><i className="ph ph-magnifying-glass" />{t('pic.find')}</button>}
               {card.image && <img data-card-image src={card.image} alt="" referrerPolicy="no-referrer" style={{ alignSelf: 'flex-start', maxWidth: '100%', maxHeight: 160, objectFit: 'contain', background: '#fff', padding: 8, borderRadius: 16 }} />}
+              {card.image && card.image_credit && <div className="card-meta" data-card-credit style={{ overflowWrap: 'anywhere' }}>{t('pic.credit', { credit: card.image_credit })}</div>}
               <div style={{ fontSize: 36, fontWeight: 500, letterSpacing: '-.02em' }}>{card.word}</div>
               {card.phonetic && <div style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{card.phonetic}</div>}
               {flipped && (
@@ -348,6 +352,7 @@ export function Vocab({ backend }: Common) {
         </div>
       </div>
       <ImageCredits images={words.map((w) => w.image)} />
+      {finding && <PictureSearch backend={backend} word={finding} onClose={() => setFinding(null)} onChosen={(upd) => (setUpdates((u) => ({ ...u, [upd.id]: upd })), setFinding(null), reload())} />}
     </div>
   )
 }

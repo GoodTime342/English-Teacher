@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, Level, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabWord } from './types'
+import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabWord } from './types'
 import { LEVELS } from './types'
 import { normalizeQuery } from './dictionary'
 import { apiErrorCode, cleanRow } from './wordForm'
@@ -27,6 +27,12 @@ export interface Backend {
   /** Send a (shrunk) picture to storage; returns the key to give createWord or setWordImage. */
   uploadImage(image: Blob): Promise<string>
   setWordImage(id: number, imageKey: string | null): Promise<VocabWord>
+  /** Pictures found on the web for a word (an empty `q` searches for the word and the first words of its meaning). */
+  pictureCandidates(id: number, q: string): Promise<{ query: string; provider: string; items: PictureCandidate[] }>
+  /** The learner picked one: the server downloads, shrinks and keeps it. */
+  choosePicture(id: number, picked: { url: string; credit?: string | null }): Promise<VocabWord>
+  /** The same without choosing: the first result that works. */
+  autoPicture(id: number): Promise<VocabWord>
   deleteWord(id: number): Promise<void>
   progress(): Promise<Progress>
   achievements(): Promise<Achievements>
@@ -85,6 +91,9 @@ export const apiBackend: Backend = {
     if (!put.ok) throw new Error(`${put.status} {"detail":"upload_failed"}`)
     return r.image_key
   },
+  pictureCandidates: (id, q) => call(`/vocab/${id}/picture-candidates?q=${encodeURIComponent(q)}`),
+  choosePicture: (id, picked) => call(`/vocab/${id}/picture`, { method: 'POST', body: picked }),
+  autoPicture: (id) => call(`/vocab/${id}/auto-picture`, { method: 'POST' }),
   setWordImage: (id, imageKey) => (imageKey === null ? call(`/vocab/${id}/image`, { method: 'DELETE' }) : call(`/vocab/${id}/image`, { method: 'PUT', body: { image_key: imageKey } })),
   deleteWord: (id) => call(`/vocab/${id}`, { method: 'DELETE' }),
   progress: () => call('/progress'),
@@ -227,6 +236,10 @@ export function createOfflineBackend(): Backend {
       e.w = { ...e.w, image: imageKey ? (pictures.get(imageKey) ?? null) : null }
       return wordList().find((w) => w.id === id)!
     },
+    // the offline demo has no web to search
+    pictureCandidates: async () => { throw new Error('503 {"detail":"picture_search_off"}') },
+    choosePicture: async () => { throw new Error('503 {"detail":"picture_search_off"}') },
+    autoPicture: async () => { throw new Error('503 {"detail":"picture_search_off"}') },
     deleteWord: async (id) => {
       if (words.get(id)?.w.custom) words.delete(id)
     },

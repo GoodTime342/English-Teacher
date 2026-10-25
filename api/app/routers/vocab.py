@@ -8,6 +8,7 @@ from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
 from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, vocab_out
 from ..services import srs
+from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, owns_key
 
 router = APIRouter(prefix="/vocab", tags=["vocab"])
@@ -59,7 +60,7 @@ def my_vocab(user: CurrentUser, db: DbDep):
     now = _now()
     rows = _rows(db, user)
     words = [vocab_out(uv, srs.is_learned(uv), now) for uv in rows]
-    return {"due_now": sum(1 for w in words if w["status"] == "due_now"), "learned": sum(1 for w in words if w["status"] == "learned"), "images_enabled": get_storage() is not None, "words": words}
+    return {"due_now": sum(1 for w in words if w["status"] == "due_now"), "learned": sum(1 for w in words if w["status"] == "learned"), "images_enabled": get_storage() is not None, "picture_search": search_available(), "words": words}
 
 
 @router.get("/review")
