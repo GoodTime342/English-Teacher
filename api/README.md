@@ -23,7 +23,7 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | --- | --- | --- |
 | GET, PATCH | `/users/me` | profile, settings (`fix_on`; `pace` = `Slow`, `Normal` or `Fast`; `daily_goal_min` 1 to 240; `ui_lang` = `English` or `Vietnamese`). Invalid values are rejected with 422 |
 | GET | `/placement/questions` | questions without answers (no header needed) |
-| POST | `/placement` | `{answers:[{question_id, choice}]}` sets level, enrols starter words |
+| POST | `/placement` | `{answers:[{question_id, choice}]}` sets level (see Rules), enrols starter words, returns the score and `by_level` |
 | GET | `/scenarios?level=` | list; **`GET /scenarios/{id}` is public, for the Pipecat bot** |
 | GET | `/dashboard` | next scenario, recommendations, streak, words learned, daily goals |
 | POST | `/sessions` | start a session for a scenario |
@@ -38,7 +38,7 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 
 ## Rules (constants at the top of each file in `app/services/`)
 
-- **Placement:** 90%+ correct is B2, 50%+ is B1, below is A2.
+- **Placement:** 25 questions, five each for A1, A2, B1, B2 and C1, easiest first. Walking up from A1, a level is passed with 60% right (3 of 5). The learner starts at the last level they pass before the first they fail, so a lucky guess on a hard level cannot place anyone above a level they failed; failing A1 starts at A1, and C2 is not tested. The response includes `by_level` (right and asked per level). Unanswered questions count as wrong.
 - **Level progress:** a finished session adds `(score - 50) // 5` points (0 to 10). 100 points moves up one level, up to C2.
 - **Streak:** a UTC day counts after 60 seconds of speaking. The current streak ends yesterday if today has no practice yet; the longest streak is kept for badges.
 - **XP:** 2 per whole minute spoken plus 20 per finished conversation. It is computed from existing data and only ever goes up.
@@ -46,6 +46,14 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 - **Daily goals:** speak for `daily_goal_min` (default 10), review 5 words, finish 1 scenario.
 - **Vocabulary review:** simplified SM-2. "good" gives intervals of 1, 3, then `interval * ease` days. "again" resets and comes back in 10 minutes. A word is *learned* after 3 good reviews in a row.
 - **Session analysis:** Claude (`ANALYSIS_MODEL`, default `claude-sonnet-5-5`) returns score, corrections, used target words and new words. Without `ANTHROPIC_API_KEY`, or if the call fails, heuristics built from the corrections the client sent are used. The response says which one ran (`analysis.source`). The explanations, headline and notes are written in the learner's `ui_lang` (English or Vietnamese); the learner's own English phrases and the word being corrected are never translated.
+
+## Content: scenarios and placement questions
+
+Both live in `app/seed_data.py` and are written to the database by `scripts/seed`, which the Docker image runs on every start, so editing the file and deploying is all it takes. The seed updates rows by id (scenarios) or position (questions) and never overwrites scenarios that came from an importer.
+
+- **Scenario:** `id` (a slug), `title`, `level`, `minutes`, `description`, `goal`, `opener` (the teacher's first line), exactly four distinct `targets`, and the Vietnamese `title_vi`, `description_vi`, `goal_vi`. The API sends the Vietnamese text as `i18n.vi`; a scenario without it shows in English. The opener and targets are the English being practised, so they are never translated. There are 20 scenarios from A1 to C2.
+- **Placement question:** `position`, `level`, `prompt`, four `options` and the index of the right `answer`. Keep five per level, in order from easiest to hardest, and spread the right answers over the four positions.
+- `tests/test_content.py` checks all of this (unique slugs, four distinct targets, real Vietnamese text, five questions per level, no repeated options, right answers not always in one position), so a mistake fails a test instead of reaching learners. Migration `0003` added the Vietnamese columns and the question level.
 
 ## Data importers
 

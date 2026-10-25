@@ -19,13 +19,25 @@ POINTS_TO_LEVEL_UP = 100
 BREAK_EVEN_SCORE = 50  # sessions scoring at or below this add no points
 
 
-def placement_level(correct: int, total: int) -> str:
-    share = correct / total if total else 0
-    if share >= 0.9:
-        return "B2"
-    if share >= 0.5:
-        return "B1"
-    return "A2"
+PASS_SHARE = 0.6  # a level is passed with 60% of its placement questions right
+
+
+def placement_level(by_level: dict[str, tuple[int, int]]) -> str:
+    """Starting level from {level: (right, asked)}.
+
+    Walk up from A1: the learner is placed at the last level they pass before the first one they do not. Levels with no
+    questions are skipped, and someone who does not pass A1 starts at A1. Stopping at the first failure means a lucky
+    guess on a hard level cannot place anyone above a level they failed.
+    """
+    placed = LEVELS[0]
+    for level in LEVELS:
+        right, asked = by_level.get(level, (0, 0))
+        if asked == 0:
+            continue
+        if right / asked < PASS_SHARE:
+            break
+        placed = level
+    return placed
 
 
 def next_level(level: str) -> str | None:
