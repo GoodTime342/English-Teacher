@@ -53,7 +53,7 @@ export default function Login({ onLogin }: { onLogin: (s: MockSession) => void }
             'login.password',
             <div style={{ position: 'relative' }}>
               <input id="password" className="input" type={show ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} style={{ paddingRight: 44 }} />
-              <button type="button" className="btn btn-ghost" aria-label={t(show ? 'login.hidePw' : 'login.showPw')} onClick={() => setShow(!show)} style={{ position: 'absolute', right: 4, top: 0, bottom: 0, margin: 'auto 0', height: 32, width: 36, padding: 0 }}>
+              <button type="button" className="btn btn-ghost pw-toggle" aria-label={t(show ? 'login.hidePw' : 'login.showPw')} onClick={() => setShow(!show)}>
                 <i className={`ph ${show ? 'ph-eye-slash' : 'ph-eye'}`} />
               </button>
             </div>,
