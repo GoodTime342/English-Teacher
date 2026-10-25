@@ -22,6 +22,10 @@ Settings control the speaking pace, the voice and the daily goal:
 
 ![Settings](docs/settings.png)
 
+The scenario list, 20 of them from A1 to C2:
+
+![Scenarios](docs/scenarios.png)
+
 The Progress page with the practice calendar, streaks, XP and badges:
 
 ![Progress, streaks and badges](docs/progress.png)
@@ -55,11 +59,12 @@ If the API is not reachable the frontend falls back to a built-in **offline demo
 
 - The frontend identifies the learner with an anonymous device id (header `X-Device-Id`). Real auth comes later.
 - **Login is a mock.** The login screen only checks the form (a valid email, a password of 6+ characters) and remembers a name and email in this browser. Nothing is sent to a server, so it protects nothing; it is there so the screen and flow exist before real accounts do. "Continue as guest" skips it.
+- **Content.** 20 scenarios (A1 to C2, each with Vietnamese text) and a 25 question placement test (five per level, A1 to C1) that places the learner at the last level they pass with 60% right. All of it is plain data in `api/app/seed_data.py`, checked by `api/tests/test_content.py`; see "Content" in `api/README.md` for how to add more.
 - **Streaks, XP and badges.** The Progress page has a practice calendar for the last 12 weeks (one square per day, shaded by minutes spoken, weeks Monday to Sunday with the newest on the right), the current and longest streak, XP (2 per minute spoken, 20 per finished conversation), and 11 badges with a progress bar on the locked ones. Finishing a conversation announces any badge it earned on the summary screen. Badges are stored once earned, so they cannot be lost. The calendar layout is pure code in `web/src/calendarLayout.ts` with tests; the rules are in `api/app/services/badges.py`. The offline demo has its own in-memory version.
 - **Vocabulary quiz.** The Vocabulary page has a Flashcards / Quiz switch. A quiz is up to 10 questions on the learner's own words, one per word and a balanced mix of three kinds: pick the meaning, type the word missing from its example sentence (the sentence form or the base word is accepted), and listen and pick the word (read aloud at the learner's pace and voice). Every answer is also a spaced-repetition review through the existing endpoint: a right answer counts as "good", a wrong one resets the word and brings it back in about 10 minutes, and both count toward the daily review goal. A quiz is offered once four different words have a definition. Questions are built in the browser by `web/src/quizEngine.ts` (pure functions with tests), so no new API is needed.
 - **Settings that act.** *Speaking pace* (Slow 0.75x, Normal, Fast 1.25x) sets how fast everything read aloud is spoken (vocabulary pronunciation, the practice call) and is sent to the Pipecat bot as `pace`. *Voice* lists the English voices installed on the device, with a preview; it is remembered on this device only because voices differ per device. *Daily goal* (5 to 30 minutes) is saved on the API and drives the progress card on the home screen. Changes show at once and roll back if the API refuses them.
 - **Mobile layout.** One breakpoint at 860px (in `web/src/App.css`): fixed bottom tab bar, tap targets of at least 44px, 16px inputs so iPhones do not zoom on focus, and a full-screen chat that hides the tab bar. Safe-area insets are respected (`viewport-fit=cover`). Desktop is unchanged.
-- **Vietnamese UI.** `web/src/i18n.tsx` holds every English string and its Vietnamese translation (a missing one fails the build). The language comes from the device (choice, else the browser language) and is copied to the API as the `ui_lang` setting, so the session analysis (headline, explanations) is written in Vietnamese too. Scenario titles, descriptions and goals have Vietnamese text; the English practice lines (the teacher's opener, target words, placement questions, definitions) stay English because that is what is being learned. Vietnamese pages use Fraunces and Be Vietnam Pro, because the design's own fonts have no Vietnamese letters.
+- **Vietnamese UI.** `web/src/i18n.tsx` holds every English string and its Vietnamese translation (a missing one fails the build). The language comes from the device (choice, else the browser language) and is copied to the API as the `ui_lang` setting, so the session analysis (headline, explanations) is written in Vietnamese too. Scenario titles, descriptions and goals have Vietnamese text, which the API sends with each scenario (`i18n.vi`); the English practice lines (the teacher's opener, target words, placement questions, definitions) stay English because that is what is being learned. Vietnamese pages use Fraunces and Be Vietnam Pro, because the design's own fonts have no Vietnamese letters.
 - A chat starts a session (`POST /api/sessions`), talks to the Pipecat bot over WebRTC, and on **End session** posts the transcript (`POST /api/sessions/{id}/complete`). The API analyses it (Claude, or heuristics without a key) and updates score, level, streak and the vocabulary queue.
 - The Pipecat bot gets a scenario's opener, goal, targets and level from the public `GET /api/scenarios/{id}`.
 - Full endpoint list, progress rules and importers are in [api/README.md](api/README.md).
@@ -88,6 +93,7 @@ A **502** from Render means the container is not answering: check the service **
 ## Open items
 
 - Pipecat contract: connect endpoint and transport (SmallWebRTC assumed), request fields (`level`, `scenario`, `ui_lang` of `en` or `vi` so the bot can give hints in Vietnamese, and `pace` of `slow`, `normal` or `fast`), and text input for typed messages
-- Vietnamese text for scenarios imported later (it lives in the frontend for the built-in ones; the importer could generate it)
+- Scenarios made by the DailyDialog importer have no Vietnamese text yet and show in English (the importer could draft it)
+- The offline demo still has only 4 placement questions and 6 scenarios
 - Real auth, and timezone-aware streaks (days are UTC today)
 - Scenarios and vocabulary beyond the seed need the importers run against the real database
