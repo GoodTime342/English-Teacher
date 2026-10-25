@@ -34,6 +34,11 @@ def new_key(user_id: uuid.UUID, content_type: str) -> str:
     return f"words/{user_id}/{uuid.uuid4().hex}.{ALLOWED_TYPES[content_type]}"
 
 
+def new_shared_key() -> str:
+    """A name for a picture that belongs to a word of the shared list, not to any learner."""
+    return f"words/shared/{uuid.uuid4().hex}.webp"
+
+
 def owns_key(user_id: uuid.UUID, key: str) -> bool:
     """A learner may only attach pictures from their own folder (a key is `words/<their id>/<name>`)."""
     prefix = f"words/{user_id}/"

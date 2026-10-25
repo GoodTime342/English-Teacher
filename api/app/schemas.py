@@ -152,6 +152,11 @@ def session_out(s: Session) -> dict:
     }
 
 
+def is_auto_image(w) -> bool:
+    """A picture of a shared word that the picture filler (or a learner's search) chose: it can be replaced, unlike one from a set."""
+    return bool(w.user_id is None and w.image_key and w.image_key.startswith("words/shared/"))
+
+
 def word_image(w) -> str | None:
     """Where the browser can fetch the word's picture, if it has one."""
     storage = get_storage()
@@ -172,6 +177,7 @@ def dictionary_out(w, in_my_list: bool) -> dict:
         "example": w.example,
         "image": word_image(w),
         "image_credit": w.image_credit,
+        "image_auto": is_auto_image(w),
         "in_my_list": in_my_list,
     }
 
@@ -190,6 +196,7 @@ def vocab_out(uv: UserVocab, learned: bool, now: datetime) -> dict:
         "custom": w.user_id is not None,
         "image": word_image(w),
         "image_credit": w.image_credit,
+        "image_auto": is_auto_image(w),
         "status": "learned" if learned else ("due_now" if due <= now else "due_soon"),
         "due_at": iso(uv.due_at),
         "reps": uv.reps,

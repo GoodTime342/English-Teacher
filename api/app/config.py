@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     image_search: str = "auto"
     google_cse_api_key: str | None = None
     google_cse_id: str | None = None
+    openverse_client_id: str | None = None  # optional: a registered Openverse application, for a higher search allowance
+    openverse_client_secret: str | None = None
     image_search_fake_urls: str = ""  # with IMAGE_SEARCH=fake: comma separated picture links to offer (testing only)
     image_fetch_allow_private: bool = False  # testing only: lets the server download from addresses on its own network
     # Which open picture sets give the shared words a picture (see scripts/import_images.py for the licences). Empty = none.

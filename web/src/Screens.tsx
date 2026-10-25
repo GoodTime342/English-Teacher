@@ -305,7 +305,7 @@ export function Vocab({ backend }: Common) {
           ) : (
             <>
               <span className="tag tag-accent" style={{ alignSelf: 'flex-start' }}>{card.level}</span>
-              {!card.image && data.picture_search && <button className="btn btn-ghost" data-find-picture style={{ alignSelf: 'flex-start' }} onClick={() => setFinding(card)}><i className="ph ph-magnifying-glass" />{t('pic.find')}</button>}
+              {(!card.image || card.image_auto) && data.picture_search && <button className="btn btn-ghost" data-find-picture style={{ alignSelf: 'flex-start' }} onClick={() => setFinding(card)}><i className="ph ph-magnifying-glass" />{t(card.image ? 'pic.another' : 'pic.find')}</button>}
               {card.image && <img data-card-image src={card.image} alt="" referrerPolicy="no-referrer" style={{ alignSelf: 'flex-start', maxWidth: '100%', maxHeight: 160, objectFit: 'contain', background: '#fff', padding: 8, borderRadius: 16 }} />}
               {card.image && card.image_credit && <div className="card-meta" data-card-credit style={{ overflowWrap: 'anywhere' }}>{t('pic.credit', { credit: card.image_credit })}</div>}
               <div style={{ fontSize: 36, fontWeight: 500, letterSpacing: '-.02em' }}>{card.word}</div>

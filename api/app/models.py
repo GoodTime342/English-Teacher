@@ -81,6 +81,7 @@ class VocabWord(Base):
     image_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     image_credit: Mapped[str | None] = mapped_column(String(400), nullable=True)  # who made a picture found on the web, and where
+    image_tried_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when the picture filler last looked for this word's picture and found none
 
 
 class UserVocab(Base):
