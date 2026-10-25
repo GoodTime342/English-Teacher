@@ -3,6 +3,7 @@ import type { Backend } from './backend'
 import { Pending, useLoad } from './hooks'
 import { useI18n, type Key } from './i18n'
 import LangSwitch from './LangSwitch'
+import Quiz from './Quiz'
 import Segmented from './Segmented'
 import { PACES, SAMPLE, setPace, setVoicePref, speak, supported, getVoicePref, useEnglishVoices, type Pace } from './speech'
 import type { MockSession } from './session'
@@ -222,10 +223,12 @@ export function Vocab({ backend }: Common) {
   const [updates, setUpdates] = useState<Record<number, VocabWord>>({})
   const [flipped, setFlipped] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [view, setView] = useState<'cards' | 'quiz'>('cards')
   if (!data) return <Pending error={error} reload={reload} />
 
   const words = data.words.map((w) => updates[w.id] ?? w)
-  const q = queue ?? data.words.filter((w) => w.status === 'due_now').map((w) => w.id)
+  // after a quiz some words are due again later, so without a manual queue the due list is recomputed from the latest data
+  const q = queue ?? words.filter((w) => w.status === 'due_now').map((w) => w.id)
   const card = words.find((w) => w.id === q[0])
 
   async function grade(g: 'again' | 'good') {
@@ -245,7 +248,13 @@ export function Vocab({ backend }: Common) {
   return (
     <div style={stack}>
       {heading(t('vocab.kicker', { n: q.length }), t('vocab.title'))}
-      <div className="grid2" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', alignItems: 'start' }}>
+      <div style={{ alignSelf: 'flex-start' }}>
+        <Segmented label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }]} />
+      </div>
+      {view === 'quiz' && (
+        <Quiz backend={backend} words={words} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('cards'), setQueue(null))} />
+      )}
+      <div className="grid2" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', alignItems: 'start', display: view === 'cards' ? undefined : 'none' }}>
         <div className="card elev-md" style={{ padding: 28, gap: 14, minHeight: 260, justifyContent: 'center' }}>
           {!card ? (
             <>
