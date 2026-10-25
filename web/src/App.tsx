@@ -7,6 +7,7 @@ import { Pending } from './hooks'
 import { toApiLang, useI18n, type Key } from './i18n'
 import Login from './Login'
 import Onboarding from './Onboarding'
+import QuickActions from './QuickActions'
 import { Home, Progress, Scenarios, Settings, Summary, Vocab } from './Screens'
 import { clearSession, getSession, saveSession, type MockSession } from './session'
 import { setPace } from './speech'
@@ -136,6 +137,7 @@ export default function App() {
         {screen === 'progress' && <Progress backend={backend} />}
         {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>
+      {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} onReview={() => setScreen('vocab')} />}
     </div>
     </div>
   )

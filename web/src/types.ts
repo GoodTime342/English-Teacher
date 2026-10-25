@@ -84,6 +84,8 @@ export type DictionaryWord = { id: number; word: string; pos: string; level: Lev
 export type DictionaryPage = { total: number; items: DictionaryWord[] }
 /** A picture found on the web for a word, to choose from. */
 export type PictureCandidate = { url: string; thumb: string; title: string; page: string; credit: string; width: number | null; height: number | null }
+/** Today's word reviews against the daily goal, and the streak of days that reached it. */
+export type VocabProgress = { goal: number; today: number; done: boolean; streak: number; longest: number; at_risk: boolean; week: { date: string; day: string; reviews: number; met: boolean }[] }
 export type VocabList = { due_now: number; learned: number; images_enabled?: boolean; picture_search?: boolean; words: VocabWord[] }
 
 export type Progress = {

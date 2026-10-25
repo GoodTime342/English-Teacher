@@ -1,8 +1,10 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabWord } from './types'
+import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabWord } from './types'
 import { LEVELS } from './types'
 import { normalizeQuery } from './dictionary'
 import { apiErrorCode, cleanRow } from './wordForm'
+
+const REVIEW_GOAL = 5 // words a day, as the API's REVIEW_TARGET
 
 /** Everything the UI needs from the server. Two implementations: the real API and an in-memory offline demo. */
 export interface Backend {
@@ -17,6 +19,8 @@ export interface Backend {
   completeSession(id: string, messages: ChatMsg[], seconds: number): Promise<SessionResult>
   vocab(): Promise<VocabList>
   reviewWord(id: number, grade: 'again' | 'good'): Promise<VocabWord>
+  /** Today's word reviews against the daily goal, and the vocabulary streak. */
+  vocabProgress(): Promise<VocabProgress>
   addWords(words: string[]): Promise<void>
   /** Search the app dictionary (the shared list) for words that start with `q`. No `q`: just its size. */
   searchDictionary(q: string, limit: number, offset: number): Promise<DictionaryPage>
@@ -79,6 +83,7 @@ export const apiBackend: Backend = {
   completeSession: (id, messages, seconds) => call(`/sessions/${id}/complete`, { method: 'POST', body: { messages: toApiMessages(messages), seconds: Math.round(seconds) } }),
   vocab: () => call('/vocab'),
   reviewWord: (id, grade) => call(`/vocab/${id}/review`, { method: 'POST', body: { grade } }),
+  vocabProgress: () => call('/vocab/progress'),
   addWords: async (words) => void (await call('/vocab', { method: 'POST', body: { words } })),
   createWord: (input) => call('/vocab/words', { method: 'POST', body: input }),
   importWords: (rows) => call('/vocab/words/import', { method: 'POST', body: { rows } }),
@@ -120,6 +125,7 @@ export function createOfflineBackend(): Backend {
   const wordList = (): VocabWord[] => [...words.values()].map(({ w, reps, due }) => ({ ...w, reps, status: reps >= 3 ? 'learned' : due ? 'due_now' : 'due_soon' }))
   const history: Progress['history'] = []
   let nextWordId = 1000
+  const reviewedToday = new Set<number>()
   const pictures = new Map<string, string>() // offline "uploads": key -> object URL, gone on reload like everything else
   /** What the API does for a learner's own word (the offline list has no shared words to merge with). */
   const addOwn = (raw: Record<string, unknown>): VocabWord => {
@@ -186,7 +192,18 @@ export function createOfflineBackend(): Backend {
       const list = wordList()
       return { due_now: list.filter((w) => w.status === 'due_now').length, learned: list.filter((w) => w.status === 'learned').length, images_enabled: true, words: list }
     },
+    vocabProgress: async () => {
+      const today = reviewedToday.size
+      const done = today >= REVIEW_GOAL
+      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      const week = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(Date.now() - (6 - i) * 86400000)
+        return { date: d.toISOString().slice(0, 10), day: days[d.getUTCDay()], reviews: i === 6 ? today : 0, met: i === 6 && done }
+      })
+      return { goal: REVIEW_GOAL, today, done, streak: done ? 1 : 0, longest: done ? 1 : 0, at_risk: false, week }
+    },
     reviewWord: async (id, grade) => {
+      reviewedToday.add(id) // a word counts once a day, like the API
       const e = words.get(id)!
       e.reps = grade === 'good' ? e.reps + 1 : 0
       e.due = grade === 'again'
@@ -279,15 +296,35 @@ export function createOfflineBackend(): Backend {
 }
 
 /** Use the API if it answers, otherwise fall back to the offline demo. */
+/** Told whenever words are reviewed, added or removed, so that the page showing the vocabulary and the daily progress buttons can refresh. */
+export const VOCAB_CHANGED = 'talkwise:vocab-changed'
+const notifyVocabChanged = () => typeof window !== 'undefined' && window.dispatchEvent(new Event(VOCAB_CHANGED))
+
+const CHANGES_VOCAB = ['reviewWord', 'createWord', 'addDictionaryWord', 'importWords', 'deleteWord', 'choosePicture', 'autoPicture'] as const
+
+/** The same backend, announcing a change to the vocabulary after each call that makes one. */
+export function notifying(b: Backend): Backend {
+  const wrapped: Record<string, unknown> = { ...b }
+  for (const name of CHANGES_VOCAB) {
+    const call = b[name] as (...args: unknown[]) => Promise<unknown>
+    wrapped[name] = async (...args: unknown[]) => {
+      const result = await call.apply(b, args)
+      notifyVocabChanged()
+      return result
+    }
+  }
+  return wrapped as unknown as Backend
+}
+
 export async function detectBackend(): Promise<Backend> {
   try {
     const ctrl = new AbortController()
     const t = setTimeout(() => ctrl.abort(), 2500)
     const r = await fetch(BASE + '/placement/questions', { signal: ctrl.signal })
     clearTimeout(t)
-    if (r.ok) return apiBackend
+    if (r.ok) return notifying(apiBackend)
   } catch {
     /* unreachable */
   }
-  return createOfflineBackend()
+  return notifying(createOfflineBackend())
 }

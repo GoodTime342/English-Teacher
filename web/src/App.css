@@ -53,6 +53,15 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 .pw-toggle { position: absolute; right: 2px; top: 0; bottom: 0; margin: auto 0; width: 36px; height: 32px; padding: 0; }
 
 /* Phones and small tablets: a bottom tab bar replaces the sidebar, and the chat takes the whole screen. */
+/* the round buttons at the bottom right of every screen but the chat (QuickActions) */
+.fab-stack { position: fixed; right: 20px; bottom: 20px; z-index: 40; display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+.fab-item { position: relative; }
+.fab { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; cursor: pointer; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-divider); box-shadow: var(--shadow-md); }
+.fab:hover { border-color: var(--color-accent); }
+.fab-primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-bg); }
+.fab-badge { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; background: var(--color-accent); color: var(--color-bg); }
+.fab-pop { position: absolute; right: 54px; bottom: 0; width: 280px; max-width: calc(100vw - 88px); padding: 14px; gap: 10px; }
+
 /* a small button for a row of actions (hear a word); the phone block below makes it 44px tall again */
 .btn.btn-sm { padding: 2px 8px; min-height: 28px; font-size: 12px; gap: 4px; }
 
@@ -79,6 +88,7 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
   .btn { min-height: 44px; min-width: 44px; padding-inline: 16px; }
   .btn-ghost { padding-inline: 10px; }
   .btn.btn-sm { min-height: 44px; padding-inline: 12px; }
+  .fab-stack { right: 12px; bottom: calc(80px + env(safe-area-inset-bottom)); } /* above the tab bar */
   .input { min-height: 44px; font-size: 16px; }
   .seg-opt { min-height: 40px; min-width: 44px; justify-content: center; padding: 8px 14px; white-space: nowrap; flex: none; }
   .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
