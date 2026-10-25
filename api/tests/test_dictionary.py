@@ -128,12 +128,16 @@ def test_learners_own_words_are_not_in_the_app_dictionary(client):
     assert client.post("/api/vocab/dictionary/999999").status_code == 404
 
 
-def test_a_word_of_the_dictionary_cannot_be_removed_through_my_list(client):
+def test_a_dictionary_word_can_leave_my_list_but_stays_in_the_dictionary(client):
     make(*RUN)
     run = search(client, "runner")["items"][0]
     client.post(f"/api/vocab/dictionary/{run['id']}")
-    assert client.delete(f"/api/vocab/{run['id']}").status_code == 404  # only a learner's own words can be deleted
-    assert search(client, "runner")["total"] == 1
+    assert "runner" in my_words(client) and search(client, "runner")["items"][0]["in_my_list"] is True
+    assert client.delete(f"/api/vocab/{run['id']}").status_code == 204
+    assert "runner" not in my_words(client)
+    assert search(client, "runner")["total"] == 1 and search(client, "runner")["items"][0]["in_my_list"] is False  # still there to add again
+    assert client.delete(f"/api/vocab/{run['id']}").status_code == 404  # no longer in the list
+    assert client.post(f"/api/vocab/dictionary/{run['id']}").status_code == 200  # and it can come back, as new
 
 
 def test_the_pictures_of_dictionary_words_show_in_the_search(client):

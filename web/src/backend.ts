@@ -275,7 +275,7 @@ export function createOfflineBackend(): Backend {
     choosePicture: async () => { throw new Error('503 {"detail":"picture_search_off"}') },
     autoPicture: async () => { throw new Error('503 {"detail":"picture_search_off"}') },
     deleteWord: async (id) => {
-      if (words.get(id)?.w.custom) words.delete(id)
+      words.delete(id) // a word of the app dictionary only leaves the learner's list
     },
     achievements: async () => {
       const minutes = Math.floor(seconds / 60)

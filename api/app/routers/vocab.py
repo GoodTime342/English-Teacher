@@ -39,11 +39,20 @@ def enroll_for_level(db, user: User, n: int = STARTER_WORDS) -> int:
     return enroll(db, user, list(ids))
 
 
+STARTERS_KEY = "_starters_given"  # in the user settings; the leading underscore keeps it out of what the API shows
+
+
 def ensure_starter_words(db, user: User) -> None:
-    """A learner with an empty list gets the starter words for their level (also when their first word is one they add)."""
+    """A new learner gets the starter words for their level, once (also when their first word is one they add). A learner who later
+    removes words, even all of them, does not get them back: that is remembered in the profile, so an emptied list stays empty."""
+    settings = user.settings or {}
+    if settings.get(STARTERS_KEY):
+        return
     if db.scalar(select(func.count()).select_from(UserVocab).where(UserVocab.user_id == user.id)) == 0:
         enroll_for_level(db, user)
-        db.commit()
+    user.settings = {**settings, STARTERS_KEY: True}
+    db.add(user)
+    db.commit()
 
 
 def _now() -> datetime:
@@ -243,11 +252,18 @@ def import_words(body: WordImport, user: CurrentUser, db: DbDep):
 
 @router.delete("/{word_id}", status_code=204)
 def delete_word(word_id: int, user: CurrentUser, db: DbDep):
-    """Remove a word the learner added. Words from the shared list stay."""
+    """Take a word out of the learner's list. A word the learner added is deleted. A word of the app dictionary only leaves their
+    list (with its review progress); it stays in the dictionary, so it can be added again."""
     row = db.get(VocabWord, word_id)
-    if row is None or row.user_id != user.id:
+    if row is None or row.user_id not in (None, user.id):
         raise HTTPException(404, "Word not found")
     uv = db.get(UserVocab, (user.id, word_id))
+    if row.user_id is None:
+        if uv is None:
+            raise HTTPException(404, "Word is not in your list")
+        db.delete(uv)
+        db.commit()
+        return Response(status_code=204)
     if uv is not None:
         db.delete(uv)
     old = row.image_key

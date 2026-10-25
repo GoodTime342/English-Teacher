@@ -69,7 +69,7 @@ export default function WordList({ words, imagesEnabled, pictureSearch, onFind, 
                   {w.image && <button className="btn btn-ghost" data-picture-remove aria-label={t('vocab.imageRemove')} disabled={busyId === w.id} onClick={() => picture(w, null)}><i className="ph ph-image-broken" /></button>}
                 </>
               )}
-              {w.custom && <button className="btn btn-ghost" aria-label={t('vocab.remove', { word: w.word })} onClick={() => onRemove(w)}><i className="ph ph-trash" /></button>}
+              <button className="btn btn-ghost" data-remove-word aria-label={t('vocab.remove', { word: w.word })} onClick={() => onRemove(w)}><i className="ph ph-trash" /></button>
             </div>
           </div>
         ))}
