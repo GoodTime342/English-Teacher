@@ -61,7 +61,8 @@ export default function WordList({ words, imagesEnabled, pictureSearch, onFind, 
             </div>
             <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0, marginLeft: 'auto' }}>
               <span style={{ fontSize: 12, color: w.status === 'learned' ? 'var(--color-accent-300)' : 'var(--color-neutral-400)' }}>{t(`vocab.${w.status}` as Key)}</span>
-              {pictureSearch && !w.image && <button className="btn btn-secondary" data-find-picture aria-label={`${t('pic.find')}: ${w.word}`} onClick={() => onFind(w)}><i className="ph ph-magnifying-glass" />{t('pic.find')}</button>}
+              {pictureSearch && (!w.image || w.image_auto) && <button className="btn btn-secondary" data-find-picture aria-label={`${t(w.image ? 'pic.another' : 'pic.find')}: ${w.word}`} onClick={() => onFind(w)}><i className="ph ph-magnifying-glass" />{t(w.image ? 'pic.another' : 'pic.find')}</button>}
+              {w.image_auto && !w.custom && imagesEnabled && <button className="btn btn-ghost" data-picture-remove aria-label={`${t('vocab.imageRemove')}: ${w.word}`} disabled={busyId === w.id} onClick={() => picture(w, null)}><i className="ph ph-image-broken" /></button>}
               {w.custom && imagesEnabled && (
                 <>
                   <PictureButton busy={busyId === w.id} ariaLabel={t(w.image ? 'vocab.imageChange' : 'vocab.imageChoose')} onFile={(f) => picture(w, f)}><i className="ph ph-image" /></PictureButton>

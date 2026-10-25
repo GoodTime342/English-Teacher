@@ -138,4 +138,28 @@ Words without a picture can be given one found on the web: `GET /vocab/{id}/pict
 
 **What the server protects itself from.** The address of the picture comes from the browser, so `app/services/image_fetch.py` only accepts `http` and `https` on ports 80 and 443, resolves the name first and refuses it if any address is not public (so it cannot be pointed at the server's own network or a cloud metadata address), connects to that checked address, follows redirects by hand and checks each one, reads at most 8 MB, accepts only `image/*` (not SVG), refuses a picture of more than 50 million pixels, and each learner may search or download 40 times an hour. `IMAGE_FETCH_ALLOW_PRIVATE=1` lifts the address check and is for local testing only; `IMAGE_SEARCH=fake` with `IMAGE_SEARCH_FAKE_URLS` offers fixed links for the same purpose.
 
-**Who may give a word a picture:** the learner who made it (and may replace it), and any learner who has a shared word that has none yet. A shared word's picture, from a set or found here, is never replaced.
+**Who may give a word a picture:** the learner who made it (and may replace it), and any learner who has a shared word that has none, or whose picture was found by search (by the filler below or by a learner); that one can be replaced (`POST /vocab/{id}/picture`) or removed (`DELETE /vocab/{id}/image`). A picture from an open set (ARASAAC, OpenMoji) cannot be changed. Words say which with `image_auto`.
+
+## Filling pictures automatically
+
+`scripts/fill_images.py` gives the shared words a picture without anybody choosing. It uses the same settings as the API (`DATABASE_URL`, the four `R2_*` values, `IMAGE_SEARCH`), so run it where those are set: on your own computer, with them in the local settings file next to `env.example`. Run from `api/`:
+
+```
+uv run python -m scripts.fill_images                  # up to 150 words
+uv run python -m scripts.fill_images --limit 40
+uv run python -m scripts.fill_images --listed-only    # only words some learner has on their list
+uv run python -m scripts.fill_images --word penguin
+uv run python -m scripts.fill_images --dry-run        # show what it would pick, change nothing
+```
+
+What it does, for each shared word that has no picture (words a learner has first, then A1 upwards):
+
+1. Skips it unless it is a noun for a **thing you can photograph**: WordNet's kind for its commonest meaning is animal, food, plant, artifact, body, object or substance (`picture_pick.is_concrete`). Everything else (verbs, adjectives, ideas, acts, people) is passed over and not marked, because a photo search for those finds anything that happens to carry the word. About 1,270 of the 9,800 words qualify.
+2. Searches Openverse for the word, 20 results, asking only for licences that allow commercial use (`license_type=commercial`); it then also drops "no derivatives". Only CC0, public domain, BY and BY-SA are kept, so a copy may be kept and shrunk even if the app stops being private.
+3. Scores each result: the word in its tags (+4) or title (+3), up to two words of the word's meaning in them (+2 each), a size of at least 500 px (+1), a normal shape (+1), an open licence (+1), minus points for "logo", "poster", "screenshot", "cover"... and a heavy penalty for adult words in the title or tags. A result is used only if it scores at least 5, has the word in its title or tags, and **also shows a telling word of the word's meaning** in its title or tags (that is what gives the race to "sprint" and not the phone company, and drops "whiskey" photos of a cat).
+4. Downloads the best one that qualifies (the same safe download as the page's search), shrinks it to a WebP of at most 150 KB, stores it as `words/shared/<name>.webp` and saves its author, licence and source in `image_credit`, which the page shows under the picture.
+5. A word with no good match is marked (`image_tried_at`) and tried again only after 90 days. A search that fails is retried once; five failures in a row stop the run. When Openverse's allowance is used up it stops cleanly and does not mark the rest, so the next run carries on where this one stopped.
+
+**Allowance.** Openverse allows 200 searches a day and 20 a minute without a key (the tool waits 3.2 s between searches), so `--limit 150` leaves some for the page's own searches (they share the allowance of the computer or server making them). With a registered Openverse application (`OPENVERSE_CLIENT_ID` and `OPENVERSE_CLIENT_SECRET`, from Openverse's `/v1/auth_tokens/register/`) searches carry a token and get a larger allowance; this has not been tried against the live service. To run it every day on a Mac, a crontab line such as `0 9 * * * cd "$HOME/vs code/English-Teacher/api" && uv run python -m scripts.fill_images --limit 150 >> /tmp/fill_images.log 2>&1` does it while the computer is on.
+
+**How good it is.** Checked by eye on a random sample: of 40 things that qualify, about half got a picture and about 9 in 10 of those were right (the first version, without the meaning check, was right 2 in 3 times; scoring and the meaning check are why). Wrong ones happen (a photo of the wrong sense, a place that shares the word's name): any learner who has the word can replace or remove a found picture on the page (*Find another picture*).

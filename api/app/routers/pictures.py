@@ -17,11 +17,12 @@ from fastapi import APIRouter, HTTPException, Query
 from ..config import get_settings
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
-from ..schemas import PictureChoice, vocab_out
+from ..schemas import PictureChoice, is_auto_image, vocab_out
 from ..services import image_fetch
 from ..services.image_search import SearchError, auto_query, get_provider
+from ..services.picture_pick import rank
 from ..services.srs import is_learned
-from ..services.storage import get_storage, new_key
+from ..services.storage import get_storage, new_key, new_shared_key
 
 router = APIRouter(prefix="/vocab", tags=["pictures"])
 
@@ -55,8 +56,8 @@ def _word_for_picture(db, user: User, word_id: int) -> VocabWord:
     row = db.get(VocabWord, word_id)
     if row is None or not (row.user_id is None or row.user_id == user.id) or db.get(UserVocab, (user.id, word_id)) is None:
         raise HTTPException(404, "Word not found")
-    if row.user_id is None and (row.image_key or row.image_url):
-        raise HTTPException(409, "has_picture")
+    if row.user_id is None and (row.image_key or row.image_url) and not is_auto_image(row):
+        raise HTTPException(409, "has_picture")  # one from a set, or the first a learner found: only a picture the filler chose can be replaced
     return row
 
 
@@ -71,7 +72,7 @@ def _store(db, user: User, row: VocabWord, url: str, credit: str | None) -> None
     """Download, shrink and keep a picture, then attach it. Raises FetchError."""
     storage = get_storage()
     webp = image_fetch.to_webp(image_fetch.download(url, allow_private=get_settings().image_fetch_allow_private))
-    name = new_key(user.id, "image/webp")
+    name = new_key(user.id, "image/webp") if row.user_id else new_shared_key()  # a shared word's picture is not in anybody's folder
     storage.put(name, webp, "image/webp")
     old = row.image_key
     row.image_key, row.image_url, row.image_credit = name, None, (credit or "").strip()[:400] or None
@@ -91,7 +92,8 @@ def picture_candidates(word_id: int, user: CurrentUser, db: DbDep, q: str = Quer
     row = _word_for_picture(db, user, word_id)
     rate_limit(user)
     query = " ".join(q.split()) or auto_query(row.word, row.definition)
-    return {"query": query, "provider": provider.name, "items": [c.asdict() for c in _search(provider, query, count)]}
+    found = [c for _s, c in rank(_search(provider, query, count), row.word, row.definition)]  # best first
+    return {"query": query, "provider": provider.name, "items": [c.asdict() for c in found]}
 
 
 @router.post("/{word_id}/picture")
@@ -111,7 +113,7 @@ def auto_picture(word_id: int, user: CurrentUser, db: DbDep):
     provider = _need_search()
     row = _word_for_picture(db, user, word_id)
     rate_limit(user)
-    for c in _search(provider, auto_query(row.word, row.definition), AUTO_TRIES)[:AUTO_TRIES]:
+    for _s, c in rank(_search(provider, auto_query(row.word, row.definition), AUTO_TRIES * 2), row.word, row.definition)[:AUTO_TRIES]:
         try:
             _store(db, user, row, c.url, c.credit)
             return _out(db, user, word_id)

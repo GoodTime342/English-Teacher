@@ -285,7 +285,7 @@ class FakeProvider:
     def __init__(self, urls=("https://img.example.com/1.jpg", "https://img.example.com/2.jpg", "https://img.example.com/3.jpg")):
         self.urls, self.calls = list(urls), []
 
-    def search(self, query, count):
+    def search(self, query, count, safe_licenses=False):
         self.calls.append((query, count))
         return [Candidate(url=u, thumb=u + "?t", title=f"t{i}", page="https://p.example/" + str(i), credit=f"credit {i}") for i, u in enumerate(self.urls[:count])]
 
@@ -339,7 +339,7 @@ def test_candidates_come_with_the_query_that_found_them(client, search_on):
     word = shared_word(client)
     r = candidates(client, word["id"]).json()
     assert r["provider"] == "fake" and r["query"] == auto_query(word["word"], word["definition"]) and len(r["items"]) == 3
-    assert set(r["items"][0]) == {"url", "thumb", "title", "page", "credit", "width", "height"}
+    assert set(r["items"][0]) == {"url", "thumb", "title", "page", "credit", "width", "height", "tags", "license"}
     assert candidates(client, word["id"], q="  my   own  words ", count=2).json()["query"] == "my own words"
     assert search_on.provider.calls[-1] == ("my own words", 2)
     assert candidates(client, word["id"], count=11).status_code == 422
@@ -349,11 +349,11 @@ def test_search_errors_are_passed_on(client, search_on):
     word = shared_word(client)
 
     class Quota(FakeProvider):
-        def search(self, q, n):
+        def search(self, q, n, safe_licenses=False):
             raise SearchError("search_quota")
 
     class Broken(FakeProvider):
-        def search(self, q, n):
+        def search(self, q, n, safe_licenses=False):
             raise SearchError("search_failed")
 
     image_search.set_provider(Quota())
@@ -385,26 +385,38 @@ def test_picking_a_picture_downloads_shrinks_stores_and_attaches_it(client, sear
     assert search_on.downloads == ["https://img.example.com/1.jpg"]
     (name, (data, ctype)), = search_on.files.items()
     uid = client.get("/api/users/me").json()["id"]
-    assert name.startswith(f"words/{uid}/") and name.endswith(".webp") and ctype == "image/webp"
+    assert name.startswith("words/shared/") and name.endswith(".webp") and ctype == "image/webp"  # a shared word's picture is in nobody's folder
     assert Image.open(BytesIO(data)).format == "WEBP" and Image.open(BytesIO(data)).size == (480, 320) and len(data) <= MAX_IMAGE_BYTES
     assert body["image"] == f"https://bucket.test/{name}?view" and body["image_credit"] == "Found on example.com" and body["custom"] is False
     assert {w["word"]: w for w in client.get("/api/vocab").json()["words"]}[word["word"]]["image"] == body["image"]
 
 
-def test_a_shared_words_picture_is_for_everyone_and_is_never_replaced(client, search_on):
+def test_a_shared_words_picture_is_for_everyone_and_a_learner_may_replace_or_remove_it(client, search_on):
     word = shared_word(client)
-    client.post(f"/api/vocab/{word['id']}/picture", json={"url": "https://img.example.com/1.jpg"})
+    client.post(f"/api/vocab/{word['id']}/picture", json={"url": "https://img.example.com/1.jpg", "credit": "first"})
+    (first,) = search_on.files
     client.headers["X-Device-Id"] = "test-device-0002"
     other = {w["word"]: w for w in client.get("/api/vocab").json()["words"]}
-    if word["word"] in other:  # the other learner has the same starter word: they see the picture too
-        assert other[word["word"]]["image"] is not None
-        r = client.post(f"/api/vocab/{word['id']}/picture", json={"url": "https://img.example.com/2.jpg"})
-        assert r.status_code == 409 and r.json()["detail"] == "has_picture"
-        assert candidates(client, word["id"]).status_code == 409
-        assert client.post(f"/api/vocab/{word['id']}/auto-picture").status_code == 409
+    assert other[word["word"]]["image"] is not None and other[word["word"]]["image_auto"] is True  # another learner sees it, and may fix it
+    r = client.post(f"/api/vocab/{word['id']}/picture", json={"url": "https://img.example.com/2.jpg", "credit": "second"})
+    assert r.status_code == 200 and r.json()["image_credit"] == "second"
+    assert first in search_on.deleted and len(search_on.files) == 1  # the old file went
+    assert candidates(client, word["id"]).status_code == 200
+    r = client.delete(f"/api/vocab/{word['id']}/image")
+    assert r.status_code == 200 and r.json()["image"] is None and len(search_on.files) == 0
     client.headers["X-Device-Id"] = "test-device-0001"
-    assert client.post(f"/api/vocab/{word['id']}/picture", json={"url": "https://img.example.com/2.jpg"}).status_code == 409
-    assert len(search_on.files) == 1 and search_on.deleted == []  # nothing else was stored or removed
+    assert {w["word"]: w for w in client.get("/api/vocab").json()["words"]}[word["word"]]["image"] is None  # gone for everybody
+
+
+def test_only_a_learner_who_has_the_word_can_change_its_picture(client, search_on):
+    word = shared_word(client)
+    client.post(f"/api/vocab/{word['id']}/picture", json={"url": "https://img.example.com/1.jpg"})
+    with SessionLocal() as db:
+        from app.models import UserVocab
+        db.query(UserVocab).filter(UserVocab.word_id == word["id"]).delete()  # nobody has it on a list any more
+        db.commit()
+    assert client.delete(f"/api/vocab/{word['id']}/image").status_code == 404
+    assert client.post(f"/api/vocab/{word['id']}/picture", json={"url": "https://img.example.com/2.jpg"}).status_code == 404
 
 
 def test_a_shared_word_that_already_has_a_picture_from_a_set_is_left_alone(client, search_on):
@@ -441,7 +453,7 @@ def test_auto_picture_uses_the_first_result_that_downloads(client, search_on):
     r = client.post(f"/api/vocab/{word['id']}/auto-picture")
     assert r.status_code == 200 and r.json()["image"] is not None and r.json()["image_credit"] == "credit 2"
     assert search_on.downloads == ["https://img.example.com/bad1.jpg", "https://img.example.com/html2", "https://img.example.com/good.jpg"]
-    assert search_on.provider.calls[-1] == (auto_query(word["word"], word["definition"]), pictures.AUTO_TRIES)
+    assert search_on.provider.calls[-1] == (auto_query(word["word"], word["definition"]), pictures.AUTO_TRIES * 2)  # twice as many as it will try, to rank them
 
 
 def test_auto_picture_gives_up_politely(client, search_on):

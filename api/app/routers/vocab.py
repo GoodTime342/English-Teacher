@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select
 
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
-from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, vocab_out
+from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
 from ..services import srs
 from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, owns_key
@@ -297,7 +297,11 @@ def set_word_image(word_id: int, body: ImageAttach, user: CurrentUser, db: DbDep
 
 @router.delete("/{word_id}/image")
 def remove_word_image(word_id: int, user: CurrentUser, db: DbDep):
-    row = _own_word(db, user, word_id)
+    row = db.get(VocabWord, word_id)
+    if row is not None and is_auto_image(row) and db.get(UserVocab, (user.id, word_id)) is not None:
+        pass  # a shared word's automatic picture can be taken away by a learner who has the word
+    else:
+        row = _own_word(db, user, word_id)
     old = row.image_key
     row.image_key = row.image_url = None
     db.commit()
