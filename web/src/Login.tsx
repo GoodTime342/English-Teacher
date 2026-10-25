@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { authConfig, type AuthConfig } from './auth'
+import GoogleButton from './GoogleButton'
 import { useI18n, type Key } from './i18n'
 import LangSwitch from './LangSwitch'
 import Brand from './Brand'
@@ -7,8 +9,12 @@ import { isEmail, nameFromEmail, type MockSession } from './session'
 type Mode = 'login' | 'signup'
 
 /** Mock login screen: validates the form shape only and never contacts a server. */
-export default function Login({ onLogin }: { onLogin: (s: MockSession) => void }) {
+export default function Login({ onLogin, notice }: { onLogin: (s: MockSession) => void; notice?: Key | null }) {
   const { t } = useI18n()
+  const [cfg, setCfg] = useState<AuthConfig | null>(null) // null until the API has said whether Google sign-in is set up
+  useEffect(() => {
+    authConfig().then(setCfg)
+  }, [])
   const [mode, setMode] = useState<Mode>('login')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -35,6 +41,37 @@ export default function Login({ onLogin }: { onLogin: (s: MockSession) => void }
       {errors[id] && <div role="alert" style={{ color: 'var(--color-danger)', fontSize: 12, marginTop: 4 }}>{t(errors[id]!)}</div>}
     </div>
   )
+
+  const frame = (card: React.ReactNode) => (
+    <div className="theme-root">
+      <div className="shell" style={{ flexDirection: 'column', alignItems: 'center', padding: '24px 16px' }}>
+        <div style={{ alignSelf: 'flex-end' }}><LangSwitch /></div>
+        {card}
+      </div>
+    </div>
+  )
+
+  if (cfg === null) {
+    return frame(<div className="card elev-md login-card" data-login-loading><Brand style={{ padding: 0 }} /><p role="status" style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.loading')}</p></div>)
+  }
+
+  // Google sign-in is set up: the real thing, or a guest. (The demo form below is only for when it is not.)
+  if (cfg.google_client_id) {
+    return frame(
+      <div className="card elev-md login-card" data-login-google>
+        <Brand style={{ padding: 0 }} />
+        <div>
+          <h2 style={{ margin: '4px 0 6px' }}>{t('login.welcome')}</h2>
+          <p style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.sub')}</p>
+        </div>
+        {notice && <div role="status" data-login-notice style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>{t(notice)}</div>}
+        <GoogleButton clientId={cfg.google_client_id} onSignedIn={(r) => onLogin({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, google: true })} />
+        <div className="divider"><span>{t('login.or')}</span></div>
+        <button className="btn btn-secondary" type="button" data-guest onClick={() => onLogin({ email: '', name: '', guest: true })}>{t('login.guest')}</button>
+        <p className="card-meta" style={{ margin: 0, lineHeight: 1.5 }}>{t('login.googleNote')}</p>
+      </div>,
+    )
+  }
 
   return (
     <div className="theme-root">

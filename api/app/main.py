@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -7,7 +8,7 @@ from sqlalchemy import text
 
 from .config import get_settings
 from .db import engine
-from .routers import achievements, dashboard, dev_uploads, pictures, placement, progress, scenarios, sessions, users, vocab
+from .routers import achievements, auth, dashboard, dev_uploads, pictures, placement, progress, scenarios, sessions, users, vocab
 
 app = FastAPI(title="Talkwise API", version="0.1.0")
 app.add_middleware(
@@ -17,7 +18,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (users.router, placement.router, scenarios.router, dashboard.router, sessions.router, vocab.router, pictures.router, progress.router, achievements.router, dev_uploads.router):
+def refuse_fake_tokens_on_render(fake_tokens: bool, environ) -> None:
+    """GOOGLE_FAKE_TOKENS lets anybody sign in as anybody: it is for tests only, so the app will not start with it on Render."""
+    if fake_tokens and environ.get("RENDER"):
+        raise RuntimeError("GOOGLE_FAKE_TOKENS is for testing and must not be set on Render")
+
+
+refuse_fake_tokens_on_render(get_settings().google_fake_tokens, os.environ)
+
+for r in (auth.router, users.router, placement.router, scenarios.router, dashboard.router, sessions.router, vocab.router, pictures.router, progress.router, achievements.router, dev_uploads.router):
     app.include_router(r, prefix="/api")
 
 

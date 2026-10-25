@@ -22,6 +22,9 @@ services:
         sync: false
       - key: R2_PUBLIC_URL
         sync: false # optional
+      # Sign in with Google (see "Sign in with Google" in api/README.md). Without it the app keeps guest profiles only.
+      - key: GOOGLE_CLIENT_ID
+        sync: false # a public id, from Google Cloud console -> Credentials -> OAuth client ID (Web application)
       # Pictures for the shared word list from open sets: arasaac (NON-COMMERCIAL licence!) and/or openmoji. Empty = none.
       # Read the licences in api/README.md ("Pictures for the shared words") before setting this.
       - key: WORD_IMAGE_SETS

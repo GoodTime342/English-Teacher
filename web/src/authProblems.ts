@@ -1,0 +1,24 @@
+// What went wrong in a sign-in, in a form the page can show. Pure, so it is tested on its own (authProblems.test.ts).
+
+/** An auth call that failed, with the reason code the API gives (invalid_nonce, email_not_verified...). */
+export class AuthApiError extends Error {
+  code: string
+  status: number
+  constructor(code: string, status: number) {
+    super(`${status} ${code}`)
+    this.code = code
+    this.status = status
+  }
+}
+
+export type SignInProblem = 'login.googleRetry' | 'login.googleUnverified' | 'login.googleDown' | 'login.googleRate' | 'login.googleFailed'
+
+/** What to tell the learner for a failed sign-in (a key of the translations). */
+export function signInProblem(err: unknown): SignInProblem {
+  const code = err instanceof AuthApiError ? err.code : ''
+  if (code === 'invalid_nonce') return 'login.googleRetry'
+  if (code === 'email_not_verified') return 'login.googleUnverified'
+  if (code === 'google_unavailable' || code === 'google_off') return 'login.googleDown'
+  if (code === 'rate_limited') return 'login.googleRate'
+  return 'login.googleFailed'
+}

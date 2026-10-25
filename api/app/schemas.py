@@ -121,6 +121,7 @@ def user_out(u: User) -> dict:
         "level_progress": u.level_points,  # percent toward the next level
         "onboarded": u.onboarded,
         "avatar": avatar_url(u),
+        "account": {"provider": "google", "email": u.email} if u.google_sub else None,
         "avatars_enabled": get_storage() is not None,
         "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", **(u.settings or {})},
     }

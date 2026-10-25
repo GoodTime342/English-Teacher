@@ -7,6 +7,9 @@ import { BadgeGrid, StreakCard, useBadgeText } from './Achievements'
 import Quiz from './Quiz'
 import Segmented from './Segmented'
 import DictionaryTab from './DictionaryTab'
+import { authConfig } from './auth'
+import type { SignIn } from './auth'
+import GoogleButton from './GoogleButton'
 import ImageCredits from './ImageCredits'
 import ProfileCard from './ProfileCard'
 import PictureSearch from './PictureSearch'
@@ -419,12 +422,16 @@ export function Progress({ backend }: Common) {
   )
 }
 
-type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onProfile: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null) => Promise<void>; replay: () => void; onLogout: () => void }
+type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onProfile: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null) => Promise<void>; onGoogleSignedIn: (r: SignIn) => void; replay: () => void; onLogout: () => void }
 
 const GOAL_PRESETS = [5, 10, 15, 20, 30]
 
-export function Settings({ user, session, demo, setDemo, offline, onSetting, onProfile, onAvatar, replay, onLogout }: SettingsProps) {
+export function Settings({ user, session, demo, setDemo, offline, onSetting, onProfile, onAvatar, onGoogleSignedIn, replay, onLogout }: SettingsProps) {
   const { t } = useI18n()
+  const [googleId, setGoogleId] = useState<string | null>(null)
+  useEffect(() => {
+    authConfig().then((c) => setGoogleId(c.google_client_id))
+  }, [])
   const { pref, setPref } = useTheme()
   const s = user.settings
   const voices = useEnglishVoices()
@@ -459,7 +466,8 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onP
       {heading(t('set.kicker'), t('set.title'))}
       <ProfileCard user={user} onSave={onProfile} onAvatar={onAvatar} />
       <div className="card elev-sm" style={{ padding: '6px 16px', gap: 0 }}>
-        {row(t('set.account'), session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
+        {row(t('set.account'), user.account ? t('set.googleAs', { email: user.account.email }) : session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
+        {!user.account && googleId && !offline && <div data-settings-google>{row(t('set.googleTitle'), t('set.googleSub'), <GoogleButton clientId={googleId} onSignedIn={onGoogleSignedIn} />)}</div>}
         {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
         {row(t('set.theme'), t('set.themeSub'), <Segmented label={t('set.theme')} value={pref} onChange={setPref} options={THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}` as Key) }))} />)}
         {row(t('set.teacher'), t('set.teacherSub'), <span className="tag tag-neutral">{t('set.teacherVal')}</span>)}

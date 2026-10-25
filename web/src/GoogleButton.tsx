@@ -1,0 +1,60 @@
+import { useEffect, useRef, useState } from 'react'
+import { fetchNonce, signInProblem, signInWithGoogle, type SignIn } from './auth'
+import { loadGoogle } from './google'
+import { useI18n, type Key } from './i18n'
+import { useTheme } from './ThemeProvider'
+
+/** Google's "Continue with Google" button. A credential it hands back goes to our API; `onSignedIn` gets the result. */
+export default function GoogleButton({ clientId, onSignedIn }: { clientId: string; onSignedIn: (r: SignIn) => void }) {
+  const { t, lang } = useI18n()
+  const { theme } = useTheme()
+  const box = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState<'loading' | 'ready' | 'blocked'>('loading')
+  const [problem, setProblem] = useState<Key | null>(null)
+  const [again, setAgain] = useState(0) // a new nonce and a new button, after a sign-in that did not work
+  const done = useRef(onSignedIn)
+  done.current = onSignedIn
+
+  useEffect(() => {
+    let live = true
+    ;(async () => {
+      try {
+        const google = await loadGoogle()
+        const nonce = await fetchNonce() // the credential Google returns is only good for this one
+        if (!live || !box.current) return
+        google.initialize({
+          client_id: clientId,
+          nonce,
+          ux_mode: 'popup',
+          auto_select: false,
+          callback: async ({ credential }) => {
+            setProblem(null)
+            try {
+              done.current(await signInWithGoogle(credential))
+            } catch (err) {
+              setProblem(signInProblem(err))
+              setAgain((n) => n + 1)
+            }
+          },
+        })
+        box.current.replaceChildren()
+        google.renderButton(box.current, { type: 'standard', theme: theme === 'dark' ? 'filled_black' : 'outline', size: 'large', text: 'continue_with', shape: 'pill', width: 280, locale: lang === 'vi' ? 'vi' : 'en' })
+        setState('ready')
+      } catch {
+        if (live) setState('blocked')
+      }
+    })()
+    return () => {
+      live = false
+    }
+  }, [clientId, theme, lang, again])
+
+  return (
+    <div data-google style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+      <div ref={box} data-google-button style={{ minHeight: 44, display: 'flex', justifyContent: 'center' }} />
+      {state === 'loading' && <div role="status" className="card-meta">{t('login.googleLoading')}</div>}
+      {state === 'blocked' && <div role="alert" data-google-blocked style={{ fontSize: 13, color: 'var(--color-danger)', textAlign: 'center' }}>{t('login.googleBlocked')}</div>}
+      {problem && <div role="alert" data-google-problem style={{ fontSize: 13, color: 'var(--color-danger)', textAlign: 'center' }}>{t(problem)}</div>}
+    </div>
+  )
+}

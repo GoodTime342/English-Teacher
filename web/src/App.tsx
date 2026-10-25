@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { signOut } from './auth'
 import { detectBackend, type Backend } from './backend'
 import Avatar from './Avatar'
 import Brand from './Brand'
@@ -32,6 +33,7 @@ export default function App() {
   const [backend, setBackend] = useState<Backend | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [bootError, setBootError] = useState('')
+  const [notice, setNotice] = useState<Key | null>(null) // shown on the sign-in screen (the session ended)
   const [boot, setBoot] = useState(0)
   const [screen, setScreen] = useState<Screen>('onboard')
   const [scenario, setScenario] = useState<Scenario | null>(null)
@@ -46,6 +48,13 @@ export default function App() {
     detectBackend()
       .then(async (b) => {
         const u = await b.me()
+        if (session.google && !u.account) {
+          // signed in with Google here, but the server no longer has the session (it ran out, or was ended elsewhere)
+          clearSession()
+          setSession(null)
+          setNotice('login.expired')
+          return
+        }
         setBackend(b)
         setUser(u)
         setScreen(u.onboarded ? 'home' : 'onboard')
@@ -68,6 +77,7 @@ export default function App() {
 
   const login = (s: MockSession) => (saveSession(s), setSession(s))
   const logout = () => {
+    if (session?.google || user?.account) signOut().catch(() => undefined) // ends the session on the server and clears its cookie
     clearSession()
     setSession(null)
     setUser(null)
@@ -76,7 +86,7 @@ export default function App() {
     setResult(null)
   }
 
-  if (!session) return <Login onLogin={login} />
+  if (!session) return <Login onLogin={(s) => (setNotice(null), login(s))} notice={notice} />
 
   if (!backend || !user) {
     return (
@@ -140,7 +150,7 @@ export default function App() {
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
         {screen === 'vocab' && <Vocab backend={backend} />}
         {screen === 'progress' && <Progress backend={backend} />}
-        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onProfile={saveProfile} onAvatar={changeAvatar} replay={() => setScreen('onboard')} onLogout={logout} />}
+        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onProfile={saveProfile} onAvatar={changeAvatar} onGoogleSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, google: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>
       {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} onReview={() => setScreen('vocab')} />}
     </div>
