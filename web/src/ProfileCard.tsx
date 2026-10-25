@@ -53,7 +53,7 @@ export default function ProfileCard({ user, onSave, onAvatar }: { user: User; on
     <form className="card elev-sm" data-profile onSubmit={save} noValidate style={{ padding: 18, gap: 16 }}>
       <div style={{ fontSize: 15, fontWeight: 500 }}>{t('prof.title')}</div>
       <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-        <Avatar user={user} size={72} />
+        <Avatar user={user} size={72} frame={user.settings.frame} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {user.avatars_enabled ? (
             <>

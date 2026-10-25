@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from ..deps import CurrentUser, DbDep
-from ..schemas import ALLOWED_SETTINGS, ImageAttach, ImageUpload, UserPatch, user_out
+from ..schemas import ALLOWED_SETTINGS, FRAMES, MASCOTS, ImageAttach, ImageUpload, UserPatch, user_out
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -31,6 +31,10 @@ def patch_me(body: UserPatch, user: CurrentUser, db: DbDep):
                 raise HTTPException(422, f"ui_lang must be one of {UI_LANGS}")
             if key == "pace" and value not in PACES:
                 raise HTTPException(422, f"pace must be one of {PACES}")
+            if key == "mascot" and value and value not in MASCOTS:
+                raise HTTPException(422, f"mascot must be empty or one of {MASCOTS}")
+            if key == "frame" and value and value not in FRAMES:
+                raise HTTPException(422, f"frame must be empty or one of {FRAMES}")
             if key == "daily_goal_min" and not 1 <= value <= 240:
                 raise HTTPException(422, "daily_goal_min must be 1-240")
             merged[key] = value

@@ -101,7 +101,13 @@ ALLOWED_SETTINGS = {
     "pace": str,
     "daily_goal_min": int,
     "ui_lang": str,
+    "mascot": str,
+    "mascot_on": bool,
+    "frame": str,
 }
+# The study buddies and picture frames a learner can pick ("" = none). Keep in step with web/src/mascots.ts.
+MASCOTS = ("pip", "olu", "fenn", "tilly", "hedgy")
+FRAMES = ("sunny", "leaf", "berry", "sky", "rainbow", "dashed")
 
 
 def avatar_url(u: User) -> str | None:
@@ -123,7 +129,7 @@ def user_out(u: User) -> dict:
         "avatar": avatar_url(u),
         "account": {"provider": "google", "email": u.email} if u.google_sub else None,
         "avatars_enabled": get_storage() is not None,
-        "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", **(u.settings or {})},
+        "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": "", "mascot_on": True, "frame": "", **(u.settings or {})},
     }
 
 
