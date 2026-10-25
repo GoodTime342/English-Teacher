@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { detectBackend, type Backend } from './backend'
+import Avatar from './Avatar'
 import Brand from './Brand'
 import Chat from './Chat'
 import { config } from './config'
@@ -10,6 +11,7 @@ import Onboarding from './Onboarding'
 import QuickActions from './QuickActions'
 import { Home, Progress, Scenarios, Settings, Summary, Vocab } from './Screens'
 import { clearSession, getSession, saveSession, type MockSession } from './session'
+import { resizeSquare } from './image'
 import { setPace } from './speech'
 import type { Scenario, SessionResult, Settings as UserSettings, User } from './types'
 import './App.css'
@@ -91,6 +93,9 @@ export default function App() {
     backend.updateMe({ settings: patch }).then(setUser, () => setUser(before))
   }
   const setFixOn = (v: boolean) => patchSettings({ fix_on: v })
+  const saveProfile = async (patch: { name: string; goal: string }) => setUser(await backend.updateMe(patch))
+  // a new photo: cropped to a square and shrunk here, uploaded straight to storage, then made the profile picture; null removes it
+  const changeAvatar = async (file: File | null) => setUser(await backend.setAvatar(file ? await backend.uploadAvatar(await resizeSquare(file)) : null))
 
   return (
     <div className="theme-root">
@@ -106,7 +111,7 @@ export default function App() {
             ))}
           </nav>
           <div className="me">
-            <div className="avatar" style={{ width: 32, height: 32, fontSize: 13 }}>{(user.name || '?').slice(0, 2).toUpperCase()}</div>
+            <Avatar user={user} size={32} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name || t('common.learner')}</div>
               <div style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{t('common.levelLabel', { level: user.level })}{backend.offline ? ` · ${t('common.offline')}` : ''}</div>
@@ -135,7 +140,7 @@ export default function App() {
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
         {screen === 'vocab' && <Vocab backend={backend} />}
         {screen === 'progress' && <Progress backend={backend} />}
-        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} replay={() => setScreen('onboard')} onLogout={logout} />}
+        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onProfile={saveProfile} onAvatar={changeAvatar} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>
       {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} onReview={() => setScreen('vocab')} />}
     </div>

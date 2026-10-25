@@ -11,6 +11,10 @@ export interface Backend {
   readonly offline: boolean
   me(): Promise<User>
   updateMe(patch: { name?: string; goal?: string; settings?: Partial<User['settings']> }): Promise<User>
+  /** Send a (cropped, shrunk) profile picture to storage; returns the key to give setAvatar. */
+  uploadAvatar(image: Blob): Promise<string>
+  /** Use an uploaded picture as the profile picture, or none (null). */
+  setAvatar(imageKey: string | null): Promise<User>
   placementQuestions(): Promise<Question[]>
   submitPlacement(answers: { question_id: number; choice: number }[]): Promise<PlacementResult>
   scenarios(): Promise<Scenario[]>
@@ -75,6 +79,13 @@ export const apiBackend: Backend = {
   offline: false,
   me: () => call('/users/me'),
   updateMe: (patch) => call('/users/me', { method: 'PATCH', body: patch }),
+  uploadAvatar: async (image) => {
+    const r = await call<{ image_key: string; url: string; headers: Record<string, string> }>('/users/me/avatar/upload', { method: 'POST', body: { content_type: image.type, size: image.size } })
+    const put = await fetch(r.url, { method: 'PUT', headers: r.headers, body: image }) // straight to the bucket, like word pictures
+    if (!put.ok) throw new Error(`${put.status} {"detail":"upload_failed"}`)
+    return r.image_key
+  },
+  setAvatar: (imageKey) => (imageKey === null ? call('/users/me/avatar', { method: 'DELETE' }) : call('/users/me/avatar', { method: 'PUT', body: { image_key: imageKey } })),
   placementQuestions: () => call('/placement/questions'),
   submitPlacement: (answers) => call('/placement', { method: 'POST', body: { answers } }),
   scenarios: () => call('/scenarios'),
@@ -115,7 +126,7 @@ const OFFLINE_BADGES: [string, string, number][] = [
 
 /** In-memory stand-in so the UI is fully usable without a server. Nothing is persisted. */
 export function createOfflineBackend(): Backend {
-  let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English' } }
+  let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English' } }
   const names: Record<string, string> = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient' }
   const setLevel = (l: Level) => {
     const i = LEVELS.indexOf(l)
@@ -156,6 +167,12 @@ export function createOfflineBackend(): Backend {
     offline: true,
     me: async () => user,
     updateMe: async (p) => ((user = { ...user, name: p.name ?? user.name, goal: p.goal ?? user.goal, settings: { ...user.settings, ...p.settings } }), user),
+    uploadAvatar: async (image) => {
+      const key = `offline-avatar-${pictures.size + 1}`
+      pictures.set(key, URL.createObjectURL(image))
+      return key
+    },
+    setAvatar: async (imageKey) => ((user = { ...user, avatar: imageKey ? (pictures.get(imageKey) ?? null) : null }), user),
     placementQuestions: async () => OFFLINE_QUESTIONS.map(({ id, prompt, options }) => ({ id, prompt, options })),
     submitPlacement: async (answers) => {
       const score = answers.filter((a) => OFFLINE_QUESTIONS.find((q) => q.id === a.question_id)?.answer === a.choice).length

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fitWithin, imageProblem, pictureProblem } from './image.ts'
+import { fitWithin, imageProblem, pictureProblem, squareCrop } from './image.ts'
 
 test('fitWithin shrinks the long side to the limit and keeps the shape', () => {
   assert.deepEqual(fitWithin(4000, 3000, 480), { width: 480, height: 360 })
@@ -25,4 +25,11 @@ test('pictureProblem reads the reason the API gives for a failed search or downl
   assert.equal(pictureProblem(new Error('409 {"detail":"has_picture"}')), 'has_picture')
   assert.equal(pictureProblem(new Error('500 oops')), 'search_failed')
   assert.equal(pictureProblem('network down'), 'search_failed')
+})
+
+test('squareCrop takes the largest centred square', () => {
+  assert.deepEqual(squareCrop(4000, 3000), { sx: 500, sy: 0, side: 3000 }) // landscape: cut the sides
+  assert.deepEqual(squareCrop(3000, 4000), { sx: 0, sy: 500, side: 3000 }) // portrait: cut top and bottom
+  assert.deepEqual(squareCrop(500, 500), { sx: 0, sy: 0, side: 500 })
+  assert.deepEqual(squareCrop(101, 100), { sx: 1, sy: 0, side: 100 }) // an odd difference rounds
 })

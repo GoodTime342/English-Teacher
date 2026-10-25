@@ -104,6 +104,12 @@ ALLOWED_SETTINGS = {
 }
 
 
+def avatar_url(u: User) -> str | None:
+    """Where the browser can fetch the profile picture, if there is one."""
+    storage = get_storage()
+    return storage.view_url(u.avatar_key) if u.avatar_key and storage is not None else None
+
+
 def user_out(u: User) -> dict:
     return {
         "id": str(u.id),
@@ -114,6 +120,8 @@ def user_out(u: User) -> dict:
         "next_level": next_level(u.level),
         "level_progress": u.level_points,  # percent toward the next level
         "onboarded": u.onboarded,
+        "avatar": avatar_url(u),
+        "avatars_enabled": get_storage() is not None,
         "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", **(u.settings or {})},
     }
 

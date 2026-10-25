@@ -1,7 +1,8 @@
 from fastapi import APIRouter, HTTPException
 
 from ..deps import CurrentUser, DbDep
-from ..schemas import ALLOWED_SETTINGS, UserPatch, user_out
+from ..schemas import ALLOWED_SETTINGS, ImageAttach, ImageUpload, UserPatch, user_out
+from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -17,7 +18,7 @@ def me(user: CurrentUser):
 @router.patch("/me")
 def patch_me(body: UserPatch, user: CurrentUser, db: DbDep):
     if body.name is not None:
-        user.name = body.name.strip()
+        user.name = " ".join(body.name.split())  # no stray or doubled spaces
     if body.goal is not None:
         user.goal = body.goal
     if body.settings:
@@ -36,4 +37,44 @@ def patch_me(body: UserPatch, user: CurrentUser, db: DbDep):
         user.settings = merged
     db.add(user)
     db.commit()
+    return user_out(user)
+
+
+@router.post("/me/avatar/upload")
+def start_avatar_upload(body: ImageUpload, user: CurrentUser):
+    """Step 1 of changing the profile picture: a short lived link to upload the file to, and the name it will have."""
+    storage = get_storage()
+    if storage is None:
+        raise HTTPException(503, "images_disabled")
+    if body.content_type not in ALLOWED_TYPES:
+        raise HTTPException(422, "image_invalid")
+    if body.size > MAX_IMAGE_BYTES:
+        raise HTTPException(422, "image_too_big")
+    name = new_key(user.id, body.content_type, "avatars")
+    return {"image_key": name, **storage.upload(name, body.content_type)}
+
+
+@router.put("/me/avatar")
+def set_avatar(body: ImageAttach, user: CurrentUser, db: DbDep):
+    """Step 2: use the uploaded picture as the profile picture (the old file is deleted)."""
+    storage = get_storage()
+    if storage is None:
+        raise HTTPException(503, "images_disabled")
+    problem = verify_upload(storage, user.id, body.image_key, "avatars")
+    if problem:
+        raise HTTPException(422, problem)
+    old, user.avatar_key = user.avatar_key, body.image_key
+    db.commit()
+    if old and old != body.image_key:
+        storage.delete(old)
+    return user_out(user)
+
+
+@router.delete("/me/avatar")
+def remove_avatar(user: CurrentUser, db: DbDep):
+    old, user.avatar_key = user.avatar_key, None
+    db.commit()
+    storage = get_storage()
+    if old and storage is not None:
+        storage.delete(old)
     return user_out(user)

@@ -28,6 +28,8 @@ export type User = {
   /** percent toward the next level */
   level_progress: number
   onboarded: boolean
+  avatar?: string | null // where to fetch the profile picture, if there is one
+  avatars_enabled?: boolean // whether pictures can be kept (the image bucket is set up)
   settings: Settings
 }
 
