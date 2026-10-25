@@ -3,8 +3,10 @@ import type { Backend } from './backend'
 import { Pending, useLoad } from './hooks'
 import { useI18n, type Key } from './i18n'
 import LangSwitch from './LangSwitch'
+import Segmented from './Segmented'
+import { PACES, SAMPLE, setPace, setVoicePref, speak, supported, getVoicePref, useEnglishVoices, type Pace } from './speech'
 import type { MockSession } from './session'
-import { LEVELS, type Level, type Scenario, type SessionResult, type User, type VocabWord } from './types'
+import { LEVELS, type Level, type Scenario, type SessionResult, type Settings as UserSettings, type User, type VocabWord } from './types'
 
 const A = 'var(--color-accent)'
 const heading = (kicker: string, title: string, sub?: string) => (
@@ -238,13 +240,7 @@ export function Vocab({ backend }: Common) {
       setBusy(false)
     }
   }
-  const hear = () => {
-    if (!card) return
-    speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(card.word)
-    u.lang = 'en-US' // the words being learned are English whatever the interface language
-    speechSynthesis.speak(u)
-  }
+  const hear = () => card && speak(card.word) // the words being learned are English whatever the interface language
 
   return (
     <div style={stack}>
@@ -351,19 +347,36 @@ export function Progress({ backend }: Common) {
   )
 }
 
-type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; setFixOn: (v: boolean) => void; replay: () => void; onLogout: () => void }
+type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; replay: () => void; onLogout: () => void }
 
-export function Settings({ user, session, demo, setDemo, offline, setFixOn, replay, onLogout }: SettingsProps) {
+const GOAL_PRESETS = [5, 10, 15, 20, 30]
+
+export function Settings({ user, session, demo, setDemo, offline, onSetting, replay, onLogout }: SettingsProps) {
   const { t } = useI18n()
   const s = user.settings
-  const pace = ['Slow', 'Normal', 'Fast'].includes(s.pace) ? t(`pace.${s.pace}` as Key) : s.pace
+  const voices = useEnglishVoices()
+  const [voiceURI, setVoiceURI] = useState(getVoicePref() ?? '')
+  const pace = (PACES as string[]).includes(s.pace) ? (s.pace as Pace) : 'Normal'
+  // A saved goal that is not one of the presets (set elsewhere) stays selectable.
+  const goals = [...new Set([...GOAL_PRESETS, s.daily_goal_min])].sort((a, b) => a - b)
+
+  const choosePace = (p: Pace) => {
+    setPace(p) // apply before the preview so the sample is read at the new pace
+    onSetting({ pace: p })
+    speak(SAMPLE)
+  }
+  const chooseVoice = (uri: string) => {
+    setVoiceURI(uri)
+    setVoicePref(uri || null)
+    speak(SAMPLE)
+  }
   const toggle = (on: boolean, flip: () => void, label: string) => (
-    <button className="togglerow" onClick={flip} aria-label={label}>
+    <button className="togglerow" onClick={flip} aria-label={label} aria-pressed={on}>
       <span className="switch" style={{ background: on ? A : 'var(--color-neutral-700)' }}><span style={{ left: on ? 17 : 3 }} /></span>
     </button>
   )
   const row = (title: string, sub: string, right: React.ReactNode) => (
-    <div key={title} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, padding: '12px 0' }}>
+    <div key={title} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 0', flexWrap: 'wrap' }}>
       <div><div style={{ fontSize: 14, fontWeight: 500 }}>{title}</div><div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{sub}</div></div>
       {right}
     </div>
@@ -375,9 +388,22 @@ export function Settings({ user, session, demo, setDemo, offline, setFixOn, repl
         {row(t('set.account'), session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
         {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
         {row(t('set.teacher'), t('set.teacherSub'), <span className="tag tag-neutral">{t('set.teacherVal')}</span>)}
-        {row(t('set.pace'), t('set.paceSub'), <span className="tag tag-neutral">{pace}</span>)}
-        {row(t('set.daily'), t('set.dailySub'), <span className="tag tag-neutral">{t('common.min', { n: s.daily_goal_min })}</span>)}
-        {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => setFixOn(!s.fix_on), t('set.liveCorr')))}
+        {row(t('set.pace'), t('set.paceSub'), <Segmented label={t('set.pace')} value={pace} onChange={choosePace} options={PACES.map((p) => ({ value: p, label: t(`pace.${p}` as Key) }))} />)}
+        {row(
+          t('set.voice'),
+          supported() && voices.length ? t('set.voiceSub') : t('set.voiceNone'),
+          supported() && voices.length > 0 && (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', maxWidth: '100%' }}>
+              <select className="input" aria-label={t('set.voice')} value={voiceURI} onChange={(e) => chooseVoice(e.target.value)} style={{ width: 'auto', maxWidth: 200 }}>
+                <option value="">{t('set.voiceAuto')}</option>
+                {voices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}
+              </select>
+              <button className="btn btn-secondary" onClick={() => speak(SAMPLE)} aria-label={t('set.preview')}><i className="ph ph-speaker-high" /></button>
+            </div>
+          ),
+        )}
+        {row(t('set.daily'), t('set.dailySub'), <Segmented label={t('set.daily')} value={s.daily_goal_min} onChange={(n) => onSetting({ daily_goal_min: n })} options={goals.map((n) => ({ value: n, label: String(n) }))} />)}
+        {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => onSetting({ fix_on: !s.fix_on }), t('set.liveCorr')))}
         {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
       </div>
       {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('set.offline')}</p>}

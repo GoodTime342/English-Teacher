@@ -1,6 +1,7 @@
 import { PipecatClient, RTVIEvent } from '@pipecat-ai/client-js'
 import { SmallWebRTCTransport } from '@pipecat-ai/small-webrtc-transport'
 import { config } from './config'
+import { speak, stopSpeaking } from './speech'
 import type { Scenario } from './types'
 
 export type Msg = { role: 'user' | 'assistant'; content: string }
@@ -17,7 +18,7 @@ export interface VoiceHandlers {
 /** What the UI needs from a realtime voice backend. */
 export interface VoiceSession {
   /** `uiLang` is the learner's interface language, so the bot can give hints and explanations in it. */
-  connect(opts: { level: string; scenario: Scenario; uiLang?: 'en' | 'vi' }): Promise<void>
+  connect(opts: { level: string; scenario: Scenario; uiLang?: 'en' | 'vi'; pace?: string }): Promise<void>
   disconnect(): void
   setMuted(muted: boolean): void
 }
@@ -52,12 +53,12 @@ export function createPipecatSession(h: VoiceHandlers): VoiceSession {
   })
 
   return {
-    async connect({ level, scenario, uiLang = 'en' }) {
+    async connect({ level, scenario, uiLang = 'en', pace = 'Normal' }) {
       if (!config.botUrl) throw new Error('VITE_BOT_URL is not set')
       h.onStatus('connecting')
       try {
         // requestData is forwarded to the bot; field names are a contract to agree with the pipecat repo.
-        await client.connect({ webrtcRequestParams: { endpoint: config.botUrl, requestData: { level, scenario: scenario.id, ui_lang: uiLang } } } as never)
+        await client.connect({ webrtcRequestParams: { endpoint: config.botUrl, requestData: { level, scenario: scenario.id, ui_lang: uiLang, pace: pace.toLowerCase() } } } as never)
       } catch (e) {
         h.onStatus('error', String(e))
       }
@@ -94,12 +95,7 @@ export function createMockSession(h: VoiceHandlers): VoiceSession {
 
   const say = (text: string) => {
     h.onBotText(text)
-    speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(text)
-    u.lang = 'en-US'
-    u.onstart = () => h.onSpeaking('bot')
-    u.onend = () => (h.onSpeaking(null), listen())
-    speechSynthesis.speak(u)
+    speak(text, { onstart: () => h.onSpeaking('bot'), onend: () => (h.onSpeaking(null), listen()) })
   }
 
   const heard = (text: string) => {
@@ -136,7 +132,7 @@ export function createMockSession(h: VoiceHandlers): VoiceSession {
     disconnect() {
       live = false
       rec?.stop()
-      speechSynthesis.cancel()
+      stopSpeaking()
       h.onSpeaking(null)
       h.onStatus('idle')
     },
