@@ -22,3 +22,7 @@ services:
         sync: false
       - key: R2_PUBLIC_URL
         sync: false # optional
+      # Pictures for the shared word list from open sets: arasaac (NON-COMMERCIAL licence!) and/or openmoji. Empty = none.
+      # Read the licences in api/README.md ("Pictures for the shared words") before setting this.
+      - key: WORD_IMAGE_SETS
+        sync: false

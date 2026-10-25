@@ -1,0 +1,11 @@
+# Words whose automatic picture looked wrong or misleading when the matches were checked by eye ("word|pos", one per line).
+# Add a line, then rebuild: uv run python -m scripts.build_word_images
+standard|noun      # the picture is a war banner
+mausoleum|noun     # a ruined building
+goodwill|noun
+ever|adverb
+grip|verb
+household|noun
+method|noun
+clear|verb         # pulling up weeds
+depression|noun    # shows an economic slump, not the illness most learners expect

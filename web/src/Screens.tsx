@@ -6,6 +6,7 @@ import LangSwitch from './LangSwitch'
 import { BadgeGrid, StreakCard, useBadgeText } from './Achievements'
 import Quiz from './Quiz'
 import Segmented from './Segmented'
+import ImageCredits from './ImageCredits'
 import WordList from './WordList'
 import { resizeImage } from './image'
 import WordsPanel from './WordsPanel'
@@ -299,7 +300,7 @@ export function Vocab({ backend }: Common) {
           ) : (
             <>
               <span className="tag tag-accent" style={{ alignSelf: 'flex-start' }}>{card.level}</span>
-              {card.image && <img data-card-image src={card.image} alt="" referrerPolicy="no-referrer" style={{ alignSelf: 'flex-start', maxWidth: '100%', maxHeight: 160, objectFit: 'cover', borderRadius: 16 }} />}
+              {card.image && <img data-card-image src={card.image} alt="" referrerPolicy="no-referrer" style={{ alignSelf: 'flex-start', maxWidth: '100%', maxHeight: 160, objectFit: 'contain', background: '#fff', padding: 8, borderRadius: 16 }} />}
               <div style={{ fontSize: 36, fontWeight: 500, letterSpacing: '-.02em' }}>{card.word}</div>
               {card.phonetic && <div style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{card.phonetic}</div>}
               {flipped && (
@@ -343,6 +344,7 @@ export function Vocab({ backend }: Common) {
           </table>
         </div>
       </div>
+      <ImageCredits images={words.map((w) => w.image)} />
     </div>
   )
 }

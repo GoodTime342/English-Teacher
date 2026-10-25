@@ -45,7 +45,7 @@ export default function WordList({ words, imagesEnabled, onRemove, onPicture }: 
         {shown.length === 0 && <div data-empty style={{ padding: '14px 0', color: 'var(--color-neutral-400)' }}>{t(scope === 'mine' && !query ? 'list.emptyMine' : 'list.empty')}</div>}
         {shown.map((w) => (
           <div key={w.id} data-word-row={w.word} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--color-divider)' }}>
-            {w.image && <img data-word-image src={w.image} alt={t('vocab.imageAlt', { word: w.word })} loading="lazy" referrerPolicy="no-referrer" width={64} height={64} style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 12, flexShrink: 0 }} />}
+            {w.image && <img data-word-image src={w.image} alt={t('vocab.imageAlt', { word: w.word })} loading="lazy" referrerPolicy="no-referrer" width={64} height={64} style={{ width: 64, height: 64, objectFit: 'contain', background: '#fff', padding: 3, borderRadius: 12, flexShrink: 0 }} />}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: '1 1 160px' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 16, fontWeight: 500 }}>{w.word}</span>

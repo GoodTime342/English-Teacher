@@ -14,5 +14,6 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY api/ ./
 COPY --from=web /web/dist ./static
 ENV PATH="/app/.venv/bin:$PATH" PORT=8010
-# Migrate and seed on every start (both are idempotent), then serve.
-CMD ["sh", "-c", "alembic upgrade head && python -m scripts.seed && uvicorn app.main:app --host 0.0.0.0 --port $PORT"]
+# Migrate, seed and apply the picture sets named in WORD_IMAGE_SETS on every start (all idempotent), then serve. A failed
+# picture import only prints a note: the app must still come up.
+CMD ["sh", "-c", "alembic upgrade head && python -m scripts.seed && (python -m scripts.import_images || echo 'picture import skipped') && uvicorn app.main:app --host 0.0.0.0 --port $PORT"]
