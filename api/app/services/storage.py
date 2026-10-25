@@ -30,8 +30,9 @@ class Storage(Protocol):
     def delete(self, key: str) -> None: ...
 
 
-def new_key(user_id: uuid.UUID, content_type: str) -> str:
-    return f"words/{user_id}/{uuid.uuid4().hex}.{ALLOWED_TYPES[content_type]}"
+def new_key(user_id: uuid.UUID, content_type: str, folder: str = "words") -> str:
+    """A name for a file in a learner's own folder: words/<id>/... for word pictures, avatars/<id>/... for the profile picture."""
+    return f"{folder}/{user_id}/{uuid.uuid4().hex}.{ALLOWED_TYPES[content_type]}"
 
 
 def new_shared_key() -> str:
@@ -39,10 +40,25 @@ def new_shared_key() -> str:
     return f"words/shared/{uuid.uuid4().hex}.webp"
 
 
-def owns_key(user_id: uuid.UUID, key: str) -> bool:
-    """A learner may only attach pictures from their own folder (a key is `words/<their id>/<name>`)."""
-    prefix = f"words/{user_id}/"
+def owns_key(user_id: uuid.UUID, key: str, folder: str = "words") -> bool:
+    """A learner may only attach pictures from their own folder in the right place (`<folder>/<their id>/<name>`)."""
+    prefix = f"{folder}/{user_id}/"
     return key.startswith(prefix) and "/" not in key[len(prefix):] and ".." not in key
+
+
+def verify_upload(storage: "Storage", user_id: uuid.UUID, key: str, folder: str) -> str | None:
+    """Is `key` a small picture the learner really uploaded to their own folder? None if so, else the reason (image_invalid or
+    image_too_big); a file that is not what was announced is deleted."""
+    if not owns_key(user_id, key, folder):
+        return "image_invalid"
+    found = storage.head(key)
+    if found is None:
+        return "image_invalid"
+    size, content_type = found
+    if content_type not in ALLOWED_TYPES or size > MAX_IMAGE_BYTES:
+        storage.delete(key)
+        return "image_too_big" if content_type in ALLOWED_TYPES else "image_invalid"
+    return None
 
 
 class R2Storage:

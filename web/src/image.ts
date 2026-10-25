@@ -12,7 +12,45 @@ export function fitWithin(width: number, height: number, max: number): { width: 
   return { width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)) }
 }
 
+export const AVATAR_SIDE = 256
+
+/** The largest centred square of a picture: where to cut it and how big. */
+export function squareCrop(width: number, height: number): { sx: number; sy: number; side: number } {
+  const side = Math.min(width, height)
+  return { sx: Math.round((width - side) / 2), sy: Math.round((height - side) / 2), side }
+}
+
 const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) => new Promise<Blob | null>((done) => canvas.toBlob(done, type, quality))
+
+/** The canvas as WebP (JPEG where WebP cannot be written) of at most IMAGE_MAX_BYTES, or null if it will not fit. */
+async function encodeSmall(canvas: HTMLCanvasElement): Promise<Blob | null> {
+  for (const type of FORMATS)
+    for (const q of QUALITIES) {
+      const blob = await toBlob(canvas, type, q)
+      if (blob && blob.type === type && blob.size <= IMAGE_MAX_BYTES) return blob // a browser that cannot write WebP hands back a PNG: skip it
+    }
+  return null
+}
+
+/** A profile picture: the middle square of any picture the browser can open, 256 px, as a small WebP. Throws 'image_unreadable'. */
+export async function resizeSquare(file: Blob, side = AVATAR_SIDE): Promise<Blob> {
+  let bitmap: ImageBitmap
+  try {
+    bitmap = await createImageBitmap(file)
+  } catch {
+    throw new Error('image_unreadable')
+  }
+  const { sx, sy, side: s } = squareCrop(bitmap.width, bitmap.height)
+  const canvas = Object.assign(document.createElement('canvas'), { width: side, height: side })
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('image_unreadable')
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, side, side)
+  ctx.drawImage(bitmap, sx, sy, s, s, 0, 0, side, side)
+  const blob = await encodeSmall(canvas)
+  if (!blob) throw new Error('image_too_big')
+  return blob
+}
 
 /** Any picture the browser can open -> a small WebP (JPEG where WebP cannot be written). Throws 'image_unreadable' or 'image_too_big'. */
 export async function resizeImage(file: Blob): Promise<Blob> {
@@ -31,11 +69,8 @@ export async function resizeImage(file: Blob): Promise<Blob> {
     ctx.fillStyle = '#fff' // transparent areas become white, which JPEG needs and looks fine in WebP
     ctx.fillRect(0, 0, width, height)
     ctx.drawImage(bitmap, 0, 0, width, height)
-    for (const type of FORMATS)
-      for (const q of QUALITIES) {
-        const blob = await toBlob(canvas, type, q)
-        if (blob && blob.type === type && blob.size <= IMAGE_MAX_BYTES) return blob // a browser that cannot write WebP hands back a PNG: skip it
-      }
+    const blob = await encodeSmall(canvas)
+    if (blob) return blob
   }
   throw new Error('image_too_big')
 }

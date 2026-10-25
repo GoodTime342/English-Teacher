@@ -9,7 +9,7 @@ from ..models import User, UserVocab, VocabWord
 from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
 from ..services import activity, srs
 from ..services.image_search import search_available
-from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, owns_key
+from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
 
 router = APIRouter(prefix="/vocab", tags=["vocab"])
 
@@ -180,15 +180,9 @@ def check_image_key(user: User, image_key: str) -> None:
     storage = get_storage()
     if storage is None:
         raise WordError("images_disabled")
-    if not owns_key(user.id, image_key):
-        raise WordError("image_invalid")
-    found = storage.head(image_key)
-    if found is None:
-        raise WordError("image_invalid")
-    size, content_type = found
-    if content_type not in ALLOWED_TYPES or size > MAX_IMAGE_BYTES:
-        storage.delete(image_key)  # something else was uploaded than was announced
-        raise WordError("image_too_big" if content_type in ALLOWED_TYPES else "image_invalid")
+    problem = verify_upload(storage, user.id, image_key, "words")
+    if problem:
+        raise WordError(problem)
 
 
 def add_word(db, user: User, row: dict) -> tuple[VocabWord, bool]:

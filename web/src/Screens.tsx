@@ -8,6 +8,7 @@ import Quiz from './Quiz'
 import Segmented from './Segmented'
 import DictionaryTab from './DictionaryTab'
 import ImageCredits from './ImageCredits'
+import ProfileCard from './ProfileCard'
 import PictureSearch from './PictureSearch'
 import WordList from './WordList'
 import { resizeImage } from './image'
@@ -418,11 +419,11 @@ export function Progress({ backend }: Common) {
   )
 }
 
-type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; replay: () => void; onLogout: () => void }
+type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onProfile: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null) => Promise<void>; replay: () => void; onLogout: () => void }
 
 const GOAL_PRESETS = [5, 10, 15, 20, 30]
 
-export function Settings({ user, session, demo, setDemo, offline, onSetting, replay, onLogout }: SettingsProps) {
+export function Settings({ user, session, demo, setDemo, offline, onSetting, onProfile, onAvatar, replay, onLogout }: SettingsProps) {
   const { t } = useI18n()
   const { pref, setPref } = useTheme()
   const s = user.settings
@@ -456,6 +457,7 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, rep
   return (
     <div style={{ ...stack, maxWidth: 560 }}>
       {heading(t('set.kicker'), t('set.title'))}
+      <ProfileCard user={user} onSave={onProfile} onAvatar={onAvatar} />
       <div className="card elev-sm" style={{ padding: '6px 16px', gap: 0 }}>
         {row(t('set.account'), session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
         {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}

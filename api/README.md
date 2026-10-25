@@ -29,6 +29,10 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | POST | `/sessions` | start a session for a scenario |
 | POST | `/sessions/{id}/complete` | `{messages:[{role,text,fix?}], seconds}` runs the analysis, updates score, level, streak, vocab, and returns `new_badges` (ids of badges this session earned) |
 | GET | `/sessions`, `/sessions/{id}` | history and one session with transcript and analysis |
+| PATCH | `/users/me` | `{name?, goal?, settings?}`; the name is trimmed and its spaces squeezed (80 characters at most) |
+| POST | `/users/me/avatar/upload` | `{content_type, size}` step 1 of a new profile picture: `{image_key, url, headers}`, a link (5 minutes) to `PUT` the file to, in the learner's `avatars/<id>/` folder. 503 `images_disabled`, 422 `image_invalid` or `image_too_big` (150 KB at most; webp, jpeg or png) |
+| PUT | `/users/me/avatar` | `{image_key}` step 2: use the uploaded file as the profile picture (checked: in their avatar folder, there, small, an image); the old file is deleted. 422 for a file that is not acceptable |
+| DELETE | `/users/me/avatar` | remove the profile picture (the file is deleted). The user (`GET /users/me` and wherever a user is sent) carries `avatar` (a link or null) and `avatars_enabled` |
 | GET | `/vocab/progress` | today's word reviews against the daily goal (`REVIEW_TARGET`, 5) and the vocabulary streak: `{goal, today, done, streak, longest, at_risk, week: [{date, day, reviews, met}]}`. A word counts once a day, the first time it is reviewed (`daily_activity.reviews`); a day counts toward the streak when it reached the goal; a streak not yet kept up today still counts to yesterday, and `at_risk` says it ends tonight unless the goal is reached |
 | GET | `/vocab`, `/vocab/review` | all words with status (each has `image`, a link or null), and the cards due now; `/vocab` also says `images_enabled` and `picture_search` |
 | POST | `/vocab/{word_id}/review` | `{grade: "again" | "good"}` |

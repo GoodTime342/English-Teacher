@@ -26,6 +26,7 @@ class User(Base):
     placement_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
     onboarded: Mapped[bool] = mapped_column(Boolean, default=False)
     settings: Mapped[dict] = mapped_column(JSON, default=dict)
+    avatar_key: Mapped[str | None] = mapped_column(String(200), nullable=True)  # the profile picture's name in the image bucket
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
