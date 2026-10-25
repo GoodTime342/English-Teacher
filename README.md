@@ -18,6 +18,10 @@ On phones and small tablets (up to 860px wide) the sidebar becomes a bottom tab 
 
 <img src="docs/mobile-home.png" alt="Dashboard on a phone" width="260"> <img src="docs/mobile-chat.png" alt="Chat on a phone" width="260">
 
+Settings control the speaking pace, the voice and the daily goal:
+
+![Settings](docs/settings.png)
+
 ## Run
 
 ```bash
@@ -36,6 +40,7 @@ If the API is not reachable the frontend falls back to a built-in **offline demo
 
 - The frontend identifies the learner with an anonymous device id (header `X-Device-Id`). Real auth comes later.
 - **Login is a mock.** The login screen only checks the form (a valid email, a password of 6+ characters) and remembers a name and email in this browser. Nothing is sent to a server, so it protects nothing; it is there so the screen and flow exist before real accounts do. "Continue as guest" skips it.
+- **Settings that act.** *Speaking pace* (Slow 0.75x, Normal, Fast 1.25x) sets how fast everything read aloud is spoken (vocabulary pronunciation, the practice call) and is sent to the Pipecat bot as `pace`. *Voice* lists the English voices installed on the device, with a preview; it is remembered on this device only because voices differ per device. *Daily goal* (5 to 30 minutes) is saved on the API and drives the progress card on the home screen. Changes show at once and roll back if the API refuses them.
 - **Mobile layout.** One breakpoint at 860px (in `web/src/App.css`): fixed bottom tab bar, tap targets of at least 44px, 16px inputs so iPhones do not zoom on focus, and a full-screen chat that hides the tab bar. Safe-area insets are respected (`viewport-fit=cover`). Desktop is unchanged.
 - **Vietnamese UI.** `web/src/i18n.tsx` holds every English string and its Vietnamese translation (a missing one fails the build). The language comes from the device (choice, else the browser language) and is copied to the API as the `ui_lang` setting, so the session analysis (headline, explanations) is written in Vietnamese too. Scenario titles, descriptions and goals have Vietnamese text; the English practice lines (the teacher's opener, target words, placement questions, definitions) stay English because that is what is being learned. Vietnamese pages use Fraunces and Be Vietnam Pro, because the design's own fonts have no Vietnamese letters.
 - A chat starts a session (`POST /api/sessions`), talks to the Pipecat bot over WebRTC, and on **End session** posts the transcript (`POST /api/sessions/{id}/complete`). The API analyses it (Claude, or heuristics without a key) and updates score, level, streak and the vocabulary queue.
@@ -61,7 +66,7 @@ A **502** from Render means the container is not answering: check the service **
 
 ## Open items
 
-- Pipecat contract: connect endpoint and transport (SmallWebRTC assumed), request fields (`level`, `scenario`, and the new `ui_lang` of `en` or `vi`, so the bot can give hints in Vietnamese), and text input for typed messages
+- Pipecat contract: connect endpoint and transport (SmallWebRTC assumed), request fields (`level`, `scenario`, `ui_lang` of `en` or `vi` so the bot can give hints in Vietnamese, and `pace` of `slow`, `normal` or `fast`), and text input for typed messages
 - Vietnamese text for scenarios imported later (it lives in the frontend for the built-in ones; the importer could generate it)
 - Real auth, and timezone-aware streaks (days are UTC today)
 - Scenarios and vocabulary beyond the seed need the importers run against the real database

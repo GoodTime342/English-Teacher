@@ -5,9 +5,9 @@ import { useI18n } from './i18n'
 import type { ChatMsg, Scenario, SessionResult } from './types'
 import { createMockSession, createPipecatSession, type VoiceSession, type VoiceStatus } from './voice'
 
-type Props = { backend: Backend; scenario: Scenario; level: string; demo: boolean; fixOn: boolean; setFixOn: (v: boolean) => void; onEnd: (r: SessionResult) => void }
+type Props = { backend: Backend; scenario: Scenario; level: string; pace: string; demo: boolean; fixOn: boolean; setFixOn: (v: boolean) => void; onEnd: (r: SessionResult) => void }
 
-export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, onEnd }: Props) {
+export default function Chat({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEnd }: Props) {
   const { t, lang, scenario: localize } = useI18n()
   const shown = localize(scenario)
   const [messages, setMessages] = useState<ChatMsg[]>([{ who: 'ai', text: scenario.opener }])
@@ -65,7 +65,7 @@ export default function Chat({ backend, scenario, level, demo, fixOn, setFixOn, 
       onSpeaking: setSpeaking,
     }
     session.current = (demo ? createMockSession : createPipecatSession)(handlers)
-    await session.current.connect({ level, scenario, uiLang: lang })
+    await session.current.connect({ level, scenario, uiLang: lang, pace })
   }
 
   async function end() {

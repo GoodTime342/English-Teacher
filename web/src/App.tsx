@@ -8,7 +8,8 @@ import Login from './Login'
 import Onboarding from './Onboarding'
 import { Home, Progress, Scenarios, Settings, Summary, Vocab } from './Screens'
 import { clearSession, getSession, saveSession, type MockSession } from './session'
-import type { Scenario, SessionResult, User } from './types'
+import { setPace } from './speech'
+import type { Scenario, SessionResult, Settings as UserSettings, User } from './types'
 import './App.css'
 
 type Screen = 'onboard' | 'home' | 'scen' | 'chat' | 'summary' | 'vocab' | 'progress' | 'settings'
@@ -55,6 +56,12 @@ export default function App() {
     }
   }, [lang, backend, user])
 
+  // Everything read aloud follows the saved speaking pace.
+  const savedPace = user?.settings.pace
+  useEffect(() => {
+    if (savedPace) setPace(savedPace)
+  }, [savedPace])
+
   const login = (s: MockSession) => (saveSession(s), setSession(s))
   const logout = () => {
     clearSession()
@@ -75,10 +82,13 @@ export default function App() {
 
   const start = (s: Scenario) => (setScenario(s), setScreen('chat'))
   const active = (k: Screen) => screen === k || (k === 'scen' && (screen === 'chat' || screen === 'summary'))
-  const setFixOn = (v: boolean) => {
-    setUser({ ...user, settings: { ...user.settings, fix_on: v } })
-    backend.updateMe({ settings: { fix_on: v } }).then(setUser, () => undefined)
+  // Optimistic: show the change at once, and roll back if the API refuses it.
+  const patchSettings = (patch: Partial<UserSettings>) => {
+    const before = user
+    setUser({ ...user, settings: { ...user.settings, ...patch } })
+    backend.updateMe({ settings: patch }).then(setUser, () => setUser(before))
   }
+  const setFixOn = (v: boolean) => patchSettings({ fix_on: v })
 
   return (
     <div className="theme-root">
@@ -113,6 +123,7 @@ export default function App() {
             backend={backend}
             scenario={scenario}
             level={user.level}
+            pace={user.settings.pace}
             demo={demo}
             fixOn={user.settings.fix_on}
             setFixOn={setFixOn}
@@ -122,7 +133,7 @@ export default function App() {
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
         {screen === 'vocab' && <Vocab backend={backend} />}
         {screen === 'progress' && <Progress backend={backend} />}
-        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} setFixOn={setFixOn} replay={() => setScreen('onboard')} onLogout={logout} />}
+        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>
     </div>
     </div>

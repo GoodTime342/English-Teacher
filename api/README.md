@@ -21,7 +21,7 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET, PATCH | `/users/me` | profile, settings (`fix_on`, `pace`, `daily_goal_min`, `ui_lang` = `English` or `Vietnamese`) |
+| GET, PATCH | `/users/me` | profile, settings (`fix_on`; `pace` = `Slow`, `Normal` or `Fast`; `daily_goal_min` 1 to 240; `ui_lang` = `English` or `Vietnamese`). Invalid values are rejected with 422 |
 | GET | `/placement/questions` | questions without answers (no header needed) |
 | POST | `/placement` | `{answers:[{question_id, choice}]}` sets level, enrols starter words |
 | GET | `/scenarios?level=` | list; **`GET /scenarios/{id}` is public, for the Pipecat bot** |

@@ -75,7 +75,7 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
   .btn { min-height: 44px; min-width: 44px; padding-inline: 16px; }
   .btn-ghost { padding-inline: 10px; }
   .input { min-height: 44px; font-size: 16px; }
-  .seg-opt { min-height: 40px; padding: 8px 14px; white-space: nowrap; flex: none; }
+  .seg-opt { min-height: 40px; min-width: 44px; justify-content: center; padding: 8px 14px; white-space: nowrap; flex: none; }
   .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .option { min-height: 48px; padding: 12px 16px; }
   .togglerow { min-height: 44px; min-width: 44px; gap: 12px; }
