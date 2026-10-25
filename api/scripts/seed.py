@@ -27,7 +27,7 @@ def seed() -> dict[str, int]:
                 for k, v in q.items():
                     setattr(row, k, v)
         for w in VOCAB:
-            row = db.scalar(select(VocabWord).where(VocabWord.word == w["word"], VocabWord.pos == w["pos"]))
+            row = db.scalar(select(VocabWord).where(VocabWord.user_id.is_(None), VocabWord.word == w["word"], VocabWord.pos == w["pos"]))
             if row is None:
                 db.add(VocabWord(**w))
         db.commit()

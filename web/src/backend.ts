@@ -1,6 +1,7 @@
 import { OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, Analysis, ChatMsg, Dashboard, Level, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabWord } from './types'
+import type { Achievements, Analysis, ChatMsg, Dashboard, Level, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabWord } from './types'
 import { LEVELS } from './types'
+import { checkWord, normalizeWord } from './wordForm'
 
 /** Everything the UI needs from the server. Two implementations: the real API and an in-memory offline demo. */
 export interface Backend {
@@ -16,6 +17,8 @@ export interface Backend {
   vocab(): Promise<VocabList>
   reviewWord(id: number, grade: 'again' | 'good'): Promise<VocabWord>
   addWords(words: string[]): Promise<void>
+  createWord(input: NewWord): Promise<{ word: VocabWord; existing: boolean }>
+  deleteWord(id: number): Promise<void>
   progress(): Promise<Progress>
   achievements(): Promise<Achievements>
 }
@@ -45,6 +48,7 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   })
   if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
+  if (r.status === 204) return undefined as T
   return (await r.json()) as T
 }
 
@@ -61,6 +65,8 @@ export const apiBackend: Backend = {
   vocab: () => call('/vocab'),
   reviewWord: (id, grade) => call(`/vocab/${id}/review`, { method: 'POST', body: { grade } }),
   addWords: async (words) => void (await call('/vocab', { method: 'POST', body: { words } })),
+  createWord: (input) => call('/vocab/words', { method: 'POST', body: input }),
+  deleteWord: (id) => call(`/vocab/${id}`, { method: 'DELETE' }),
   progress: () => call('/progress'),
   achievements: () => call('/achievements'),
 }
@@ -81,9 +87,10 @@ export function createOfflineBackend(): Backend {
     const i = LEVELS.indexOf(l)
     user = { ...user, level: l, level_name: names[l], next_level: LEVELS[i + 1] ?? null }
   }
-  const words = new Map<number, { w: VocabWord; reps: number; due: boolean }>(OFFLINE_VOCAB.map((v) => [v.id, { w: { ...v, level: v.level as Level, status: 'due_now', reps: 0 }, reps: 0, due: true }]))
+  const words = new Map<number, { w: VocabWord; reps: number; due: boolean }>(OFFLINE_VOCAB.map((v) => [v.id, { w: { ...v, level: v.level as Level, custom: false, status: 'due_now', reps: 0 }, reps: 0, due: true }]))
   const wordList = (): VocabWord[] => [...words.values()].map(({ w, reps, due }) => ({ ...w, reps, status: reps >= 3 ? 'learned' : due ? 'due_now' : 'due_soon' }))
   const history: Progress['history'] = []
+  let nextWordId = 1000
   let seconds = 0
 
   const analyze = (scenario: Scenario, msgs: ChatMsg[]): Analysis => {
@@ -144,6 +151,17 @@ export function createOfflineBackend(): Backend {
       return wordList().find((w) => w.id === id)!
     },
     addWords: async () => undefined,
+    createWord: async (input) => {
+      const word = normalizeWord(input.word)
+      if (checkWord(input.word)) throw new Error('422 {"detail":"word_invalid"}')
+      if (wordList().some((w) => w.word.toLowerCase() === word)) throw new Error('409 {"detail":"already_in_list"}')
+      const w: VocabWord = { id: nextWordId++, word, pos: '', level: user.level, phonetic: null, definition: (input.definition ?? '').trim(), example: (input.example ?? '').trim(), custom: true, status: 'due_now', reps: 0 }
+      words.set(w.id, { w, reps: 0, due: true })
+      return { word: w, existing: false }
+    },
+    deleteWord: async (id) => {
+      if (words.get(id)?.w.custom) words.delete(id)
+    },
     achievements: async () => {
       const minutes = Math.floor(seconds / 60)
       const stats: Record<string, number> = {
