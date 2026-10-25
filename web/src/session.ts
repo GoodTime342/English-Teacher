@@ -2,7 +2,7 @@
 // browser, so the login screen can be shown and tested before real accounts exist. The API still identifies
 // the learner by a device id (see backend.ts).
 
-export type MockSession = { email: string; name: string; guest: boolean }
+export type MockSession = { email: string; name: string; guest: boolean; google?: boolean } // google: signed in with Google (the API holds the real session)
 
 const KEY = 'talkwise.session'
 
@@ -10,7 +10,7 @@ export function getSession(): MockSession | null {
   try {
     const raw = localStorage.getItem(KEY)
     const s = raw ? (JSON.parse(raw) as Partial<MockSession>) : null
-    return s && typeof s.email === 'string' && typeof s.name === 'string' ? { email: s.email, name: s.name, guest: !!s.guest } : null
+    return s && typeof s.email === 'string' && typeof s.name === 'string' ? { email: s.email, name: s.name, guest: !!s.guest, ...(s.google ? { google: true } : {}) } : null
   } catch {
     return null
   }

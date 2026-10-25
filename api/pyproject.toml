@@ -7,11 +7,13 @@ dependencies = [
     "anthropic>=1.17.0",
     "boto3>=1.43.118",
     "fastapi>=0.156.4",
+    "google-auth>=2.62.0",
     "httpx>=0.28.1",
     "nltk>=3.10.3",
     "pillow>=13.0.0",
     "psycopg[binary]>=3.3.6",
     "pydantic-settings>=2.16.1",
+    "requests>=2.34.2",
     "sqlalchemy>=2",
     "uvicorn[standard]>=0.54.0",
 ]
@@ -22,5 +24,6 @@ testpaths = ["tests"]
 
 [dependency-groups]
 dev = [
+    "cryptography>=50.0.2",
     "pytest>=9.1.1",
 ]

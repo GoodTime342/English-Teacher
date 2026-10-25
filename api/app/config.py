@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     # Optional: the public address of the bucket (an r2.dev or custom domain). Pictures are then plain cacheable links;
     # without it each picture gets a signed link that expires after a few hours.
     r2_public_url: str | None = None
+    # Signing in with Google (services/auth.py). The client id is the public id of an OAuth client made in the Google Cloud
+    # console (not a secret). Without it the sign-in screen offers only the guest and demo options.
+    google_client_id: str | None = None
+    google_fake_tokens: bool = False  # testing only: accept "fake:{json}" as a Google credential (refused when RENDER is set)
+    session_days: int = 30  # how long a sign-in lasts
+    cookie_secure: str = "auto"  # the session cookie's Secure flag: auto (when the request came over https), true or false
     # Finding a picture for a word on the web (services/image_search.py). "auto": Google when both Google values are set,
     # otherwise Openverse. "off" turns it off. It also needs the picture storage above.
     image_search: str = "auto"

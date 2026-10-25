@@ -80,7 +80,7 @@ export default function ProfileCard({ user, onSave, onAvatar }: { user: User; on
         <button type="submit" className="btn btn-primary" disabled={busy || !changed}>{t('prof.save')}</button>
         {note && <div role={note.kind === 'error' ? 'alert' : 'status'} data-profile-note={note.kind} style={{ fontSize: 13, color: note.kind === 'error' ? 'var(--color-danger)' : 'var(--color-accent-300)' }}>{note.text}</div>}
       </div>
-      <div className="card-meta" data-device-note>{t('prof.deviceNote')}</div>
+      <div className="card-meta" data-device-note>{t(user.account ? 'prof.accountNote' : 'prof.deviceNote')}</div>
     </form>
   )
 }

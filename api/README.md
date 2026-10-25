@@ -21,6 +21,10 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| GET | `/auth/config` | `{google_client_id}`; null when Google sign-in is not set up |
+| GET | `/auth/nonce` | a one-time nonce (5 minutes) the Google credential must carry |
+| POST | `/auth/google` | `{credential}` from Google's button: verifies it, signs in (or creates / claims the account) and sets the `tw_session` cookie. Returns `{user, how}`, `how` = `login`, `claimed` or `created` |
+| POST | `/auth/logout` | ends the session and clears the cookie (204) |
 | GET, PATCH | `/users/me` | profile, settings (`fix_on`; `pace` = `Slow`, `Normal` or `Fast`; `daily_goal_min` 1 to 240; `ui_lang` = `English` or `Vietnamese`). Invalid values are rejected with 422 |
 | GET | `/placement/questions` | questions without answers (no header needed) |
 | POST | `/placement` | `{answers:[{question_id, choice}]}` sets level (see Rules), enrols starter words, returns the score and `by_level` |
@@ -79,6 +83,16 @@ Both live in `app/seed_data.py` and are written to the database by `scripts/seed
 ## Deploy
 
 The root `Dockerfile` and `../render.yaml` build one image that serves this API and the built frontend (from `api/static`, which exists only in the image). Set `DATABASE_URL` and optionally `ANTHROPIC_API_KEY` in Render. The container runs migrations and the seed on each start.
+
+## Sign in with Google
+
+Without it every browser is a separate guest profile (a random id in the browser, header `X-Device-Id`). With `GOOGLE_CLIENT_ID` set, the sign-in screen offers **Continue with Google** (or continue as a guest) and Settings offers it to a guest.
+
+**Set up (once):** Google Cloud console, pick or create a project, then *APIs & Services*: **OAuth consent screen** (External, app name, your email), then **Credentials, Create credentials, OAuth client ID, Web application**. Under *Authorized JavaScript origins* add `https://talkwise-tszm.onrender.com` and `http://localhost:5174`. Copy the **Client ID** (it is public, not a secret) into Render as `GOOGLE_CLIENT_ID` and redeploy. There is no client secret to store: the page gets a signed credential from Google and the API checks its signature, audience, issuer, expiry and a one-time nonce.
+
+**How it works:** the page asks `/auth/nonce`, gives it to Google's button, and posts the credential to `/auth/google`. The API verifies it with `google-auth` (Google's public certificates, cached an hour), requires a verified email, consumes the nonce, then starts a 30-day session: a random token in an **HttpOnly, SameSite=Lax** cookie (`Secure` over https), stored only as a sha256 hash in `auth_sessions`. Every request still needs `X-Device-Id`, which also acts as a CSRF guard. A guest who signs in **for the first time keeps their progress** (the guest profile becomes the account); signing in to an account that exists already opens that account, and the browser's guest data stays behind as a separate guest profile (merging is not built). Log out ends the session on the server.
+
+Settings: `SESSION_DAYS` (default 30), `COOKIE_SECURE` (`auto`, `true`, `false`). `GOOGLE_FAKE_TOKENS` is a test switch and the API refuses to start with it on Render. Migration 0010 adds `users.google_sub`, `users.email`, `auth_sessions`, `auth_nonces`. Not built: email and password accounts, an allow list, account deletion.
 
 ## Pictures (Cloudflare R2)
 
