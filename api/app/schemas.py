@@ -87,6 +87,8 @@ def scenario_out(s: Scenario) -> dict:
         "opener": s.opener,
         "targets": s.targets,
         "replies": s.replies,
+        # translated interface text, when there is any; the frontend falls back to the English fields
+        "i18n": {"vi": {"title": s.title_vi, "description": s.description_vi or s.description, "goal": s.goal_vi or s.goal}} if s.title_vi else None,
     }
 
 

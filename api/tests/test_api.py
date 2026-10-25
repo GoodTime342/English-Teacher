@@ -1,3 +1,5 @@
+from app.db import SessionLocal
+from app.seed_data import PLACEMENT_QUESTIONS
 from app.services import levels, srs
 
 
@@ -29,21 +31,35 @@ def test_patch_settings_validated(client):
 
 def test_placement_hides_answers_and_scores(client):
     qs = client.get("/api/placement/questions").json()
-    assert len(qs) == 4 and all("answer" not in q for q in qs)
-    perfect = [{"question_id": q["id"], "choice": a} for q, a in zip(qs, [1, 1, 1, 2])]
-    r = client.post("/api/placement", json={"answers": perfect}).json()
-    assert r["score"] == 4 and r["level"] == "B2" and r["user"]["onboarded"] is True
-    bad = [{"question_id": q["id"], "choice": 0} for q in qs]
-    assert client.post("/api/placement", json={"answers": bad}).json()["level"] == "A2"
+    assert len(qs) == 25 and all(set(q) == {"id", "prompt", "options"} for q in qs)  # no answer and no level leak out
+    right = [{"question_id": q["id"], "choice": k["answer"]} for q, k in zip(qs, PLACEMENT_QUESTIONS)]
+    r = client.post("/api/placement", json={"answers": right}).json()
+    assert r["score"] == 25 and r["total"] == 25 and r["level"] == "C1" and r["user"]["onboarded"] is True
+    assert r["by_level"]["A1"] == {"right": 5, "asked": 5}
+    wrong = [{"question_id": q["id"], "choice": (k["answer"] + 1) % 4} for q, k in zip(qs, PLACEMENT_QUESTIONS)]
+    r = client.post("/api/placement", json={"answers": wrong}).json()
+    assert r["score"] == 0 and r["level"] == "A1"
+    assert client.post("/api/placement", json={"answers": []}).json()["level"] == "A1"  # unanswered counts as wrong
     assert client.post("/api/placement", json={"answers": [{"question_id": 9999, "choice": 0}]}).status_code == 422
 
 
 def test_scenarios(client):
-    assert len(client.get("/api/scenarios").json()) == 6
-    assert [s["id"] for s in client.get("/api/scenarios?level=A1").json()] == ["intro"]
+    assert len(client.get("/api/scenarios").json()) == 20
+    assert {x["id"] for x in client.get("/api/scenarios?level=A1").json()} == {"intro", "family", "routine"}
     assert client.get("/api/scenarios?level=Z9").status_code == 422
-    assert client.get("/api/scenarios/cafe").json()["targets"][0] == "would like"
+    cafe = client.get("/api/scenarios/cafe").json()
+    assert cafe["targets"][0] == "would like"
+    assert cafe["i18n"]["vi"] == {"title": "Gọi đồ ở quán cà phê", "description": "Cách nhờ lịch sự và trò chuyện ngắn với nhân viên pha chế.", "goal": "Gọi một đồ uống và một món ăn nhẹ, rồi xin thêm một lượt nước."}
     assert client.get("/api/scenarios/nope").status_code == 404
+
+
+def test_a_scenario_without_a_translation_has_no_i18n(client):
+    from app.models import Scenario
+
+    with SessionLocal() as db:
+        db.add(Scenario(id="plain", title="Plain", level="B1", minutes=5, description="d", goal="g", opener="Hi?", targets=["a", "b", "c", "d"], source="import"))
+        db.commit()
+    assert client.get("/api/scenarios/plain").json()["i18n"] is None
 
 
 CAFE_MESSAGES = [
@@ -110,8 +126,11 @@ def test_add_words(client):
 
 
 def test_level_rules():
-    assert levels.placement_level(4, 4) == "B2" and levels.placement_level(2, 4) == "B1" and levels.placement_level(1, 4) == "A2"
     assert levels.points_for(40) == 0 and levels.points_for(100) == 10
+    assert levels.placement_level({}) == "A1"
+    assert levels.placement_level({"A1": (5, 5), "A2": (3, 5), "B1": (2, 5)}) == "A2"  # 3 of 5 is a pass, 2 of 5 is not
+    assert levels.placement_level({"A1": (2, 5), "A2": (5, 5)}) == "A1"  # stops at the first level failed
+    assert levels.placement_level({"B1": (5, 5)}) == "B1"  # levels with no questions are skipped
 
 
 def test_srs_intervals():
