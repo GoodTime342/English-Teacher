@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { apiErrorCode, checkWord, normalizeWord } from './wordForm.ts'
+import { apiErrorCode, checkWord, cleanRow, normalizeLevel, normalizePos, normalizeWord } from './wordForm.ts'
 
 test('normalizeWord trims, squeezes spaces and lower-cases', () => {
   assert.equal(normalizeWord('  Ice   CREAM '), 'ice cream')
@@ -22,4 +22,22 @@ test('apiErrorCode reads the detail of a failed call', () => {
   assert.equal(apiErrorCode(new Error('422 {"detail":[{"msg":"x"}]}')), null) // validation errors list objects, not a code
   assert.equal(apiErrorCode(new Error('500 oops')), null)
   assert.equal(apiErrorCode('network down'), null)
+})
+
+test('normalizePos and normalizeLevel accept the usual spellings', () => {
+  assert.equal(normalizePos(' Adj. '), 'adjective')
+  assert.equal(normalizePos('NOUN'), 'noun')
+  assert.equal(normalizePos('V'), 'verb')
+  for (const bad of ['', 'thing', null, undefined, 3]) assert.equal(normalizePos(bad), null)
+  assert.equal(normalizeLevel(' b2 '), 'B2')
+  for (const bad of ['', 'D1', 'B', null, undefined]) assert.equal(normalizeLevel(bad), null)
+})
+
+test('cleanRow tidies a good row and names the first problem in a bad one', () => {
+  assert.deepEqual(cleanRow({ word: '  Ice   Cream', pos: 'n.', level: 'a1', definition: ' cold ', example: undefined }), { row: { word: 'ice cream', pos: 'noun', level: 'A1', definition: 'cold', example: '' } })
+  assert.deepEqual(cleanRow({ word: 'hello!', pos: 'noun', level: 'A1' }), { issue: 'word_invalid' })
+  assert.deepEqual(cleanRow({ word: 123, pos: 'noun', level: 'A1' }), { issue: 'word_invalid' })
+  assert.deepEqual(cleanRow({ word: 'a', pos: 'stuff', level: 'A1' }), { issue: 'pos_invalid' })
+  assert.deepEqual(cleanRow({ word: 'a', pos: 'noun' }), { issue: 'level_invalid' })
+  assert.deepEqual(cleanRow({ word: 'a', pos: 'noun', level: 'A1', example: 'x'.repeat(301) }), { issue: 'text_too_long' })
 })

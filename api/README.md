@@ -32,7 +32,8 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | GET | `/vocab`, `/vocab/review` | all words with status, and the cards due now |
 | POST | `/vocab/{word_id}/review` | `{grade: "again" | "good"}` |
 | POST | `/vocab` | add words to review by `word_ids` or `words` |
-| POST | `/vocab/words` | `{word, definition?, example?, pos?, level?}` a learner adds a word of their own (private to them, `level` defaults to theirs). Returns `{word, existing}`; `existing` is true when the shared list already had the word and it was just added to their review. Errors: 422 `word_invalid`, 409 `already_in_list` or `too_many_words` (300 per learner) |
+| POST | `/vocab/words` | `{word, pos, level, definition?, example?}` a learner adds a word of their own (private to them). `pos` is one of noun, verb, adjective, adverb, pronoun, preposition, conjunction, determiner, interjection, phrase (short forms like `adj.` are accepted); `level` is A1 to C2. Returns `{word, existing}`; `existing` is true when the shared list already had that word and part of speech and it was just added to their review. Errors: 422 `word_invalid`, `pos_invalid`, `level_invalid`, `text_too_long`; 409 `already_in_list` or `too_many_words` (300 per learner) |
+| POST | `/vocab/words/import` | `{rows: [{word, pos, level, definition?, example?}, ...]}` (up to 300; the page reads a CSV or JSON file into these). Each row is added on its own; returns `{added, existing, skipped: [{row, word, reason}]}` with the same reason codes as above |
 | DELETE | `/vocab/{word_id}` | remove a word the learner added (204); shared words and other learners' words give 404 |
 | GET | `/progress` | CEFR bar, last 7 days of minutes, recent sessions |
 | GET | `/achievements` | XP, current and longest streak, the last 12 weeks of practice for the calendar, and 11 badges with progress. Also awards any badge earned since the last visit (`new_badges`) |

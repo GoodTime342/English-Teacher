@@ -6,7 +6,8 @@ import LangSwitch from './LangSwitch'
 import { BadgeGrid, StreakCard, useBadgeText } from './Achievements'
 import Quiz from './Quiz'
 import Segmented from './Segmented'
-import AddWord from './AddWord'
+import WordList from './WordList'
+import WordsPanel from './WordsPanel'
 import { useTheme } from './ThemeProvider'
 import { THEME_PREFS } from './theme'
 import { VERSION } from './version'
@@ -236,7 +237,7 @@ export function Vocab({ backend }: Common) {
   const [updates, setUpdates] = useState<Record<number, VocabWord>>({})
   const [flipped, setFlipped] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [view, setView] = useState<'cards' | 'quiz'>('cards')
+  const [view, setView] = useState<'cards' | 'quiz' | 'list'>('cards')
   const [adding, setAdding] = useState(false)
   if (!data) return <Pending error={error} reload={reload} />
 
@@ -274,13 +275,14 @@ export function Vocab({ backend }: Common) {
     <div style={stack}>
       {heading(t('vocab.kicker', { n: q.length }), t('vocab.title'))}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <Segmented label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }]} />
+        <Segmented label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }, { value: 'list', label: t('vocab.tabList') }]} />
         {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
       </div>
-      {adding && <AddWord backend={backend} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
+      {adding && <WordsPanel backend={backend} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
       {view === 'quiz' && (
         <Quiz backend={backend} words={words} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('cards'), setQueue(null))} />
       )}
+      {view === 'list' && <WordList words={words} onRemove={removeWord} />}
       <div className="grid2" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', alignItems: 'start', display: view === 'cards' ? undefined : 'none' }}>
         <div className="card elev-md" style={{ padding: 28, gap: 14, minHeight: 260, justifyContent: 'center' }}>
           {!card ? (
