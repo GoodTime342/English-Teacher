@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from ..deps import CurrentUser, DbDep
 from ..models import Message, Scenario, Session, VocabWord
 from ..schemas import SessionComplete, SessionCreate, scenario_out, session_out, user_out
-from ..services import activity, analysis
+from ..services import activity, analysis, badges
 from ..services.levels import apply_session_score
 from .vocab import enroll
 
@@ -36,7 +36,7 @@ def start(body: SessionCreate, user: CurrentUser, db: DbDep):
 def complete(session_id: uuid.UUID, body: SessionComplete, user: CurrentUser, db: DbDep):
     s = _owned(db, user, session_id)
     if s.status == "done":  # idempotent: a retried request returns the stored result
-        return {**session_out(s), "level_change": None, "user": user_out(user)}
+        return {**session_out(s), "level_change": None, "new_badges": [], "user": user_out(user)}
 
     msgs = [m.model_dump() for m in body.messages]
     result = analysis.analyze(scenario_out(s.scenario), user.level, msgs, body.seconds, (user.settings or {}).get("ui_lang", "English"))
@@ -56,8 +56,10 @@ def complete(session_id: uuid.UUID, body: SessionComplete, user: CurrentUser, db
     word_ids = db.scalars(select(VocabWord.id).where(func.lower(VocabWord.word).in_(spellings))).all()
     enroll(db, user, list(word_ids))
 
+    new_badges = badges.award(db, user, s.ended_at.date())
+
     db.commit()
-    return {**session_out(s), "level_change": {"from": old, "to": new} if old != new else None, "user": user_out(user)}
+    return {**session_out(s), "level_change": {"from": old, "to": new} if old != new else None, "new_badges": new_badges, "user": user_out(user)}
 
 
 @router.get("")

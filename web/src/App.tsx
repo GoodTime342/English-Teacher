@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { detectBackend, type Backend } from './backend'
+import Brand from './Brand'
 import Chat from './Chat'
 import { config } from './config'
 import { Pending } from './hooks'
@@ -95,7 +96,7 @@ export default function App() {
     <div className={`shell${screen === 'chat' ? ' in-chat' : ''}`}>
       {screen !== 'onboard' && (
         <aside>
-          <div className="brand"><i className="ph ph-waveform" />Talkwise</div>
+          <Brand />
           <nav>
             {NAV.map(([k, icon, label]) => (
               <button key={k} className={active(k) ? 'active' : ''} onClick={() => setScreen(k)}>

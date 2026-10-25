@@ -3,8 +3,10 @@ import type { Backend } from './backend'
 import { Pending, useLoad } from './hooks'
 import { useI18n, type Key } from './i18n'
 import LangSwitch from './LangSwitch'
+import { BadgeGrid, StreakCard, useBadgeText } from './Achievements'
 import Quiz from './Quiz'
 import Segmented from './Segmented'
+import { VERSION } from './version'
 import { PACES, SAMPLE, setPace, setVoicePref, speak, supported, getVoicePref, useEnglishVoices, type Pace } from './speech'
 import type { MockSession } from './session'
 import { LEVELS, type Level, type Scenario, type SessionResult, type Settings as UserSettings, type User, type VocabWord } from './types'
@@ -145,7 +147,9 @@ export function Scenarios({ backend, onStart }: Common & { onStart: (s: Scenario
 
 export function Summary({ backend, result, goScen, goHome, goVocab }: Common & { result: SessionResult; goScen: () => void; goHome: () => void; goVocab: () => void }) {
   const { t, scenario: localize } = useI18n()
+  const badgeText = useBadgeText()
   const { scenario, analysis, seconds } = result
+  const newBadges = result.new_badges ?? []
   const [busy, setBusy] = useState(false)
   const mm = Math.floor(seconds / 60)
   const ss = String(Math.round(seconds % 60)).padStart(2, '0')
@@ -172,6 +176,12 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
         <h1 style={{ margin: 0, maxWidth: 640 }}>{analysis.title}</h1>
         {result.level_change && <p style={{ color: 'var(--color-accent-300)', marginTop: 10 }}>{t('sum.levelUp', { from: result.level_change.from, to: result.level_change.to })}</p>}
       </div>
+      {newBadges.length > 0 && (
+        <div className="feedback ok" role="status" data-new-badges style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <i className="ph ph-trophy" style={{ fontSize: 22, color: 'var(--color-accent-2-700)' }} />
+          <span><b>{t(newBadges.length === 1 ? 'ach.newBadge' : 'ach.newBadges', { names: newBadges.map((id) => badgeText(id, 'name')).join(', ') })}</b></span>
+        </div>
+      )}
       <div className="grid4">
         {stats.map((s) => (
           <div key={s.l} className="card elev-sm"><div style={{ fontSize: 28, fontWeight: 500, letterSpacing: '-.02em' }}>{s.v}</div><div className="card-meta">{s.l}</div></div>
@@ -308,6 +318,7 @@ export function Vocab({ backend }: Common) {
 export function Progress({ backend }: Common) {
   const { t, lang, locale } = useI18n()
   const { data, error, reload } = useLoad(() => backend.progress())
+  const ach = useLoad(() => backend.achievements()) // a nice-to-have: the page works without it
   if (!data) return <Pending error={error} reload={reload} />
   const top = Math.max(1, ...data.week.map((d) => d.minutes))
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
@@ -328,6 +339,7 @@ export function Progress({ backend }: Common) {
           ))}
         </div>
       </div>
+      {ach.data && <StreakCard a={ach.data} />}
       <div className="grid2" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' }}>
         <div className="card elev-sm" style={{ padding: 18, gap: 14 }}>
           <div className="card-kicker">{t('prog.minutes')}</div>
@@ -352,6 +364,7 @@ export function Progress({ backend }: Common) {
           </table>
         </div>
       </div>
+      {ach.data && <BadgeGrid a={ach.data} />}
     </div>
   )
 }
@@ -417,6 +430,7 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, rep
       </div>
       {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('set.offline')}</p>}
       <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" onClick={replay}>{t('set.retake')}</button></div>
+      <p className="card-meta" data-version-note style={{ margin: 0 }}>{t('set.version', { v: VERSION })}</p>
     </div>
   )
 }

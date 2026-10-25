@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useI18n, type Key } from './i18n'
 import LangSwitch from './LangSwitch'
+import Brand from './Brand'
 import { isEmail, nameFromEmail, type MockSession } from './session'
 
 type Mode = 'login' | 'signup'
@@ -40,7 +41,7 @@ export default function Login({ onLogin }: { onLogin: (s: MockSession) => void }
       <div className="shell" style={{ flexDirection: 'column', alignItems: 'center', padding: '24px 16px' }}>
         <div style={{ alignSelf: 'flex-end' }}><LangSwitch /></div>
         <form className="card elev-md login-card" onSubmit={submit} noValidate>
-          <div className="brand" style={{ padding: 0 }}><i className="ph ph-waveform" />Talkwise</div>
+          <Brand style={{ padding: 0 }} />
           <div>
             <h2 style={{ margin: '4px 0 6px' }}>{t(mode === 'login' ? 'login.welcome' : 'login.createTitle')}</h2>
             <p style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.sub')}</p>

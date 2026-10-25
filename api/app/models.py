@@ -116,3 +116,13 @@ class DailyActivity(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     seconds: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class UserBadge(Base):
+    """A badge the learner has earned. Rows are never removed, so a badge cannot be lost later."""
+
+    __tablename__ = "user_badges"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    badge_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    earned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

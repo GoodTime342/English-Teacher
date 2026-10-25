@@ -27,19 +27,22 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | GET | `/scenarios?level=` | list; **`GET /scenarios/{id}` is public, for the Pipecat bot** |
 | GET | `/dashboard` | next scenario, recommendations, streak, words learned, daily goals |
 | POST | `/sessions` | start a session for a scenario |
-| POST | `/sessions/{id}/complete` | `{messages:[{role,text,fix?}], seconds}` runs the analysis, updates score, level, streak, vocab |
+| POST | `/sessions/{id}/complete` | `{messages:[{role,text,fix?}], seconds}` runs the analysis, updates score, level, streak, vocab, and returns `new_badges` (ids of badges this session earned) |
 | GET | `/sessions`, `/sessions/{id}` | history and one session with transcript and analysis |
 | GET | `/vocab`, `/vocab/review` | all words with status, and the cards due now |
 | POST | `/vocab/{word_id}/review` | `{grade: "again" | "good"}` |
 | POST | `/vocab` | add words to review by `word_ids` or `words` |
 | GET | `/progress` | CEFR bar, last 7 days of minutes, recent sessions |
+| GET | `/achievements` | XP, current and longest streak, the last 12 weeks of practice for the calendar, and 11 badges with progress. Also awards any badge earned since the last visit (`new_badges`) |
 | GET | `/health` (no `/api`) | database check |
 
 ## Rules (constants at the top of each file in `app/services/`)
 
 - **Placement:** 90%+ correct is B2, 50%+ is B1, below is A2.
 - **Level progress:** a finished session adds `(score - 50) // 5` points (0 to 10). 100 points moves up one level, up to C2.
-- **Streak:** a UTC day counts after 60 seconds of speaking.
+- **Streak:** a UTC day counts after 60 seconds of speaking. The current streak ends yesterday if today has no practice yet; the longest streak is kept for badges.
+- **XP:** 2 per whole minute spoken plus 20 per finished conversation. It is computed from existing data and only ever goes up.
+- **Badges:** first conversation, 10 and 25 conversations, 3, 7 and 30 day streaks (longest streak counts), 30 and 120 minutes spoken, 10 and 50 words learned, and a score of 90 or more. They are checked after each conversation and whenever `/achievements` is read, so existing learners get the ones they already earned. Only the moment a badge was earned is stored (table `user_badges`, migration `0002`), so an earned badge is never lost, for example when a word is later forgotten. Badge names and descriptions live in the frontend (English and Vietnamese); the API sends ids, targets and progress. Adding a badge is one line in `app/services/badges.py`.
 - **Daily goals:** speak for `daily_goal_min` (default 10), review 5 words, finish 1 scenario.
 - **Vocabulary review:** simplified SM-2. "good" gives intervals of 1, 3, then `interval * ease` days. "again" resets and comes back in 10 minutes. A word is *learned* after 3 good reviews in a row.
 - **Session analysis:** Claude (`ANALYSIS_MODEL`, default `claude-sonnet-5-5`) returns score, corrections, used target words and new words. Without `ANTHROPIC_API_KEY`, or if the call fails, heuristics built from the corrections the client sent are used. The response says which one ran (`analysis.source`). The explanations, headline and notes are written in the learner's `ui_lang` (English or Vietnamese); the learner's own English phrases and the word being corrected are never translated.
