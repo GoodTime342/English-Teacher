@@ -1,0 +1,109 @@
+import { useState } from 'react'
+import type { Backend } from './backend'
+import { useLoad, Pending } from './hooks'
+import { useI18n, type Key } from './i18n'
+import PronounceButtons from './PronounceButtons'
+import type { PackCard, PackSummary } from './types'
+import { POS_LIST } from './wordForm'
+
+const pct = (p: PackSummary) => (p.total ? Math.round(((p.added + p.known) / p.total) * 100) : 0)
+
+/** Word sets: ready-made lists (TOEIC, business, everyday English, CEFR levels). Open one, and for each word either put it in your
+ *  own list or say you already know it; the next word of the set comes up. */
+export default function WordPacks({ backend, onAdded }: { backend: Backend; onAdded: () => void }) {
+  const { t, lang } = useI18n()
+  const list = useLoad(() => backend.packs())
+  const [card, setCard] = useState<PackCard | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  const [undo, setUndo] = useState<{ pack: string; id: number; word: string } | null>(null)
+  const title = (p: PackSummary) => (lang === 'vi' ? p.title_vi : p.title)
+  const pos = (p: string) => ((POS_LIST as readonly string[]).includes(p) ? t(`pos.${p}` as Key) : p)
+
+  async function run(fn: () => Promise<PackCard>, after?: () => void) {
+    setBusy(true)
+    setError(false)
+    try {
+      setCard(await fn())
+      after?.()
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const open = (id: string) => (setUndo(null), run(() => backend.pack(id)))
+  const close = () => (setCard(null), setUndo(null), list.reload())
+  const add = (c: PackCard) => run(() => backend.packAdd(c.pack.id, c.word!.id), () => (setUndo(null), onAdded()))
+  const know = (c: PackCard) => run(() => backend.packKnown(c.pack.id, c.word!.id), () => setUndo({ pack: c.pack.id, id: c.word!.id, word: c.word!.word }))
+  const back = () => undo && run(() => backend.packUnknown(undo.pack, undo.id), () => setUndo(null))
+
+  if (!card) {
+    if (!list.data) return <Pending error={list.error} reload={list.reload} />
+    return (
+      <div data-packs style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{t('pk.intro')}</div>
+        {list.data.length === 0 && <div data-pack-none style={{ color: 'var(--color-neutral-400)' }}>{t('pk.none')}</div>}
+        {error && <div role="alert" style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t('vocab.errGeneric')}</div>}
+        <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+          {list.data.map((p) => (
+            <div key={p.id} className="card elev-sm" data-pack={p.id} style={{ padding: 16, gap: 10 }}>
+              <div style={{ fontSize: 15, fontWeight: 500 }}>{title(p)}</div>
+              <div className="card-meta" style={{ lineHeight: 1.4 }}>{lang === 'vi' ? p.description_vi : p.description}</div>
+              <div style={{ height: 6, borderRadius: 3, background: 'var(--color-neutral-800)', overflow: 'hidden' }}>
+                <div data-pack-bar style={{ width: `${pct(p)}%`, height: '100%', background: 'var(--color-accent)' }} />
+              </div>
+              <div className="card-meta" data-pack-count>{t('pk.progress', { done: p.added + p.known, total: p.total })}</div>
+              <button className="btn btn-secondary" data-pack-open disabled={busy} onClick={() => open(p.id)} style={{ alignSelf: 'flex-start' }}>
+                {p.left === 0 ? t('pk.review') : p.added + p.known > 0 ? t('pk.continue') : t('pk.start')}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  const p = card.pack
+  const w = card.word
+  return (
+    <div data-pack-study={p.id} style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 640 }}>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <button className="btn btn-ghost" data-pack-back onClick={close}><i className="ph ph-arrow-left" />{t('pk.all')}</button>
+        <div style={{ fontSize: 15, fontWeight: 500 }}>{title(p)}</div>
+        <span className="card-meta" data-pack-count style={{ marginLeft: 'auto' }}>{t('pk.progress', { done: p.added + p.known, total: p.total })}</span>
+      </div>
+      <div style={{ height: 6, borderRadius: 3, background: 'var(--color-neutral-800)', overflow: 'hidden' }}>
+        <div style={{ width: `${pct(p)}%`, height: '100%', background: 'var(--color-accent)' }} />
+      </div>
+      {error && <div role="alert" style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t('vocab.errGeneric')}</div>}
+      {w ? (
+        <div className="card elev-md" data-pack-word={w.word} style={{ padding: 24, gap: 12 }}>
+          {w.image && <img src={w.image} alt="" referrerPolicy="no-referrer" style={{ alignSelf: 'flex-start', maxWidth: '100%', maxHeight: 160, objectFit: 'contain', background: '#fff', padding: 8, borderRadius: 16 }} />}
+          <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 30, fontWeight: 500 }}>{w.word}</span>
+            {w.pos && <span style={{ fontSize: 13, fontStyle: 'italic', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
+            <span className="tag tag-neutral">{w.level}</span>
+            <PronounceButtons word={w.word} />
+          </div>
+          {w.definition && <div style={{ fontSize: 15, overflowWrap: 'anywhere' }}>{w.definition}</div>}
+          {w.example && <div style={{ fontSize: 13, color: 'var(--color-accent-300)', overflowWrap: 'anywhere' }}>“{w.example}”</div>}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+            <button className="btn btn-primary" data-pack-add disabled={busy} onClick={() => add(card)}><i className="ph ph-plus" />{t('pk.add')}</button>
+            <button className="btn btn-secondary" data-pack-know disabled={busy} onClick={() => know(card)}><i className="ph ph-check" />{t('pk.know')}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="card elev-md" data-pack-finished style={{ padding: 24, gap: 10 }}>
+          <div style={{ fontSize: 18, fontWeight: 500 }}>{t('pk.finished')}</div>
+          <div className="card-meta">{t('pk.finishedText', { added: p.added, known: p.known })}</div>
+          <button className="btn btn-secondary" onClick={close} style={{ alignSelf: 'flex-start' }}>{t('pk.all')}</button>
+        </div>
+      )}
+      {undo && <div data-pack-undo className="card-meta" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{t('pk.knownNote', { word: undo.word })}<button className="btn btn-ghost" data-pack-undo-btn disabled={busy} onClick={back}>{t('pk.undo')}</button></div>}
+      <div className="card-meta" data-pack-source style={{ fontSize: 11 }}>
+        {t('pk.source')}: {p.url ? <a href={p.url} target="_blank" rel="noreferrer" style={{ color: 'var(--color-accent-300)' }}>{p.source}</a> : p.source}{p.license ? ` · ${p.license}` : ''}
+      </div>
+    </div>
+  )
+}

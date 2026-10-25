@@ -4,7 +4,7 @@ import { VOCAB_CHANGED } from './backend'
 import { useI18n, type Key } from './i18n'
 import { buildNotices, localDay, markRead, readIds, unread, type Notice, type Screen } from './notifications'
 import { useTheme } from './ThemeProvider'
-import type { VocabProgress } from './types'
+import type { PictureProgress, VocabProgress } from './types'
 
 type Open = null | 'notif'
 
@@ -16,12 +16,14 @@ export default function TopBar({ backend, hasMascot, goto }: { backend: Backend;
   const [open, setOpen] = useState<Open>(null)
   const [progress, setProgress] = useState<VocabProgress | null>(null)
   const [due, setDue] = useState(0)
+  const [pictures, setPictures] = useState<PictureProgress | null>(null)
   const [read, setRead] = useState<string[]>(readIds)
   const box = useRef<HTMLDivElement>(null)
 
   const load = useCallback(() => {
     backend.vocabProgress().then(setProgress, () => undefined)
     backend.vocab().then((v) => setDue(v.due_now), () => undefined)
+    backend.vocabPictures().then(setPictures, () => undefined)
   }, [backend])
   useEffect(() => {
     load()
@@ -47,7 +49,7 @@ export default function TopBar({ backend, hasMascot, goto }: { backend: Backend;
     }
   }, [open])
 
-  const notices = buildNotices({ progress, due, hasMascot, day: localDay() })
+  const notices = buildNotices({ progress, due, hasMascot, day: localDay(), pictures })
   const fresh = unread(notices, read).length
 
   const toggle = (which: Exclude<Open, null>) => {
@@ -81,7 +83,7 @@ export default function TopBar({ backend, hasMascot, goto }: { backend: Backend;
             {notices.length === 0 && <div className="card-meta" data-notif-empty>{t('notif.empty')}</div>}
             {notices.map((n) => (
               <button key={n.id} type="button" className="btn btn-ghost" data-notice={n.text} onClick={() => go(n)} style={{ justifyContent: 'space-between', textAlign: 'left', gap: 12, height: 'auto', padding: '8px 10px', whiteSpace: 'normal', fontWeight: 400, fontSize: 13, lineHeight: 1.4 }}>
-                <span>{t(n.text as Key, { n: n.n ?? 0 })}</span>
+                <span>{t(n.text as Key, { n: n.n ?? 0, of: n.of ?? 0 })}</span>
                 <i className="ph ph-caret-right" style={{ flex: 'none' }} />
               </button>
             ))}

@@ -1,0 +1,101 @@
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, HTTPException
+from sqlalchemy import select
+
+from ..deps import CurrentUser, DbDep
+from ..models import KnownWord, UserVocab, VocabWord
+from ..schemas import dictionary_out
+from ..services import packs
+from .vocab import enroll, ensure_starter_words
+
+router = APIRouter(prefix="/packs", tags=["packs"])
+
+
+def _ids(db, user, pack_id: str) -> list[int]:
+    ids = packs.matched(db).get(pack_id)
+    if ids is None:
+        raise HTTPException(404, "Word set not found")
+    return ids
+
+
+def _state(db, user, ids: list[int]) -> tuple[set[int], set[int]]:
+    """Which of these words are in the learner's list, and which they said they know."""
+    mine = set(db.scalars(select(UserVocab.word_id).where(UserVocab.user_id == user.id, UserVocab.word_id.in_(ids))))
+    known = set(db.scalars(select(KnownWord.word_id).where(KnownWord.user_id == user.id, KnownWord.word_id.in_(ids))))
+    return mine, known
+
+
+def _summary(pack_id: str, ids: list[int], mine: set[int], known: set[int]) -> dict:
+    p = packs.definitions()[pack_id]
+    ours = set(ids)
+    return {
+        "id": pack_id,
+        **{k: p[k] for k in ("title", "title_vi", "description", "description_vi", "source", "license", "url")},
+        "total": len(ids),
+        "added": len(ours & mine),
+        "known": len(ours & known - mine),
+        "left": len(ours - mine - known),
+    }
+
+
+def _card(db, user, pack_id: str) -> dict:
+    """The set with its counts, and the next word: the first one in the set the learner neither has nor knows (null when they are through)."""
+    ids = _ids(db, user, pack_id)
+    mine, known = _state(db, user, ids)
+    nxt = next((i for i in ids if i not in mine and i not in known), None)
+    word = db.get(VocabWord, nxt) if nxt is not None else None
+    return {"pack": _summary(pack_id, ids, mine, known), "word": dictionary_out(word, False) if word else None}
+
+
+@router.get("")
+def list_packs(user: CurrentUser, db: DbDep):
+    every = packs.matched(db)
+    all_ids = [i for ids in every.values() for i in ids]
+    mine, known = _state(db, user, all_ids) if all_ids else (set(), set())
+    return [_summary(pid, ids, mine, known) for pid, ids in every.items() if ids]
+
+
+@router.get("/{pack_id}")
+def next_word(pack_id: str, user: CurrentUser, db: DbDep):
+    return _card(db, user, pack_id)
+
+
+def _member(db, user, pack_id: str, word_id: int) -> VocabWord:
+    if word_id not in _ids(db, user, pack_id):
+        raise HTTPException(404, "Word not in this set")
+    return db.get(VocabWord, word_id)
+
+
+@router.post("/{pack_id}/words/{word_id}/add")
+def add_word(pack_id: str, word_id: int, user: CurrentUser, db: DbDep):
+    """Put the word in the learner's list, and answer with the next word of the set."""
+    _member(db, user, pack_id, word_id)
+    ensure_starter_words(db, user)
+    enroll(db, user, [word_id])
+    known = db.get(KnownWord, (user.id, word_id))
+    if known is not None:
+        db.delete(known)
+    db.commit()
+    return _card(db, user, pack_id)
+
+
+@router.post("/{pack_id}/words/{word_id}/known")
+def know_word(pack_id: str, word_id: int, user: CurrentUser, db: DbDep):
+    """The learner already knows the word: it is not put in the list, and not offered again. Answers with the next word."""
+    _member(db, user, pack_id, word_id)
+    if db.get(KnownWord, (user.id, word_id)) is None:
+        db.add(KnownWord(user_id=user.id, word_id=word_id, created_at=datetime.now(timezone.utc)))
+        db.commit()
+    return _card(db, user, pack_id)
+
+
+@router.delete("/{pack_id}/words/{word_id}/known")
+def forget_known(pack_id: str, word_id: int, user: CurrentUser, db: DbDep):
+    """Take a word back off the "known" words (an undo): it is offered again."""
+    _member(db, user, pack_id, word_id)
+    known = db.get(KnownWord, (user.id, word_id))
+    if known is not None:
+        db.delete(known)
+        db.commit()
+    return _card(db, user, pack_id)

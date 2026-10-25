@@ -45,6 +45,11 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | POST | `/vocab/{word_id}/review` | `{grade: "again" | "good"}` |
 | POST | `/vocab` | add words to review by `word_ids` or `words` |
 | GET | `/vocab/dictionary?q=&limit=&offset=` | search the **app dictionary** (the shared words; a learner's own words are never in it): words that start with `q`, the exact word first, then lower levels, then alphabetical. Returns `{total, items}`, each item `{id, word, pos, level, phonetic, definition, example, image, in_my_list}`. `limit` 1 to 50 (default 8). With no `q` only `total` (the size of the dictionary) comes back |
+| GET | `/packs` | the word sets, each `{id, title, title_vi, description, description_vi, source, license, url, total, added, known, left}` for this learner (only words the dictionary has are counted) |
+| GET | `/packs/{id}` | one set and its next word: `{pack, word}` where `word` is the first word of the set the learner neither has nor knows (a dictionary item), or null when they are through |
+| POST | `/packs/{id}/words/{word_id}/add` | put the word on the learner's list, answer like `GET /packs/{id}` |
+| POST / DELETE | `/packs/{id}/words/{word_id}/known` | say the learner already knows the word (not offered again) / take that back |
+| GET | `/vocab/pictures` | how many words added in the last 3 days have a picture: `{days, recent, recent_with_picture, total, with_picture}` |
 | POST | `/vocab/dictionary/{word_id}` | put a word of the app dictionary on the learner's own list (nothing is copied; adding twice keeps the progress). Returns `{word, already}`. 404 for a word that is not in the app dictionary (a learner's own, someone else's, or unknown) |
 | GET | `/vocab/{word_id}/picture-candidates?q=&count=` | pictures found on the web for a word on the learner's list (an empty `q` searches for the word plus the first telling words of its meaning). Returns `{query, provider, items: [{url, thumb, title, page, credit, width, height}]}`. 503 `picture_search_off`, 429 `search_quota` or `rate_limited`, 502 `search_failed`, 409 `has_picture` (a shared word that already has one) |
 | POST | `/vocab/{word_id}/picture` | `{url, credit?}` the learner picked one: the server downloads it, shrinks it to a WebP of at most 150 KB, stores it in the bucket and attaches it (the old file of a word the learner made is deleted). 422 `fetch_blocked`, `fetch_not_image`, `fetch_too_big`; 502 `fetch_failed` |
@@ -69,6 +74,10 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 - **Daily goals:** speak for `daily_goal_min` (default 10), review 5 words, finish 1 scenario.
 - **Vocabulary review:** simplified SM-2. "good" gives intervals of 1, 3, then `interval * ease` days. "again" resets and comes back in 10 minutes. A word is *learned* after 3 good reviews in a row.
 - **Session analysis:** Claude (`ANALYSIS_MODEL`, default `claude-sonnet-5-5`) returns score, corrections, used target words and new words. Without `ANTHROPIC_API_KEY`, or if the call fails, heuristics built from the corrections the client sent are used. The response says which one ran (`analysis.source`). The explanations, headline and notes are written in the learner's `ui_lang` (English or Vietnamese); the learner's own English phrases and the word being corrected are never translated.
+
+## Word sets
+
+`data/word_packs.json` (committed) is made by `uv run python -m scripts.build_packs` from the TOEIC / Business / New General Service Lists (CC BY-SA 4.0, newgeneralservicelist.com) and the CEFR-J / Octanove lists. Words are matched to the app dictionary when first needed (`app/services/packs.py`). After `import_vocab`, run `uv run python -m scripts.import_pack_words` once to add the set words the dictionary lacks (meaning and example from WordNet; level B1 or B2, an estimate): TOEIC first 500 goes from about 360 to about 494 words. A learner's "known" words are the `known_words` table (migration 0012, which also adds `user_vocab.added_at` for the picture progress).
 
 ## Content: scenarios and placement questions
 

@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import type { Backend } from './backend'
 import { useI18n, type Key } from './i18n'
 import type { ImportReport } from './types'
@@ -19,9 +19,20 @@ export default function ImportWords({ backend, onAdded }: { backend: Backend; on
 
   const fail = (key: Key, args: Record<string, string | number> = {}) => (setPicked(null), setError(key), setErrorArgs(args))
 
-  async function choose(e: ChangeEvent<HTMLInputElement>) {
+  const input = useRef<HTMLInputElement>(null)
+  const [over, setOver] = useState(false)
+  const choose = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = '' // so choosing the same file again (after fixing it) still fires
+    return read(file)
+  }
+  const drop = (e: DragEvent) => {
+    e.preventDefault()
+    setOver(false)
+    return read(e.dataTransfer.files?.[0])
+  }
+
+  async function read(file?: File) {
     setReport(null)
     setError(null)
     if (!file) return
@@ -69,11 +80,12 @@ export default function ImportWords({ backend, onAdded }: { backend: Backend; on
   return (
     <div data-import style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{t('imp.intro')}</div>
+      <div className="dropzone" data-import-drop data-over={over} role="button" tabIndex={0} aria-label={t('imp.drop')} onClick={() => input.current?.click()} onKeyDown={(e) => (e.code === 'Enter' || e.code === 'Space') && (e.preventDefault(), input.current?.click())} onDragOver={(e) => (e.preventDefault(), setOver(true))} onDragLeave={() => setOver(false)} onDrop={drop}>
+        <i className="ph ph-upload-simple" style={{ fontSize: 28, color: 'var(--color-accent)' }} />
+        <span style={{ fontSize: 14 }}>{t('imp.drop')}</span>
+        <input ref={input} data-import-file type="file" accept=".csv,.tsv,.txt,.json,text/csv,application/json" onChange={choose} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} tabIndex={-1} />
+      </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <label className="btn btn-secondary" style={{ cursor: 'pointer', position: 'relative' }}>
-          <i className="ph ph-upload-simple" />{t('imp.choose')}
-          <input data-import-file type="file" accept=".csv,.tsv,.txt,.json,text/csv,application/json" onChange={choose} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
-        </label>
         <button type="button" className="btn btn-ghost" data-import-template onClick={download}><i className="ph ph-download-simple" />{t('imp.template')}</button>
       </div>
       {error && <div role="alert" data-import-error style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t(error, errorArgs)}</div>}
