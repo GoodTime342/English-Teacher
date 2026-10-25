@@ -16,8 +16,6 @@ import ProfileCard from './ProfileCard'
 import PictureSearch from './PictureSearch'
 import WordList from './WordList'
 import { resizeImage } from './image'
-import ImportWords from './ImportWords'
-import Modal from './Modal'
 import WordPacks from './WordPacks'
 import WordsPanel from './WordsPanel'
 import { useTheme } from './ThemeProvider'
@@ -251,7 +249,6 @@ export function Vocab({ backend }: Common) {
   const [busy, setBusy] = useState(false)
   const [view, setView] = useState<'cards' | 'quiz' | 'list' | 'dict' | 'sets'>('cards')
   const [adding, setAdding] = useState(false)
-  const [importing, setImporting] = useState(false)
   const [finding, setFinding] = useState<{ id: number; word: string } | null>(null) // the word a picture is being searched for
   const refresh = useRef(reload) // always the latest reload, for the listener below
   refresh.current = reload
@@ -303,12 +300,8 @@ export function Vocab({ backend }: Common) {
       {heading(t('vocab.kicker', { n: q.length }), t('vocab.title'))}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <Segmented wrap label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }, { value: 'list', label: t('vocab.tabList') }, { value: 'dict', label: t('vocab.tabDict') }, { value: 'sets', label: t('vocab.tabSets') }]} />
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn btn-secondary" data-open-import onClick={() => setImporting(true)}><i className="ph ph-upload-simple" />{t('imp.open')}</button>
-          {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
-        </div>
+        {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
       </div>
-      {importing && <Modal title={t('imp.title')} onClose={() => setImporting(false)}><ImportWords backend={backend} onAdded={() => (setQueue(null), setFlipped(false), reload())} /></Modal>}
       {adding && <WordsPanel key={prefill.n} backend={backend} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} initialWord={prefill.word} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
       {view === 'quiz' && (
         <Quiz backend={backend} words={words} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('cards'), setQueue(null))} />
