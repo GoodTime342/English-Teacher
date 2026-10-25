@@ -29,6 +29,7 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | POST | `/sessions` | start a session for a scenario |
 | POST | `/sessions/{id}/complete` | `{messages:[{role,text,fix?}], seconds}` runs the analysis, updates score, level, streak, vocab, and returns `new_badges` (ids of badges this session earned) |
 | GET | `/sessions`, `/sessions/{id}` | history and one session with transcript and analysis |
+| GET | `/vocab/progress` | today's word reviews against the daily goal (`REVIEW_TARGET`, 5) and the vocabulary streak: `{goal, today, done, streak, longest, at_risk, week: [{date, day, reviews, met}]}`. A word counts once a day, the first time it is reviewed (`daily_activity.reviews`); a day counts toward the streak when it reached the goal; a streak not yet kept up today still counts to yesterday, and `at_risk` says it ends tonight unless the goal is reached |
 | GET | `/vocab`, `/vocab/review` | all words with status (each has `image`, a link or null), and the cards due now; `/vocab` also says `images_enabled` and `picture_search` |
 | POST | `/vocab/{word_id}/review` | `{grade: "again" | "good"}` |
 | POST | `/vocab` | add words to review by `word_ids` or `words` |

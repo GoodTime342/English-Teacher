@@ -11,7 +11,7 @@ from ..services.levels import LEVELS
 
 router = APIRouter(tags=["dashboard"])
 
-REVIEW_TARGET = 5
+REVIEW_TARGET = activity.REVIEW_TARGET
 
 
 @router.get("/dashboard")

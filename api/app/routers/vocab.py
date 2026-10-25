@@ -7,7 +7,7 @@ from sqlalchemy import func, or_, select
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
 from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
-from ..services import srs
+from ..services import activity, srs
 from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, owns_key
 
@@ -63,6 +63,12 @@ def my_vocab(user: CurrentUser, db: DbDep):
     return {"due_now": sum(1 for w in words if w["status"] == "due_now"), "learned": sum(1 for w in words if w["status"] == "learned"), "images_enabled": get_storage() is not None, "picture_search": search_available(), "words": words}
 
 
+@router.get("/progress")
+def vocab_progress(user: CurrentUser, db: DbDep):
+    """Today's word reviews against the daily goal, the streak of days that reached it, and the last 7 days."""
+    return activity.vocab_progress(db, user, _now().date())
+
+
 @router.get("/review")
 def review_queue(user: CurrentUser, db: DbDep, limit: int = 20):
     """Cards due now, oldest first."""
@@ -109,9 +115,13 @@ def review_word(word_id: int, body: ReviewIn, user: CurrentUser, db: DbDep):
     uv = db.get(UserVocab, (user.id, word_id))
     if uv is None:
         raise HTTPException(404, "Word is not in your review list")
-    srs.review(uv, body.grade, _now())
+    now = _now()
+    last = uv.last_reviewed
+    if last is None or (last if last.tzinfo else last.replace(tzinfo=timezone.utc)).date() != now.date():
+        activity.add_review(db, user, now.date())  # the first time this word is reviewed today: it counts toward the day's goal
+    srs.review(uv, body.grade, now)
     db.commit()
-    return vocab_out(uv, srs.is_learned(uv), _now())
+    return vocab_out(uv, srs.is_learned(uv), now)
 
 
 @router.post("")

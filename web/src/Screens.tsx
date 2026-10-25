@@ -1,5 +1,5 @@
-import { useMemo, useState, type CSSProperties } from 'react'
-import type { Backend } from './backend'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { VOCAB_CHANGED, type Backend } from './backend'
 import { Pending, useLoad } from './hooks'
 import { useI18n, type Key } from './i18n'
 import LangSwitch from './LangSwitch'
@@ -244,6 +244,13 @@ export function Vocab({ backend }: Common) {
   const [view, setView] = useState<'cards' | 'quiz' | 'list' | 'dict'>('cards')
   const [adding, setAdding] = useState(false)
   const [finding, setFinding] = useState<{ id: number; word: string } | null>(null) // the word a picture is being searched for
+  const refresh = useRef(reload) // always the latest reload, for the listener below
+  refresh.current = reload
+  useEffect(() => {
+    const again = () => refresh.current()
+    window.addEventListener(VOCAB_CHANGED, again)
+    return () => window.removeEventListener(VOCAB_CHANGED, again)
+  }, [])
   const [prefill, setPrefill] = useState({ word: '', n: 0 }) // a word typed in the dictionary that is not in it: starts the add form
   if (!data) return <Pending error={error} reload={reload} />
 
