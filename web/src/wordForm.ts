@@ -53,8 +53,8 @@ export function normalizeLevel(raw: unknown): Level | null {
 }
 
 /** Why a row cannot be added; the same codes the API reports. */
-export type RowIssue = 'word_invalid' | 'pos_invalid' | 'level_invalid' | 'text_too_long'
-export type CleanRow = { word: string; pos: Pos; level: Level; definition: string; example: string }
+export type RowIssue = 'word_invalid' | 'pos_invalid' | 'level_invalid' | 'text_too_long' | 'image_invalid'
+export type CleanRow = { word: string; pos: Pos; level: Level; definition: string; example: string; image: string }
 
 /** Tidy a submitted word the way the API does, or say what is wrong with it. */
 export function cleanRow(raw: Record<string, unknown>): { row: CleanRow } | { issue: RowIssue } {
@@ -67,5 +67,7 @@ export function cleanRow(raw: Record<string, unknown>): { row: CleanRow } | { is
   const definition = str(raw.definition)
   const example = str(raw.example)
   if (definition.length > TEXT_MAX || example.length > TEXT_MAX) return { issue: 'text_too_long' }
-  return { row: { word, pos, level, definition, example } }
+  const image = str(raw.image) // a link to a picture: https only
+  if (image && (image.length > 500 || !/^https:\/\/\S+$/.test(image))) return { issue: 'image_invalid' }
+  return { row: { word, pos, level, definition, example, image } }
 }

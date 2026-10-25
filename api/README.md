@@ -29,11 +29,14 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | POST | `/sessions` | start a session for a scenario |
 | POST | `/sessions/{id}/complete` | `{messages:[{role,text,fix?}], seconds}` runs the analysis, updates score, level, streak, vocab, and returns `new_badges` (ids of badges this session earned) |
 | GET | `/sessions`, `/sessions/{id}` | history and one session with transcript and analysis |
-| GET | `/vocab`, `/vocab/review` | all words with status, and the cards due now |
+| GET | `/vocab`, `/vocab/review` | all words with status (each has `image`, a link or null), and the cards due now; `/vocab` also says `images_enabled` |
 | POST | `/vocab/{word_id}/review` | `{grade: "again" | "good"}` |
 | POST | `/vocab` | add words to review by `word_ids` or `words` |
 | POST | `/vocab/words` | `{word, pos, level, definition?, example?}` a learner adds a word of their own (private to them). `pos` is one of noun, verb, adjective, adverb, pronoun, preposition, conjunction, determiner, interjection, phrase (short forms like `adj.` are accepted); `level` is A1 to C2. Returns `{word, existing}`; `existing` is true when the shared list already had that word and part of speech and it was just added to their review. Errors: 422 `word_invalid`, `pos_invalid`, `level_invalid`, `text_too_long`; 409 `already_in_list` or `too_many_words` (300 per learner) |
 | POST | `/vocab/words/import` | `{rows: [{word, pos, level, definition?, example?}, ...]}` (up to 300; the page reads a CSV or JSON file into these). Each row is added on its own; returns `{added, existing, skipped: [{row, word, reason}]}` with the same reason codes as above |
+| POST | `/vocab/images` | `{content_type, size}` step 1 of adding a picture: returns `{image_key, url, headers}`, a link (valid 5 minutes) to `PUT` the file to. 503 `images_disabled` when no bucket is set up; 422 `image_invalid` (only `image/webp`, `image/jpeg`, `image/png`) or `image_too_big` (over 150 KB) |
+| PUT | `/vocab/{word_id}/image` | `{image_key}` step 2: attach the uploaded picture to a word the learner added (the API checks the file exists, is an image and is small; replaces the old one). `POST /vocab/words` also takes `image_key`, and an `image` link (https) |
+| DELETE | `/vocab/{word_id}/image` | remove the picture of a word the learner added |
 | DELETE | `/vocab/{word_id}` | remove a word the learner added (204); shared words and other learners' words give 404 |
 | GET | `/progress` | CEFR bar, last 7 days of minutes, recent sessions |
 | GET | `/achievements` | XP, current and longest streak, the last 12 weeks of practice for the calendar, and 11 badges with progress. Also awards any badge earned since the last visit (`new_badges`) |
@@ -66,3 +69,28 @@ Both live in `app/seed_data.py` and are written to the database by `scripts/seed
 ## Deploy
 
 The root `Dockerfile` and `../render.yaml` build one image that serves this API and the built frontend (from `api/static`, which exists only in the image). Set `DATABASE_URL` and optionally `ANTHROPIC_API_KEY` in Render. The container runs migrations and the seed on each start.
+
+## Pictures (Cloudflare R2)
+
+Word pictures live in an R2 bucket, never in Postgres: the database keeps only `vocab_words.image_key` (a name) or `image_url` (a link from an imported file). The page uploads straight to the bucket with a signed link from `POST /vocab/images`; `GET /vocab` returns each picture as a link (signed for 6 hours, or `R2_PUBLIC_URL/<name>` when the bucket is public). Without the four R2 values, pictures are off and the page hides the controls.
+
+Set up (once, in the Cloudflare and Render dashboards; the values are secrets, so they are only ever environment variables):
+
+1. Cloudflare dashboard, **R2**, create a bucket (for example `talkwise-words`). R2 may ask for payment details even though 10 GB a month is free, and it does not charge for downloads.
+2. R2, **Manage API tokens**, create a token with **Object Read & Write** limited to that bucket. Keep its Access Key ID and Secret Access Key (shown once), and your Account ID (on the R2 overview page).
+3. The bucket's **Settings**, **CORS policy**, so browsers may upload to it (replace the first address with your own):
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://talkwise-tszm.onrender.com", "http://localhost:5174"],
+       "AllowedMethods": ["GET", "PUT"],
+       "AllowedHeaders": ["Content-Type"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+4. Render, the service's **Environment**: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Redeploy.
+5. Optional: make the bucket public (R2 `r2.dev` address, or your own domain) and set `R2_PUBLIC_URL` to it. Pictures are then ordinary cacheable links instead of a fresh signed link on every page load. Names are random and unguessable, but anyone with a link can see that picture.
+
+To try pictures locally without Cloudflare, start the API with `IMAGE_STORAGE=memory`: files are kept in the API process (lost on restart) and served from `/api/dev-uploads/` (which answer 404 in any other mode). `IMAGE_STORAGE=off` turns pictures off even if the R2 values are set. A picture uploaded and then abandoned (the form closed before adding) stays in the bucket; it is a few KB.

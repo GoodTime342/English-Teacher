@@ -19,6 +19,9 @@ export interface Backend {
   addWords(words: string[]): Promise<void>
   createWord(input: NewWord): Promise<{ word: VocabWord; existing: boolean }>
   importWords(rows: Record<string, unknown>[]): Promise<ImportReport>
+  /** Send a (shrunk) picture to storage; returns the key to give createWord or setWordImage. */
+  uploadImage(image: Blob): Promise<string>
+  setWordImage(id: number, imageKey: string | null): Promise<VocabWord>
   deleteWord(id: number): Promise<void>
   progress(): Promise<Progress>
   achievements(): Promise<Achievements>
@@ -68,6 +71,14 @@ export const apiBackend: Backend = {
   addWords: async (words) => void (await call('/vocab', { method: 'POST', body: { words } })),
   createWord: (input) => call('/vocab/words', { method: 'POST', body: input }),
   importWords: (rows) => call('/vocab/words/import', { method: 'POST', body: { rows } }),
+  uploadImage: async (image) => {
+    const r = await call<{ image_key: string; url: string; headers: Record<string, string> }>('/vocab/images', { method: 'POST', body: { content_type: image.type, size: image.size } })
+    // straight to the bucket: the picture never passes through the API, and the bucket gets no Talkwise headers
+    const put = await fetch(r.url, { method: 'PUT', headers: r.headers, body: image })
+    if (!put.ok) throw new Error(`${put.status} {"detail":"upload_failed"}`)
+    return r.image_key
+  },
+  setWordImage: (id, imageKey) => (imageKey === null ? call(`/vocab/${id}/image`, { method: 'DELETE' }) : call(`/vocab/${id}/image`, { method: 'PUT', body: { image_key: imageKey } })),
   deleteWord: (id) => call(`/vocab/${id}`, { method: 'DELETE' }),
   progress: () => call('/progress'),
   achievements: () => call('/achievements'),
@@ -93,13 +104,16 @@ export function createOfflineBackend(): Backend {
   const wordList = (): VocabWord[] => [...words.values()].map(({ w, reps, due }) => ({ ...w, reps, status: reps >= 3 ? 'learned' : due ? 'due_now' : 'due_soon' }))
   const history: Progress['history'] = []
   let nextWordId = 1000
+  const pictures = new Map<string, string>() // offline "uploads": key -> object URL, gone on reload like everything else
   /** What the API does for a learner's own word (the offline list has no shared words to merge with). */
   const addOwn = (raw: Record<string, unknown>): VocabWord => {
     const c = cleanRow(raw)
     if ('issue' in c) throw new Error(`422 {"detail":"${c.issue}"}`)
     if (wordList().some((w) => w.word.toLowerCase() === c.row.word && w.pos === c.row.pos)) throw new Error('409 {"detail":"already_in_list"}')
     if (wordList().filter((w) => w.custom).length >= 300) throw new Error('409 {"detail":"too_many_words"}')
-    const w: VocabWord = { id: nextWordId++, ...c.row, phonetic: null, custom: true, status: 'due_now', reps: 0 }
+    const { image, ...fields } = c.row
+    const key = typeof raw.image_key === 'string' ? raw.image_key : ''
+    const w: VocabWord = { id: nextWordId++, ...fields, phonetic: null, custom: true, image: (key && pictures.get(key)) || image || null, status: 'due_now', reps: 0 }
     words.set(w.id, { w, reps: 0, due: true })
     return w
   }
@@ -154,7 +168,7 @@ export function createOfflineBackend(): Backend {
     },
     vocab: async () => {
       const list = wordList()
-      return { due_now: list.filter((w) => w.status === 'due_now').length, learned: list.filter((w) => w.status === 'learned').length, words: list }
+      return { due_now: list.filter((w) => w.status === 'due_now').length, learned: list.filter((w) => w.status === 'learned').length, images_enabled: true, words: list }
     },
     reviewWord: async (id, grade) => {
       const e = words.get(id)!
@@ -178,6 +192,17 @@ export function createOfflineBackend(): Backend {
         }
       })
       return report
+    },
+    uploadImage: async (image) => {
+      const key = `offline-picture-${pictures.size + 1}`
+      pictures.set(key, URL.createObjectURL(image))
+      return key
+    },
+    setWordImage: async (id, imageKey) => {
+      const e = words.get(id)
+      if (!e?.w.custom) throw new Error('404 {"detail":"Word not found"}')
+      e.w = { ...e.w, image: imageKey ? (pictures.get(imageKey) ?? null) : null }
+      return wordList().find((w) => w.id === id)!
     },
     deleteWord: async (id) => {
       if (words.get(id)?.w.custom) words.delete(id)

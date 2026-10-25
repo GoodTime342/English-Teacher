@@ -77,6 +77,9 @@ class VocabWord(Base):
     phonetic: Mapped[str | None] = mapped_column(String(80), nullable=True)
     definition: Mapped[str] = mapped_column(Text, default="")
     example: Mapped[str] = mapped_column(Text, default="")
+    # a picture for the word: either one the learner uploaded (a key in the image bucket) or a link from an imported file
+    image_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
 class UserVocab(Base):

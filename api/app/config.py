@@ -13,6 +13,17 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     analysis_model: str = "claude-sonnet-5-5"
 
+    # Word pictures. "auto" uses Cloudflare R2 when all four R2 values below are set and has no pictures otherwise;
+    # "memory" keeps them in the API process (for trying it locally, lost on restart); "off" turns them off.
+    image_storage: str = "auto"
+    r2_account_id: str | None = None
+    r2_access_key_id: str | None = None
+    r2_secret_access_key: str | None = None
+    r2_bucket: str | None = None
+    # Optional: the public address of the bucket (an r2.dev or custom domain). Pictures are then plain cacheable links;
+    # without it each picture gets a signed link that expires after a few hours.
+    r2_public_url: str | None = None
+
     @property
     def origins(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
