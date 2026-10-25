@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, Uuid, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -61,10 +61,16 @@ class Scenario(Base):
 
 
 class VocabWord(Base):
+    """A word in the shared list (user_id is null) or one a learner added for themselves (only they can see it)."""
+
     __tablename__ = "vocab_words"
-    __table_args__ = (UniqueConstraint("word", "pos"),)
+    __table_args__ = (
+        Index("uq_vocab_shared", "word", "pos", unique=True, postgresql_where=text("user_id IS NULL"), sqlite_where=text("user_id IS NULL")),
+        Index("uq_vocab_own", "user_id", "word", "pos", unique=True, postgresql_where=text("user_id IS NOT NULL"), sqlite_where=text("user_id IS NOT NULL")),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     word: Mapped[str] = mapped_column(String(80), index=True)
     pos: Mapped[str] = mapped_column(String(20), default="")
     level: Mapped[str] = mapped_column(String(2), index=True)

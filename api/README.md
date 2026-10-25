@@ -32,6 +32,8 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | GET | `/vocab`, `/vocab/review` | all words with status, and the cards due now |
 | POST | `/vocab/{word_id}/review` | `{grade: "again" | "good"}` |
 | POST | `/vocab` | add words to review by `word_ids` or `words` |
+| POST | `/vocab/words` | `{word, definition?, example?, pos?, level?}` a learner adds a word of their own (private to them, `level` defaults to theirs). Returns `{word, existing}`; `existing` is true when the shared list already had the word and it was just added to their review. Errors: 422 `word_invalid`, 409 `already_in_list` or `too_many_words` (300 per learner) |
+| DELETE | `/vocab/{word_id}` | remove a word the learner added (204); shared words and other learners' words give 404 |
 | GET | `/progress` | CEFR bar, last 7 days of minutes, recent sessions |
 | GET | `/achievements` | XP, current and longest streak, the last 12 weeks of practice for the calendar, and 11 badges with progress. Also awards any badge earned since the last visit (`new_badges`) |
 | GET | `/health` (no `/api`) | database check |

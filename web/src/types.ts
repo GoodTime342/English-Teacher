@@ -70,9 +70,11 @@ export type VocabWord = {
   phonetic: string | null
   definition: string
   example: string
+  custom?: boolean // a word this learner added (the API always sends it; the offline demo does too)
   status: 'learned' | 'due_now' | 'due_soon'
   reps: number
 }
+export type NewWord = { word: string; definition?: string; example?: string }
 export type VocabList = { due_now: number; learned: number; words: VocabWord[] }
 
 export type Progress = {

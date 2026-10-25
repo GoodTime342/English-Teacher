@@ -49,6 +49,17 @@ class ReviewIn(BaseModel):
     grade: Literal["again", "good"]
 
 
+WORD_PATTERN = r"^[A-Za-z]+(?:[ '\-][A-Za-z]+)*$"  # English letters, with single spaces, hyphens or apostrophes inside
+
+
+class WordCreate(BaseModel):
+    word: str = Field(min_length=1, max_length=80)
+    definition: str = Field("", max_length=300)
+    example: str = Field("", max_length=300)
+    pos: str = Field("", max_length=20)
+    level: Literal["A1", "A2", "B1", "B2", "C1", "C2"] | None = None  # defaults to the learner's level
+
+
 class VocabAdd(BaseModel):
     word_ids: list[int] = Field(default_factory=list, max_length=50)
     words: list[str] = Field(default_factory=list, max_length=50)
@@ -121,6 +132,7 @@ def vocab_out(uv: UserVocab, learned: bool, now: datetime) -> dict:
         "phonetic": w.phonetic,
         "definition": w.definition,
         "example": w.example,
+        "custom": w.user_id is not None,
         "status": "learned" if learned else ("due_now" if due <= now else "due_soon"),
         "due_at": iso(uv.due_at),
         "reps": uv.reps,

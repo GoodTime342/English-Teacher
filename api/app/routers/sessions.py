@@ -9,7 +9,7 @@ from ..models import Message, Scenario, Session, VocabWord
 from ..schemas import SessionComplete, SessionCreate, scenario_out, session_out, user_out
 from ..services import activity, analysis, badges
 from ..services.levels import apply_session_score
-from .vocab import enroll
+from .vocab import enroll, visible_to
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -53,7 +53,7 @@ def complete(session_id: uuid.UUID, body: SessionComplete, user: CurrentUser, db
 
     # Target words and new words that exist in the vocabulary list join the review queue.
     spellings = {w.lower() for w in s.scenario.targets} | {w.word.lower() for w in result.new_words}
-    word_ids = db.scalars(select(VocabWord.id).where(func.lower(VocabWord.word).in_(spellings))).all()
+    word_ids = db.scalars(select(VocabWord.id).where(visible_to(user), func.lower(VocabWord.word).in_(spellings))).all()
     enroll(db, user, list(word_ids))
 
     new_badges = badges.award(db, user, s.ended_at.date())

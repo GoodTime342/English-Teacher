@@ -6,6 +6,7 @@ import LangSwitch from './LangSwitch'
 import { BadgeGrid, StreakCard, useBadgeText } from './Achievements'
 import Quiz from './Quiz'
 import Segmented from './Segmented'
+import AddWord from './AddWord'
 import { useTheme } from './ThemeProvider'
 import { THEME_PREFS } from './theme'
 import { VERSION } from './version'
@@ -236,6 +237,7 @@ export function Vocab({ backend }: Common) {
   const [flipped, setFlipped] = useState(false)
   const [busy, setBusy] = useState(false)
   const [view, setView] = useState<'cards' | 'quiz'>('cards')
+  const [adding, setAdding] = useState(false)
   if (!data) return <Pending error={error} reload={reload} />
 
   const words = data.words.map((w) => updates[w.id] ?? w)
@@ -255,14 +257,27 @@ export function Vocab({ backend }: Common) {
       setBusy(false)
     }
   }
+  async function removeWord(w: VocabWord) {
+    if (!window.confirm(t('vocab.removeConfirm', { word: w.word }))) return
+    try {
+      await backend.deleteWord(w.id)
+    } catch {
+      /* the reload below shows what is really there */
+    }
+    setQueue(null)
+    setFlipped(false)
+    reload()
+  }
   const hear = () => card && speak(card.word) // the words being learned are English whatever the interface language
 
   return (
     <div style={stack}>
       {heading(t('vocab.kicker', { n: q.length }), t('vocab.title'))}
-      <div style={{ alignSelf: 'flex-start' }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <Segmented label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }]} />
+        {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
       </div>
+      {adding && <AddWord backend={backend} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
       {view === 'quiz' && (
         <Quiz backend={backend} words={words} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('cards'), setQueue(null))} />
       )}
@@ -300,13 +315,19 @@ export function Vocab({ backend }: Common) {
         </div>
         <div className="card elev-sm" style={{ padding: '6px 12px', maxHeight: 420, overflow: 'auto' }}>
           <table className="table">
-            <thead><tr><th>{t('vocab.word')}</th><th>{t('vocab.level')}</th><th>{t('vocab.status')}</th></tr></thead>
+            <thead><tr><th>{t('vocab.word')}</th><th>{t('vocab.level')}</th><th>{t('vocab.status')}</th><th /></tr></thead>
             <tbody>
               {words.map((v) => (
                 <tr key={v.id}>
-                  <td>{v.word}</td>
+                  <td>
+                    {v.word}
+                    {v.custom && <span className="tag tag-neutral" data-mine style={{ marginLeft: 8 }}>{t('vocab.mine')}</span>}
+                  </td>
                   <td><span className="tag tag-neutral">{v.level}</span></td>
                   <td style={{ color: v.status === 'learned' ? 'var(--color-accent-300)' : 'var(--color-neutral-400)' }}>{t(`vocab.${v.status}` as Key)}</td>
+                  <td style={{ width: 1 }}>
+                    {v.custom && <button className="btn btn-ghost" aria-label={t('vocab.remove', { word: v.word })} onClick={() => removeWord(v)}><i className="ph ph-trash" /></button>}
+                  </td>
                 </tr>
               ))}
             </tbody>
