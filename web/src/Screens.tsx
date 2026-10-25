@@ -12,12 +12,9 @@ import EmailForm from './EmailForm'
 import type { SignIn } from './auth'
 import GoogleButton from './GoogleButton'
 import ImageCredits from './ImageCredits'
-import ProfileCard from './ProfileCard'
 import PictureSearch from './PictureSearch'
 import WordList from './WordList'
 import { resizeImage } from './image'
-import ImportWords from './ImportWords'
-import Modal from './Modal'
 import WordPacks from './WordPacks'
 import WordsPanel from './WordsPanel'
 import { useTheme } from './ThemeProvider'
@@ -251,7 +248,6 @@ export function Vocab({ backend }: Common) {
   const [busy, setBusy] = useState(false)
   const [view, setView] = useState<'cards' | 'quiz' | 'list' | 'dict' | 'sets'>('cards')
   const [adding, setAdding] = useState(false)
-  const [importing, setImporting] = useState(false)
   const [finding, setFinding] = useState<{ id: number; word: string } | null>(null) // the word a picture is being searched for
   const refresh = useRef(reload) // always the latest reload, for the listener below
   refresh.current = reload
@@ -303,12 +299,8 @@ export function Vocab({ backend }: Common) {
       {heading(t('vocab.kicker', { n: q.length }), t('vocab.title'))}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <Segmented wrap label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }, { value: 'list', label: t('vocab.tabList') }, { value: 'dict', label: t('vocab.tabDict') }, { value: 'sets', label: t('vocab.tabSets') }]} />
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn btn-secondary" data-open-import onClick={() => setImporting(true)}><i className="ph ph-upload-simple" />{t('imp.open')}</button>
-          {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
-        </div>
+        {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
       </div>
-      {importing && <Modal title={t('imp.title')} onClose={() => setImporting(false)}><ImportWords backend={backend} onAdded={() => (setQueue(null), setFlipped(false), reload())} /></Modal>}
       {adding && <WordsPanel key={prefill.n} backend={backend} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} initialWord={prefill.word} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
       {view === 'quiz' && (
         <Quiz backend={backend} words={words} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('cards'), setQueue(null))} />
@@ -432,11 +424,11 @@ export function Progress({ backend }: Common) {
   )
 }
 
-type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onProfile: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null) => Promise<void>; onSignedIn: (r: SignIn) => void; replay: () => void; onLogout: () => void }
+type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onOpenProfile: () => void; onSignedIn: (r: SignIn) => void; replay: () => void; onLogout: () => void }
 
 const GOAL_PRESETS = [5, 10, 15, 20, 30]
 
-export function Settings({ user, session, demo, setDemo, offline, onSetting, onProfile, onAvatar, onSignedIn, replay, onLogout }: SettingsProps) {
+export function Settings({ user, session, demo, setDemo, offline, onSetting, onOpenProfile, onSignedIn, replay, onLogout }: SettingsProps) {
   const { t } = useI18n()
   const [auth, setAuth] = useState<AuthConfig | null>(null) // what kinds of account the API offers
   const googleId = auth?.google_client_id ?? null
@@ -476,7 +468,7 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onP
   return (
     <div style={{ ...stack, maxWidth: 560 }}>
       {heading(t('set.kicker'), t('set.title'))}
-      <ProfileCard user={user} onSave={onProfile} onAvatar={onAvatar} onSetting={onSetting} />
+      <button type="button" className="btn btn-secondary" data-edit-profile onClick={onOpenProfile} style={{ alignSelf: 'flex-start' }}><i className="ph ph-user-circle" />{t('prof.title')}</button>
       {!user.account && !offline && auth?.password_login && (
         <div className="card elev-sm" data-settings-signup style={{ padding: 18, gap: 14 }}>
           <div>

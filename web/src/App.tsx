@@ -16,6 +16,8 @@ import QuickActions from './QuickActions'
 import { Home, Progress, Scenarios, Settings, Summary, Vocab } from './Screens'
 import { clearSession, getSession, saveSession, type MockSession } from './session'
 import { resizeSquare } from './image'
+import Modal from './Modal'
+import ProfileCard from './ProfileCard'
 import { setPace } from './speech'
 import type { Scenario, SessionResult, Settings as UserSettings, User } from './types'
 import './App.css'
@@ -43,6 +45,7 @@ export default function App() {
   const [result, setResult] = useState<SessionResult | null>(null)
   // Demo mode fakes the voice bot; it starts on until VITE_BOT_URL is configured.
   const [demo, setDemo] = useState(!config.botUrl)
+  const [profileOpen, setProfileOpen] = useState(false)
 
   // Load the learner once someone is signed in (no server call happens on the login screen).
   useEffect(() => {
@@ -124,11 +127,13 @@ export default function App() {
             ))}
           </nav>
           <div className="me">
-            <Avatar user={user} size={32} frame={user.settings.frame} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name || t('common.learner')}</div>
-              <div style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{t('common.levelLabel', { level: user.level })}{backend.offline ? ` · ${t('common.offline')}` : ''}</div>
-            </div>
+            <button type="button" className="me-open" data-me-open aria-label={t('prof.title')} title={t('prof.title')} onClick={() => setProfileOpen(true)}>
+              <Avatar user={user} size={32} frame={user.settings.frame} />
+              <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name || t('common.learner')}</div>
+                <div style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{t('common.levelLabel', { level: user.level })}{backend.offline ? ` · ${t('common.offline')}` : ''}</div>
+              </div>
+            </button>
             <button className="btn btn-ghost" onClick={logout} aria-label={t('common.logout')} title={t('common.logout')} style={{ padding: 6 }}><i className="ph ph-sign-out" style={{ fontSize: 18 }} /></button>
           </div>
         </aside>
@@ -154,8 +159,9 @@ export default function App() {
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
         {screen === 'vocab' && <Vocab backend={backend} />}
         {screen === 'progress' && <Progress backend={backend} />}
-        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onProfile={saveProfile} onAvatar={changeAvatar} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
+        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>
+      {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={520}><ProfileCard bare user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}
       {screen !== 'onboard' && screen !== 'chat' && user.settings.mascot_on !== false && isMascot(user.settings.mascot) && <MascotRoamer id={user.settings.mascot} />}
       {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} onReview={() => setScreen('vocab')} />}
     </div>

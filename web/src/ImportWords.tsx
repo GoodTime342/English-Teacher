@@ -83,6 +83,7 @@ export default function ImportWords({ backend, onAdded }: { backend: Backend; on
       <div className="dropzone" data-import-drop data-over={over} role="button" tabIndex={0} aria-label={t('imp.drop')} onClick={() => input.current?.click()} onKeyDown={(e) => (e.code === 'Enter' || e.code === 'Space') && (e.preventDefault(), input.current?.click())} onDragOver={(e) => (e.preventDefault(), setOver(true))} onDragLeave={() => setOver(false)} onDrop={drop}>
         <i className="ph ph-upload-simple" style={{ fontSize: 28, color: 'var(--color-accent)' }} />
         <span style={{ fontSize: 14 }}>{t('imp.drop')}</span>
+        <span className="btn btn-secondary" data-import-choose><i className="ph ph-file-csv" />{t('imp.choose')}</span>
         <input ref={input} data-import-file type="file" accept=".csv,.tsv,.txt,.json,text/csv,application/json" onChange={choose} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} tabIndex={-1} />
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

@@ -12,7 +12,7 @@ import type { Settings, User } from './types'
 type Note = { kind: 'ok' | 'error'; text: string }
 
 /** The learner's profile: photo, name and learning goal. */
-export default function ProfileCard({ user, onSave, onAvatar, onSetting }: { user: User; onSave: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null) => Promise<void>; onSetting: (patch: Partial<Pick<Settings, 'mascot' | 'mascot_on' | 'frame'>>) => void }) {
+export default function ProfileCard({ bare, user, onSave, onAvatar, onSetting }: { bare?: boolean; user: User; onSave: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null) => Promise<void>; onSetting: (patch: Partial<Pick<Settings, 'mascot' | 'mascot_on' | 'frame'>>) => void }) {
   const { t } = useI18n()
   const [looking, setLooking] = useState(false)
   const [name, setName] = useState(user.name)
@@ -53,8 +53,8 @@ export default function ProfileCard({ user, onSave, onAvatar, onSetting }: { use
   }
 
   return (
-    <form className="card elev-sm" data-profile onSubmit={save} noValidate style={{ padding: 18, gap: 16 }}>
-      <div style={{ fontSize: 15, fontWeight: 500 }}>{t('prof.title')}</div>
+    <form className={bare ? undefined : 'card elev-sm'} data-profile onSubmit={save} noValidate style={{ padding: bare ? 0 : 18, gap: 16, display: 'flex', flexDirection: 'column' }}>
+      {!bare && <div style={{ fontSize: 15, fontWeight: 500 }}>{t('prof.title')}</div>}
       <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
         <Avatar user={user} size={72} frame={user.settings.frame} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

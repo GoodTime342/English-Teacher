@@ -9,4 +9,4 @@ docs
 **/.pytest_cache
 web/dist
 api/static
-api/data
+api/data/cache
