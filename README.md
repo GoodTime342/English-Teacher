@@ -8,6 +8,12 @@ An AI English teacher you speak with one-on-one. Vite + React frontend (`web/`),
 
 ![Session summary](docs/summary.png)
 
+The app also runs in Vietnamese (switch on the login screen, in onboarding, or in Settings):
+
+![Login in Vietnamese](docs/login-vi.png)
+
+![Dashboard in Vietnamese](docs/home-vi.png)
+
 ## Run
 
 ```bash
@@ -25,6 +31,8 @@ If the API is not reachable the frontend falls back to a built-in **offline demo
 ## How the pieces fit
 
 - The frontend identifies the learner with an anonymous device id (header `X-Device-Id`). Real auth comes later.
+- **Login is a mock.** The login screen only checks the form (a valid email, a password of 6+ characters) and remembers a name and email in this browser. Nothing is sent to a server, so it protects nothing; it is there so the screen and flow exist before real accounts do. "Continue as guest" skips it.
+- **Vietnamese UI.** `web/src/i18n.tsx` holds every English string and its Vietnamese translation (a missing one fails the build). The language comes from the device (choice, else the browser language) and is copied to the API as the `ui_lang` setting, so the session analysis (headline, explanations) is written in Vietnamese too. Scenario titles, descriptions and goals have Vietnamese text; the English practice lines (the teacher's opener, target words, placement questions, definitions) stay English because that is what is being learned. Vietnamese pages use Fraunces and Be Vietnam Pro, because the design's own fonts have no Vietnamese letters.
 - A chat starts a session (`POST /api/sessions`), talks to the Pipecat bot over WebRTC, and on **End session** posts the transcript (`POST /api/sessions/{id}/complete`). The API analyses it (Claude, or heuristics without a key) and updates score, level, streak and the vocabulary queue.
 - The Pipecat bot gets a scenario's opener, goal, targets and level from the public `GET /api/scenarios/{id}`.
 - Full endpoint list, progress rules and importers are in [api/README.md](api/README.md).
@@ -48,6 +56,7 @@ A **502** from Render means the container is not answering: check the service **
 
 ## Open items
 
-- Pipecat contract: connect endpoint and transport (SmallWebRTC assumed), request fields (`level`, `scenario`), and text input for typed messages
+- Pipecat contract: connect endpoint and transport (SmallWebRTC assumed), request fields (`level`, `scenario`, and the new `ui_lang` of `en` or `vi`, so the bot can give hints in Vietnamese), and text input for typed messages
+- Vietnamese text for scenarios imported later (it lives in the frontend for the built-in ones; the importer could generate it)
 - Real auth, and timezone-aware streaks (days are UTC today)
 - Scenarios and vocabulary beyond the seed need the importers run against the real database

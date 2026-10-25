@@ -16,7 +16,8 @@ export interface VoiceHandlers {
 
 /** What the UI needs from a realtime voice backend. */
 export interface VoiceSession {
-  connect(opts: { level: string; scenario: Scenario }): Promise<void>
+  /** `uiLang` is the learner's interface language, so the bot can give hints and explanations in it. */
+  connect(opts: { level: string; scenario: Scenario; uiLang?: 'en' | 'vi' }): Promise<void>
   disconnect(): void
   setMuted(muted: boolean): void
 }
@@ -51,12 +52,12 @@ export function createPipecatSession(h: VoiceHandlers): VoiceSession {
   })
 
   return {
-    async connect({ level, scenario }) {
+    async connect({ level, scenario, uiLang = 'en' }) {
       if (!config.botUrl) throw new Error('VITE_BOT_URL is not set')
       h.onStatus('connecting')
       try {
         // requestData is forwarded to the bot; field names are a contract to agree with the pipecat repo.
-        await client.connect({ webrtcRequestParams: { endpoint: config.botUrl, requestData: { level, scenario: scenario.id } } } as never)
+        await client.connect({ webrtcRequestParams: { endpoint: config.botUrl, requestData: { level, scenario: scenario.id, ui_lang: uiLang } } } as never)
       } catch (e) {
         h.onStatus('error', String(e))
       }

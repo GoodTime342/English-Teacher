@@ -126,3 +126,40 @@ def test_srs_intervals():
         assert uv.interval_days == expected
     srs.review(uv, "again", at)
     assert uv.reps == 0 and uv.ease == 2.3
+
+
+def test_ui_lang_setting_is_validated(client):
+    assert client.patch("/api/users/me", json={"settings": {"ui_lang": "Vietnamese"}}).json()["settings"]["ui_lang"] == "Vietnamese"
+    assert client.patch("/api/users/me", json={"settings": {"ui_lang": "Klingon"}}).status_code == 422
+    assert client.get("/api/users/me").json()["settings"]["ui_lang"] == "Vietnamese"  # the bad value changed nothing
+
+
+def test_vietnamese_user_gets_a_vietnamese_headline(client):
+    client.patch("/api/users/me", json={"settings": {"ui_lang": "Vietnamese"}})
+    s = client.post("/api/sessions", json={"scenario_id": "cafe"}).json()
+    done = client.post(f"/api/sessions/{s['id']}/complete", json={"messages": CAFE_MESSAGES, "seconds": 60}).json()
+    assert done["analysis"]["title"] == "Buổi học tốt. Hãy xem lại các lỗi bên dưới."
+    # the learner's English phrases are never translated
+    assert done["analysis"]["corrections"][0]["wrong"] == "I want"
+
+
+def test_llm_prompt_asks_for_the_learners_language(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.services import analysis
+
+    seen = {}
+
+    def create(**kw):
+        seen.update(kw)
+        reply = '{"score": 80, "title": "Tốt lắm", "corrections": [], "used_targets": [], "new_words": [], "notes": ""}'
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text=reply)])
+
+    monkeypatch.setattr(analysis, "Anthropic", lambda **kw: SimpleNamespace(messages=SimpleNamespace(create=create)))
+    monkeypatch.setattr(analysis, "get_settings", lambda: SimpleNamespace(anthropic_api_key="k", analysis_model="m"))
+    scenario = {"title": "Café", "goal": "Order", "targets": ["refill"]}
+    msgs = [{"role": "user", "text": "hello"}]
+    assert analysis.analyze(scenario, "B1", msgs, 30, "Vietnamese").source == "llm"
+    assert "natural Vietnamese" in seen["system"] and "{language_rule}" not in seen["system"]
+    analysis.analyze(scenario, "B1", msgs, 30, "English")
+    assert "plain English" in seen["system"] and "Vietnamese" not in seen["system"]

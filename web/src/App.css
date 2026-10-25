@@ -57,3 +57,15 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
   .chatgrid { height: auto; }
   .chatmain { min-height: 70vh; }
 }
+
+/* Vietnamese needs fonts with the full set of accented letters (see organic.css). */
+:root[lang='vi'] { --font-heading: 'Fraunces', Georgia, serif; --font-heading-weight: 700; --font-body: 'Be Vietnam Pro', system-ui, sans-serif; }
+
+/* Login */
+.login-card { width: 100%; max-width: 420px; margin: auto; padding: 28px; gap: 16px; }
+.divider { display: flex; align-items: center; gap: 12px; color: var(--color-neutral-400); font-size: 12px; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--color-divider); }
+.me { gap: 8px; }
+
+/* The selected segment outline was clipped by the pill-shaped container. */
+.seg-opt { border-radius: 999px; }

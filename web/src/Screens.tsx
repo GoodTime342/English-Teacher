@@ -1,6 +1,9 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import type { Backend } from './backend'
 import { Pending, useLoad } from './hooks'
+import { useI18n, type Key } from './i18n'
+import LangSwitch from './LangSwitch'
+import type { MockSession } from './session'
 import { LEVELS, type Level, type Scenario, type SessionResult, type User, type VocabWord } from './types'
 
 const A = 'var(--color-accent)'
@@ -13,18 +16,19 @@ const heading = (kicker: string, title: string, sub?: string) => (
 )
 const stack: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 20 }
 const btnCard: CSSProperties = { border: 0, color: 'inherit', fontFamily: 'var(--font-body)', textAlign: 'left', cursor: 'pointer' }
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
 function ScenarioCard({ s, onStart }: { s: Scenario; onStart: (s: Scenario) => void }) {
+  const { t, scenario } = useI18n()
+  const shown = scenario(s)
   return (
     <button className="card elev-sm hovercard" style={{ ...btnCard, minHeight: 150 }} onClick={() => onStart(s)}>
       <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span className="tag tag-accent">{s.level}</span>
-        <span className="card-meta"><i className="ph ph-clock" />{s.minutes} min</span>
+        <span className="card-meta"><i className="ph ph-clock" />{t('common.min', { n: s.minutes })}</span>
       </span>
-      <span className="card-title">{s.title}</span>
-      <span className="card-body">{s.description}</span>
-      <span className="card-meta">{s.targets.length} target words</span>
+      <span className="card-title">{shown.title}</span>
+      <span className="card-body">{shown.description}</span>
+      <span className="card-meta">{t('scen.targetCount', { n: s.targets.length })}</span>
     </button>
   )
 }
@@ -32,77 +36,77 @@ function ScenarioCard({ s, onStart }: { s: Scenario; onStart: (s: Scenario) => v
 type Common = { backend: Backend }
 
 export function Home({ backend, onStart, goScen }: Common & { onStart: (s: Scenario) => void; goScen: () => void }) {
+  const { t, locale, scenario } = useI18n()
   const { data, error, reload } = useLoad(() => backend.dashboard())
   if (!data) return <Pending error={error} reload={reload} />
   const { user, next, recommended, streak, words_learned, daily } = data
   const now = new Date()
   const hour = now.getHours()
-  const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  const dailyText = {
-    speak: (d: (typeof daily)[number]) => ({ t: `Speak for ${d.target} minutes`, s: `${d.value} of ${d.target} min` }),
-    review: (d: (typeof daily)[number]) => ({ t: `Review ${d.target} words`, s: `${d.value} of ${d.target} words` }),
-    scenario: (d: (typeof daily)[number]) => ({ t: 'Finish one scenario', s: `${d.value} of ${d.target}` }),
-  }
+  const greet = t(hour < 12 ? 'greet.morning' : hour < 18 ? 'greet.afternoon' : 'greet.evening')
+  const nextShown = next && scenario(next)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
       <div>
-        <h6 style={{ color: A, margin: '0 0 8px' }}>{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h6>
-        <h1 style={{ margin: 0 }}>{greet}, {user.name || 'there'}.</h1>
+        <h6 style={{ color: A, margin: '0 0 8px' }}>{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</h6>
+        <h1 style={{ margin: 0 }}>{greet}, {user.name || t('greet.there')}.</h1>
       </div>
       <div className="grid2">
-        {next ? (
+        {next && nextShown ? (
           <div className="card elev-sm" style={{ padding: 20, gap: 14, background: 'linear-gradient(135deg,var(--color-accent-900),var(--color-surface) 70%)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div className="avatar">E</div>
-              <div><div className="card-kicker">Next in your plan</div><div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>with Emma, your AI teacher</div></div>
+              <div><div className="card-kicker">{t('home.next')}</div><div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{t('home.withEmma')}</div></div>
             </div>
-            <div className="card-title" style={{ fontSize: 24 }}>{next.title}</div>
-            <p className="card-body" style={{ flex: 'none', maxWidth: 440 }}>{next.description} Targets: {next.targets.join(', ')}.</p>
+            <div className="card-title" style={{ fontSize: 24 }}>{nextShown.title}</div>
+            <p className="card-body" style={{ flex: 'none', maxWidth: 440 }}>{nextShown.description} {t('home.targets', { words: next.targets.join(', ') })}</p>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <button className="btn btn-primary" onClick={() => onStart(next)}><i className="ph ph-microphone" />Start speaking</button>
-              <span className="card-meta">{next.level} · {next.minutes} min</span>
+              <button className="btn btn-primary" onClick={() => onStart(next)}><i className="ph ph-microphone" />{t('home.start')}</button>
+              <span className="card-meta">{next.level} · {t('common.min', { n: next.minutes })}</span>
             </div>
           </div>
         ) : (
-          <div className="card elev-sm" style={{ padding: 20 }}>No scenarios available yet.</div>
+          <div className="card elev-sm" style={{ padding: 20 }}>{t('home.noScenarios')}</div>
         )}
         <div className="card elev-sm" style={{ padding: 20, gap: 12 }}>
-          <div className="card-kicker">Level progress</div>
+          <div className="card-kicker">{t('home.levelProgress')}</div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <span style={{ fontSize: 40, fontWeight: 500, letterSpacing: '-.02em' }}>{user.level}</span>
-            <span className="card-meta">{user.next_level ? `${user.level_progress}% to ${user.next_level}` : 'Top level'}</span>
+            <span className="card-meta">{user.next_level ? t('home.toNext', { pct: user.level_progress, level: user.next_level }) : t('home.topLevel')}</span>
           </div>
           <div style={{ height: 4, borderRadius: 2, background: 'var(--color-neutral-800)' }}><div style={{ width: `${user.level_progress}%`, height: '100%', borderRadius: 2, background: A }} /></div>
           <div style={{ display: 'flex', gap: 24, marginTop: 4 }}>
-            <div><div style={{ fontSize: 22, fontWeight: 500 }}>{streak}</div><div className="card-meta">day streak</div></div>
-            <div><div style={{ fontSize: 22, fontWeight: 500 }}>{words_learned}</div><div className="card-meta">words learned</div></div>
+            <div><div style={{ fontSize: 22, fontWeight: 500 }}>{streak}</div><div className="card-meta">{t('home.streak')}</div></div>
+            <div><div style={{ fontSize: 22, fontWeight: 500 }}>{words_learned}</div><div className="card-meta">{t('home.learned')}</div></div>
           </div>
         </div>
       </div>
       <div className="grid3">
-        {daily.map((d) => {
-          const x = dailyText[d.key](d)
-          return (
-            <div key={d.key} className="card elev-sm" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <i className={`ph ${d.done ? 'ph-check-circle' : 'ph-circle-dashed'}`} style={{ fontSize: 22, color: d.done ? A : 'var(--color-neutral-500)' }} />
-              <div style={{ flex: 1 }}><div style={{ fontSize: 14, fontWeight: 500 }}>{x.t}</div><div className="card-meta">{x.s}</div></div>
+        {daily.map((d) => (
+          <div key={d.key} className="card elev-sm" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <i className={`ph ${d.done ? 'ph-check-circle' : 'ph-circle-dashed'}`} style={{ fontSize: 22, color: d.done ? A : 'var(--color-neutral-500)' }} />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 14, fontWeight: 500 }}>{t(`daily.${d.key}.t` as Key, { n: d.target })}</div>
+              <div className="card-meta">{t(`daily.${d.key}.s` as Key, { v: d.value, t: d.target })}</div>
             </div>
-          )
-        })}
+          </div>
+        ))}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h4 style={{ margin: 0 }}>Recommended for {user.level}</h4>
-          <button className="btn btn-ghost" onClick={goScen}>All scenarios <i className="ph ph-arrow-right" /></button>
+          <h4 style={{ margin: 0 }}>{t('home.recommended', { level: user.level })}</h4>
+          <button className="btn btn-ghost" onClick={goScen}>{t('home.all')} <i className="ph ph-arrow-right" /></button>
         </div>
         <div className="grid3">
-          {recommended.map((s) => (
-            <button key={s.id} className="card elev-sm hovercard" style={btnCard} onClick={() => onStart(s)}>
-              <span className="card-kicker">{s.level} · {s.minutes} min</span>
-              <span className="card-title">{s.title}</span>
-              <span className="card-body" style={{ flex: 'none' }}>{s.description}</span>
-            </button>
-          ))}
+          {recommended.map((s) => {
+            const shown = scenario(s)
+            return (
+              <button key={s.id} className="card elev-sm hovercard" style={btnCard} onClick={() => onStart(s)}>
+                <span className="card-kicker">{s.level} · {t('common.min', { n: s.minutes })}</span>
+                <span className="card-title">{shown.title}</span>
+                <span className="card-body" style={{ flex: 'none' }}>{shown.description}</span>
+              </button>
+            )
+          })}
         </div>
       </div>
     </div>
@@ -110,22 +114,23 @@ export function Home({ backend, onStart, goScen }: Common & { onStart: (s: Scena
 }
 
 export function Scenarios({ backend, onStart }: Common & { onStart: (s: Scenario) => void }) {
+  const { t } = useI18n()
   const [filter, setFilter] = useState<'All' | Level>('All')
   const { data, error, reload } = useLoad(() => backend.scenarios())
   const list = useMemo(() => (data ?? []).filter((s) => filter === 'All' || s.level === filter), [data, filter])
   return (
     <div style={stack}>
-      {heading('Practice', 'Scenarios', 'Scripts are matched to your level and vocabulary list.')}
+      {heading(t('scen.kicker'), t('scen.title'), t('scen.sub'))}
       <div className="seg" style={{ alignSelf: 'flex-start' }}>
         {(['All', ...LEVELS] as const).map((f, i) => (
-          <button key={f} onClick={() => setFilter(f)} className="seg-opt" style={{ border: 0, borderLeft: i ? '1px solid var(--color-divider)' : 0, background: 'transparent', color: filter === f ? A : 'var(--color-text)', boxShadow: filter === f ? 'inset 0 0 0 1px var(--color-accent)' : 'none' }}>{f}</button>
+          <button key={f} onClick={() => setFilter(f)} className="seg-opt" style={{ border: 0, borderLeft: i ? '1px solid var(--color-divider)' : 0, background: 'transparent', color: filter === f ? A : 'var(--color-text)', boxShadow: filter === f ? 'inset 0 0 0 1px var(--color-accent)' : 'none' }}>{f === 'All' ? t('scen.all') : f}</button>
         ))}
       </div>
       {!data ? (
         <Pending error={error} reload={reload} />
       ) : (
         <>
-          {list.length === 0 && <p style={{ color: 'var(--color-neutral-400)' }}>No scenarios for {filter} yet.</p>}
+          {list.length === 0 && <p style={{ color: 'var(--color-neutral-400)' }}>{t('scen.none', { level: filter })}</p>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(250px,1fr))', gap: 16 }}>
             {list.map((s) => <ScenarioCard key={s.id} s={s} onStart={onStart} />)}
           </div>
@@ -136,16 +141,17 @@ export function Scenarios({ backend, onStart }: Common & { onStart: (s: Scenario
 }
 
 export function Summary({ backend, result, goScen, goHome, goVocab }: Common & { result: SessionResult; goScen: () => void; goHome: () => void; goVocab: () => void }) {
+  const { t, scenario: localize } = useI18n()
   const { scenario, analysis, seconds } = result
   const [busy, setBusy] = useState(false)
   const mm = Math.floor(seconds / 60)
   const ss = String(Math.round(seconds % 60)).padStart(2, '0')
-  const used = analysis.used_targets.map((t) => t.toLowerCase())
+  const used = analysis.used_targets.map((w) => w.toLowerCase())
   const stats = [
-    { v: `${mm}:${ss}`, l: 'session time' },
-    { v: `${Math.round((used.length / Math.max(scenario.targets.length, 1)) * 100)}%`, l: 'target words used' },
-    { v: String(analysis.corrections.length), l: 'corrections' },
-    { v: String(analysis.score), l: 'session score' },
+    { v: `${mm}:${ss}`, l: t('sum.time') },
+    { v: `${Math.round((used.length / Math.max(scenario.targets.length, 1)) * 100)}%`, l: t('sum.targetUsed') },
+    { v: String(analysis.corrections.length), l: t('sum.corrections') },
+    { v: String(analysis.score), l: t('sum.score') },
   ]
   async function addToReview() {
     setBusy(true)
@@ -159,9 +165,9 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <div>
-        <h6 style={{ color: A, margin: '0 0 8px' }}>Session summary · {scenario.title}</h6>
+        <h6 style={{ color: A, margin: '0 0 8px' }}>{t('sum.kicker', { title: localize(scenario).title })}</h6>
         <h1 style={{ margin: 0, maxWidth: 640 }}>{analysis.title}</h1>
-        {result.level_change && <p style={{ color: 'var(--color-accent-300)', marginTop: 10 }}>Level up! {result.level_change.from} → {result.level_change.to}</p>}
+        {result.level_change && <p style={{ color: 'var(--color-accent-300)', marginTop: 10 }}>{t('sum.levelUp', { from: result.level_change.from, to: result.level_change.to })}</p>}
       </div>
       <div className="grid4">
         {stats.map((s) => (
@@ -170,8 +176,8 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
       </div>
       <div className="grid2b">
         <div className="card elev-sm" style={{ padding: 18, gap: 12 }}>
-          <h4 style={{ margin: 0 }}>Corrections to review</h4>
-          {analysis.corrections.length === 0 && <div className="card-meta">Nothing to fix this time.</div>}
+          <h4 style={{ margin: 0 }}>{t('sum.fixTitle')}</h4>
+          {analysis.corrections.length === 0 && <div className="card-meta">{t('sum.noFix')}</div>}
           {analysis.corrections.map((f, i) => (
             <div key={i} className="fixbox" style={{ maxWidth: 'none', fontSize: 14 }}>
               <span style={{ color: 'var(--color-neutral-500)', textDecoration: 'line-through' }}>{f.wrong}</span> <i className="ph ph-arrow-right" style={{ color: A }} />{' '}
@@ -182,11 +188,11 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
           {analysis.notes && <div className="card-meta" style={{ fontSize: 13 }}>{analysis.notes}</div>}
         </div>
         <div className="card elev-sm" style={{ padding: 18, gap: 12 }}>
-          <h4 style={{ margin: 0 }}>Target words</h4>
+          <h4 style={{ margin: 0 }}>{t('sum.targets')}</h4>
           {scenario.targets.map((w) => (
             <div key={w} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14 }}>
               <b style={{ fontWeight: 500 }}>{w}</b>
-              <span style={{ color: used.includes(w.toLowerCase()) ? 'var(--color-accent-300)' : 'var(--color-neutral-400)' }}>{used.includes(w.toLowerCase()) ? 'used' : 'not yet'}</span>
+              <span style={{ color: used.includes(w.toLowerCase()) ? 'var(--color-accent-300)' : 'var(--color-neutral-400)' }}>{used.includes(w.toLowerCase()) ? t('sum.used') : t('sum.notYet')}</span>
             </div>
           ))}
           {analysis.new_words.filter((w) => w.definition).map((w) => (
@@ -195,19 +201,20 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
               <span style={{ color: 'var(--color-neutral-400)', textAlign: 'right' }}>{w.definition}</span>
             </div>
           ))}
-          <button className="btn btn-secondary" disabled={busy} onClick={addToReview} style={{ alignSelf: 'flex-start', marginTop: 4 }}>Add to review</button>
+          <button className="btn btn-secondary" disabled={busy} onClick={addToReview} style={{ alignSelf: 'flex-start', marginTop: 4 }}>{t('sum.add')}</button>
         </div>
       </div>
-      <div className="card-meta">{analysis.source === 'llm' ? 'Analysed by Claude.' : 'Basic analysis. Connect an Anthropic key on the API for detailed feedback.'}</div>
+      <div className="card-meta">{analysis.source === 'llm' ? t('sum.llm') : t('sum.basic')}</div>
       <div style={{ display: 'flex', gap: 8 }}>
-        <button className="btn btn-primary" onClick={goScen}>Next scenario</button>
-        <button className="btn btn-secondary" onClick={goHome}>Back to dashboard</button>
+        <button className="btn btn-primary" onClick={goScen}>{t('sum.next')}</button>
+        <button className="btn btn-secondary" onClick={goHome}>{t('sum.back')}</button>
       </div>
     </div>
   )
 }
 
 export function Vocab({ backend }: Common) {
+  const { t } = useI18n()
   const { data, error, reload } = useLoad(() => backend.vocab())
   const [queue, setQueue] = useState<number[] | null>(null)
   const [updates, setUpdates] = useState<Record<number, VocabWord>>({})
@@ -235,20 +242,19 @@ export function Vocab({ backend }: Common) {
     if (!card) return
     speechSynthesis.cancel()
     const u = new SpeechSynthesisUtterance(card.word)
-    u.lang = 'en-US'
+    u.lang = 'en-US' // the words being learned are English whatever the interface language
     speechSynthesis.speak(u)
   }
-  const statusText = { learned: 'Learned', due_now: 'Due now', due_soon: 'Due soon' }
 
   return (
     <div style={stack}>
-      {heading(`Review · ${q.length} due today`, 'Vocabulary')}
+      {heading(t('vocab.kicker', { n: q.length }), t('vocab.title'))}
       <div className="grid2" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', alignItems: 'start' }}>
         <div className="card elev-md" style={{ padding: 28, gap: 14, minHeight: 260, justifyContent: 'center' }}>
           {!card ? (
             <>
-              <div style={{ fontSize: 24, fontWeight: 500 }}>All caught up</div>
-              <div style={{ color: 'var(--color-neutral-400)' }}>No words are due right now. Practise a scenario to add more.</div>
+              <div style={{ fontSize: 24, fontWeight: 500 }}>{t('vocab.caughtUp')}</div>
+              <div style={{ color: 'var(--color-neutral-400)' }}>{t('vocab.caughtUpSub')}</div>
             </>
           ) : (
             <>
@@ -257,33 +263,33 @@ export function Vocab({ backend }: Common) {
               {card.phonetic && <div style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{card.phonetic}</div>}
               {flipped && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ fontSize: 15 }}>{card.definition || 'No definition yet.'}</div>
+                  <div style={{ fontSize: 15 }}>{card.definition || t('vocab.noDef')}</div>
                   {card.example && <div style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>“{card.example}”</div>}
                 </div>
               )}
               <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
                 {!flipped ? (
-                  <button className="btn btn-primary" onClick={() => setFlipped(true)}>Show meaning</button>
+                  <button className="btn btn-primary" onClick={() => setFlipped(true)}>{t('vocab.show')}</button>
                 ) : (
                   <>
-                    <button className="btn btn-secondary" disabled={busy} onClick={() => grade('again')}>Again</button>
-                    <button className="btn btn-primary" disabled={busy} onClick={() => grade('good')}>Got it</button>
+                    <button className="btn btn-secondary" disabled={busy} onClick={() => grade('again')}>{t('vocab.again')}</button>
+                    <button className="btn btn-primary" disabled={busy} onClick={() => grade('good')}>{t('vocab.gotIt')}</button>
                   </>
                 )}
-                <button className="btn btn-ghost" aria-label="Hear pronunciation" onClick={hear}><i className="ph ph-speaker-high" /></button>
+                <button className="btn btn-ghost" aria-label={t('vocab.hear')} onClick={hear}><i className="ph ph-speaker-high" /></button>
               </div>
             </>
           )}
         </div>
         <div className="card elev-sm" style={{ padding: '6px 12px', maxHeight: 420, overflow: 'auto' }}>
           <table className="table">
-            <thead><tr><th>Word</th><th>Level</th><th>Status</th></tr></thead>
+            <thead><tr><th>{t('vocab.word')}</th><th>{t('vocab.level')}</th><th>{t('vocab.status')}</th></tr></thead>
             <tbody>
               {words.map((v) => (
                 <tr key={v.id}>
                   <td>{v.word}</td>
                   <td><span className="tag tag-neutral">{v.level}</span></td>
-                  <td style={{ color: v.status === 'learned' ? 'var(--color-accent-300)' : 'var(--color-neutral-400)' }}>{statusText[v.status]}</td>
+                  <td style={{ color: v.status === 'learned' ? 'var(--color-accent-300)' : 'var(--color-neutral-400)' }}>{t(`vocab.${v.status}` as Key)}</td>
                 </tr>
               ))}
             </tbody>
@@ -295,41 +301,45 @@ export function Vocab({ backend }: Common) {
 }
 
 export function Progress({ backend }: Common) {
+  const { t, lang, locale } = useI18n()
   const { data, error, reload } = useLoad(() => backend.progress())
   if (!data) return <Pending error={error} reload={reload} />
   const top = Math.max(1, ...data.week.map((d) => d.minutes))
+  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
+  const weekday = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString(locale, { weekday: 'short' })
+  const words = (s: string) => (lang === 'vi' ? s.replace(/\bwords\b/, 'từ') : s)
   return (
     <div style={stack}>
-      {heading('History', 'Progress')}
+      {heading(t('prog.kicker'), t('prog.title'))}
       <div className="card elev-sm" style={{ padding: 18, gap: 14 }}>
-        <div className="card-kicker">CEFR level</div>
+        <div className="card-kicker">{t('prog.cefr')}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6,minmax(0,1fr))', gap: 8 }}>
           {data.levels.map((l) => (
             <div key={l.level} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div style={{ height: 4, borderRadius: 2, background: l.state === 'done' ? A : l.state === 'current' ? `linear-gradient(90deg,var(--color-accent) ${l.percent}%,var(--color-neutral-800) ${l.percent}%)` : 'var(--color-neutral-800)' }} />
               <div style={{ fontSize: 15, fontWeight: 500, color: l.state === 'locked' ? 'var(--color-neutral-500)' : 'var(--color-text)' }}>{l.level}</div>
-              <div className="card-meta">{l.words}</div>
+              <div className="card-meta">{words(l.words)}</div>
             </div>
           ))}
         </div>
       </div>
       <div className="grid2" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' }}>
         <div className="card elev-sm" style={{ padding: 18, gap: 14 }}>
-          <div className="card-kicker">Speaking minutes · last 7 days</div>
+          <div className="card-kicker">{t('prog.minutes')}</div>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 150 }}>
             {data.week.map((d, i) => (
-              <div key={d.date} title={`${d.minutes} min`} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: 6 }}>
+              <div key={d.date} title={t('common.min', { n: d.minutes })} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: 6 }}>
                 <div style={{ width: '100%', height: `${Math.max((d.minutes / top) * 100, 3)}%`, borderRadius: 3, background: i === data.week.length - 1 ? A : 'var(--color-accent-800)' }} />
-                <span className="card-meta">{d.day}</span>
+                <span className="card-meta">{weekday(d.date)}</span>
               </div>
             ))}
           </div>
         </div>
         <div className="card elev-sm" style={{ padding: '6px 12px' }}>
           <table className="table">
-            <thead><tr><th>Conversation</th><th>Date</th><th>Score</th></tr></thead>
+            <thead><tr><th>{t('prog.conversation')}</th><th>{t('prog.date')}</th><th>{t('prog.score')}</th></tr></thead>
             <tbody>
-              {data.history.length === 0 && <tr><td colSpan={3} style={{ color: 'var(--color-neutral-400)' }}>No sessions yet.</td></tr>}
+              {data.history.length === 0 && <tr><td colSpan={3} style={{ color: 'var(--color-neutral-400)' }}>{t('prog.none')}</td></tr>}
               {data.history.map((h) => (
                 <tr key={h.id}><td>{h.title}</td><td style={{ color: 'var(--color-neutral-400)' }}>{fmtDate(h.ended_at)}</td><td style={{ color: 'var(--color-accent-300)' }}>{h.score ?? '-'}</td></tr>
               ))}
@@ -341,35 +351,37 @@ export function Progress({ backend }: Common) {
   )
 }
 
-export function Settings({ user, demo, setDemo, offline, setFixOn, replay }: { user: User; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; setFixOn: (v: boolean) => void; replay: () => void }) {
+type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; setFixOn: (v: boolean) => void; replay: () => void; onLogout: () => void }
+
+export function Settings({ user, session, demo, setDemo, offline, setFixOn, replay, onLogout }: SettingsProps) {
+  const { t } = useI18n()
   const s = user.settings
-  const rows = [
-    { t: 'AI teacher', d: 'Voice and personality', v: 'Emma · friendly' },
-    { t: 'Speaking pace', d: 'How fast Emma talks', v: s.pace },
-    { t: 'Interface language', d: 'Explanations and hints', v: s.ui_lang },
-    { t: 'Daily goal', d: 'Speaking time per day', v: `${s.daily_goal_min} min` },
-  ]
+  const pace = ['Slow', 'Normal', 'Fast'].includes(s.pace) ? t(`pace.${s.pace}` as Key) : s.pace
   const toggle = (on: boolean, flip: () => void, label: string) => (
     <button className="togglerow" onClick={flip} aria-label={label}>
       <span className="switch" style={{ background: on ? A : 'var(--color-neutral-700)' }}><span style={{ left: on ? 17 : 3 }} /></span>
     </button>
   )
-  const row = (t: string, d: string, right: React.ReactNode) => (
-    <div key={t} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, padding: '12px 0' }}>
-      <div><div style={{ fontSize: 14, fontWeight: 500 }}>{t}</div><div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{d}</div></div>
+  const row = (title: string, sub: string, right: React.ReactNode) => (
+    <div key={title} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, padding: '12px 0' }}>
+      <div><div style={{ fontSize: 14, fontWeight: 500 }}>{title}</div><div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{sub}</div></div>
       {right}
     </div>
   )
   return (
     <div style={{ ...stack, maxWidth: 560 }}>
-      {heading('Profile', 'Settings')}
+      {heading(t('set.kicker'), t('set.title'))}
       <div className="card elev-sm" style={{ padding: '6px 16px', gap: 0 }}>
-        {rows.map((r) => row(r.t, r.d, <span className="tag tag-neutral">{r.v}</span>))}
-        {row('Live corrections', 'Show fixes during the chat', toggle(s.fix_on, () => setFixOn(!s.fix_on), 'Live corrections'))}
-        {row('Voice demo mode', 'Fake the voice bot in the browser', toggle(demo, () => setDemo(!demo), 'Voice demo mode'))}
+        {row(t('set.account'), session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
+        {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
+        {row(t('set.teacher'), t('set.teacherSub'), <span className="tag tag-neutral">{t('set.teacherVal')}</span>)}
+        {row(t('set.pace'), t('set.paceSub'), <span className="tag tag-neutral">{pace}</span>)}
+        {row(t('set.daily'), t('set.dailySub'), <span className="tag tag-neutral">{t('common.min', { n: s.daily_goal_min })}</span>)}
+        {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => setFixOn(!s.fix_on), t('set.liveCorr')))}
+        {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
       </div>
-      {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>The API is not reachable, so you are using the offline demo. Nothing is saved.</p>}
-      <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" onClick={replay}>Retake placement test</button></div>
+      {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('set.offline')}</p>}
+      <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" onClick={replay}>{t('set.retake')}</button></div>
     </div>
   )
 }

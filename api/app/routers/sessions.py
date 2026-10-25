@@ -39,7 +39,7 @@ def complete(session_id: uuid.UUID, body: SessionComplete, user: CurrentUser, db
         return {**session_out(s), "level_change": None, "user": user_out(user)}
 
     msgs = [m.model_dump() for m in body.messages]
-    result = analysis.analyze(scenario_out(s.scenario), user.level, msgs, body.seconds)
+    result = analysis.analyze(scenario_out(s.scenario), user.level, msgs, body.seconds, (user.settings or {}).get("ui_lang", "English"))
 
     s.messages = [Message(idx=i, role=m["role"], text=m["text"], fix=m["fix"]) for i, m in enumerate(msgs)]
     s.status = "done"

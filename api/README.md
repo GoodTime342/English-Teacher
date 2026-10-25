@@ -21,7 +21,7 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET, PATCH | `/users/me` | profile, settings (`fix_on`, `pace`, `daily_goal_min`, `ui_lang`) |
+| GET, PATCH | `/users/me` | profile, settings (`fix_on`, `pace`, `daily_goal_min`, `ui_lang` = `English` or `Vietnamese`) |
 | GET | `/placement/questions` | questions without answers (no header needed) |
 | POST | `/placement` | `{answers:[{question_id, choice}]}` sets level, enrols starter words |
 | GET | `/scenarios?level=` | list; **`GET /scenarios/{id}` is public, for the Pipecat bot** |
@@ -42,7 +42,7 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 - **Streak:** a UTC day counts after 60 seconds of speaking.
 - **Daily goals:** speak for `daily_goal_min` (default 10), review 5 words, finish 1 scenario.
 - **Vocabulary review:** simplified SM-2. "good" gives intervals of 1, 3, then `interval * ease` days. "again" resets and comes back in 10 minutes. A word is *learned* after 3 good reviews in a row.
-- **Session analysis:** Claude (`ANALYSIS_MODEL`, default `claude-sonnet-5-5`) returns score, corrections, used target words and new words. Without `ANTHROPIC_API_KEY`, or if the call fails, heuristics built from the corrections the client sent are used. The response says which one ran (`analysis.source`).
+- **Session analysis:** Claude (`ANALYSIS_MODEL`, default `claude-sonnet-5-5`) returns score, corrections, used target words and new words. Without `ANTHROPIC_API_KEY`, or if the call fails, heuristics built from the corrections the client sent are used. The response says which one ran (`analysis.source`). The explanations, headline and notes are written in the learner's `ui_lang` (English or Vietnamese); the learner's own English phrases and the word being corrected are never translated.
 
 ## Data importers
 
