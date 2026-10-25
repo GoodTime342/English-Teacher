@@ -52,6 +52,8 @@ export type SessionResult = {
   analysis: Analysis
   messages: { role: 'user' | 'assistant'; text: string; fix?: Fix | null }[]
   level_change: { from: Level; to: Level } | null
+  /** ids of badges earned by finishing this session */
+  new_badges?: string[]
   user: User
 }
 
@@ -75,4 +77,16 @@ export type Progress = {
   levels: { level: Level; words: string; state: 'done' | 'current' | 'locked'; percent: number }[]
   week: { date: string; day: string; minutes: number }[]
   history: { id: string; title: string; ended_at: string; score: number | null }[]
+}
+
+export type BadgeInfo = { id: string; target: number; progress: number; earned: boolean; earned_at: string | null }
+export type Achievements = {
+  xp: number
+  streak: { current: number; longest: number }
+  totals: { sessions: number; minutes: number; words_learned: number; best_score: number }
+  /** the last 12 weeks, oldest first */
+  calendar: { date: string; minutes: number }[]
+  badges: BadgeInfo[]
+  /** badges earned since the last visit */
+  new_badges: string[]
 }
