@@ -48,6 +48,8 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
         setStep(3)
       } else setQi(qi + 1)
     })
+  // skipping the test: nothing answered, so it starts at the lowest level (the level can be retaken from Settings)
+  const skipTest = () => guard(async () => onDone((await backend.submitPlacement([])).user))
   const back = () => (step === 2 && qi > 0 ? setQi(qi - 1) : setStep(step - 1))
   const next = <i className="ph ph-arrow-right" />
 
@@ -100,6 +102,7 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
               {t('common.continue')} {next}
             </button>
             <button className="btn btn-ghost" onClick={back}>{t('common.back')}</button>
+            <button className="btn btn-ghost" data-skip-goal disabled={busy} onClick={() => (setQi(0), setAnswers([]), setStep(2))}>{t('common.skip')}</button>
           </div>
         </div>
       )}
@@ -117,7 +120,10 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
                   <button key={o} className="card option" disabled={busy} onClick={() => answer(i)}>{o}</button>
                 ))}
               </div>
-              <button className="btn btn-ghost" onClick={back} style={{ alignSelf: 'flex-start' }}>{t('common.back')}</button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn btn-ghost" onClick={back}>{t('common.back')}</button>
+                <button className="btn btn-ghost" data-skip-test disabled={busy} onClick={skipTest}>{t('common.skip')}</button>
+              </div>
             </>
           )}
         </div>
