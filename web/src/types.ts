@@ -12,6 +12,8 @@ export type Scenario = {
   targets: string[]
   /** Teacher lines used by demo mode when you type instead of speak. */
   replies?: string[] | null
+  /** Translated interface text. The practice lines (opener, targets) are always English. */
+  i18n?: { vi?: { title: string; description: string; goal: string } } | null
 }
 
 export type Settings = { fix_on: boolean; pace: string; daily_goal_min: number; ui_lang: string }
@@ -58,7 +60,7 @@ export type SessionResult = {
 }
 
 export type Question = { id: number; prompt: string; options: string[] }
-export type PlacementResult = { score: number; total: number; level: Level; level_name: string; user: User }
+export type PlacementResult = { score: number; total: number; by_level?: Record<string, { right: number; asked: number }>; level: Level; level_name: string; user: User }
 
 export type VocabWord = {
   id: number

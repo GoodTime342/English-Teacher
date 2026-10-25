@@ -532,17 +532,6 @@ const vi: Record<Key, string> = {
 
 const DICT: Record<Lang, Record<Key, string>> = { en, vi }
 
-/** Vietnamese titles, descriptions and goals for the built-in scenarios. The English practice lines (opener,
- * target words) deliberately stay English. Imported scenarios without an entry fall back to their English text. */
-const SCENARIO_VI: Record<string, Pick<Scenario, 'title' | 'description' | 'goal'>> = {
-  cafe: { title: 'Gọi đồ ở quán cà phê', description: 'Cách nhờ lịch sự và trò chuyện ngắn với nhân viên pha chế.', goal: 'Gọi một đồ uống và một món ăn nhẹ, rồi xin thêm một lượt nước.' },
-  intro: { title: 'Giới thiệu bản thân', description: 'Tên, nghề nghiệp, quê quán và sở thích.', goal: 'Giới thiệu bản thân trong bốn câu.' },
-  directions: { title: 'Hỏi đường', description: 'Tìm một ga tàu, ngân hàng hoặc hiệu thuốc.', goal: 'Hỏi đường rồi nhắc lại chỉ dẫn để kiểm tra.' },
-  interview: { title: 'Phỏng vấn xin việc', description: 'Nói về kinh nghiệm, điểm mạnh và mục tiêu.', goal: 'Trả lời ba câu hỏi phỏng vấn thường gặp.' },
-  hotel: { title: 'Đặt phòng khách sạn', description: 'Ngày ở, giá phòng và các yêu cầu đặc biệt.', goal: 'Đặt một phòng cho hai đêm.' },
-  remote: { title: 'Tranh luận về làm việc từ xa', description: 'Bảo vệ một quan điểm và đáp lại phản biện.', goal: 'Bảo vệ một phía trong năm phút.' },
-}
-
 type Vars = Record<string, string | number>
 
 type I18n = {
@@ -580,7 +569,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       setLang,
       locale: lang === 'vi' ? 'vi-VN' : 'en-GB',
       t,
-      scenario: (s) => (lang === 'vi' && SCENARIO_VI[s.id] ? { ...s, ...SCENARIO_VI[s.id] } : s),
+      // The API sends Vietnamese title, description and goal with each scenario; one without them shows in English.
+      scenario: (s) => (lang === 'vi' && s.i18n?.vi ? { ...s, ...s.i18n.vi } : s),
       levelName: (l) => t(`level.${l}` as Key),
     }
   }, [lang, setLang])
