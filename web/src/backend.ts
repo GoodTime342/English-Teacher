@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabWord } from './types'
+import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabWord } from './types'
 import { LEVELS } from './types'
 import { normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
@@ -27,6 +27,11 @@ export interface Backend {
   findPicturesStatus(): Promise<FindPicturesStatus>
   /** Start a run (up to 20 words, in the background on the server). */
   findPictures(): Promise<FindPicturesStatus>
+  /** Bilingual reading: the topics to choose from, the articles (newest first), one article, and starting its Vietnamese translation. */
+  newsTopics(): Promise<NewsTopic[]>
+  news(q: NewsQuery): Promise<NewsList>
+  newsArticle(id: number): Promise<NewsArticle>
+  newsTranslate(id: number): Promise<{ translating: boolean; done: boolean }>
   /** The pronunciation coach: the sounds of English, the hard words, the IPA of a text or of words, scoring a recording (WAV bytes) and the learner's progress. */
   pronSounds(): Promise<PronSound[]>
   pronWords(): Promise<PronWord[]>
@@ -125,6 +130,18 @@ export const apiBackend: Backend = {
   startSession: (scenario_id) => call('/sessions', { method: 'POST', body: { scenario_id } }),
   findPicturesStatus: () => call('/vocab/pictures/find'),
   findPictures: () => call('/vocab/pictures/find', { method: 'POST' }),
+  newsTopics: async () => (await call<{ topics: NewsTopic[] }>('/news/topics')).topics,
+  news: (q) => {
+    const p = new URLSearchParams({ limit: '24' })
+    if (q.topics !== undefined) p.set('topics', q.topics)
+    if (q.levels?.length) p.set('levels', q.levels.join(','))
+    if (q.maxMinutes) p.set('max_minutes', String(q.maxMinutes))
+    if (q.kind) p.set('kind', q.kind)
+    if (q.offset) p.set('offset', String(q.offset))
+    return call(`/news?${p}`)
+  },
+  newsArticle: (id) => call(`/news/${id}`),
+  newsTranslate: (id) => call(`/news/${id}/translate`, { method: 'POST' }),
   pronSounds: () => call('/pronunciation/sounds'),
   pronWords: () => call('/pronunciation/words'),
   pronIpa: async (words) => {
@@ -178,7 +195,7 @@ const OFFLINE_BADGES: [string, string, number][] = [
 
 /** In-memory stand-in so the UI is fully usable without a server. Nothing is persisted. */
 export function createOfflineBackend(): Backend {
-  let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, account: null, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English', mascot: '', mascot_on: true, frame: '' } }
+  let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, account: null, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English', mascot: '', mascot_on: true, frame: '', news_topics: [] } }
   const names: Record<string, string> = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient' }
   const setLevel = (l: Level) => {
     const i = LEVELS.indexOf(l)
@@ -264,6 +281,10 @@ export function createOfflineBackend(): Backend {
     startSession: async () => ({ id: `offline-${Date.now()}` }),
     findPicturesStatus: async () => ({ running: false, busy: false, total: 0, done: 0, found: 0, no_match: 0, stopped: '', finished_at: null, waiting: 0, available: false }),
     findPictures: async () => { throw new Error('offline') },
+    newsTopics: async () => [],
+    news: async () => ({ items: [], more: false, topics: [], mine: [], refreshing: false }),
+    newsArticle: async () => { throw new Error('offline') },
+    newsTranslate: async () => { throw new Error('offline') },
     pronSounds: async () => [],
     pronWords: async () => [],
     pronIpa: async () => ({}),

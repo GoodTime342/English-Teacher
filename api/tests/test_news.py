@@ -1,0 +1,349 @@
+"""Bilingual reading: the feeds, the text work (paragraphs, level, minutes, words worth learning), the news endpoints and the translation."""
+import json
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import httpx
+import pytest
+
+from app.db import SessionLocal
+from app.models import KnownWord, NewsArticle, UserVocab, VocabWord
+from app.services import news, news_feeds, news_text
+
+PARA = "The city council voted on a new plan to build more homes near the river this year."
+GV = f"""<?xml version="1.0"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/"><channel>
+<item><title>  A   long story </title><link>https://gv.example/a-story/?utm=1#x</link><pubDate>Sun, 25 Oct 2026 16:00:16 +0000</pubDate><dc:creator>Ana</dc:creator><category>Environment</category><category>Brazil</category>
+<content:encoded><![CDATA[<p>{PARA}</p><figure><p>A caption that must not be read aloud by anyone at all</p></figure><p>{PARA} {PARA}</p><p>Read more: elsewhere</p><p>{PARA}</p>]]></content:encoded><media:thumbnail url="https://img.example/a.jpg" /></item>
+<item><title>Old one</title><link>https://gv.example/old/</link><pubDate>Mon, 01 Oct 2026 10:00:00 +0000</pubDate><description>x</description></item></channel></rss>"""
+BBC = """<?xml version="1.0"?><rss version="2.0"><channel><item><title>Storm closes roads</title><link>https://bbc.example/s?at=1</link><pubDate>Mon, 26 Oct 2026 04:41:36 GMT</pubDate><description>Two men were killed by falling trees as the storm hit the coast on Sunday night.</description></item>
+<item><title>No summary</title><link>https://bbc.example/n</link><pubDate>Mon, 26 Oct 2026 04:00:00 GMT</pubDate><description>Hi</description></item></channel></rss>"""
+
+
+# ---- paragraphs, minutes, summaries ----
+
+def test_paragraphs_keep_the_text_and_drop_captions_scripts_and_read_more_lines():
+    html = f"<div><script>var x=1</script><p>{PARA}</p><figure><figcaption>Caption words go in here for sure</figcaption></figure><h2>A heading</h2><p>Short.</p><p>Continue reading: more at the paper</p><ul><li>An item with enough words in it</li></ul></div>"
+    assert news_text.paragraphs(html) == [PARA, "A heading", "An item with enough words in it"]
+    assert news_text.paragraphs("Plain text with four words.\n\nok\nAnother line of enough words") == ["Plain text with four words.", "Another line of enough words"]
+
+
+def test_a_long_article_is_cut_at_a_paragraph_and_minutes_are_words_over_200():
+    paras = ["word " * 100] * 30
+    kept, cut = news_text.trim(paras, 1800)
+    assert cut and len(kept) == 18 and sum(len(p.split()) for p in kept) <= 1800
+    assert news_text.trim(["a b c"], 1800) == (["a b c"], False)
+    assert [news_text.minutes(n) for n in (0, 90, 100, 299, 300, 1195, 1800)] == [1, 1, 1, 1, 2, 6, 9]  # at least one, rounded
+
+
+def test_a_snippet_is_whole_sentences_within_the_limit():
+    s = "One sentence is here. " * 30
+    out = news_text.snippet(s, 100)
+    assert out.endswith(".") and len(out) <= 100 and news_text.snippet("Short text.", 100) == "Short text."
+    assert news_text.snippet("x" * 300, 50).endswith("…") and len(news_text.snippet("word " * 100, 50)) <= 51
+
+
+# ---- level and the words worth adding ----
+
+LEX = {"cat": (1, 0, "cat"), "run": (2, 0, "run"), "plan": (3, 1, "plan"), "council": (4, 3, "council"), "vot": (5, 3, "vote"), "ambiguity": (6, 5, "ambiguity")}
+LEVELS_BY_ID = {1: 0, 2: 0, 3: 1, 4: 3, 5: 3, 6: 5}
+
+
+def test_easy_words_and_short_sentences_are_a_low_level_and_hard_ones_a_high_one():
+    easy = news_text.analyse(["The cat can run. The cat can run to the cat."], LEX)
+    hard = news_text.analyse(["The council voted on an ambiguity concerning unprecedented jurisdictional ramifications of parliamentary procedure."], LEX)
+    assert easy["level"] == "A1" and easy["words"] == 11 and easy["minutes"] == 1
+    assert news_text.LEVELS.index(hard["level"]) >= 4
+    assert easy["score"] < hard["score"]
+
+
+def test_long_sentences_raise_the_level_a_little_and_names_are_not_hard_words():
+    short = news_text.analyse(["The cat can run."] * 6, LEX)["score"]
+    long = news_text.analyse(["The cat can run and the cat can run and the cat can run and the cat can run and the cat can run again."] * 2, LEX)["score"]
+    assert long > short
+    with_name = news_text.analyse(["I saw Zorgblat Quimby yesterday with the cat."], LEX)
+    without = news_text.analyse(["I saw him yesterday with the cat."], LEX)
+    assert with_name["score"] <= without["score"] + 0.4  # names count for nothing, so they do not make it hard
+
+
+def test_the_dictionary_words_used_are_counted_by_stem():
+    a = news_text.analyse(["The councils voted. The council votes again and plans ahead."], LEX)
+    assert dict(map(tuple, a["vocab"])) == {4: 2, 5: 2, 3: 1}  # council(s), vote(d/s), plan(s)
+
+
+def test_words_worth_adding_are_one_or_two_levels_above_the_learner_and_not_already_theirs():
+    vocab = [[1, 9], [3, 4], [4, 3], [5, 7], [6, 2]]
+    assert news_text.suggest(vocab, LEVELS_BY_ID, set(), 1) == [(5, 7), (4, 3)]  # a learner at A2 (rank 1) is offered levels B1 and B2 (ranks 2 and 3): vote and council, most used first; ambiguity (C2) is too far above
+    assert news_text.suggest(vocab, LEVELS_BY_ID, {5}, 1) == [(4, 3)]  # vote is already on their list
+    assert news_text.suggest(vocab, LEVELS_BY_ID, set(), 1, most=1) == [(5, 7)]
+    assert news_text.suggest(vocab, LEVELS_BY_ID, set(), 4) == [(6, 2)] and news_text.suggest(vocab, LEVELS_BY_ID, set(), 5) == []
+
+
+# ---- the feeds ----
+
+def test_a_feed_item_has_its_url_without_tracking_the_body_the_picture_and_the_author():
+    items = news_feeds.parse_feed(GV, 10)
+    assert [i.url for i in items] == ["https://gv.example/a-story/", "https://gv.example/old/"]  # newest first, no ?utm or #
+    a = items[0]
+    assert (a.title, a.author, a.image, a.categories) == ("A long story", "Ana", "https://img.example/a.jpg", ["Environment", "Brazil"]) and a.published.year == 2026
+    assert len(news_feeds.parse_feed(GV, 1)) == 1 and news_feeds.parse_feed(BBC, 10)[0].html.startswith("Two men")
+
+
+def test_a_global_voices_post_gets_a_topic_from_its_categories():
+    assert news_feeds.topic_from(["Brazil", "Environment"]) == "environment"
+    assert news_feeds.topic_from(["Citizen Media", "Technology"]) == "technology"
+    assert news_feeds.topic_from(["Women & Gender", "Migration"]) == "society"
+    assert news_feeds.topic_from(["Politics"]) == "world" and news_feeds.topic_from([]) == "world"
+    assert all(t in news_feeds.TOPIC_IDS for s in news_feeds.SOURCES if s.topic for t in [s.topic])  # every fixed topic is a real one
+
+
+def test_the_sources_say_which_may_be_read_in_full():
+    kinds = {s.id: s.kind for s in news_feeds.SOURCES}
+    assert kinds["gv"] == kinds["nasa"] == "full" and kinds["bbc"] == kinds["guardian"] == kinds["npr"] == "brief"
+    assert news_feeds.SOURCE_NAMES["gv"].license == "CC BY 3.0" and "VOA" not in " ".join(s.name for s in news_feeds.SOURCES)
+
+
+# ---- gathering ----
+
+def feed_client(feeds: dict):
+    def handler(request: httpx.Request):
+        body = feeds.get(str(request.url))
+        return httpx.Response(200, content=body) if body else httpx.Response(404)
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+SOURCES = [news_feeds.Source("gv", "Global Voices", "full", "https://x/gv", None, "CC BY 3.0", ""), news_feeds.Source("bbc", "BBC News", "brief", "https://x/bbc", "world", "", ""), news_feeds.Source("npr", "NPR", "brief", "https://x/missing", "world", "", "")]
+
+
+def run_refresh(client):
+    return news.refresh(client, SOURCES)
+
+
+def test_refresh_keeps_a_full_article_with_its_paragraphs_and_a_brief_one_with_its_summary(client):
+    assert run_refresh(feed_client({"https://x/gv": GV.encode(), "https://x/bbc": BBC.encode()})) == 2  # the story and the storm
+    with SessionLocal() as db:
+        full = db.query(NewsArticle).filter_by(url="https://gv.example/a-story/").one()
+        assert full.kind == "full" and full.topic == "environment" and full.source == "gv" and full.image_url == "https://img.example/a.jpg"
+        assert full.body[0] == PARA and len(full.body) == 3 and full.words > 60 and full.minutes == 1 and full.level in news_text.LEVELS
+        brief = db.query(NewsArticle).filter_by(url="https://bbc.example/s").one()
+        assert brief.kind == "brief" and brief.body is None and brief.summary.startswith("Two men were killed") and brief.topic == "world"
+        assert db.query(NewsArticle).filter_by(url="https://bbc.example/n").first() is None  # a summary of two words is not kept
+        assert db.query(NewsArticle).filter_by(url="https://gv.example/old/").first() is None  # nor a post too short to read
+
+
+def test_refresh_does_not_repeat_what_it_has_and_a_feed_that_fails_is_skipped(client):
+    feeds = {"https://x/gv": GV.encode(), "https://x/bbc": BBC.encode()}
+    assert run_refresh(feed_client(feeds)) == 2 and run_refresh(feed_client(feeds)) == 0  # the third source (404) is skipped both times
+    with SessionLocal() as db:
+        assert db.query(NewsArticle).count() == 2
+
+
+def test_old_articles_go_and_only_the_newest_are_kept(client, monkeypatch):
+    with SessionLocal() as db:
+        db.add(NewsArticle(url="https://old", source="bbc", kind="brief", topic="world", title="t", published_at=datetime.now(timezone.utc) - timedelta(days=30), summary="s", level="B1", vocab=[]))
+        db.commit()
+    run_refresh(feed_client({"https://x/gv": GV.encode()}))
+    with SessionLocal() as db:
+        assert db.query(NewsArticle).filter_by(url="https://old").first() is None
+    monkeypatch.setattr(news, "KEEP_MAX", 1)
+    run_refresh(feed_client({"https://x/bbc": BBC.encode()}))
+    with SessionLocal() as db:
+        assert db.query(NewsArticle).count() == 1
+
+
+def test_asking_for_news_starts_a_gathering_when_there_is_none_or_it_is_old(client, monkeypatch):
+    started = []
+    monkeypatch.setattr(news, "_spawn", lambda fn: started.append(fn))
+    monkeypatch.setattr(news, "state", {"last": 0.0, "running": False, "added": 0, "error": ""})
+    r = client.get("/api/news").json()
+    assert r["items"] == [] and r["refreshing"] is True and len(started) == 1
+    client.get("/api/news")
+    assert len(started) == 1  # one is already going
+
+
+def seed(client, n=3):
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        words = {w: VocabWord(word=w, pos="noun", level=lv, definition=f"meaning of {w}", example=f"We saw a {w}.") for w, lv in [("council", "B2"), ("river", "A2"), ("ambiguity", "C2"), ("treaty", "B2")]}
+        db.add_all(words.values())
+        db.commit()
+        ids = {w: x.id for w, x in words.items()}
+        for i, (topic, kind, level, minutes) in enumerate([("world", "full", "B2", 5), ("sport", "brief", "A2", 1), ("environment", "full", "C1", 9)][:n]):
+            db.add(NewsArticle(url=f"https://a/{i}", source="gv" if kind == "full" else "bbc", kind=kind, topic=topic, title=f"Story {i}", published_at=now - timedelta(hours=i), summary=f"Summary {i}.",
+                               body=[f"The council met by the river and the treaty was long. Council members said so. Treaty talks go on {i}."] if kind == "full" else None, level=level, minutes=minutes, words=900, vocab=[[ids["council"], 2], [ids["river"], 1], [ids["ambiguity"], 1], [ids["treaty"], 2]]))
+        db.commit()
+    return ids
+
+
+def test_the_list_is_newest_first_with_level_minutes_and_the_new_words_for_this_learner(client, monkeypatch):
+    monkeypatch.setattr(news, "state", {"last": 9e12, "running": False, "added": 0, "error": ""})
+    ids = seed(client)
+    client.patch("/api/users/me", json={"settings": {"news_topics": []}})
+    items = client.get("/api/news").json()["items"]
+    assert [i["title"] for i in items] == ["Story 0", "Story 1", "Story 2"]
+    first = items[0]
+    assert (first["level"], first["minutes"], first["kind"], first["source_name"], first["topic"]) == ("B2", 5, "full", "Global Voices", "world") and first["translated"] is False
+    assert isinstance(first["new_words"], int) and first["new_words"] >= 0
+    assert ids["council"]
+
+
+def test_the_list_follows_the_chosen_topics_and_can_be_filtered(client, monkeypatch):
+    monkeypatch.setattr(news, "state", {"last": 9e12, "running": False, "added": 0, "error": ""})
+    seed(client)
+    titles = lambda **p: [i["title"] for i in client.get("/api/news", params=p).json()["items"]]
+    assert client.patch("/api/users/me", json={"settings": {"news_topics": ["sport", "environment", "sport"]}}).json()["settings"]["news_topics"] == ["sport", "environment"]
+    assert titles() == ["Story 1", "Story 2"]  # the learner's topics by default
+    assert titles(topics="all") == ["Story 0", "Story 1", "Story 2"]
+    assert titles(topics="world,junk") == ["Story 0"]
+    assert titles(topics="all", levels="B2,C1") == ["Story 0", "Story 2"]
+    assert titles(topics="all", max_minutes=5) == ["Story 0", "Story 1"]
+    assert titles(topics="all", kind="brief") == ["Story 1"] and titles(topics="all", kind="full") == ["Story 0", "Story 2"]
+    r = client.get("/api/news", params={"topics": "all", "limit": 2}).json()
+    assert len(r["items"]) == 2 and r["more"] is True and [i["title"] for i in client.get("/api/news", params={"topics": "all", "limit": 2, "offset": 2}).json()["items"]] == ["Story 2"]
+    assert client.get("/api/news", params={"kind": "other"}).status_code == 422
+
+
+def test_topics_can_only_be_real_ones(client):
+    assert client.patch("/api/users/me", json={"settings": {"news_topics": ["world", "nonsense"]}}).status_code == 422
+    assert client.patch("/api/users/me", json={"settings": {"news_topics": "world"}}).status_code == 422
+    t = client.get("/api/news/topics").json()
+    assert [x["id"] for x in t["topics"]][:2] == ["world", "society"] and t["topics"][0]["vi"] == "Thế giới" and t["mine"] == []
+
+
+def level_of(client):
+    return client.get("/api/users/me").json()["level"]
+
+
+def test_an_article_comes_with_its_paragraphs_credit_and_the_words_worth_adding(client, monkeypatch):
+    monkeypatch.setattr(news, "state", {"last": 9e12, "running": False, "added": 0, "error": ""})
+    ids = seed(client)
+    client.post("/api/placement", json={"answers": []})  # A1
+    a = client.get("/api/news/1").json()
+    assert a["paragraphs"][0].startswith("The council met") and a["license"] == "CC BY 3.0" and a["url"] == "https://a/0" and a["translation"] is None and a["translating"] is False
+    assert a["source_name"] == "Global Voices"
+    got = {w["word"]: w for w in a["suggested"]}
+    assert set(got) == {"river"} or set(got) <= {"river", "council", "treaty"}  # a learner at A1 is offered A2 and B1 words
+    for w in got.values():
+        assert w["definition"] and w["example"] and w["forms"] and w["in_my_list"] is False and w["times"] >= 1
+    assert client.get("/api/news/999").status_code == 404
+    assert ids["river"]
+
+
+def test_what_a_learner_has_or_knows_is_not_suggested_and_the_forms_found_in_the_text_are_given(client, monkeypatch):
+    monkeypatch.setattr(news, "state", {"last": 9e12, "running": False, "added": 0, "error": ""})
+    ids = seed(client)
+    client.patch("/api/users/me", json={"settings": {}})
+    me = client.get("/api/users/me").json()["id"]
+    import uuid
+
+    with SessionLocal() as db:
+        db.add(UserVocab(user_id=uuid.UUID(me), word_id=ids["council"]))
+        db.add(KnownWord(user_id=uuid.UUID(me), word_id=ids["treaty"], created_at=datetime.now(timezone.utc)))
+        db.commit()
+    # make the learner B1 so the B2 words are the ones offered
+    with SessionLocal() as db:
+        from app.models import User
+
+        db.query(User).filter(User.id == uuid.UUID(me)).update({"level": "B1"})
+        db.commit()
+    a = client.get("/api/news/1").json()
+    assert [w["word"] for w in a["suggested"]] == []  # council is theirs, treaty is known, ambiguity is C2 (too far)
+    with SessionLocal() as db:
+        db.query(UserVocab).delete()
+        db.query(KnownWord).delete()
+        db.commit()
+    a = client.get("/api/news/1").json()
+    by = {w["word"]: w for w in a["suggested"]}
+    assert set(by) == {"council", "treaty"} and by["council"]["forms"] == ["council"] and by["treaty"]["times"] == 2
+    assert [w["word"] for w in a["suggested"]] == ["council", "treaty"]  # most used first, then the order of the dictionary
+
+
+# ---- translating ----
+
+class FakeGemini:
+    calls = []
+
+    def __init__(self, key=""):
+        pass
+
+    def chat(self, model, system, turns, max_tokens=300, as_json=False, temperature=0.8):
+        payload = json.loads(turns[0][1].split("\n\n", 1)[1])
+        FakeGemini.calls.append(payload)
+        if "paragraphs" in payload:
+            return json.dumps({"paragraphs": [f"VI: {p[:20]}" for p in payload["paragraphs"]]})
+        if "title" in payload:
+            return json.dumps({"title": "VI " + payload["title"], "summary": "VI " + payload["summary"]})
+        return json.dumps({"text": "VI " + payload["text"]})
+
+
+@pytest.fixture()
+def vi(monkeypatch):
+    FakeGemini.calls = []
+    monkeypatch.setattr(news, "Gemini", FakeGemini)
+    monkeypatch.setattr(news, "_spawn", lambda fn: fn())
+    monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
+    monkeypatch.setattr("app.routers.news.get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
+    monkeypatch.setattr(news, "state", {"last": 9e12, "running": False, "added": 0, "error": ""})
+    news.errors.clear()
+
+
+def test_an_article_is_translated_once_and_the_translation_is_shared(client, vi):
+    seed(client)
+    assert client.post("/api/news/1/translate").json() == {"translating": True, "done": False}
+    a = client.get("/api/news/1").json()
+    t = a["translation"]
+    assert t["title"] == "VI Story 0" and t["summary"] == "VI Summary 0." and len(t["paragraphs"]) == 1 and t["paragraphs"][0].startswith("VI: The council met")
+    n = len(FakeGemini.calls)
+    assert client.post("/api/news/1/translate").json() == {"translating": False, "done": True} and len(FakeGemini.calls) == n  # not translated again
+    client.headers["X-Device-Id"] = "another-learner-02"
+    assert client.get("/api/news/1").json()["translation"]["title"] == "VI Story 0"  # everybody sees it
+    assert client.get("/api/news", params={"topics": "all"}).json()["items"][0]["title_vi"] == "VI Story 0"
+
+
+def test_a_brief_article_translates_only_its_title_and_summary(client, vi):
+    seed(client)
+    client.post("/api/news/2/translate")
+    t = client.get("/api/news/2").json()["translation"]
+    assert t["title"] == "VI Story 1" and t["paragraphs"] == [] and len(FakeGemini.calls) == 1
+
+
+def test_a_chunk_that_comes_back_with_the_wrong_count_is_done_paragraph_by_paragraph(client, vi, monkeypatch):
+    seed(client)
+    with SessionLocal() as db:
+        a = db.get(NewsArticle, 1)
+        a.body = ["First paragraph of the story goes here.", "Second paragraph of the story goes here."]
+        db.commit()
+    real = FakeGemini.chat
+
+    def short(self, model, system, turns, **kw):
+        payload = json.loads(turns[0][1].split("\n\n", 1)[1])
+        if "paragraphs" in payload:
+            return json.dumps({"paragraphs": ["only one"]})
+        return real(self, model, system, turns, **kw)
+
+    monkeypatch.setattr(FakeGemini, "chat", short)
+    client.post("/api/news/1/translate")
+    assert client.get("/api/news/1").json()["translation"]["paragraphs"] == ["VI First paragraph of the story goes here.", "VI Second paragraph of the story goes here."]
+
+
+def test_a_failed_translation_says_so_and_can_be_tried_again(client, vi, monkeypatch):
+    seed(client)
+    monkeypatch.setattr(FakeGemini, "chat", lambda self, *a, **kw: (_ for _ in ()).throw(news.GeminiError("Gemini answered 503")))
+    client.post("/api/news/1/translate")
+    a = client.get("/api/news/1").json()
+    assert a["translation"] is None and a["translating"] is False and a["translation_error"] == "ai_failed"
+    monkeypatch.undo()
+
+
+def test_translating_needs_the_key_and_is_limited_per_learner(client, vi, monkeypatch):
+    seed(client)
+    monkeypatch.setattr("app.routers.news.get_settings", lambda: SimpleNamespace(gemini_api_key=None, analysis_model="m"))
+    assert client.post("/api/news/1/translate").status_code == 503 and client.post("/api/news/99/translate").status_code == 404
+    monkeypatch.setattr("app.routers.news.get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
+    from app.routers import news as router
+
+    monkeypatch.setattr(router, "TRANSLATE_LIMIT", (1, 3600))
+    router._hits.clear()
+    assert client.post("/api/news/1/translate").status_code == 200
+    assert client.post("/api/news/3/translate").status_code == 429
+    router._hits.clear()

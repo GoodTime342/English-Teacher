@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from ..deps import CurrentUser, DbDep
+from ..services.news_feeds import TOPIC_IDS
 from ..schemas import ALLOWED_SETTINGS, FRAMES, MASCOTS, ImageAttach, ImageUpload, UserPatch, user_out
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
 
@@ -35,6 +36,10 @@ def patch_me(body: UserPatch, user: CurrentUser, db: DbDep):
                 raise HTTPException(422, f"mascot must be empty or one of {MASCOTS}")
             if key == "frame" and value and value not in FRAMES:
                 raise HTTPException(422, f"frame must be empty or one of {FRAMES}")
+            if key == "news_topics":
+                if len(value) > len(TOPIC_IDS) or any(not isinstance(x, str) or x not in TOPIC_IDS for x in value):
+                    raise HTTPException(422, f"news_topics must be topics of {TOPIC_IDS}")
+                value = list(dict.fromkeys(value))
             if key == "daily_goal_min" and not 1 <= value <= 240:
                 raise HTTPException(422, "daily_goal_min must be 1-240")
             merged[key] = value
