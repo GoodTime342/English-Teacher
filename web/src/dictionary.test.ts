@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nextIndex, normalizeQuery, splitMatch } from './dictionary.ts'
+import { groupByWord, nextIndex, normalizeQuery, senses, splitMatch } from './dictionary.ts'
+import type { DictionaryWord } from './types.ts'
 
 test('normalizeQuery squeezes spaces and lower-cases', () => {
   assert.equal(normalizeQuery('  RU '), 'ru')
@@ -29,4 +30,26 @@ test('nextIndex wraps round the suggestions', () => {
   assert.equal(nextIndex(0, 3, 'ArrowUp'), 2)
   assert.equal(nextIndex(2, 3, 'ArrowUp'), 1)
   assert.equal(nextIndex(0, 0, 'ArrowDown'), -1)
+})
+
+const dw = (id: number, word: string, pos: string, over: Partial<DictionaryWord> = {}): DictionaryWord => ({ id, word, pos, level: 'A1', phonetic: null, definition: '', example: '', image: null, in_my_list: false, ...over })
+
+test('entries of the same word are grouped, in the order the words first appear', () => {
+  const g = groupByWord([dw(1, 'rule', 'noun'), dw(2, 'rule', 'verb'), dw(3, 'ruler', 'noun'), dw(4, 'rude', 'adjective')])
+  assert.deepEqual(g.map((x) => [x.word, x.entries.map((e) => e.pos)]), [['rule', ['noun', 'verb']], ['ruler', ['noun']], ['rude', ['adjective']]])
+  assert.deepEqual(groupByWord([]), [])
+})
+
+test('a group takes the first pronunciation and picture its entries have', () => {
+  const g = groupByWord([dw(1, 'rule', 'noun'), dw(2, 'rule', 'verb', { phonetic: '/ruːl/', image: '/a.png' }), dw(3, 'rule', 'adjective', { phonetic: '/x/', image: '/b.png' })])
+  assert.equal(g.length, 1)
+  assert.equal(g[0].phonetic, '/ruːl/')
+  assert.equal(g[0].image, '/a.png')
+})
+
+test('a Vietnamese meaning is split into its senses', () => {
+  assert.deepEqual(senses('Nhận, lĩnh, thu; Tiếp, tiếp đón;  Chứa đựng'), ['Nhận, lĩnh, thu', 'Tiếp, tiếp đón', 'Chứa đựng'])
+  assert.deepEqual(senses('Ngựa vằn'), ['Ngựa vằn'])
+  assert.deepEqual(senses(null), [])
+  assert.deepEqual(senses(' ; ;'), [])
 })

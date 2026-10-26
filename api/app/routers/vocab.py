@@ -2,7 +2,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query, Response
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
@@ -161,18 +161,38 @@ def review_queue(user: CurrentUser, db: DbDep, limit: int = 20):
     return [vocab_out(uv, srs.is_learned(uv), now) for uv in rows[: max(1, min(limit, 100))]]
 
 
+def _dictionary_by_word(db, q: str, limit: int, offset: int):
+    """The search with one entry per word: `limit` and `offset` count words, and every part of speech of a word comes with it."""
+    shared = VocabWord.user_id.is_(None)
+    if not q:
+        return db.scalar(select(func.count(func.distinct(VocabWord.word))).where(shared)), []
+    match = VocabWord.word.startswith(q, autoescape=True)
+    best = func.min(case((VocabWord.level == "", "~"), else_=VocabWord.level)).label("best")  # the easiest level of the word's entries; no level sorts last
+    words = select(VocabWord.word, best).where(shared, match).group_by(VocabWord.word)
+    total = db.scalar(select(func.count()).select_from(words.subquery()))
+    page = [w for w, _b in db.execute(words.order_by((VocabWord.word == q).desc(), best, VocabWord.word).offset(offset).limit(limit))]
+    rows = db.scalars(select(VocabWord).where(shared, VocabWord.word.in_(page)).order_by((VocabWord.level == "").asc(), VocabWord.level, VocabWord.pos, VocabWord.id)).all()
+    order = {w: i for i, w in enumerate(page)}
+    return total, sorted(rows, key=lambda r: order[r.word])  # a stable sort: each word's entries keep their order
+
+
 @router.get("/dictionary")
-def search_dictionary(user: CurrentUser, db: DbDep, q: str = Query("", max_length=80), limit: int = Query(8, ge=1, le=50), offset: int = Query(0, ge=0, le=10_000)):
+def search_dictionary(user: CurrentUser, db: DbDep, q: str = Query("", max_length=80), limit: int = Query(8, ge=1, le=50), offset: int = Query(0, ge=0, le=10_000), by_word: bool = Query(False)):
     """Search the app dictionary: the shared word list, which every learner sees and none can change. Words that start with
     `q`, the exact word first, then the more common (lower level) ones, and last the words with no level. Each says whether it is already in the learner's own
-    list. A learner's own words are never part of it. With no `q` only the size of the dictionary is returned."""
+    list. A learner's own words are never part of it. With no `q` only the size of the dictionary is returned.
+    With `by_word` the search is by word, not by entry: `total`, `limit` and `offset` count words, and `items` holds all the entries
+    (parts of speech) of those words, together."""
     q = " ".join(q.split()).lower()
-    base = select(VocabWord).where(VocabWord.user_id.is_(None))
-    if not q:
-        return {"total": db.scalar(select(func.count()).select_from(base.subquery())), "items": []}
-    base = base.where(VocabWord.word.startswith(q, autoescape=True))
-    total = db.scalar(select(func.count()).select_from(base.subquery()))
-    rows = db.scalars(base.order_by((VocabWord.word == q).desc(), (VocabWord.level == "").asc(), VocabWord.level, VocabWord.word, VocabWord.pos).offset(offset).limit(limit)).all()  # rated words before the ones with no CEFR level
+    if by_word:
+        total, rows = _dictionary_by_word(db, q, limit, offset)
+    else:
+        base = select(VocabWord).where(VocabWord.user_id.is_(None))
+        if not q:
+            return {"total": db.scalar(select(func.count()).select_from(base.subquery())), "items": []}
+        base = base.where(VocabWord.word.startswith(q, autoescape=True))
+        total = db.scalar(select(func.count()).select_from(base.subquery()))
+        rows = db.scalars(base.order_by((VocabWord.word == q).desc(), (VocabWord.level == "").asc(), VocabWord.level, VocabWord.word, VocabWord.pos).offset(offset).limit(limit)).all()  # rated words before the ones with no CEFR level
     translate.for_search(db, user.id, rows)  # their Vietnamese meanings, made once and kept
     mine = set(db.scalars(select(UserVocab.word_id).where(UserVocab.user_id == user.id, UserVocab.word_id.in_([w.id for w in rows]))))
     return {"total": total, "items": [dictionary_out(w, w.id in mine) for w in rows]}

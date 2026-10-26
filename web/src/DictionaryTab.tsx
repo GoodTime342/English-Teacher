@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Backend } from './backend'
-import { splitMatch } from './dictionary'
+import { groupByWord, senses, splitMatch } from './dictionary'
 import { useI18n, type Key } from './i18n'
 import type { DictionaryWord, VocabWord } from './types'
 import PronounceButtons from './PronounceButtons'
@@ -15,11 +15,11 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
   const [query, setQuery] = useState('')
   const [busyId, setBusyId] = useState<number | null>(null)
   const [note, setNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
-  const dict = useDictionarySearch(backend, query, { limit: PAGE })
+  const dict = useDictionarySearch(backend, query, { limit: PAGE, byWord: true })
   // the size of the dictionary, asked once with no search text
   const [size, setSize] = useState<number | null>(null)
   useEffect(() => {
-    backend.searchDictionary('', 1, 0).then((p) => setSize(p.total), () => undefined)
+    backend.searchDictionary('', 1, 0, true).then((p) => setSize(p.total), () => undefined)
   }, [backend])
 
   async function add(w: DictionaryWord) {
@@ -53,36 +53,51 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
       )}
       {dict.items.length > 0 && (
         <div className="card elev-sm" style={{ padding: '4px 16px', gap: 0 }}>
-          {dict.items.map((w) => {
-            const [typed, rest] = splitMatch(w.word, dict.query)
+          {groupByWord(dict.items).map((g) => {
+            const [typed, rest] = splitMatch(g.word, dict.query)
             return (
-              <div key={w.id} data-dict-row={`${w.word}|${w.pos}`} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--color-divider)' }}>
-                {w.image && <img src={w.image} alt="" loading="lazy" referrerPolicy="no-referrer" width={56} height={56} style={{ width: 56, height: 56, objectFit: 'contain', background: '#fff', padding: 3, borderRadius: 12, flexShrink: 0 }} />}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: '1 1 160px' }}>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 16 }}><b data-typed style={{ fontWeight: 600 }}>{typed}</b>{rest}</span>
-                    {w.pos && <span style={{ fontSize: 12, fontStyle: 'italic', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
-                    {w.level && <span className="tag tag-neutral">{w.level}</span>}
-                    <PronounceButtons word={w.word} />
+              <div key={g.word} data-dict-word={g.word} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '14px 0', borderBottom: '1px solid var(--color-divider)' }}>
+                {g.image && <img src={g.image} alt="" loading="lazy" referrerPolicy="no-referrer" width={56} height={56} style={{ width: 56, height: 56, objectFit: 'contain', background: '#fff', padding: 3, borderRadius: 12, flexShrink: 0 }} />}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 20 }}><b data-typed style={{ fontWeight: 600 }}>{typed}</b>{rest}</span>
+                    {g.phonetic && <span data-dict-ipa style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{g.phonetic}</span>}
+                    <PronounceButtons word={g.word} />
                   </div>
-                  {w.definition_vi && <div data-dict-vi style={{ fontSize: 14, fontWeight: 500, overflowWrap: 'anywhere' }}>{w.definition_vi}</div>}
-                  {w.definition && <div data-dict-en style={w.definition_vi ? { fontSize: 12, color: 'var(--color-neutral-400)', overflowWrap: 'anywhere' } : { fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}
-                  {w.example && <div style={{ fontSize: 12, color: 'var(--color-accent-300)', overflowWrap: 'anywhere' }}>“{w.example}”</div>}
-                </div>
-                <div style={{ flexShrink: 0, marginLeft: 'auto' }}>
-                  {w.in_my_list ? (
-                    <span className="tag tag-neutral" data-dict-in-list><i className="ph ph-check" style={{ marginRight: 4 }} />{t('dict.inList')}</span>
-                  ) : (
-                    <button className="btn btn-secondary" data-dict-add disabled={busyId === w.id} onClick={() => add(w)}><i className="ph ph-plus" />{t('dict.add')}</button>
-                  )}
+                  {g.entries.map((w) => {
+                    const list = senses(w.definition_vi)
+                    return (
+                      <div key={w.id} data-dict-row={`${w.word}|${w.pos}`} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: '1 1 160px' }}>
+                          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                            {w.pos && <span data-dict-pos style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
+                            {w.level && <span className="tag tag-neutral">{w.level}</span>}
+                          </div>
+                          {list.length > 0 && (
+                            <ul data-dict-vi style={{ margin: 0, paddingLeft: 18, fontSize: 14, fontWeight: 500, lineHeight: 1.5 }}>
+                              {list.map((m, i) => <li key={i} style={{ overflowWrap: 'anywhere' }}>{m}</li>)}
+                            </ul>
+                          )}
+                          {w.definition && <div data-dict-en style={list.length ? { fontSize: 12, color: 'var(--color-neutral-400)', overflowWrap: 'anywhere' } : { fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}
+                          {w.example && <div style={{ fontSize: 12, color: 'var(--color-accent-300)', overflowWrap: 'anywhere' }}>“{w.example}”</div>}
+                        </div>
+                        <div style={{ flexShrink: 0, marginLeft: 'auto' }}>
+                          {w.in_my_list ? (
+                            <span className="tag tag-neutral" data-dict-in-list><i className="ph ph-check" style={{ marginRight: 4 }} />{t('dict.inList')}</span>
+                          ) : (
+                            <button className="btn btn-secondary" data-dict-add disabled={busyId === w.id} onClick={() => add(w)}><i className="ph ph-plus" />{t('dict.add')}</button>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
             )
           })}
         </div>
       )}
-      {dict.items.some((w) => w.definition_vi) && <div className="card-meta" data-dict-credit style={{ fontSize: 11 }}>{t('dict.credit')} <a href="https://github.com/skypediacode/english-vietnamese-dictionary" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></div>}
-      {dict.canLoadMore && <div><button className="btn btn-ghost" data-dict-more onClick={() => dict.more()}>{t('dict.more', { n: dict.total - dict.items.length })}</button></div>}
+      {dict.canLoadMore && <div><button className="btn btn-ghost" data-dict-more onClick={() => dict.more()}>{t('dict.more', { n: dict.total - dict.loaded })}</button></div>}
     </div>
   )
 }
