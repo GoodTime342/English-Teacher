@@ -139,7 +139,7 @@ export function useAccents(): Record<Accent, boolean> {
   return { uk: voices.some((v) => matchesAccent(v.lang, 'uk')), us: voices.some((v) => matchesAccent(v.lang, 'us')) }
 }
 
-type Callbacks = { onstart?: () => void; onend?: () => void; accent?: Accent }
+type Callbacks = { onstart?: () => void; onend?: () => void; accent?: Accent; /** called with the character a word starts at, as the voice reaches it (where the voice reports it) */ onboundary?: (charIndex: number) => void }
 
 /** Read English text aloud at the learner's pace, in their chosen voice (or a British or American one when `accent` is
  *  given). Replaces anything still being spoken. */
@@ -159,6 +159,7 @@ export function speak(text: string, cb: Callbacks = {}): void {
   }
   u.rate = PACE_RATE[pace]
   if (cb.onstart) u.onstart = cb.onstart
+  if (cb.onboundary) u.onboundary = (e) => { if (e.name === 'word') cb.onboundary?.(e.charIndex) }
   u.onend = () => cb.onend?.()
   u.onerror = () => cb.onend?.() // a cancelled or failed utterance must not leave the caller waiting
   speechSynthesis.speak(u)
