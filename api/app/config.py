@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     analysis_model: str = "gemini-3.1-flash-lite"  # any Gemini model name; ANALYSIS_MODEL changes it
     # translating news: the models to try, best first (comma separated). Each is used while it answers; one that fails (busy, out of quota,
     # too slow) is left alone for ten minutes and the next is used. "" means analysis_model only.
-    news_models: str = "gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite"
+    news_models: str = "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash,gemini-3.1-flash-lite"
 
     # Word pictures. "auto" uses Cloudflare R2 when all four R2 values below are set and has no pictures otherwise;
     # "memory" keeps them in the API process (for trying it locally, lost on restart); "off" turns them off.

@@ -588,3 +588,11 @@ def test_asking_for_the_list_starts_translating_ahead_once_in_a_while(client, vi
     assert len(FakeGemini.calls) == n
     news._pre["last"] = 0.0
     assert news.ensure_translations(SessionLocal()) is False  # and nothing is left to do
+
+
+def test_the_default_chain_is_3_8_then_3_6_then_3_5_then_3_1_and_the_other_tasks_keep_their_model():
+    from app.config import Settings
+
+    s = Settings()
+    assert news.models_for(s) == ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"]
+    assert s.analysis_model == "gemini-3.1-flash-lite"  # chat, feedback, pronunciation, the path and definitions use this one
