@@ -16,7 +16,7 @@ export type Scenario = {
   i18n?: { vi?: { title: string; description: string; goal: string } } | null
 }
 
-export type Settings = { fix_on: boolean; pace: string; daily_goal_min: number; ui_lang: string; mascot: string; mascot_on: boolean; frame: string } // mascot and frame: an id from mascots.ts, or '' for none
+export type Settings = { fix_on: boolean; pace: string; daily_goal_min: number; ui_lang: string; mascot: string; mascot_on: boolean; frame: string; news_topics: string[] } // mascot and frame: an id from mascots.ts, or '' for none
 
 export type User = {
   id: string
@@ -133,3 +133,12 @@ export type PronAssessment = { heard: string; overall: number; words: PronWordSc
 export type PronResult = { assessment: PronAssessment; best: number; tries: number }
 /** The best score and the number of tries for each thing practised, newest first. */
 export type PronProgress = { items: { target: string; best: number; tries: number; last_at: string }[]; average: number | null }
+
+/** Bilingual reading. A card in the list of articles: its level, minutes and how many words in it are worth adding for this learner. */
+export type NewsCard = { id: number; title: string; title_vi: string | null; summary: string; kind: 'full' | 'brief'; topic: string; source: string; source_name: string; published_at: string; image: string | null; level: Level; minutes: number; words: number; new_words: number; translated: boolean }
+export type NewsTopic = { id: string; en: string; vi: string }
+export type NewsList = { items: NewsCard[]; more: boolean; topics: string[]; mine: string[]; refreshing: boolean }
+/** A word worth adding, with where it occurs: `forms` are its spellings in the article, to mark. */
+export type NewsWord = DictionaryWord & { times: number; forms: string[] }
+export type NewsArticle = NewsCard & { paragraphs: string[]; translation: { title: string; summary: string; paragraphs: string[] } | null; translating: boolean; translation_error: string | null; author: string | null; url: string; license: string; license_url: string; suggested: NewsWord[] }
+export type NewsQuery = { topics?: string; levels?: string[]; maxMinutes?: number; kind?: '' | 'full' | 'brief'; offset?: number }

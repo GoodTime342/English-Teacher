@@ -113,6 +113,7 @@ ALLOWED_SETTINGS = {
     "mascot": str,
     "mascot_on": bool,
     "frame": str,
+    "news_topics": list,
 }
 # The study buddies and picture frames a learner can pick ("" = none). Keep in step with web/src/mascots.ts.
 MASCOTS = ("pip", "olu", "fenn", "tilly", "hedgy")
@@ -138,7 +139,7 @@ def user_out(u: User) -> dict:
         "avatar": avatar_url(u),
         "account": {"provider": "google", "email": u.email} if u.google_sub else {"provider": "password", "email": u.email} if u.password_hash else None,
         "avatars_enabled": get_storage() is not None,
-        "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": "", "mascot_on": True, "frame": "", **{k: v for k, v in (u.settings or {}).items() if not k.startswith("_")}},
+        "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": "", "mascot_on": True, "frame": "", "news_topics": [], **{k: v for k, v in (u.settings or {}).items() if not k.startswith("_")}},
     }
 
 

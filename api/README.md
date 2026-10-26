@@ -34,6 +34,10 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | GET | `/dashboard` | next scenario, recommendations, streak, words learned, daily goals |
 | POST | `/sessions` | start a session for a scenario |
 | GET | `/llm/status` | `{configured, ok, model, detail}`: whether Gemini is set up and answered last time (`detail`: `no_key` or why a call failed). Uses the outcome of the last call if it is under two minutes old, else makes one tiny probe call |
+| GET | `/news/topics` | the topics to choose from `{topics: [{id, en, vi}], mine}` (a learner's choice is `settings.news_topics`) |
+| GET | `/news?topics=&levels=B1,B2&max_minutes=&kind=&limit=&offset=` | the newest articles: `{items: [{id, title, title_vi, summary, kind full|brief, topic, source_name, published_at, image, level, minutes, words, new_words, translated}], more, refreshing}`. No `topics` means the learner's own topics (or all if none), `topics=all` every topic. Starts reading the feeds in the background when the news is old |
+| GET | `/news/{id}` | an article: `paragraphs` (full) or the summary and `url` (brief), `translation` (Vietnamese, when made), `translating`, `license`, and `suggested`: the words worth adding with meaning and `forms` to mark |
+| POST | `/news/{id}/translate` | start the Vietnamese (background, once, shared); 503 `ai_off`, 429 over 30 an hour |
 | GET | `/pronunciation/sounds` | the 40 sounds of English (American IPA): `{ipa, kind: vowel|consonant, examples: [{word, ipa}], tip_vi, tip_en}` |
 | GET | `/pronunciation/words` | 72 words learners find hard: `{word, ipa, focus}` |
 | GET | `/pronunciation/ipa?text=` or `?words=a,b` | IPA from CMUdict: `{words: [{word, ipa|null}], ipa}` |
@@ -85,6 +89,10 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 - **Daily goals:** speak for `daily_goal_min` (default 10), review 5 words, finish 1 scenario.
 - **Vocabulary review:** simplified SM-2. "good" gives intervals of 1, 3, then `interval * ease` days. "again" resets and comes back in 10 minutes. A word is *learned* after 3 good reviews in a row.
 - **Session analysis:** Gemini (`ANALYSIS_MODEL`, default `gemini-3.1-flash-lite`; `app/services/gemini.py`) returns score, corrections, used target words and new words. Without `GEMINI_API_KEY`, or if the call fails, heuristics built from the corrections the client sent are used. The response says which one ran (`analysis.source`). The explanations, headline and notes are written in the learner's `ui_lang` (English or Vietnamese); the learner's own English phrases and the word being corrected are never translated.
+
+## News
+
+`app/services/news_feeds.py` lists the feeds and which may be read in full (Global Voices, CC BY 3.0; NASA, public domain) or only as headline and summary (BBC, The Guardian, NPR). `news.refresh()` reads them (in the background, at most every 30 minutes, also `python -c "from app.services import news; news.refresh()"`), stores each new article with its level, minutes and the dictionary words in it (`news_text.analyse`, using the CEFR levels of the app dictionary), and drops what is over 14 days old or beyond 400 articles. The level cut-offs in `news_text.analyse` were set against simple texts (A1-A2), Simple English Wikipedia (B1-B2), Global Voices and NASA (B2-C1). Translation (`news.translate`) sends the paragraphs to Gemini in chunks and checks the count comes back right (else paragraph by paragraph). Migration 0014.
 
 ## Word sets
 

@@ -157,6 +157,34 @@ class PronunciationAttempt(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class NewsArticle(Base):
+    """A news article (or, for the big papers, only its headline and short summary) gathered from a feed, with its level and length.
+
+    `body` is the text as paragraphs for the sources whose licence allows the full text (Global Voices, NASA); `kind` brief ones
+    have only the `summary` and a link to the paper. `vocab` is [[dictionary word id, times it occurs], ...] and `translation` is
+    the Vietnamese ({"title", "summary", "paragraphs"}), made once when somebody first asks for it and then shared."""
+
+    __tablename__ = "news_articles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    url: Mapped[str] = mapped_column(String(500), unique=True)
+    source: Mapped[str] = mapped_column(String(20), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # full | brief
+    topic: Mapped[str] = mapped_column(String(20), index=True)
+    title: Mapped[str] = mapped_column(Text)
+    author: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    body: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    words: Mapped[int] = mapped_column(Integer, default=0)
+    minutes: Mapped[int] = mapped_column(Integer, default=1)
+    level: Mapped[str] = mapped_column(String(2), index=True)
+    vocab: Mapped[list] = mapped_column(JSON, default=list)
+    translation: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class DailyActivity(Base):
     __tablename__ = "daily_activity"
 
