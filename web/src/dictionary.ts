@@ -18,3 +18,32 @@ export function nextIndex(current: number, count: number, key: 'ArrowDown' | 'Ar
   if (key === 'ArrowDown') return current + 1 >= count ? 0 : current + 1
   return current <= 0 ? count - 1 : current - 1
 }
+
+import type { DictionaryWord } from './types.ts'
+
+/** One word with all its entries (parts of speech) together, as the lookup shows it. */
+export type WordGroup = { word: string; phonetic: string | null; image: string | null; entries: DictionaryWord[] }
+
+/** The search results grouped by word, in the order the words first appear (the API sends a word's entries together). The
+ *  pronunciation and picture of the group are the first the entries have. */
+export function groupByWord(items: DictionaryWord[]): WordGroup[] {
+  const out: WordGroup[] = []
+  const at = new Map<string, WordGroup>()
+  for (const w of items) {
+    let g = at.get(w.word)
+    if (!g) {
+      g = { word: w.word, phonetic: null, image: null, entries: [] }
+      at.set(w.word, g)
+      out.push(g)
+    }
+    g.entries.push(w)
+    g.phonetic ??= w.phonetic
+    g.image ??= w.image
+  }
+  return out
+}
+
+/** The separate meanings of a Vietnamese meaning, which the dictionary joins with "; ". */
+export function senses(vi: string | null | undefined): string[] {
+  return (vi ?? '').split(/;\s*/).map((s) => s.trim()).filter(Boolean)
+}

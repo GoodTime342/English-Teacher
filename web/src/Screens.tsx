@@ -14,6 +14,7 @@ import EmailForm from './EmailForm'
 import type { SignIn } from './auth'
 import GoogleButton from './GoogleButton'
 import ImageCredits from './ImageCredits'
+import SourcesCredits from './SourcesCredits'
 import PictureSearch from './PictureSearch'
 import WordList from './WordList'
 import { resizeImage } from './image'
@@ -527,6 +528,7 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onO
       </div>
       {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('set.offline')}</p>}
       <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" onClick={replay}>{t('set.retake')}</button></div>
+      <SourcesCredits />
       <p className="card-meta" data-version-note style={{ margin: 0 }}>{t('set.version', { v: VERSION })}</p>
     </div>
   )

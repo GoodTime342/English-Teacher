@@ -72,7 +72,8 @@ export interface Backend {
   /** How many of the words added lately have a picture. */
   vocabPictures(): Promise<PictureProgress>
   /** Search the app dictionary (the shared list) for words that start with `q`. No `q`: just its size. */
-  searchDictionary(q: string, limit: number, offset: number): Promise<DictionaryPage>
+  /** Search the dictionary. With `byWord`, `total`, `limit` and `offset` count words and `items` holds every entry (part of speech) of those words. */
+  searchDictionary(q: string, limit: number, offset: number, byWord?: boolean): Promise<DictionaryPage>
   /** Put a word of the app dictionary into the learner's own list. */
   addDictionaryWord(id: number): Promise<{ word: VocabWord; already: boolean }>
   createWord(input: NewWord): Promise<{ word: VocabWord; existing: boolean }>
@@ -172,7 +173,7 @@ export const apiBackend: Backend = {
   addWords: async (words) => void (await call('/vocab', { method: 'POST', body: { words } })),
   createWord: (input) => call('/vocab/words', { method: 'POST', body: input }),
   importWords: (rows) => call('/vocab/words/import', { method: 'POST', body: { rows } }),
-  searchDictionary: (q, limit, offset) => call(`/vocab/dictionary?q=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}`),
+  searchDictionary: (q, limit, offset, byWord) => call(`/vocab/dictionary?q=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}${byWord ? '&by_word=true' : ''}`),
   addDictionaryWord: (id) => call(`/vocab/dictionary/${id}`, { method: 'POST' }),
   packs: () => call('/packs'),
   packWords: (id) => call(`/packs/${id}/words`),
@@ -359,14 +360,15 @@ export function createOfflineBackend(): Backend {
       return { total: list.length, due_now: list.filter((e) => e.due).length, new: counts[0], learned: list.filter((e) => isLearned(e.level)).length, levels: [2, 24, 48, 72, 120, 192].map((h, i) => ({ level: i + 1, wait_hours: h, count: counts[i + 1] })), forecast, next_due_at: upcoming.length ? new Date(Math.min(...upcoming)).toISOString() : null }
     },
     addWords: async () => undefined,
-    searchDictionary: async (q, limit, offset) => {
+    searchDictionary: async (q, limit, offset, byWord) => {
       const n = normalizeQuery(q)
       const all = [...OFFLINE_VOCAB, ...OFFLINE_DICTIONARY]
-      if (!n) return { total: all.length, items: [] }
+      if (!n) return { total: byWord ? new Set(all.map((d) => d.word)).size : all.length, items: [] }
       const hits = all
         .filter((d) => d.word.startsWith(n))
         .sort((a, b) => Number(b.word === n) - Number(a.word === n) || a.level.localeCompare(b.level) || a.word.localeCompare(b.word) || a.pos.localeCompare(b.pos))
-      return { total: hits.length, items: hits.slice(offset, offset + limit).map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, definition_vi: 'definition_vi' in d ? d.definition_vi : null, example: d.example, image: null, in_my_list: words.has(d.id) })) }
+      const page = byWord ? hits.filter((d) => [...new Set(hits.map((h) => h.word))].slice(offset, offset + limit).includes(d.word)) : hits.slice(offset, offset + limit)
+      return { total: byWord ? new Set(hits.map((h) => h.word)).size : hits.length, items: page.map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, definition_vi: 'definition_vi' in d ? d.definition_vi : null, example: d.example, image: null, in_my_list: words.has(d.id) })) }
     },
     packs: async () => [offlinePack()],
     packWords: async () => OFFLINE_DICTIONARY.map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, status: words.has(d.id) ? 'added' : known.has(d.id) ? 'known' : 'todo' })),
