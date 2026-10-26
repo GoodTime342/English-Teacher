@@ -74,7 +74,7 @@ export default function NewsReader({ backend, id, onBack }: { backend: Backend; 
     pieces(text, forms).map((p, i) => p.id === undefined ? <span key={i}>{p.text}</span> : (
       <button key={i} type="button" data-mark={p.id} onClick={() => setWord(byId.get(p.id!) ?? null)} className={`news-mark${added.has(p.id) || byId.get(p.id)?.in_my_list ? ' done' : ''}`}>{p.text}</button>
     ))
-  const brief = a.kind === 'brief'
+  const brief = a.kind === 'brief' && !a.has_body // only the headline and summary: the rest is at the paper
   const en = brief ? [a.summary] : a.paragraphs
   const vi = brief ? (tr ? [tr.summary] : []) : (tr?.paragraphs ?? [])
   const title = (mode === 'vi' && tr ? tr.title : a.title)
@@ -97,10 +97,16 @@ export default function NewsReader({ backend, id, onBack }: { backend: Backend; 
       </div>
 
       {a.image && !brief && <img src={a.image} alt="" referrerPolicy="no-referrer" style={{ maxWidth: 760, width: '100%', maxHeight: 340, objectFit: 'cover', borderRadius: 16 }} />}
+      {a.suggested.length > 0 && (
+        <div data-reader-hint className="card-meta" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span>{t('news.hint', { n: a.suggested.length })}</span>
+          {left > 1 && <button className="btn btn-ghost" data-add-all onClick={addAll} style={{ padding: '2px 10px' }}>{t('news.addAll', { n: left })}</button>}
+        </div>
+      )}
       {waiting && <div data-reader-wait role="status" className="card-meta">{error || (a.translating ? t('news.translating') : t('news.needTranslation'))}</div>}
       {error && !waiting && <div role="alert" style={{ color: 'var(--color-danger)', fontSize: 13 }}>{error}</div>}
 
-      <div style={{ display: 'grid', gap: 24, gridTemplateColumns: 'minmax(0, 1fr)' }} className="news-layout">
+      <div>
         <div data-reader-body style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: mode === 'both' ? 1000 : 720 }}>
           {en.map((p, i) => (
             <div key={i} data-para={i} className={mode === 'both' ? 'news-pair' : undefined} style={{ display: mode === 'both' ? undefined : 'block' }}>
@@ -110,41 +116,17 @@ export default function NewsReader({ backend, id, onBack }: { backend: Backend; 
           ))}
           {brief && (
             <div className="card" data-reader-brief style={{ padding: 14, gap: 8, border: '1px solid var(--color-divider)' }}>
-              <div style={{ fontSize: 14 }}>{t('news.briefNote', { source: a.source_name })}</div>
+              <div style={{ fontSize: 14 }}>{t('news.briefNote', { source: a.source_name })}{a.can_read_full ? ` ${t('news.cannotRead')}` : ''}</div>
               <a className="btn btn-secondary" data-reader-original href={a.url} target="_blank" rel="noopener noreferrer" style={{ alignSelf: 'flex-start' }}><i className="ph ph-arrow-square-out" />{t('news.readOriginal', { source: a.source_name })}</a>
             </div>
           )}
           <div className="card-meta" data-reader-credit style={{ fontSize: 12, lineHeight: 1.5 }}>
             {brief ? null : <>{t('news.credit', { source: a.source_name })}{a.author ? ` · ${a.author}` : ''} · </>}
-            {a.license_url ? <a href={a.license_url} target="_blank" rel="noopener noreferrer">{a.license}</a> : a.license}
+            {a.kind === 'brief' ? (brief ? null : t('news.privateCopy')) : a.license_url ? <a href={a.license_url} target="_blank" rel="noopener noreferrer">{a.license}</a> : a.license}
             {brief ? null : <> · <a href={a.url} target="_blank" rel="noopener noreferrer">{t('news.original')}</a></>}
             {tr ? ` · ${t('news.aiTranslated')}` : ''}
           </div>
         </div>
-
-        <aside data-reader-words style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 360 }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ fontSize: 15, fontWeight: 500 }}>{t('news.worth')} <span className="card-meta">({a.suggested.length})</span></div>
-            {left > 1 && <button className="btn btn-secondary" data-add-all onClick={addAll} style={{ padding: '6px 12px' }}>{t('news.addAll', { n: left })}</button>}
-          </div>
-          {a.suggested.length === 0 && <div className="card-meta">{t('news.noWords')}</div>}
-          {a.suggested.map((w) => {
-            const have = w.in_my_list || added.has(w.id)
-            return (
-              <div key={w.id} className="card" data-suggested={w.word} style={{ padding: 12, gap: 4, border: '1px solid var(--color-divider)' }}>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                  <b style={{ fontSize: 16 }}>{w.word}</b>
-                  <span style={{ fontSize: 12, fontStyle: 'italic', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>
-                  <span className="tag tag-neutral">{w.level}</span>
-                  <PronounceButtons word={w.word} />
-                </div>
-                {w.definition && <div style={{ fontSize: 13 }}>{w.definition}</div>}
-                {w.example && <div style={{ fontSize: 12, color: 'var(--color-accent-300)' }}>“{w.example}”</div>}
-                <div>{have ? <span className="tag tag-neutral" data-in-list><i className="ph ph-check" style={{ marginRight: 4 }} />{t('dict.inList')}</span> : <button className="btn btn-secondary" data-add-word={w.word} onClick={() => add(w)} style={{ padding: '4px 12px' }}><i className="ph ph-plus" />{t('dict.add')}</button>}</div>
-              </div>
-            )
-          })}
-        </aside>
       </div>
 
       {word && (

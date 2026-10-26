@@ -49,7 +49,7 @@ export default function News({ backend, user, onSetting }: { backend: Backend; u
   const toggleLevel = (l: string) => setLevels((cur) => (cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l]))
   const topicName = (id: string) => { const x = topics.find((y) => y.id === id); return x ? (lang === 'vi' ? x.vi : x.en) : id }
 
-  if (open !== null) return <NewsReader backend={backend} id={open} onBack={() => setOpen(null)} />
+  if (open !== null) return <NewsReader backend={backend} id={open} onBack={() => (setOpen(null), load())} />
 
   const chip = (on: boolean) => ({ cursor: 'pointer', padding: '6px 12px', borderRadius: 999, border: 0, font: '500 13px var(--font-body)', color: on ? 'var(--color-accent)' : 'inherit', background: 'transparent', boxShadow: on ? 'inset 0 0 0 1.5px var(--color-accent)' : 'inset 0 0 0 1px var(--color-divider)' }) as const
 
@@ -99,7 +99,7 @@ export default function News({ backend, user, onSetting }: { backend: Backend; u
                 <span className="tag tag-neutral" data-card-level>{a.level}</span>
                 <span className="card-meta" data-card-minutes>{t('news.min', { n: a.minutes })}</span>
                 {a.new_words > 0 && <span className="tag tag-accent" data-card-new>{t('news.newWords', { n: a.new_words })}</span>}
-                {a.kind === 'brief' && <span className="card-meta" data-card-brief>{t('news.brief')}</span>}
+                {a.kind === 'brief' && !a.has_body && <span className="card-meta" data-card-brief>{t('news.brief')}</span>}
               </div>
               <div style={{ fontSize: 16, fontWeight: 500, lineHeight: 1.3 }}>{lang === 'vi' && a.title_vi ? a.title_vi : a.title}</div>
               <div className="card-meta" style={{ lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.summary}</div>

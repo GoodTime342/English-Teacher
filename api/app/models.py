@@ -183,6 +183,7 @@ class NewsArticle(Base):
     vocab: Mapped[list] = mapped_column(JSON, default=list)
     translation: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    full_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when the whole text of a brief article was read from its page (dropped again after a few days)
 
 
 class DailyActivity(Base):
