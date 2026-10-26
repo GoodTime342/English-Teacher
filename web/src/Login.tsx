@@ -54,7 +54,7 @@ export default function Login({ onLogin, notice }: { onLogin: (s: MockSession) =
   )
 
   if (cfg === null) {
-    return frame(<div className="card elev-md login-card" data-login-loading><Brand style={{ padding: 0 }} /><p role="status" style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.loading')}</p></div>)
+    return frame(<div className="card elev-md login-card" data-login-loading><Brand large style={{ padding: 0 }} /><p role="status" style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.loading')}</p></div>)
   }
 
   // Accounts are on: Google (when set up), an email and password, or a guest. The demo form below is only for when the API cannot
@@ -63,7 +63,7 @@ export default function Login({ onLogin, notice }: { onLogin: (s: MockSession) =
   if (cfg.password_login) {
     return frame(
       <div className="card elev-md login-card" data-login-account {...(cfg.google_client_id ? { 'data-login-google': '' } : {})}>
-        <Brand style={{ padding: 0 }} />
+        <Brand large style={{ padding: 0 }} />
         <div>
           <h2 style={{ margin: '4px 0 6px' }}>{t(mode === 'login' ? 'login.welcome' : 'login.createTitle')}</h2>
           <p style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.sub')}</p>
@@ -90,7 +90,7 @@ export default function Login({ onLogin, notice }: { onLogin: (s: MockSession) =
   if (cfg.google_client_id) {
     return frame(
       <div className="card elev-md login-card" data-login-google>
-        <Brand style={{ padding: 0 }} />
+        <Brand large style={{ padding: 0 }} />
         <div>
           <h2 style={{ margin: '4px 0 6px' }}>{t('login.welcome')}</h2>
           <p style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.sub')}</p>
@@ -109,7 +109,7 @@ export default function Login({ onLogin, notice }: { onLogin: (s: MockSession) =
       <div className="shell" style={{ flexDirection: 'column', alignItems: 'center', padding: '24px 16px' }}>
         <div style={{ alignSelf: 'flex-end' }}><LangSwitch /></div>
         <form className="card elev-md login-card" onSubmit={submit} noValidate>
-          <Brand style={{ padding: 0 }} />
+          <Brand large style={{ padding: 0 }} />
           <div>
             <h2 style={{ margin: '4px 0 6px' }}>{t(mode === 'login' ? 'login.welcome' : 'login.createTitle')}</h2>
             <p style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.sub')}</p>
