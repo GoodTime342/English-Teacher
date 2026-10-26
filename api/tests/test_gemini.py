@@ -36,3 +36,29 @@ def test_a_network_failure_is_a_gemini_error_without_the_key_in_the_message():
     with pytest.raises(GeminiError) as e:
         Gemini("abc", client_for(handler)).generate("m", "s", "p")
     assert "abc" not in str(e.value)
+
+
+def test_a_busy_answer_is_tried_once_more_and_the_second_try_can_succeed(monkeypatch):
+    monkeypatch.setattr("app.services.gemini.RETRY_PAUSE", 0)
+    answers = [httpx.Response(503), httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "hi"}]}}]})]
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return answers[len(calls) - 1]
+
+    assert Gemini("k", client_for(handler)).chat("m", "s", [("user", "x")]) == "hi" and len(calls) == 2
+
+
+def test_only_one_retry_and_not_for_a_refused_key(monkeypatch):
+    monkeypatch.setattr("app.services.gemini.RETRY_PAUSE", 0)
+    for status, expected in ((503, 2), (403, 1), (400, 1)):
+        calls = []
+
+        def handler(request, status=status, calls=calls):
+            calls.append(1)
+            return httpx.Response(status)
+
+        with pytest.raises(GeminiError):
+            Gemini("k", client_for(handler)).chat("m", "s", [("user", "x")])
+        assert len(calls) == expected, status

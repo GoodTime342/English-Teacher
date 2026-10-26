@@ -116,3 +116,6 @@ export type Achievements = {
   /** badges earned since the last visit */
   new_badges: string[]
 }
+
+/** Whether the language model (Gemini) is set up and answered last time. `detail` says why not: `no_key`, or the reason a call failed. */
+export type LlmStatus = { configured: boolean; ok: boolean; model: string; detail: string }

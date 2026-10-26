@@ -16,6 +16,7 @@ import QuickActions from './QuickActions'
 import { Home, Progress, Scenarios, Settings, Summary, Vocab } from './Screens'
 import { clearSession, getSession, saveSession, type MockSession } from './session'
 import { resizeSquare } from './image'
+import LlmDot from './LlmDot'
 import Modal from './Modal'
 import ProfileCard from './ProfileCard'
 import { setPace } from './speech'
@@ -119,7 +120,7 @@ export default function App() {
     <div className={`shell${screen === 'chat' ? ' in-chat' : ''}`}>
       {screen !== 'onboard' && (
         <aside>
-          <Brand />
+          <Brand><LlmDot backend={backend} /></Brand>
           <nav>
             {NAV.map(([k, icon, label]) => (
               <button key={k} className={active(k) ? 'active' : ''} onClick={() => (setAddReq(null), setScreen(k))}>
