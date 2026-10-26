@@ -474,14 +474,14 @@ def test_a_read_text_is_dropped_after_a_few_days_and_the_article_is_a_summary_ag
         assert a.body is None and a.translation is None and a.full_at is None and a.words < 20
 
 
-def chain(monkeypatch, models="best,middle,last"):
-    monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="small", news_models=models))
+def chain(monkeypatch, models="best,middle,last", fast="quick"):
+    monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="small", news_models=models, news_fast_models=fast))
 
 
 def test_news_is_translated_with_the_best_model_while_it_answers(client, vi, monkeypatch):
     chain(monkeypatch)
     seed(client)
-    client.post("/api/news/1/translate")
+    news.translate(1)  # ahead of time: the best models
     assert set(FakeGemini.models) == {"best"}
     assert client.get("/api/news/1").json()["translation"]["model"] == "best"
     assert FakeGemini.timeout.read >= 120  # a thinking model takes longer than a minute
@@ -492,10 +492,10 @@ def test_when_the_best_model_fails_the_next_one_is_used_and_the_failed_one_is_le
     chain(monkeypatch)
     FakeGemini.fail_models = {"best"}
     seed(client)
-    client.post("/api/news/1/translate")
+    news.translate(1)  # ahead of time: the best models
     assert client.get("/api/news/1").json()["translation"]["model"] == "middle" and FakeGemini.models[0] == "best"
     FakeGemini.models.clear()
-    client.post("/api/news/3/translate")  # the next article does not try the one that just failed
+    news.translate(3)  # ahead of time: the best models  # the next article does not try the one that just failed
     assert "best" not in FakeGemini.models and client.get("/api/news/3").json()["translation"]["model"] == "middle"
     news._resting["best"] = 0  # its rest is over: it is tried again, first
     FakeGemini.fail_models = set()
@@ -503,7 +503,7 @@ def test_when_the_best_model_fails_the_next_one_is_used_and_the_failed_one_is_le
     seed_extra = SessionLocal()
     seed_extra.query(NewsArticle).filter(NewsArticle.id == 1).update({"translation": None})
     seed_extra.commit()
-    client.post("/api/news/1/translate")
+    news.translate(1)  # ahead of time: the best models
     assert FakeGemini.models[0] == "best" and client.get("/api/news/1").json()["translation"]["model"] == "best"
 
 
@@ -511,7 +511,7 @@ def test_the_last_model_is_given_the_time_it_needs(client, vi, monkeypatch):
     chain(monkeypatch)
     FakeGemini.fail_models = {"best", "middle"}
     seed(client)
-    client.post("/api/news/1/translate")
+    news.translate(1)  # ahead of time: the best models
     assert client.get("/api/news/1").json()["translation"]["model"] == "last"
     assert [(m, t, r) for m, t, r in FakeGemini.limits if m == "last"][0][1:] == (None, None)  # no short limit: nothing is behind it
 
@@ -521,11 +521,11 @@ def test_when_every_model_is_resting_the_last_is_tried_and_when_it_fails_too_the
     seed(client)
     for m in ("best", "middle", "last"):
         news._resting[m] = 9e12
-    client.post("/api/news/1/translate")
+    news.translate(1)  # ahead of time: the best models
     assert set(FakeGemini.models) == {"last"}
     FakeGemini.fail_models = {"last"}
     news._resting["last"] = 9e12
-    client.post("/api/news/3/translate")
+    news.translate(3)  # ahead of time: the best models
     assert client.get("/api/news/3").json()["translation"] is None
 
 
@@ -533,7 +533,7 @@ def test_a_model_that_answers_badly_is_skipped_for_that_article_only(client, vi,
     chain(monkeypatch)
     FakeGemini.bad_models = {"best"}
     seed(client)
-    client.post("/api/news/1/translate")
+    news.translate(1)  # ahead of time: the best models
     assert client.get("/api/news/1").json()["translation"]["model"] == "middle"
     assert "best" not in news._resting  # it answered: it is not resting, only this answer was no good
 
@@ -541,7 +541,7 @@ def test_a_model_that_answers_badly_is_skipped_for_that_article_only(client, vi,
 def test_without_a_list_of_models_the_analysis_model_is_used(client, vi, monkeypatch):
     chain(monkeypatch, models="")
     seed(client)
-    client.post("/api/news/1/translate")
+    news.translate(1)
     assert set(FakeGemini.models) == {"small"} and all(t is None for _m, t, _r in FakeGemini.limits)
 
 
@@ -595,4 +595,39 @@ def test_the_default_chain_is_3_8_then_3_6_then_3_5_then_3_1_and_the_other_tasks
 
     s = Settings()
     assert news.models_for(s) == ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"]
+    assert news.models_for(s, urgent=True) == ["gemini-3.1-flash-lite"]  # an article a reader is waiting for: the fastest
     assert s.analysis_model == "gemini-3.1-flash-lite"  # chat, feedback, pronunciation, the path and definitions use this one
+
+
+# ---- a reader is waiting ----
+
+def test_an_article_a_reader_opens_is_translated_at_once_with_the_fastest_model(client, vi, monkeypatch):
+    chain(monkeypatch)
+    seed(client)
+    client.post("/api/news/1/translate")  # the reader pressed the translation
+    t = client.get("/api/news/1").json()["translation"]
+    assert t["model"] == "quick" and set(FakeGemini.models) == {"quick"}
+    assert all(lim == [None, None] for _m, *lim in FakeGemini.limits)  # nothing else behind it: no short limit
+
+
+def test_the_fast_models_are_a_list_too_and_the_analysis_model_stands_in_when_none(client, vi, monkeypatch):
+    chain(monkeypatch, fast="fast1, fast2")
+    FakeGemini.fail_models = {"fast1"}
+    seed(client)
+    client.post("/api/news/1/translate")
+    assert client.get("/api/news/1").json()["translation"]["model"] == "fast2"
+    news._resting.clear()
+    chain(monkeypatch, fast="")
+    FakeGemini.models.clear()
+    client.post("/api/news/3/translate")
+    assert set(FakeGemini.models) == {"small"}
+
+
+def test_translating_ahead_uses_the_best_models_and_leaves_a_readers_job_alone(client, vi, monkeypatch):
+    chain(monkeypatch)
+    seed(client)
+    news._translating.add(1)  # a reader has just asked for article 1
+    assert news.pretranslate() == 1  # only article 3 (Story 2): article 1 is the reader's
+    assert set(FakeGemini.models) == {"best"} and 1 in news._translating  # the reader's job was not let go of
+    news._translating.discard(1)
+    assert client.get("/api/news/3").json()["translation"]["model"] == "best"

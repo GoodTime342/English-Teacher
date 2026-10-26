@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     # translating news: the models to try, best first (comma separated). Each is used while it answers; one that fails (busy, out of quota,
     # too slow) is left alone for ten minutes and the next is used. "" means analysis_model only.
     news_models: str = "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash,gemini-3.1-flash-lite"
+    # ...used for the articles translated ahead of time. An article a reader has just opened is translated at once, with the fastest model
+    # (NEWS_FAST_MODELS, best first, "" means analysis_model): measured on four paragraphs, 3.1 Flash-Lite took about 6 s, 3.5 Flash 11 s and
+    # 3.5 Flash-Lite 27 s, so the Lite of 3.1 is the one to wait for.
+    news_fast_models: str = "gemini-3.1-flash-lite"
 
     # Word pictures. "auto" uses Cloudflare R2 when all four R2 values below are set and has no pictures otherwise;
     # "memory" keeps them in the API process (for trying it locally, lost on restart); "off" turns them off.

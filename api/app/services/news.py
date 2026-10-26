@@ -267,9 +267,10 @@ PREFERRED_TIMEOUT = 45  # seconds one call to a model that has another behind it
 _resting: dict[str, float] = {}  # model -> until when it is left alone
 
 
-def models_for(settings) -> list[str]:
-    """The models to translate with, best first (NEWS_MODELS); the analysis model alone when none are listed."""
-    listed = [m.strip() for m in (getattr(settings, "news_models", "") or "").split(",") if m.strip()]
+def models_for(settings, urgent: bool = False) -> list[str]:
+    """The models to translate with, best first: NEWS_MODELS for an article translated ahead of time, NEWS_FAST_MODELS for one a reader is
+    waiting for; the analysis model alone when none are listed."""
+    listed = [m.strip() for m in (getattr(settings, "news_fast_models" if urgent else "news_models", "") or "").split(",") if m.strip()]
     return listed or [settings.analysis_model]
 
 
@@ -294,8 +295,10 @@ def translate_article(client: Gemini, art: NewsArticle, models: list[str]) -> tu
     raise error or GeminiError("no model to translate with")
 
 
-def translate(article_id: int, client: Gemini | None = None) -> None:
-    """Make and keep the Vietnamese of an article (title, summary and, for a full one, every paragraph)."""
+def translate(article_id: int, client: Gemini | None = None, urgent: bool = False, track: bool = True) -> None:
+    """Make and keep the Vietnamese of an article (title, summary and, for a full one, every paragraph). `urgent`: a reader is waiting, so
+    the fastest models are used; else the best ones (see models_for). `track`: it was started by a reader (start_translation), so the
+    article is let go of when it ends."""
     s = get_settings()
     try:
         with SessionLocal() as db:
@@ -303,7 +306,7 @@ def translate(article_id: int, client: Gemini | None = None) -> None:
             if art is None or covers(art):
                 return
             client = client or Gemini(s.gemini_api_key or "", client=httpx.Client(timeout=TRANSLATE_TIMEOUT))  # a thinking model takes longer than the usual minute
-            head, paras, model = translate_article(client, art, models_for(s))
+            head, paras, model = translate_article(client, art, models_for(s, urgent))
             art.translation = {"title": str(head["title"]).strip(), "summary": str(head["summary"]).strip(), "paragraphs": paras, "model": model}
             db.commit()
             errors.pop(article_id, None)
@@ -314,8 +317,9 @@ def translate(article_id: int, client: Gemini | None = None) -> None:
         log.warning("Translation of article %s failed: %s", article_id, e)
         errors[article_id] = "ai_failed"
     finally:
-        with _lock:
-            _translating.discard(article_id)
+        if track:
+            with _lock:
+                _translating.discard(article_id)
 
 
 def start_translation(article_id: int) -> bool:
@@ -325,7 +329,7 @@ def start_translation(article_id: int) -> bool:
             return False
         _translating.add(article_id)
         errors.pop(article_id, None)
-    (_spawn or (lambda fn: threading.Thread(target=fn, daemon=True).start()))(lambda: translate(article_id))
+    (_spawn or (lambda fn: threading.Thread(target=fn, daemon=True).start()))(lambda: translate(article_id, urgent=True))  # a reader is waiting
     return True
 
 
@@ -340,9 +344,8 @@ def pretranslate(limit: int | None = None) -> int:
     for article_id in todo:
         with _lock:
             if article_id in _translating:
-                continue  # a reader asked for it a moment ago
-            _translating.add(article_id)
-        translate(article_id)  # keeps its own errors and always lets the article go
+                continue  # a reader asked for it a moment ago: it is being done, fast
+        translate(article_id, track=False)  # with the best models; a reader who opens it meanwhile starts a fast translation of their own
         with SessionLocal() as db:
             art = db.get(NewsArticle, article_id)
             if art is None or not covers(art):
