@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     # Off: the big papers (BBC, The Guardian, NPR) give only a headline and summary. On: opening one reads the whole article from its page.
     news_fulltext: bool = False
     analysis_model: str = "gemini-3.1-flash-lite"  # any Gemini model name; ANALYSIS_MODEL changes it
+    news_model: str = "gemini-3.8-flash"  # translating news (once per article, in the background, so quality matters more than speed); NEWS_MODEL changes it, "" uses analysis_model
 
     # Word pictures. "auto" uses Cloudflare R2 when all four R2 values below are set and has no pictures otherwise;
     # "memory" keeps them in the API process (for trying it locally, lost on restart); "off" turns them off.

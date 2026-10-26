@@ -9,6 +9,7 @@ import pytest
 from app.db import SessionLocal
 from app.models import KnownWord, NewsArticle, UserVocab, VocabWord
 from app.services import news, news_feeds, news_text
+from app.services.gemini import GeminiError
 
 PARA = "The city council voted on a new plan to build more homes near the river this year."
 GV = f"""<?xml version="1.0"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/"><channel>
@@ -119,7 +120,9 @@ def run_refresh(client):
     return news.refresh(client, SOURCES)
 
 
-def test_refresh_keeps_a_full_article_with_its_paragraphs_and_a_brief_one_with_its_summary(client):
+def test_refresh_keeps_a_full_article_with_its_paragraphs_and_a_brief_one_only_when_its_text_can_be_read(client, monkeypatch):
+    monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m", news_fulltext=True))
+    monkeypatch.setattr(news.news_fetch, "fetch", lambda url, title="", client=None: [])  # the papers' pages cannot be read here
     assert run_refresh(feed_client({"https://x/gv": GV.encode(), "https://x/bbc": BBC.encode()})) == 2  # the story and the storm
     with SessionLocal() as db:
         full = db.query(NewsArticle).filter_by(url="https://gv.example/a-story/").one()
@@ -133,9 +136,9 @@ def test_refresh_keeps_a_full_article_with_its_paragraphs_and_a_brief_one_with_i
 
 def test_refresh_does_not_repeat_what_it_has_and_a_feed_that_fails_is_skipped(client):
     feeds = {"https://x/gv": GV.encode(), "https://x/bbc": BBC.encode()}
-    assert run_refresh(feed_client(feeds)) == 2 and run_refresh(feed_client(feeds)) == 0  # the third source (404) is skipped both times
+    assert run_refresh(feed_client(feeds)) == 1 and run_refresh(feed_client(feeds)) == 0  # only the full-text source is read (switch off); the missing one would be skipped anyway
     with SessionLocal() as db:
-        assert db.query(NewsArticle).count() == 2
+        assert db.query(NewsArticle).count() == 1
 
 
 def test_old_articles_go_and_only_the_newest_are_kept(client, monkeypatch):
@@ -145,8 +148,11 @@ def test_old_articles_go_and_only_the_newest_are_kept(client, monkeypatch):
     run_refresh(feed_client({"https://x/gv": GV.encode()}))
     with SessionLocal() as db:
         assert db.query(NewsArticle).filter_by(url="https://old").first() is None
+    with SessionLocal() as db:
+        db.add(NewsArticle(url="https://newer", source="gv", kind="full", topic="world", title="t", published_at=datetime.now(timezone.utc), summary="s", body=["p"], level="B1", vocab=[]))
+        db.commit()
     monkeypatch.setattr(news, "KEEP_MAX", 1)
-    run_refresh(feed_client({"https://x/bbc": BBC.encode()}))
+    run_refresh(feed_client({"https://x/gv": GV.encode()}))
     with SessionLocal() as db:
         assert db.query(NewsArticle).count() == 1
 
@@ -180,7 +186,7 @@ def test_the_list_is_newest_first_with_level_minutes_and_the_new_words_for_this_
     ids = seed(client)
     client.patch("/api/users/me", json={"settings": {"news_topics": []}})
     items = client.get("/api/news").json()["items"]
-    assert [i["title"] for i in items] == ["Story 0", "Story 1", "Story 2"]
+    assert [i["title"] for i in items] == ["Story 0", "Story 2"]  # Story 1 is only a headline and a summary: not listed
     first = items[0]
     assert (first["level"], first["minutes"], first["kind"], first["source_name"], first["topic"]) == ("B2", 5, "full", "Global Voices", "world") and first["translated"] is False
     assert isinstance(first["new_words"], int) and first["new_words"] >= 0
@@ -192,14 +198,14 @@ def test_the_list_follows_the_chosen_topics_and_can_be_filtered(client, monkeypa
     seed(client)
     titles = lambda **p: [i["title"] for i in client.get("/api/news", params=p).json()["items"]]
     assert client.patch("/api/users/me", json={"settings": {"news_topics": ["sport", "environment", "sport"]}}).json()["settings"]["news_topics"] == ["sport", "environment"]
-    assert titles() == ["Story 1", "Story 2"]  # the learner's topics by default
-    assert titles(topics="all") == ["Story 0", "Story 1", "Story 2"]
+    assert titles() == ["Story 2"]  # the learner's topics by default (sport has only a headline)
+    assert titles(topics="all") == ["Story 0", "Story 2"]
     assert titles(topics="world,junk") == ["Story 0"]
     assert titles(topics="all", levels="B2,C1") == ["Story 0", "Story 2"]
-    assert titles(topics="all", max_minutes=5) == ["Story 0", "Story 1"]
-    assert titles(topics="all", kind="brief") == ["Story 1"] and titles(topics="all", kind="full") == ["Story 0", "Story 2"]
-    r = client.get("/api/news", params={"topics": "all", "limit": 2}).json()
-    assert len(r["items"]) == 2 and r["more"] is True and [i["title"] for i in client.get("/api/news", params={"topics": "all", "limit": 2, "offset": 2}).json()["items"]] == ["Story 2"]
+    assert titles(topics="all", max_minutes=5) == ["Story 0"]
+    assert titles(topics="all", kind="brief") == [] and titles(topics="all", kind="full") == ["Story 0", "Story 2"]
+    r = client.get("/api/news", params={"topics": "all", "limit": 1}).json()
+    assert len(r["items"]) == 1 and r["more"] is True and [i["title"] for i in client.get("/api/news", params={"topics": "all", "limit": 1, "offset": 1}).json()["items"]] == ["Story 2"]
     assert client.get("/api/news", params={"kind": "other"}).status_code == 422
 
 
@@ -262,11 +268,16 @@ def test_what_a_learner_has_or_knows_is_not_suggested_and_the_forms_found_in_the
 
 class FakeGemini:
     calls = []
+    models = []
+    fail_models = set()
 
-    def __init__(self, key=""):
-        pass
+    def __init__(self, key="", client=None):
+        FakeGemini.timeout = getattr(client, "timeout", None)
 
     def chat(self, model, system, turns, max_tokens=300, as_json=False, temperature=0.8):
+        FakeGemini.models.append(model)
+        if model in FakeGemini.fail_models:
+            raise GeminiError("busy")
         payload = json.loads(turns[0][1].split("\n\n", 1)[1])
         FakeGemini.calls.append(payload)
         if "paragraphs" in payload:
@@ -278,7 +289,7 @@ class FakeGemini:
 
 @pytest.fixture()
 def vi(monkeypatch):
-    FakeGemini.calls = []
+    FakeGemini.calls, FakeGemini.models, FakeGemini.fail_models = [], [], set()
     monkeypatch.setattr(news, "Gemini", FakeGemini)
     monkeypatch.setattr(news, "_spawn", lambda fn: fn())
     monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
@@ -412,14 +423,14 @@ def test_with_the_switch_off_a_big_papers_article_stays_a_summary(client, vi, mo
 
 def test_with_the_switch_on_opening_one_reads_the_page_and_works_out_its_real_size(client, full):
     seed(client)
-    before = client.get("/api/news", params={"topics": "all"}).json()["items"][1]
-    assert before["has_body"] is False
+    assert [i["title"] for i in client.get("/api/news", params={"topics": "all"}).json()["items"]] == ["Story 0", "Story 2"]  # a headline-only article is not listed
+    assert client.get("/api/news/2").json()["has_body"] is True
     a = client.get("/api/news/2").json()
     assert a["has_body"] is True and a["paragraphs"] == BODY and a["kind"] == "brief" and a["can_read_full"] is False
     assert a["words"] == sum(len(p.split()) for p in BODY) and a["minutes"] == 1 and a["level"] in news_text.LEVELS
     with SessionLocal() as db:
         assert db.get(NewsArticle, 2).full_at is not None
-    assert client.get("/api/news", params={"topics": "all"}).json()["items"][1]["has_body"] is True
+    assert [i["title"] for i in client.get("/api/news", params={"topics": "all"}).json()["items"]] == ["Story 0", "Story 1", "Story 2"]  # once its text is read it is listed
 
 
 def test_a_page_that_cannot_be_read_is_not_asked_again_at_once_and_says_so(client, full, monkeypatch):
@@ -455,3 +466,30 @@ def test_a_read_text_is_dropped_after_a_few_days_and_the_article_is_a_summary_ag
         assert news.drop_old_bodies(db) == 1
         a = db.get(NewsArticle, 2)
         assert a.body is None and a.translation is None and a.full_at is None and a.words < 20
+
+
+def test_news_is_translated_with_the_news_model_and_a_long_timeout(client, vi, monkeypatch):
+    monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="small", news_model="big"))
+    seed(client)
+    client.post("/api/news/1/translate")
+    assert set(FakeGemini.models) == {"big"}
+    assert FakeGemini.timeout.read >= 120  # a thinking model takes longer than a minute
+
+
+def test_without_a_news_model_the_analysis_model_is_used(client, vi, monkeypatch):
+    monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="small", news_model=""))
+    seed(client)
+    client.post("/api/news/1/translate")
+    assert set(FakeGemini.models) == {"small"}
+
+
+def test_when_the_news_model_is_busy_the_translation_is_made_with_the_analysis_model(client, vi, monkeypatch):
+    monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="small", news_model="big"))
+    FakeGemini.fail_models = {"big"}
+    seed(client)
+    client.post("/api/news/1/translate")
+    t = client.get("/api/news/1").json()["translation"]
+    assert t["title"] == "VI Story 0" and "small" in FakeGemini.models
+    FakeGemini.fail_models = {"big", "small"}  # both fail: the error is shown as before
+    client.post("/api/news/3/translate")
+    assert client.get("/api/news/3").json()["translation"] is None

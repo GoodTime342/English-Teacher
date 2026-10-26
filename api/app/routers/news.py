@@ -3,7 +3,7 @@ import time
 from collections import defaultdict, deque
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from ..config import get_settings
 from ..deps import CurrentUser, DbDep
@@ -70,7 +70,7 @@ def list_news(
     refreshing = news.ensure_fresh(db) or news.state["running"]
     mine = [t for t in (user.settings or {}).get("news_topics", []) if t in news_feeds.TOPIC_IDS]
     wanted = [t for t in topics.split(",") if t in news_feeds.TOPIC_IDS] if topics and topics != "all" else (mine if not topics else [])
-    q = select(NewsArticle)
+    q = select(NewsArticle).where(or_(NewsArticle.kind == "full", NewsArticle.full_at.is_not(None)))  # only articles with their whole text: a headline and a summary is not listed
     if wanted:
         q = q.where(NewsArticle.topic.in_(wanted))
     lv = [x for x in levels.split(",") if x in news_text.LEVELS]
