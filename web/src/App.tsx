@@ -18,6 +18,7 @@ import { clearSession, getSession, saveSession, type MockSession } from './sessi
 import { resizeSquare, type Crop } from './image'
 import LlmDot from './LlmDot'
 import Modal from './Modal'
+import LearningPath from './LearningPath'
 import News from './News'
 import ProfileCard from './ProfileCard'
 import Pronunciation from './Pronunciation'
@@ -25,10 +26,11 @@ import { setPace } from './speech'
 import type { Scenario, SessionResult, Settings as UserSettings, User } from './types'
 import './App.css'
 
-type Screen = 'onboard' | 'home' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'news' | 'progress' | 'settings'
+type Screen = 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'news' | 'progress' | 'settings'
 
 const NAV: [Screen, string, Key][] = [
   ['home', 'ph-house', 'nav.home'],
+  ['path', 'ph-path', 'nav.path'],
   ['vocab', 'ph-cards', 'nav.vocabulary'],
   ['scen', 'ph-chats-circle', 'nav.scenarios'],
   ['pron', 'ph-microphone-stage', 'nav.pron'],
@@ -147,7 +149,8 @@ export default function App() {
       <main>
         {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
         {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} onDone={(u) => (setUser(u), setScreen('home'))} />}
-        {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
+        {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
+        {screen === 'path' && <LearningPath backend={backend} user={user} onStart={start} go={setScreen} />}
         {screen === 'scen' && <Scenarios backend={backend} onStart={start} />}
         {screen === 'chat' && scenario && (
           <Chat

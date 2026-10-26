@@ -148,3 +148,33 @@ export type NewsQuery = { topics?: string; levels?: string[]; maxMinutes?: numbe
 
 /** Where the learner's words are in the six memory levels and when they come due. */
 export type VocabSchedule = { total: number; due_now: number; new: number; learned: number; levels: { level: number; wait_hours: number; count: number }[]; forecast: { date: string; count: number }[]; next_due_at: string | null }
+
+export type PathTask =
+  | { kind: 'review'; count: number; target: number; minutes: number; done: boolean }
+  | { kind: 'speak'; scenario_id: string; title: string; minutes: number; done: boolean }
+  | { kind: 'pronounce'; target: string; minutes: number; done: boolean }
+  | { kind: 'read'; minutes: number; done: null }
+export type PathStage = {
+  level: Level
+  title: string
+  focus: string
+  tips: string[]
+  weeks: number
+  state: 'done' | 'current' | 'upcoming'
+  percent: number
+  scenarios: { id: string; title: string; done: boolean }[]
+}
+/** The learner's personal path to the level they want, with today's tasks. */
+export type LearningPath = {
+  target_level: Level
+  start_level: Level
+  minutes: number
+  source: 'rules' | 'llm'
+  summary: string
+  coach_note: string
+  weeks: number
+  stages: PathStage[]
+  reached: boolean
+  updated_at: string
+  today: PathTask[]
+}

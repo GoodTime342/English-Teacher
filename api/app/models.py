@@ -197,6 +197,22 @@ class DailyActivity(Base):
     reviews: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # words reviewed for the first time that day
 
 
+class LearningPath(Base):
+    """A learner's personal path: the level they want, the minutes a day they give, and the plan written for them (stages with the
+    scenarios to do). What is done and what is due today is worked out from their activity each time, so it is not stored."""
+
+    __tablename__ = "learning_paths"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    target_level: Mapped[str] = mapped_column(String(2))
+    minutes: Mapped[int] = mapped_column(Integer)
+    start_level: Mapped[str] = mapped_column(String(2))  # the learner's level when the plan was made
+    plan: Mapped[dict] = mapped_column(JSON)
+    source: Mapped[str] = mapped_column(String(10), default="rules")  # rules | llm: who wrote the texts
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class UserBadge(Base):
     """A badge the learner has earned. Rows are never removed, so a badge cannot be lost later."""
 
