@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { scriptedReply } from './chatReply.ts'
+import { scriptedAssistant, scriptedReply } from './chatReply.ts'
 
 const cafe = { replies: ['What size would you like?', 'Anything to eat?', 'Anything else?'] }
 const me = (...texts: string[]) => texts.map((text) => ({ who: 'me' as const, text }))
@@ -20,4 +20,10 @@ test('greetings, thanks and "how are you" are answered', () => {
 test('no English asks to repeat, and a scenario without lines still answers', () => {
   assert.match(scriptedReply(cafe, me('???')), /say it again in English/)
   assert.ok(scriptedReply({}, me('I like tea')).length > 5)
+})
+
+test('the offline assistant greets, thanks and says what it needs', () => {
+  assert.match(scriptedAssistant('Hello!'), /^Hello! I'm Emma/)
+  assert.match(scriptedAssistant('thanks'), /^You're welcome/)
+  assert.match(scriptedAssistant('what does rude mean'), /Connect to the server/)
 })
