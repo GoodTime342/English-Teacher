@@ -19,16 +19,18 @@ import { resizeSquare } from './image'
 import LlmDot from './LlmDot'
 import Modal from './Modal'
 import ProfileCard from './ProfileCard'
+import Pronunciation from './Pronunciation'
 import { setPace } from './speech'
 import type { Scenario, SessionResult, Settings as UserSettings, User } from './types'
 import './App.css'
 
-type Screen = 'onboard' | 'home' | 'scen' | 'chat' | 'summary' | 'vocab' | 'progress' | 'settings'
+type Screen = 'onboard' | 'home' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'progress' | 'settings'
 
 const NAV: [Screen, string, Key][] = [
   ['home', 'ph-house', 'nav.home'],
   ['vocab', 'ph-cards', 'nav.vocabulary'],
   ['scen', 'ph-chats-circle', 'nav.scenarios'],
+  ['pron', 'ph-microphone-stage', 'nav.pron'],
   ['progress', 'ph-chart-line-up', 'nav.progress'],
   ['settings', 'ph-gear', 'nav.settings'],
 ]
@@ -160,6 +162,7 @@ export default function App() {
         )}
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
         {screen === 'vocab' && <Vocab backend={backend} addWord={addReq} />}
+        {screen === 'pron' && <Pronunciation backend={backend} />}
         {screen === 'progress' && <Progress backend={backend} />}
         {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>

@@ -34,6 +34,11 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | GET | `/dashboard` | next scenario, recommendations, streak, words learned, daily goals |
 | POST | `/sessions` | start a session for a scenario |
 | GET | `/llm/status` | `{configured, ok, model, detail}`: whether Gemini is set up and answered last time (`detail`: `no_key` or why a call failed). Uses the outcome of the last call if it is under two minutes old, else makes one tiny probe call |
+| GET | `/pronunciation/sounds` | the 40 sounds of English (American IPA): `{ipa, kind: vowel|consonant, examples: [{word, ipa}], tip_vi, tip_en}` |
+| GET | `/pronunciation/words` | 72 words learners find hard: `{word, ipa, focus}` |
+| GET | `/pronunciation/ipa?text=` or `?words=a,b` | IPA from CMUdict: `{words: [{word, ipa|null}], ipa}` |
+| POST | `/pronunciation/assess` | body `{target (English text up to 200 chars), audio (base64 of a 16 kHz mono WAV up to 20 s)}`; Gemini listens and answers `{assessment: {heard, overall, words: [{word, score, ipa, said, problem, tip}], sounds, summary, practice}, best, tries}`. 422 `target_invalid|not_wav|too_long|too_big|empty`, 429 over 60 an hour, 502 `ai_failed`, 503 `ai_off` (no key) |
+| GET | `/pronunciation/progress` | `{items: [{target, best, tries, last_at}], average}`: the learner's best score and tries for each thing practised |
 | POST | `/assistant/chat` | the chatbot assistant (the round chat button): body `{messages: [{role, text}]}` (the learner last), answer `{reply, source}` (`llm` or `scripted`: a dictionary lookup and a few small-talk answers). 120 an hour per learner |
 | POST | `/sessions/{id}/reply` | the teacher's next line: body `{messages: [{role: user|assistant, text}]}` (the conversation so far, the learner last), answer `{reply, source}` with `source` `llm` (Gemini) or `scripted`. 409 when the session has ended, 429 above 120 replies an hour per learner |
 | POST | `/sessions/{id}/complete` | `{messages:[{role,text,fix?}], seconds}` runs the analysis, updates score, level, streak, vocab, and returns `new_badges` (ids of badges this session earned) |

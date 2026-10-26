@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 from .config import get_settings
 from .db import engine
-from .routers import achievements, assistant, auth, dashboard, dev_uploads, llm, packs, pictures, placement, progress, scenarios, sessions, users, vocab
+from .routers import achievements, assistant, auth, dashboard, dev_uploads, llm, packs, pictures, placement, progress, pronunciation, scenarios, sessions, users, vocab
 
 app = FastAPI(title="Talkwise API", version="0.1.0")
 app.add_middleware(
@@ -26,7 +26,7 @@ def refuse_fake_tokens_on_render(fake_tokens: bool, environ) -> None:
 
 refuse_fake_tokens_on_render(get_settings().google_fake_tokens, os.environ)
 
-for r in (llm.router, assistant.router, auth.router, users.router, placement.router, scenarios.router, dashboard.router, sessions.router, vocab.router, packs.router, pictures.router, progress.router, achievements.router, dev_uploads.router):
+for r in (pronunciation.router, llm.router, assistant.router, auth.router, users.router, placement.router, scenarios.router, dashboard.router, sessions.router, vocab.router, packs.router, pictures.router, progress.router, achievements.router, dev_uploads.router):
     app.include_router(r, prefix="/api")
 
 

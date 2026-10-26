@@ -1,8 +1,9 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabWord } from './types'
+import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabWord } from './types'
 import { LEVELS } from './types'
 import { normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
+import { toBase64 } from './wav'
 import { apiErrorCode, cleanRow } from './wordForm'
 
 const REVIEW_GOAL = 5 // words a day, as the API's REVIEW_TARGET
@@ -26,6 +27,12 @@ export interface Backend {
   findPicturesStatus(): Promise<FindPicturesStatus>
   /** Start a run (up to 20 words, in the background on the server). */
   findPictures(): Promise<FindPicturesStatus>
+  /** The pronunciation coach: the sounds of English, the hard words, the IPA of a text or of words, scoring a recording (WAV bytes) and the learner's progress. */
+  pronSounds(): Promise<PronSound[]>
+  pronWords(): Promise<PronWord[]>
+  pronIpa(words: string[]): Promise<Record<string, string | null>>
+  pronAssess(target: string, wav: Uint8Array): Promise<PronResult>
+  pronProgress(): Promise<PronProgress>
   /** Whether the language model is set up and working (the light next to the version). */
   llmStatus(): Promise<LlmStatus>
   /** The chatbot assistant's answer to the conversation so far (the learner's newest line last). */
@@ -118,6 +125,14 @@ export const apiBackend: Backend = {
   startSession: (scenario_id) => call('/sessions', { method: 'POST', body: { scenario_id } }),
   findPicturesStatus: () => call('/vocab/pictures/find'),
   findPictures: () => call('/vocab/pictures/find', { method: 'POST' }),
+  pronSounds: () => call('/pronunciation/sounds'),
+  pronWords: () => call('/pronunciation/words'),
+  pronIpa: async (words) => {
+    const r = await call<{ words: { word: string; ipa: string | null }[] }>(`/pronunciation/ipa?words=${encodeURIComponent(words.join(','))}`)
+    return Object.fromEntries(r.words.map((w) => [w.word, w.ipa]))
+  },
+  pronAssess: (target, wav) => call('/pronunciation/assess', { method: 'POST', body: { target, audio: toBase64(wav) } }),
+  pronProgress: () => call('/pronunciation/progress'),
   llmStatus: () => call('/llm/status'),
   assistantReply: (turns) => call('/assistant/chat', { method: 'POST', body: { messages: turns.slice(-20).map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', text: m.text.slice(0, 500) })) } }),
   teacherReply: (id, _scenario, messages) => call(`/sessions/${id}/reply`, { method: 'POST', body: { messages: toApiMessages(messages.slice(-30)).map((m) => ({ role: m.role, text: m.text.slice(0, 500) })) } }),
@@ -249,6 +264,11 @@ export function createOfflineBackend(): Backend {
     startSession: async () => ({ id: `offline-${Date.now()}` }),
     findPicturesStatus: async () => ({ running: false, busy: false, total: 0, done: 0, found: 0, no_match: 0, stopped: '', finished_at: null, waiting: 0, available: false }),
     findPictures: async () => { throw new Error('offline') },
+    pronSounds: async () => [],
+    pronWords: async () => [],
+    pronIpa: async () => ({}),
+    pronAssess: async () => { throw new Error('offline') },
+    pronProgress: async () => ({ items: [], average: null }),
     llmStatus: async () => ({ configured: false, ok: false, model: '', detail: 'offline' }),
     assistantReply: async (turns) => ({ reply: scriptedAssistant(turns.at(-1)?.text ?? ''), source: 'scripted' }),
     teacherReply: async (_id, scenario, messages) => ({ reply: scriptedReply(scenario, messages), source: 'scripted' }),

@@ -143,6 +143,20 @@ class Message(Base):
     fix: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
+class PronunciationAttempt(Base):
+    """One go at saying a word or a sentence to the pronunciation coach, with its score (and the whole assessment, to look at again)."""
+
+    __tablename__ = "pronunciation_attempts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    target: Mapped[str] = mapped_column(String(200), index=True)  # what was to be said, as typed (trimmed)
+    kind: Mapped[str] = mapped_column(String(10))  # word | sentence
+    score: Mapped[int] = mapped_column(Integer)
+    detail: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class DailyActivity(Base):
     __tablename__ = "daily_activity"
 

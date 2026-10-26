@@ -122,3 +122,14 @@ export type LlmStatus = { configured: boolean; ok: boolean; model: string; detai
 
 /** The learner's "find pictures" run: what it is doing, and how many words a new run would work on (`waiting`). */
 export type FindPicturesStatus = { running: boolean; busy: boolean; total: number; done: number; found: number; no_match: number; stopped: string; finished_at: string | null; waiting: number; available: boolean }
+
+/** The AI pronunciation coach. A sound of English (American IPA) with example words and a tip. */
+export type PronSound = { ipa: string; kind: 'vowel' | 'consonant'; examples: { word: string; ipa: string | null }[]; tip_vi: string; tip_en: string }
+/** A word learners often find hard, with its IPA and what to look out for. */
+export type PronWord = { word: string; ipa: string | null; focus: string }
+export type PronWordScore = { word: string; score: number; ipa: string; said: string; problem: string; tip: string }
+/** How a recording was scored: `overall` and each word's score, what was heard, the sounds to work on, a summary and what to practise next. */
+export type PronAssessment = { heard: string; overall: number; words: PronWordScore[]; sounds: { ipa: string; note: string }[]; summary: string; practice: string }
+export type PronResult = { assessment: PronAssessment; best: number; tries: number }
+/** The best score and the number of tries for each thing practised, newest first. */
+export type PronProgress = { items: { target: string; best: number; tries: number; last_at: string }[]; average: number | null }
