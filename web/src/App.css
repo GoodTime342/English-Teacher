@@ -238,4 +238,3 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 .news-mark.done { background: transparent; border-bottom: 2px dotted var(--color-neutral-400); }
 .news-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 @media (max-width: 860px) { .news-pair { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
-@media (min-width: 1200px) { .news-layout { grid-template-columns: minmax(0, 1fr) 340px !important; align-items: start; } .news-layout aside { position: sticky; top: 16px; } }
