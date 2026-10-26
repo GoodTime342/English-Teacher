@@ -2,7 +2,7 @@
 
 DailyDialog is CC BY-NC-SA 4.0 (non-commercial). Generated scenarios are tagged source="dailydialog".
 
-  uv run python -m scripts.dialogs draft --count 12     # needs ANTHROPIC_API_KEY; writes data/scenarios_review.json
+  uv run python -m scripts.dialogs draft --count 12     # needs GEMINI_API_KEY; writes data/scenarios_review.json
   (open the file, set "approved": true on the ones you want, edit any text)
   uv run python -m scripts.dialogs approve              # loads approved drafts into the database
   uv run python -m scripts.dialogs approve --all        # loads every draft
@@ -76,18 +76,17 @@ Choose the level from the vocabulary and grammar the situation naturally needs."
 
 def draft_one(client, model: str, dialog: list[str]) -> Draft:
     sample = "\n".join(f"{'A' if i % 2 == 0 else 'B'}: {t}" for i, t in enumerate(dialog))
-    resp = client.messages.create(model=model, max_tokens=600, system=SYSTEM, messages=[{"role": "user", "content": sample}])
-    raw = "".join(b.text for b in resp.content if b.type == "text")
+    raw = client.generate(model, SYSTEM, sample, 600)
     return Draft.model_validate(json.loads(raw[raw.index("{") : raw.rindex("}") + 1]))
 
 
 def cmd_draft(count: int, seed: int) -> None:
-    from anthropic import Anthropic
+    from app.services.gemini import Gemini
 
     s = get_settings()
-    if not s.anthropic_api_key:
-        raise SystemExit("ANTHROPIC_API_KEY is not set (put it in api/.env). Drafting needs the LLM.")
-    client = Anthropic(api_key=s.anthropic_api_key)
+    if not s.gemini_api_key:
+        raise SystemExit("GEMINI_API_KEY is not set (put it in the local settings file next to env.example). Drafting needs the LLM.")
+    client = Gemini(s.gemini_api_key)
     dialogs = load_dialogs()
     random.Random(seed).shuffle(dialogs)
     existing = json.loads(REVIEW_FILE.read_text()) if REVIEW_FILE.exists() else []

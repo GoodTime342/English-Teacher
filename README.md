@@ -84,7 +84,7 @@ If the API is not reachable the frontend falls back to a built-in **offline demo
 - **Dark mode.** Settings has an Appearance switch: Light, Dark or System (the default, which follows the device live). The choice is remembered on this device (`talkwise.theme`). A small script in `web/index.html` sets `data-theme` on `<html>` before the first paint so dark visitors never see a cream flash, and the browser chrome colour (`theme-color`) follows. The dark palette is in `web/src/theme-dark.css`; text pairs are at least 4.5:1. The pure logic is `web/src/theme.ts` (with tests), applied by `ThemeProvider.tsx`. Screenshots: `docs/dark-*.png`.
 - **Mobile layout.** One breakpoint at 860px (in `web/src/App.css`): fixed bottom tab bar, tap targets of at least 44px, 16px inputs so iPhones do not zoom on focus, and a full-screen chat that hides the tab bar. Safe-area insets are respected (`viewport-fit=cover`). Desktop is unchanged.
 - **Vietnamese UI.** `web/src/i18n.tsx` holds every English string and its Vietnamese translation (a missing one fails the build). The language comes from the device (choice, else the browser language) and is copied to the API as the `ui_lang` setting, so the session analysis (headline, explanations) is written in Vietnamese too. Scenario titles, descriptions and goals have Vietnamese text, which the API sends with each scenario (`i18n.vi`); the English practice lines (the teacher's opener, target words, placement questions, definitions) stay English because that is what is being learned. Vietnamese pages use Fraunces and Be Vietnam Pro, because the design's own fonts have no Vietnamese letters.
-- A chat starts a session (`POST /api/sessions`), talks to the Pipecat bot over WebRTC, and on **End session** posts the transcript (`POST /api/sessions/{id}/complete`). The API analyses it (Claude, or heuristics without a key) and updates score, level, streak and the vocabulary queue.
+- A chat starts a session (`POST /api/sessions`), talks to the Pipecat bot over WebRTC, and on **End session** posts the transcript (`POST /api/sessions/{id}/complete`). The API analyses it (Gemini, or heuristics without a key) and updates score, level, streak and the vocabulary queue.
 - The Pipecat bot gets a scenario's opener, goal, targets and level from the public `GET /api/scenarios/{id}`.
 - Full endpoint list, progress rules and importers are in [api/README.md](api/README.md).
 
@@ -104,7 +104,7 @@ The app shows its version in small type next to the logo (and at the bottom of S
 `render.yaml` defines one Docker service, `talkwise`. The root `Dockerfile` builds the Vite app and bakes it into the FastAPI image, so the page and `/api` share one origin (no CORS, no second service).
 
 1. In Render choose **New → Blueprint**, pick this repo and the branch you want (`dev` or `main`), and apply `render.yaml`.
-2. Set `DATABASE_URL` (the Neon connection string). `ANTHROPIC_API_KEY` is optional.
+2. Set `DATABASE_URL` (the Neon connection string). `GEMINI_API_KEY` is optional.
 3. Open the service URL. The container runs the migrations and seed on every start. Import the vocabulary once from your machine: `cd api && uv run python -m scripts.import_vocab` (it uses the `DATABASE_URL` in `api/.env`).
 
 A **502** from Render means the container is not answering: check the service **Logs**. The usual causes are a missing or wrong `DATABASE_URL`, or the free instance still waking up (wait about a minute).

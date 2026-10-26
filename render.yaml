@@ -9,7 +9,7 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false # Neon connection string, paste it in the Render dashboard
-      - key: ANTHROPIC_API_KEY
+      - key: GEMINI_API_KEY
         sync: false # optional; without it session analysis uses heuristics
       # Word pictures on Cloudflare R2 (see "Pictures" in api/README.md). Without the first four, pictures are simply off.
       - key: R2_ACCOUNT_ID
