@@ -15,7 +15,8 @@ import ImageCredits from './ImageCredits'
 import PictureSearch from './PictureSearch'
 import WordList from './WordList'
 import { resizeImage } from './image'
-import { BuddyPicker } from './ProfileLook'
+import FindPictures from './FindPictures'
+import { isMascot } from './mascots'
 import WordPacks from './WordPacks'
 import WordsPanel from './WordsPanel'
 import { useTheme } from './ThemeProvider'
@@ -311,6 +312,7 @@ export function Vocab({ backend, addWord }: Common & { addWord?: { word: string;
         <Quiz backend={backend} words={words} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('cards'), setQueue(null))} />
       )}
       {view === 'sets' && <WordPacks backend={backend} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
+      {view === 'list' && <FindPictures backend={backend} />}
       {view === 'list' && <WordList words={words} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} onFind={(w) => setFinding(w)} onRemove={removeWord} onPicture={changePicture} />}
       <div className="grid2" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', alignItems: 'start', display: view === 'cards' ? undefined : 'none' }}>
         <div className="card elev-md" style={{ padding: 28, gap: 14, minHeight: 260, justifyContent: 'center' }}>
@@ -511,11 +513,8 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onO
         )}
         {row(t('set.daily'), t('set.dailySub'), <Segmented label={t('set.daily')} value={s.daily_goal_min} onChange={(n) => onSetting({ daily_goal_min: n })} options={goals.map((n) => ({ value: n, label: String(n) }))} />)}
         {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => onSetting({ fix_on: !s.fix_on }), t('set.liveCorr')))}
+        {row(t('look.walk'), isMascot(s.mascot) ? t('look.walkSub') : t('set.buddyPick'), <span data-settings-buddy style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && s.mascot_on !== false, () => onSetting({ mascot_on: s.mascot_on === false }), t('look.walk'))}</span>)}
         {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
-      </div>
-      <div className="card elev-sm" data-settings-buddy style={{ padding: 18, gap: 14 }}>
-        <div style={{ fontSize: 15, fontWeight: 500 }}>{t('set.buddy')}</div>
-        <BuddyPicker user={user} onSetting={onSetting} />
       </div>
       {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('set.offline')}</p>}
       <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" onClick={replay}>{t('set.retake')}</button></div>

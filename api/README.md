@@ -48,8 +48,10 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | POST | `/vocab/{word_id}/review` | `{grade: "again" | "good"}` |
 | POST | `/vocab` | add words to review by `word_ids` or `words` |
 | GET | `/vocab/dictionary?q=&limit=&offset=` | search the **app dictionary** (the shared words; a learner's own words are never in it): words that start with `q`, the exact word first, then lower levels, then alphabetical. Returns `{total, items}`, each item `{id, word, pos, level, phonetic, definition, example, image, in_my_list}`. `limit` 1 to 50 (default 8). With no `q` only `total` (the size of the dictionary) comes back |
-| GET | `/packs` | the word sets, each `{id, title, title_vi, description, description_vi, source, license, url, total, added, known, left}` for this learner (only words the dictionary has are counted) |
-| GET | `/packs/{id}/words` | the whole set in order, each `{id, word, pos, level, status}` with `status` added, known or todo |
+| GET | `/vocab/pictures/find` | the learner's "find pictures" run: `{running, busy, total, done, found, no_match, stopped, finished_at, waiting, available}` (`waiting`: words a run would work on; `busy`: somebody else's run is going) |
+| POST | `/vocab/pictures/find` | start a run for up to 20 words on the learner's list that have no picture (background; 409 `nothing_to_find` or `busy`, 503 when the picture search or storage is off) |
+| GET | `/packs` | the word **packages** (a set cut into parts of at most 65 words), each `{id (toeic-500-3), set, part, parts, title, title_vi, description, description_vi, source, license, url, total, added, known, left}` for this learner (only words the dictionary has are counted) |
+| GET | `/packs/{id}/words` | the whole package in order, each `{id, word, pos, level, status}` with `status` added, known or todo |
 | GET | `/packs/{id}` | one set and its next word: `{pack, word}` where `word` is the first word of the set the learner neither has nor knows (a dictionary item), or null when they are through |
 | POST | `/packs/{id}/words/{word_id}/add` | put the word on the learner's list, answer like `GET /packs/{id}` |
 | POST / DELETE | `/packs/{id}/words/{word_id}/known` | say the learner already knows the word (not offered again) / take that back |

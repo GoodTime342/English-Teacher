@@ -12,11 +12,15 @@ from .vocab import enroll, ensure_starter_words
 router = APIRouter(prefix="/packs", tags=["packs"])
 
 
+def _package(db, pack_id: str) -> dict:
+    pkg = packs.packages(db).get(pack_id)
+    if pkg is None:
+        raise HTTPException(404, "Word package not found")
+    return pkg
+
+
 def _ids(db, user, pack_id: str) -> list[int]:
-    ids = packs.matched(db).get(pack_id)
-    if ids is None:
-        raise HTTPException(404, "Word set not found")
-    return ids
+    return _package(db, pack_id)["ids"]
 
 
 def _state(db, user, ids: list[int]) -> tuple[set[int], set[int]]:
@@ -26,11 +30,15 @@ def _state(db, user, ids: list[int]) -> tuple[set[int], set[int]]:
     return mine, known
 
 
-def _summary(pack_id: str, ids: list[int], mine: set[int], known: set[int]) -> dict:
-    p = packs.definitions()[pack_id]
+def _summary(pack_id: str, pkg: dict, mine: set[int], known: set[int]) -> dict:
+    p = packs.definitions()[pkg["set"]]
+    ids = pkg["ids"]
     ours = set(ids)
     return {
         "id": pack_id,
+        "set": pkg["set"],
+        "part": pkg["part"],
+        "parts": pkg["parts"],
         **{k: p[k] for k in ("title", "title_vi", "description", "description_vi", "source", "license", "url")},
         "total": len(ids),
         "added": len(ours & mine),
@@ -41,19 +49,20 @@ def _summary(pack_id: str, ids: list[int], mine: set[int], known: set[int]) -> d
 
 def _card(db, user, pack_id: str) -> dict:
     """The set with its counts, and the next word: the first one in the set the learner neither has nor knows (null when they are through)."""
-    ids = _ids(db, user, pack_id)
+    pkg = _package(db, pack_id)
+    ids = pkg["ids"]
     mine, known = _state(db, user, ids)
     nxt = next((i for i in ids if i not in mine and i not in known), None)
     word = db.get(VocabWord, nxt) if nxt is not None else None
-    return {"pack": _summary(pack_id, ids, mine, known), "word": dictionary_out(word, False) if word else None}
+    return {"pack": _summary(pack_id, pkg, mine, known), "word": dictionary_out(word, False) if word else None}
 
 
 @router.get("")
 def list_packs(user: CurrentUser, db: DbDep):
-    every = packs.matched(db)
-    all_ids = [i for ids in every.values() for i in ids]
+    every = packs.packages(db)
+    all_ids = [i for pkg in every.values() for i in pkg["ids"]]
     mine, known = _state(db, user, all_ids) if all_ids else (set(), set())
-    return [_summary(pid, ids, mine, known) for pid, ids in every.items() if ids]
+    return [_summary(pid, pkg, mine, known) for pid, pkg in every.items()]
 
 
 @router.get("/{pack_id}")
@@ -63,7 +72,7 @@ def next_word(pack_id: str, user: CurrentUser, db: DbDep):
 
 @router.get("/{pack_id}/words")
 def all_words(pack_id: str, user: CurrentUser, db: DbDep):
-    """The whole set in order, each word with where the learner stands: in their list (added), known, or still to see (todo)."""
+    """The whole package in order, each word with where the learner stands: in their list (added), known, or still to see (todo)."""
     ids = _ids(db, user, pack_id)
     mine, known = _state(db, user, ids)
     rows = {w.id: w for w in db.scalars(select(VocabWord).where(VocabWord.id.in_(ids)))}
