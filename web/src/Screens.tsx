@@ -15,6 +15,7 @@ import ImageCredits from './ImageCredits'
 import PictureSearch from './PictureSearch'
 import WordList from './WordList'
 import { resizeImage } from './image'
+import { BuddyPicker } from './ProfileLook'
 import WordPacks from './WordPacks'
 import WordsPanel from './WordsPanel'
 import { useTheme } from './ThemeProvider'
@@ -53,7 +54,7 @@ function ScenarioCard({ s, onStart }: { s: Scenario; onStart: (s: Scenario) => v
 
 type Common = { backend: Backend }
 
-export function Home({ backend, onStart, goScen }: Common & { onStart: (s: Scenario) => void; goScen: () => void }) {
+export function Home({ backend, onStart, goScen, onAddOwn }: Common & { onStart: (s: Scenario) => void; goScen: () => void; onAddOwn: (word: string) => void }) {
   const { t, locale, scenario } = useI18n()
   const { data, error, reload } = useLoad(() => backend.dashboard())
   if (!data) return <Pending error={error} reload={reload} />
@@ -67,6 +68,10 @@ export function Home({ backend, onStart, goScen }: Common & { onStart: (s: Scena
       <div>
         <h6 style={{ color: A, margin: '0 0 8px' }}>{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</h6>
         <h1 style={{ margin: 0 }}>{greet}, {user.name || t('greet.there')}.</h1>
+      </div>
+      <div className="card elev-sm" data-home-search style={{ padding: 18, gap: 10 }}>
+        <div className="card-kicker">{t('home.lookup')}</div>
+        <DictionaryTab backend={backend} onAdded={() => undefined} onAddOwn={onAddOwn} />
       </div>
       <div className="grid2">
         {next && nextShown ? (
@@ -239,15 +244,15 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
   )
 }
 
-export function Vocab({ backend }: Common) {
+export function Vocab({ backend, addWord }: Common & { addWord?: { word: string; n: number } | null }) {
   const { t } = useI18n()
   const { data, error, reload } = useLoad(() => backend.vocab())
   const [queue, setQueue] = useState<number[] | null>(null)
   const [updates, setUpdates] = useState<Record<number, VocabWord>>({})
   const [flipped, setFlipped] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [view, setView] = useState<'cards' | 'quiz' | 'list' | 'dict' | 'sets'>('cards')
-  const [adding, setAdding] = useState(false)
+  const [view, setView] = useState<'cards' | 'quiz' | 'list' | 'sets'>('cards')
+  const [adding, setAdding] = useState(!!addWord) // opened from the search on the main page for a word that is not in the dictionary
   const [finding, setFinding] = useState<{ id: number; word: string } | null>(null) // the word a picture is being searched for
   const refresh = useRef(reload) // always the latest reload, for the listener below
   refresh.current = reload
@@ -256,7 +261,7 @@ export function Vocab({ backend }: Common) {
     window.addEventListener(VOCAB_CHANGED, again)
     return () => window.removeEventListener(VOCAB_CHANGED, again)
   }, [])
-  const [prefill, setPrefill] = useState({ word: '', n: 0 }) // a word typed in the dictionary that is not in it: starts the add form
+  const [prefill] = useState(addWord ?? { word: '', n: 0 }) // a word typed in the dictionary that is not in it: starts the add form
   if (!data) return <Pending error={error} reload={reload} />
 
   const words = data.words.map((w) => updates[w.id] ?? w)
@@ -298,7 +303,7 @@ export function Vocab({ backend }: Common) {
     <div style={stack}>
       {heading(t('vocab.kicker', { n: q.length }), t('vocab.title'))}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <Segmented wrap label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }, { value: 'list', label: t('vocab.tabList') }, { value: 'dict', label: t('vocab.tabDict') }, { value: 'sets', label: t('vocab.tabSets') }]} />
+        <Segmented wrap label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }, { value: 'list', label: t('vocab.tabList') }, { value: 'sets', label: t('vocab.tabSets') }]} />
         {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
       </div>
       {adding && <WordsPanel key={prefill.n} backend={backend} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} initialWord={prefill.word} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
@@ -306,7 +311,6 @@ export function Vocab({ backend }: Common) {
         <Quiz backend={backend} words={words} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('cards'), setQueue(null))} />
       )}
       {view === 'sets' && <WordPacks backend={backend} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
-      {view === 'dict' && <DictionaryTab backend={backend} onAdded={() => (setQueue(null), setFlipped(false), reload())} onAddOwn={(word) => (setPrefill((p) => ({ word, n: p.n + 1 })), setAdding(true))} />}
       {view === 'list' && <WordList words={words} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} onFind={(w) => setFinding(w)} onRemove={removeWord} onPicture={changePicture} />}
       <div className="grid2" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', alignItems: 'start', display: view === 'cards' ? undefined : 'none' }}>
         <div className="card elev-md" style={{ padding: 28, gap: 14, minHeight: 260, justifyContent: 'center' }}>
@@ -508,6 +512,10 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onO
         {row(t('set.daily'), t('set.dailySub'), <Segmented label={t('set.daily')} value={s.daily_goal_min} onChange={(n) => onSetting({ daily_goal_min: n })} options={goals.map((n) => ({ value: n, label: String(n) }))} />)}
         {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => onSetting({ fix_on: !s.fix_on }), t('set.liveCorr')))}
         {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
+      </div>
+      <div className="card elev-sm" data-settings-buddy style={{ padding: 18, gap: 14 }}>
+        <div style={{ fontSize: 15, fontWeight: 500 }}>{t('set.buddy')}</div>
+        <BuddyPicker user={user} onSetting={onSetting} />
       </div>
       {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('set.offline')}</p>}
       <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" onClick={replay}>{t('set.retake')}</button></div>

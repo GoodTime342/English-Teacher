@@ -123,3 +123,26 @@ def test_picture_progress_counts_recent_words_with_and_without_a_picture(client,
         rows[1].added_at = None
         db.commit()
     assert client.get("/api/vocab/pictures").json()["recent"] == len(me) + 1 - 2
+
+
+def test_the_overview_lists_every_word_with_where_the_learner_stands(client, sets):
+    first = client.get("/api/packs/demo").json()["word"]
+    client.post(f"/api/packs/demo/words/{first['id']}/add")
+    nxt = client.get("/api/packs/demo").json()["word"]
+    client.post(f"/api/packs/demo/words/{nxt['id']}/known")
+    r = client.get("/api/packs/demo/words").json()
+    assert [w["word"] for w in r] == ["zebra", "yacht", "xylophone", "walrus", "vortex"]
+    assert [w["status"] for w in r] == ["added", "known", "todo", "todo", "todo"]
+    assert client.get("/api/packs/nope/words").status_code == 404
+
+
+def test_picture_progress_names_the_recent_words_those_without_a_picture_first(client, sets):
+    with SessionLocal() as db:
+        w = db.scalars(select(VocabWord).where(VocabWord.word == "zebra", VocabWord.definition != "")).first()
+        w.image_url = "https://example.org/z.png"
+        wid = w.id
+        db.commit()
+    client.post(f"/api/packs/demo/words/{wid}/add")
+    r = client.get("/api/vocab/pictures").json()
+    assert len(r["words"]) == r["recent"] and r["words"][-1] == {"id": wid, "word": "zebra", "pos": "noun", "has_picture": True}
+    assert [w["has_picture"] for w in r["words"]] == sorted(w["has_picture"] for w in r["words"])

@@ -89,7 +89,9 @@ export type PackSummary = { id: string; title: string; title_vi: string; descrip
 /** A set and the next word in it (null when the learner has been through it). */
 export type PackCard = { pack: PackSummary; word: DictionaryWord | null }
 /** How many of the words added lately have a picture (what the bell reports first). */
-export type PictureProgress = { days: number; recent: number; recent_with_picture: number; total: number; with_picture: number }
+export type PictureProgress = { days: number; recent: number; recent_with_picture: number; total: number; with_picture: number; words: { id: number; word: string; pos: string; has_picture: boolean }[] }
+/** One word of a set with where the learner stands: in their list, known, or still to see. */
+export type PackWord = { id: number; word: string; pos: string; level: Level; status: 'added' | 'known' | 'todo' }
 export type DictionaryPage = { total: number; items: DictionaryWord[] }
 /** A picture found on the web for a word, to choose from. */
 export type PictureCandidate = { url: string; thumb: string; title: string; page: string; credit: string; width: number | null; height: number | null }

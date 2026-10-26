@@ -26,8 +26,8 @@ type Screen = 'onboard' | 'home' | 'scen' | 'chat' | 'summary' | 'vocab' | 'prog
 
 const NAV: [Screen, string, Key][] = [
   ['home', 'ph-house', 'nav.home'],
-  ['scen', 'ph-chats-circle', 'nav.scenarios'],
   ['vocab', 'ph-cards', 'nav.vocabulary'],
+  ['scen', 'ph-chats-circle', 'nav.scenarios'],
   ['progress', 'ph-chart-line-up', 'nav.progress'],
   ['settings', 'ph-gear', 'nav.settings'],
 ]
@@ -46,6 +46,7 @@ export default function App() {
   // Demo mode fakes the voice bot; it starts on until VITE_BOT_URL is configured.
   const [demo, setDemo] = useState(!config.botUrl)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [addReq, setAddReq] = useState<{ word: string; n: number } | null>(null) // a word to put in the add form on the Vocabulary page
 
   // Load the learner once someone is signed in (no server call happens on the login screen).
   useEffect(() => {
@@ -121,7 +122,7 @@ export default function App() {
           <Brand />
           <nav>
             {NAV.map(([k, icon, label]) => (
-              <button key={k} className={active(k) ? 'active' : ''} onClick={() => setScreen(k)}>
+              <button key={k} className={active(k) ? 'active' : ''} onClick={() => (setAddReq(null), setScreen(k))}>
                 <i className={`ph ${icon}`} /><span className="nav-label">{t(label)}</span>
               </button>
             ))}
@@ -141,7 +142,7 @@ export default function App() {
       <main>
         {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
         {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} onDone={(u) => (setUser(u), setScreen('home'))} />}
-        {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} />}
+        {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
         {screen === 'scen' && <Scenarios backend={backend} onStart={start} />}
         {screen === 'chat' && scenario && (
           <Chat
@@ -157,11 +158,11 @@ export default function App() {
           />
         )}
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
-        {screen === 'vocab' && <Vocab backend={backend} />}
+        {screen === 'vocab' && <Vocab backend={backend} addWord={addReq} />}
         {screen === 'progress' && <Progress backend={backend} />}
         {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>
-      {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={520}><ProfileCard bare user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}
+      {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}><ProfileCard user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}
       {screen !== 'onboard' && screen !== 'chat' && user.settings.mascot_on !== false && isMascot(user.settings.mascot) && <MascotRoamer id={user.settings.mascot} />}
       {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} onReview={() => setScreen('vocab')} />}
     </div>

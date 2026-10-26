@@ -68,6 +68,22 @@ def _search(provider, query: str, count: int):
         raise HTTPException(SEARCH_STATUS.get(e.code, 502), e.code)
 
 
+def search_word(provider, word: str, definition: str, count: int) -> tuple[str, list]:
+    """Search for a word's pictures: the word with the telling words of its meaning first (it finds the race for "sprint", not the
+    phone company), and when that finds nothing (more words means fewer matches: "invoice itemized statement money" finds none)
+    the word with one telling word, then the word alone. Returns the query that found something and what it found."""
+    tried: list[str] = []
+    for hints in (3, 1, 0):
+        query = auto_query(word, definition, hints)
+        if query in tried:
+            continue
+        tried.append(query)
+        found = _search(provider, query, count)
+        if found:
+            return query, found
+    return tried[0], []
+
+
 def _store(db, user: User, row: VocabWord, url: str, credit: str | None) -> None:
     """Download, shrink and keep a picture, then attach it. Raises FetchError."""
     storage = get_storage()
@@ -91,8 +107,12 @@ def picture_candidates(word_id: int, user: CurrentUser, db: DbDep, q: str = Quer
     provider = _need_search()
     row = _word_for_picture(db, user, word_id)
     rate_limit(user)
-    query = " ".join(q.split()) or auto_query(row.word, row.definition)
-    found = [c for _s, c in rank(_search(provider, query, count), row.word, row.definition)]  # best first
+    query = " ".join(q.split())
+    if query:
+        results = _search(provider, query, count)
+    else:
+        query, results = search_word(provider, row.word, row.definition, count)
+    found = [c for _s, c in rank(results, row.word, row.definition)]  # best first
     return {"query": query, "provider": provider.name, "items": [c.asdict() for c in found]}
 
 
@@ -113,7 +133,8 @@ def auto_picture(word_id: int, user: CurrentUser, db: DbDep):
     provider = _need_search()
     row = _word_for_picture(db, user, word_id)
     rate_limit(user)
-    for _s, c in rank(_search(provider, auto_query(row.word, row.definition), AUTO_TRIES * 2), row.word, row.definition)[:AUTO_TRIES]:
+    _query, results = search_word(provider, row.word, row.definition, AUTO_TRIES * 2)
+    for _s, c in rank(results, row.word, row.definition)[:AUTO_TRIES]:
         try:
             _store(db, user, row, c.url, c.credit)
             return _out(db, user, word_id)

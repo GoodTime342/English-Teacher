@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Backend } from './backend'
 import { VOCAB_CHANGED } from './backend'
 import { useI18n, type Key } from './i18n'
+import Modal from './Modal'
 import { buildNotices, localDay, markRead, readIds, unread, type Notice, type Screen } from './notifications'
 import { useTheme } from './ThemeProvider'
 import type { PictureProgress, VocabProgress } from './types'
@@ -14,6 +15,7 @@ export default function TopBar({ backend, hasMascot, goto }: { backend: Backend;
   const { t, lang, setLang } = useI18n()
   const { theme, setPref } = useTheme()
   const [open, setOpen] = useState<Open>(null)
+  const [pics, setPics] = useState(false) // the pop-up naming the words behind the picture notice
   const [progress, setProgress] = useState<VocabProgress | null>(null)
   const [due, setDue] = useState(0)
   const [pictures, setPictures] = useState<PictureProgress | null>(null)
@@ -58,7 +60,7 @@ export default function TopBar({ backend, hasMascot, goto }: { backend: Backend;
     // what has been looked at is read: the number goes, the list stays until the panel is closed
     if (next === 'notif') setRead(markRead(notices.map((n) => n.id)))
   }
-  const go = (n: Notice) => (setOpen(null), goto(n.to))
+  const go = (n: Notice) => (setOpen(null), n.text === 'notif.pictures' || n.text === 'notif.picturesDone' ? setPics(true) : goto(n.to))
   const dark = theme === 'dark'
 
   return (
@@ -91,6 +93,20 @@ export default function TopBar({ backend, hasMascot, goto }: { backend: Backend;
         )}
       </div>
 
+      {pics && pictures && (
+        <Modal title={t('notif.picsTitle')} onClose={() => setPics(false)} width={460}>
+          <div data-pics-list style={{ display: 'flex', flexDirection: 'column' }}>
+            {pictures.words.map((w) => (
+              <div key={w.id} data-pics-word={w.word} data-has-picture={w.has_picture} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderBottom: '1px solid var(--color-divider)', fontSize: 14 }}>
+                <i className={`ph ${w.has_picture ? 'ph-image' : 'ph-image-broken'}`} style={{ color: w.has_picture ? 'var(--color-accent)' : 'var(--color-neutral-400)', fontSize: 18 }} />
+                <span style={{ flex: 1 }}>{w.word}{w.pos && <span style={{ marginLeft: 8, fontSize: 12, fontStyle: 'italic', color: 'var(--color-neutral-400)' }}>{w.pos}</span>}</span>
+                <span className="card-meta">{t(w.has_picture ? 'notif.picsHave' : 'notif.picsNone')}</span>
+              </div>
+            ))}
+          </div>
+          <button type="button" className="btn btn-secondary" data-pics-goto onClick={() => (setPics(false), goto('vocab'))} style={{ alignSelf: 'flex-start' }}>{t('nav.vocabulary')}</button>
+        </Modal>
+      )}
     </div>
   )
 }

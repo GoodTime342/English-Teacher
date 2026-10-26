@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, PackCard, PackSummary, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabWord } from './types'
+import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabWord } from './types'
 import { LEVELS } from './types'
 import { normalizeQuery } from './dictionary'
 import { apiErrorCode, cleanRow } from './wordForm'
@@ -36,6 +36,8 @@ export interface Backend {
   packKnown(pack: string, wordId: number): Promise<PackCard>
   /** Undo "known": the word is offered again. */
   packUnknown(pack: string, wordId: number): Promise<PackCard>
+  /** The whole set, each word with where the learner stands. */
+  packWords(id: string): Promise<PackWord[]>
   /** How many of the words added lately have a picture. */
   vocabPictures(): Promise<PictureProgress>
   /** Search the app dictionary (the shared list) for words that start with `q`. No `q`: just its size. */
@@ -113,6 +115,7 @@ export const apiBackend: Backend = {
   searchDictionary: (q, limit, offset) => call(`/vocab/dictionary?q=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}`),
   addDictionaryWord: (id) => call(`/vocab/dictionary/${id}`, { method: 'POST' }),
   packs: () => call('/packs'),
+  packWords: (id) => call(`/packs/${id}/words`),
   pack: (id) => call(`/packs/${id}`),
   packAdd: (pack, wordId) => call(`/packs/${pack}/words/${wordId}/add`, { method: 'POST' }),
   packKnown: (pack, wordId) => call(`/packs/${pack}/words/${wordId}/known`, { method: 'POST' }),
@@ -267,6 +270,7 @@ export function createOfflineBackend(): Backend {
       return { total: hits.length, items: hits.slice(offset, offset + limit).map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, example: d.example, image: null, in_my_list: words.has(d.id) })) }
     },
     packs: async () => [offlinePack()],
+    packWords: async () => OFFLINE_DICTIONARY.map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, status: words.has(d.id) ? 'added' : known.has(d.id) ? 'known' : 'todo' })),
     pack: async () => offlineCard(),
     packAdd: async (_p, id) => (await self.addDictionaryWord(id), known.delete(id), offlineCard()),
     packKnown: async (_p, id) => (known.add(id), offlineCard()),
@@ -274,7 +278,7 @@ export function createOfflineBackend(): Backend {
     vocabPictures: async () => {
       const list = wordList()
       const with_picture = list.filter((w) => w.image).length
-      return { days: 3, recent: list.length, recent_with_picture: with_picture, total: list.length, with_picture }
+      return { days: 3, recent: list.length, recent_with_picture: with_picture, total: list.length, with_picture, words: list.map((w) => ({ id: w.id, word: w.word, pos: w.pos, has_picture: !!w.image })).sort((a, c) => Number(a.has_picture) - Number(c.has_picture)) }
     },
     addDictionaryWord: async (id) => {
       const d = [...OFFLINE_VOCAB, ...OFFLINE_DICTIONARY].find((x) => x.id === id)

@@ -81,9 +81,10 @@ def vocab_progress(user: CurrentUser, db: DbDep):
 
 @router.get("/pictures")
 def picture_progress(user: CurrentUser, db: DbDep):
-    """How many of the words the learner added in the last few days have a picture (what the bell reports first), and the same for the whole list."""
+    """How many of the words the learner added in the last few days have a picture (what the bell reports first) and which words they are (those still without a picture first), and the same count for the whole list."""
     since = _now() - timedelta(days=PICTURE_DAYS)
     recent = have = total = with_picture = 0
+    words = []
     for uv in _rows(db, user):
         pic = bool(word_image(uv.word))
         total += 1
@@ -92,7 +93,8 @@ def picture_progress(user: CurrentUser, db: DbDep):
         if added is not None and added >= since:
             recent += 1
             have += pic
-    return {"days": PICTURE_DAYS, "recent": recent, "recent_with_picture": have, "total": total, "with_picture": with_picture}
+            words.append({"id": uv.word.id, "word": uv.word.word, "pos": uv.word.pos, "has_picture": pic})
+    return {"days": PICTURE_DAYS, "recent": recent, "recent_with_picture": have, "total": total, "with_picture": with_picture, "words": sorted(words, key=lambda w: (w["has_picture"], w["word"]))}
 
 
 @router.get("/review")
