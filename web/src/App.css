@@ -162,7 +162,28 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 @keyframes mascot-step { 0%, 100% { transform: translateY(0) rotate(-4deg) } 50% { transform: translateY(-9px) rotate(4deg) } }
 .mascot-idle { animation: mascot-bob 3s ease-in-out infinite; }
 .mascot-walk { animation: mascot-step .5s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .mascot-idle, .mascot-walk { animation: none; } }
+/* limbs: every moving part is a group so its own transform is kept; they move only while the buddy walks (data-moving) */
+.m-eye, .m-wing, .m-foot, .m-tail, .m-head { transform-box: fill-box; }
+.m-eye { transform-origin: center; animation: m-blink 4.6s infinite; }
+.m-wing.l { transform-origin: 70% 10%; }
+.m-wing.r { transform-origin: 30% 10%; }
+.m-foot { transform-origin: center bottom; }
+.m-tail { transform-origin: 10% 95%; }
+.m-head { transform-origin: 50% 100%; }
+@keyframes m-blink { 0%, 93%, 100% { transform: scaleY(1) } 96% { transform: scaleY(.08) } }
+@keyframes m-foot { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-9px) } }
+@keyframes m-flap-l { 0%, 100% { transform: rotate(0) } 50% { transform: rotate(16deg) } }
+@keyframes m-flap-r { 0%, 100% { transform: rotate(0) } 50% { transform: rotate(-16deg) } }
+@keyframes m-wag { 0%, 100% { transform: rotate(-9deg) } 50% { transform: rotate(13deg) } }
+@keyframes m-nod { 0%, 100% { transform: translateY(0) rotate(0) } 50% { transform: translateY(3px) rotate(3deg) } }
+[data-moving=true] .m-foot { animation: m-foot .5s ease-in-out infinite; }
+[data-moving=true] .m-foot.r { animation-delay: -.25s; }
+[data-moving=true] .m-wing.l { animation: m-flap-l .25s ease-in-out infinite; }
+[data-moving=true] .m-wing.r { animation: m-flap-r .25s ease-in-out infinite; }
+.m-tail { animation: m-wag 2.4s ease-in-out infinite; }
+[data-moving=true] .m-tail { animation-duration: .35s; }
+[data-moving=true] .m-head { animation: m-nod .5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .mascot-idle, .mascot-walk, .m-eye, .m-foot, .m-wing, .m-tail, .m-head { animation: none !important; } }
 
 .avatar-frame { display: inline-grid; place-items: center; border-radius: 50%; flex: none; box-sizing: border-box; }
 .frame-sunny { background: linear-gradient(135deg, #f6c453, #e8962e); }

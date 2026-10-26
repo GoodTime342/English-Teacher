@@ -4,6 +4,7 @@ import { Pending, useLoad } from './hooks'
 import { useI18n, type Key } from './i18n'
 import LangSwitch from './LangSwitch'
 import { BadgeGrid, StreakCard, useBadgeText } from './Achievements'
+import { useBuddyWalk } from './useBuddyWalk'
 import { PathToday, type PathGo } from './LearningPath'
 import Quiz from './Quiz'
 import Segmented from './Segmented'
@@ -443,6 +444,7 @@ const GOAL_PRESETS = [5, 10, 15, 20, 30]
 
 export function Settings({ user, session, demo, setDemo, offline, onSetting, onOpenProfile, onSignedIn, replay, onLogout }: SettingsProps) {
   const { t } = useI18n()
+  const buddy = useBuddyWalk(user.settings, onSetting)
   const [auth, setAuth] = useState<AuthConfig | null>(null) // what kinds of account the API offers
   const googleId = auth?.google_client_id ?? null
   useEffect(() => {
@@ -520,7 +522,7 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onO
         )}
         {row(t('set.daily'), t('set.dailySub'), <Segmented label={t('set.daily')} value={s.daily_goal_min} onChange={(n) => onSetting({ daily_goal_min: n })} options={goals.map((n) => ({ value: n, label: String(n) }))} />)}
         {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => onSetting({ fix_on: !s.fix_on }), t('set.liveCorr')))}
-        {row(t('look.walk'), isMascot(s.mascot) ? t('look.walkSub') : t('set.buddyPick'), <span data-settings-buddy style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && s.mascot_on !== false, () => onSetting({ mascot_on: s.mascot_on === false }), t('look.walk'))}</span>)}
+        {row(t('look.walk'), isMascot(s.mascot) ? t(buddy.narrow ? 'look.walkPhone' : 'look.walkSub') : t('set.buddyPick'), <span data-settings-buddy style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && buddy.on, () => buddy.set(!buddy.on), t('look.walk'))}</span>)}
         {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
       </div>
       {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('set.offline')}</p>}
