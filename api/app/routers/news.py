@@ -68,6 +68,7 @@ def list_news(
     """The newest articles, filtered by topic (the learner's chosen ones unless asked otherwise), level, reading minutes and kind, each with
     its level, minutes and how many words in it are worth adding for this learner. Starts gathering in the background when the news is old."""
     refreshing = news.ensure_fresh(db) or news.state["running"]
+    news.ensure_translations(db)  # the newest articles are translated before anybody asks
     mine = [t for t in (user.settings or {}).get("news_topics", []) if t in news_feeds.TOPIC_IDS]
     wanted = [t for t in topics.split(",") if t in news_feeds.TOPIC_IDS] if topics and topics != "all" else (mine if not topics else [])
     q = select(NewsArticle).where(or_(NewsArticle.kind == "full", NewsArticle.full_at.is_not(None)))  # only articles with their whole text: a headline and a summary is not listed

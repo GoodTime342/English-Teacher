@@ -269,15 +269,20 @@ def test_what_a_learner_has_or_knows_is_not_suggested_and_the_forms_found_in_the
 class FakeGemini:
     calls = []
     models = []
+    limits = []
     fail_models = set()
+    bad_models = set()
 
     def __init__(self, key="", client=None):
         FakeGemini.timeout = getattr(client, "timeout", None)
 
-    def chat(self, model, system, turns, max_tokens=300, as_json=False, temperature=0.8):
+    def chat(self, model, system, turns, max_tokens=300, as_json=False, temperature=0.8, timeout=None, retries=None):
         FakeGemini.models.append(model)
+        FakeGemini.limits.append((model, timeout, retries))
         if model in FakeGemini.fail_models:
             raise GeminiError("busy")
+        if model in FakeGemini.bad_models:
+            return "not json at all"
         payload = json.loads(turns[0][1].split("\n\n", 1)[1])
         FakeGemini.calls.append(payload)
         if "paragraphs" in payload:
@@ -289,7 +294,8 @@ class FakeGemini:
 
 @pytest.fixture()
 def vi(monkeypatch):
-    FakeGemini.calls, FakeGemini.models, FakeGemini.fail_models = [], [], set()
+    FakeGemini.calls, FakeGemini.models, FakeGemini.limits, FakeGemini.fail_models, FakeGemini.bad_models = [], [], [], set(), set()
+    news._resting.clear()
     monkeypatch.setattr(news, "Gemini", FakeGemini)
     monkeypatch.setattr(news, "_spawn", lambda fn: fn())
     monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
@@ -468,28 +474,125 @@ def test_a_read_text_is_dropped_after_a_few_days_and_the_article_is_a_summary_ag
         assert a.body is None and a.translation is None and a.full_at is None and a.words < 20
 
 
-def test_news_is_translated_with_the_news_model_and_a_long_timeout(client, vi, monkeypatch):
-    monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="small", news_model="big"))
+def chain(monkeypatch, models="best,middle,last"):
+    monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="small", news_models=models))
+
+
+def test_news_is_translated_with_the_best_model_while_it_answers(client, vi, monkeypatch):
+    chain(monkeypatch)
     seed(client)
     client.post("/api/news/1/translate")
-    assert set(FakeGemini.models) == {"big"}
+    assert set(FakeGemini.models) == {"best"}
+    assert client.get("/api/news/1").json()["translation"]["model"] == "best"
     assert FakeGemini.timeout.read >= 120  # a thinking model takes longer than a minute
+    assert all(t == 45 and r == 0 for _m, t, r in FakeGemini.limits)  # the best is not waited for long nor retried: others are behind it
 
 
-def test_without_a_news_model_the_analysis_model_is_used(client, vi, monkeypatch):
-    monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="small", news_model=""))
+def test_when_the_best_model_fails_the_next_one_is_used_and_the_failed_one_is_left_alone_for_a_while(client, vi, monkeypatch):
+    chain(monkeypatch)
+    FakeGemini.fail_models = {"best"}
     seed(client)
     client.post("/api/news/1/translate")
-    assert set(FakeGemini.models) == {"small"}
+    assert client.get("/api/news/1").json()["translation"]["model"] == "middle" and FakeGemini.models[0] == "best"
+    FakeGemini.models.clear()
+    client.post("/api/news/3/translate")  # the next article does not try the one that just failed
+    assert "best" not in FakeGemini.models and client.get("/api/news/3").json()["translation"]["model"] == "middle"
+    news._resting["best"] = 0  # its rest is over: it is tried again, first
+    FakeGemini.fail_models = set()
+    FakeGemini.models.clear()
+    seed_extra = SessionLocal()
+    seed_extra.query(NewsArticle).filter(NewsArticle.id == 1).update({"translation": None})
+    seed_extra.commit()
+    client.post("/api/news/1/translate")
+    assert FakeGemini.models[0] == "best" and client.get("/api/news/1").json()["translation"]["model"] == "best"
 
 
-def test_when_the_news_model_is_busy_the_translation_is_made_with_the_analysis_model(client, vi, monkeypatch):
-    monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="small", news_model="big"))
-    FakeGemini.fail_models = {"big"}
+def test_the_last_model_is_given_the_time_it_needs(client, vi, monkeypatch):
+    chain(monkeypatch)
+    FakeGemini.fail_models = {"best", "middle"}
     seed(client)
     client.post("/api/news/1/translate")
-    t = client.get("/api/news/1").json()["translation"]
-    assert t["title"] == "VI Story 0" and "small" in FakeGemini.models
-    FakeGemini.fail_models = {"big", "small"}  # both fail: the error is shown as before
+    assert client.get("/api/news/1").json()["translation"]["model"] == "last"
+    assert [(m, t, r) for m, t, r in FakeGemini.limits if m == "last"][0][1:] == (None, None)  # no short limit: nothing is behind it
+
+
+def test_when_every_model_is_resting_the_last_is_tried_and_when_it_fails_too_the_error_shows(client, vi, monkeypatch):
+    chain(monkeypatch)
+    seed(client)
+    for m in ("best", "middle", "last"):
+        news._resting[m] = 9e12
+    client.post("/api/news/1/translate")
+    assert set(FakeGemini.models) == {"last"}
+    FakeGemini.fail_models = {"last"}
+    news._resting["last"] = 9e12
     client.post("/api/news/3/translate")
     assert client.get("/api/news/3").json()["translation"] is None
+
+
+def test_a_model_that_answers_badly_is_skipped_for_that_article_only(client, vi, monkeypatch):
+    chain(monkeypatch)
+    FakeGemini.bad_models = {"best"}
+    seed(client)
+    client.post("/api/news/1/translate")
+    assert client.get("/api/news/1").json()["translation"]["model"] == "middle"
+    assert "best" not in news._resting  # it answered: it is not resting, only this answer was no good
+
+
+def test_without_a_list_of_models_the_analysis_model_is_used(client, vi, monkeypatch):
+    chain(monkeypatch, models="")
+    seed(client)
+    client.post("/api/news/1/translate")
+    assert set(FakeGemini.models) == {"small"} and all(t is None for _m, t, _r in FakeGemini.limits)
+
+
+def test_models_for_reads_a_comma_list(client):
+    assert news.models_for(SimpleNamespace(news_models=" a , b ,,c ", analysis_model="z")) == ["a", "b", "c"]
+    assert news.models_for(SimpleNamespace(news_models="", analysis_model="z")) == ["z"]
+
+
+# ---- translating ahead of time ----
+
+def test_the_newest_articles_with_their_text_are_translated_before_anybody_asks(client, vi):
+    seed(client)
+    assert news.pretranslate() == 2  # Story 0 and Story 2: Story 1 is only a headline
+    for i, title in ((1, "VI Story 0"), (3, "VI Story 2")):
+        assert client.get(f"/api/news/{i}").json()["translation"]["title"] == title
+    assert client.get("/api/news/2").json()["translation"] is None
+    n = len(FakeGemini.calls)
+    assert news.pretranslate() == 0 and len(FakeGemini.calls) == n  # nothing left, nothing asked again
+
+
+def test_translating_ahead_stops_at_the_first_failure_and_respects_the_limit(client, vi):
+    seed(client)
+    FakeGemini.fail_models = {"m"}
+    assert news.pretranslate() == 0
+    assert len(FakeGemini.models) == 1  # one article tried, and it stopped there
+    FakeGemini.fail_models, FakeGemini.models = set(), []
+    assert news.pretranslate(limit=1) == 1
+    assert client.get("/api/news/1").json()["translation"] is not None and client.get("/api/news/3").json()["translation"] is None
+
+
+def test_without_a_key_nothing_is_translated_ahead(client, monkeypatch):
+    seed(client)
+    assert news.pretranslate() == 0
+
+
+def test_asking_for_the_list_starts_translating_ahead_once_in_a_while(client, vi, monkeypatch):
+    monkeypatch.setattr(news, "state", {"last": 9e12, "running": False, "added": 0, "error": ""})
+    monkeypatch.setattr(news, "_pre", {"last": 0.0, "running": False})
+    seed(client)
+    client.get("/api/news", params={"topics": "all"})
+    assert client.get("/api/news/1").json()["translation"]["title"] == "VI Story 0"  # done by the time somebody opens it
+    n = len(FakeGemini.calls)
+    client.get("/api/news", params={"topics": "all"})  # not again within five minutes
+    assert len(FakeGemini.calls) == n
+    news._pre["last"] = 0.0
+    assert news.ensure_translations(SessionLocal()) is False  # and nothing is left to do
+
+
+def test_the_default_chain_is_3_8_then_3_6_then_3_5_then_3_1_and_the_other_tasks_keep_their_model():
+    from app.config import Settings
+
+    s = Settings()
+    assert news.models_for(s) == ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"]
+    assert s.analysis_model == "gemini-3.1-flash-lite"  # chat, feedback, pronunciation, the path and definitions use this one
