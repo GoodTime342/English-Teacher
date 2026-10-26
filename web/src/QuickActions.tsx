@@ -19,6 +19,7 @@ export default function QuickActions({ backend, onReview }: { backend: Backend; 
   const [progress, setProgress] = useState<VocabProgress | null>(null)
   const [flags, setFlags] = useState({ images: false, search: false }) // what the add form can do, asked when it opens
   const stack = useRef<HTMLDivElement>(null)
+  const [chatId, setChatId] = useState<string | null>(null) // the saved conversation the turns belong to
   const [turns, setTurns] = useState<{ who: 'me' | 'ai'; text: string }[]>([]) // what was said (the greeting is added when it is shown, in the language of the moment)
 
   const load = useCallback(() => {
@@ -71,7 +72,7 @@ export default function QuickActions({ backend, onReview }: { backend: Backend; 
           {open === 'chat' && (
             <div className="fab-pop card elev-md" role="dialog" aria-label={t('fab.chatTitle')} data-fab-pop="chat">
               <strong style={{ fontSize: 15 }}>{t('fab.chatTitle')}</strong>
-              <AssistantChat backend={backend} turns={turns} setTurns={setTurns} />
+              <AssistantChat backend={backend} turns={turns} setTurns={setTurns} chatId={chatId} setChatId={setChatId} />
             </div>
           )}
         </div>

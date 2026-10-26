@@ -69,7 +69,7 @@ def with_gemini(monkeypatch):
 
 def test_gemini_answers_as_emma_the_helper_at_the_learners_level(client, with_gemini):
     r = ask(client, "what does rude mean").json()
-    assert r == {"reply": "“Rude” means not polite.", "source": "llm"}
+    assert (r["reply"], r["source"]) == ("“Rude” means not polite.", "llm") and r["chat_id"]
     sys = FakeGemini.last["system"]
     assert "Emma" in sys and "Talkwise" in sys and "plain text" in sys.lower()
     assert FakeGemini.last["turns"] == [("user", "what does rude mean")]

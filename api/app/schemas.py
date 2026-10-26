@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime
 from typing import Literal
 
@@ -33,6 +34,10 @@ class ChatTurn(BaseModel):
 
 class SessionReply(BaseModel):
     messages: list[ChatTurn] = Field(min_length=1, max_length=200)  # the conversation so far, the learner's newest line last
+
+
+class AssistantReply(SessionReply):
+    chat_id: uuid.UUID | None = None  # the saved conversation this belongs to; none starts a new one
 
 
 class SessionComplete(BaseModel):
