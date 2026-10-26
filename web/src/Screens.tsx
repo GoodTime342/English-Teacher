@@ -17,6 +17,8 @@ import WordList from './WordList'
 import { resizeImage } from './image'
 import FindPictures from './FindPictures'
 import { isMascot } from './mascots'
+import SrsPlan, { useWait } from './SrsPlan'
+import { GRADES, outcome, type Grade } from './srs'
 import WordPacks from './WordPacks'
 import WordsPanel from './WordsPanel'
 import { useTheme } from './ThemeProvider'
@@ -252,8 +254,9 @@ export function Vocab({ backend, addWord }: Common & { addWord?: { word: string;
   const [updates, setUpdates] = useState<Record<number, VocabWord>>({})
   const [flipped, setFlipped] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [view, setView] = useState<'cards' | 'quiz' | 'list' | 'sets'>('cards')
+  const [view, setView] = useState<'cards' | 'quiz' | 'list' | 'plan' | 'sets'>('cards')
   const [adding, setAdding] = useState(!!addWord) // opened from the search on the main page for a word that is not in the dictionary
+  const [srsNote, setSrsNote] = useState<{ word: string; level: number; minutes: number } | null>(null) // what the last grade did: the new level and the wait
   const [finding, setFinding] = useState<{ id: number; word: string } | null>(null) // the word a picture is being searched for
   const refresh = useRef(reload) // always the latest reload, for the listener below
   refresh.current = reload
@@ -270,12 +273,13 @@ export function Vocab({ backend, addWord }: Common & { addWord?: { word: string;
   const q = queue ?? words.filter((w) => w.status === 'due_now').map((w) => w.id)
   const card = words.find((w) => w.id === q[0])
 
-  async function grade(g: 'again' | 'good') {
+  async function grade(g: Grade) {
     if (!card) return
     setBusy(true)
     try {
       const upd = await backend.reviewWord(card.id, g)
       setUpdates((u) => ({ ...u, [card.id]: upd }))
+      setSrsNote({ word: card.word, ...outcome(card.srs_level ?? 0, card.lapses ?? 0, g) })
       setQueue(g === 'again' ? [...q.slice(1), card.id] : q.slice(1))
       setFlipped(false)
     } finally {
@@ -298,19 +302,21 @@ export function Vocab({ backend, addWord }: Common & { addWord?: { word: string;
     const upd = await backend.setWordImage(w.id, file ? await backend.uploadImage(await resizeImage(file)) : null)
     setUpdates((u) => ({ ...u, [w.id]: upd }))
   }
+  const wait = useWait()
   const hear = () => card && speak(card.word) // the words being learned are English whatever the interface language
 
   return (
     <div style={stack}>
       {heading(t('vocab.kicker', { n: q.length }), t('vocab.title'))}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <Segmented wrap label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }, { value: 'list', label: t('vocab.tabList') }, { value: 'sets', label: t('vocab.tabSets') }]} />
+        <Segmented wrap label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }, { value: 'list', label: t('vocab.tabList') }, { value: 'plan', label: t('srs.tab') }, { value: 'sets', label: t('vocab.tabSets') }]} />
         {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
       </div>
       {adding && <WordsPanel key={prefill.n} backend={backend} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} initialWord={prefill.word} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
       {view === 'quiz' && (
         <Quiz backend={backend} words={words} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('cards'), setQueue(null))} />
       )}
+      {view === 'plan' && <SrsPlan backend={backend} onReview={() => (setView('cards'), setQueue(null), setFlipped(false), reload())} />}
       {view === 'sets' && <WordPacks backend={backend} onAdded={() => (setQueue(null), setFlipped(false), reload())} />}
       {view === 'list' && <FindPictures backend={backend} />}
       {view === 'list' && <WordList words={words} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} onFind={(w) => setFinding(w)} onRemove={removeWord} onPicture={changePicture} />}
@@ -323,7 +329,14 @@ export function Vocab({ backend, addWord }: Common & { addWord?: { word: string;
             </>
           ) : (
             <>
-              <span className="tag tag-accent" style={{ alignSelf: 'flex-start' }}>{card.level}</span>
+              {srsNote && <div data-srs-note role="status" style={{ fontSize: 12, color: 'var(--color-accent-300)' }}>{t('srs.note', { word: srsNote.word, level: srsNote.level, when: wait(srsNote.minutes) })}</div>}
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span className="tag tag-accent">{card.level}</span>
+                <span data-card-srs={card.srs_level ?? 0} title={t(`srs.d${Math.max(1, card.srs_level ?? 0)}` as Key)} style={{ display: 'inline-flex', gap: 3, alignItems: 'center', fontSize: 12, color: 'var(--color-neutral-400)' }}>
+                  {[1, 2, 3, 4, 5, 6].map((n) => <i key={n} style={{ width: 7, height: 7, borderRadius: '50%', background: n <= (card.srs_level ?? 0) ? 'var(--color-accent)' : 'var(--color-neutral-700)' }} />)}
+                  <span style={{ marginLeft: 4 }}>{t(`srs.l${card.srs_level ?? 0}` as Key)}</span>
+                </span>
+              </div>
               {(!card.image || card.image_auto) && data.picture_search && <button className="btn btn-ghost" data-find-picture style={{ alignSelf: 'flex-start' }} onClick={() => setFinding(card)}><i className="ph ph-magnifying-glass" />{t(card.image ? 'pic.another' : 'pic.find')}</button>}
               {card.image && <img data-card-image src={card.image} alt="" referrerPolicy="no-referrer" style={{ alignSelf: 'flex-start', maxWidth: '100%', maxHeight: 160, objectFit: 'contain', background: '#fff', padding: 8, borderRadius: 16 }} />}
               {card.image && card.image_credit && <div className="card-meta" data-card-credit style={{ overflowWrap: 'anywhere' }}>{t('pic.credit', { credit: card.image_credit })}</div>}
@@ -339,10 +352,17 @@ export function Vocab({ backend, addWord }: Common & { addWord?: { word: string;
                 {!flipped ? (
                   <button className="btn btn-primary" onClick={() => setFlipped(true)}>{t('vocab.show')}</button>
                 ) : (
-                  <>
-                    <button className="btn btn-secondary" disabled={busy} onClick={() => grade('again')}>{t('vocab.again')}</button>
-                    <button className="btn btn-primary" disabled={busy} onClick={() => grade('good')}>{t('vocab.gotIt')}</button>
-                  </>
+                  <div data-grades style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {GRADES.map((g) => {
+                      const o = outcome(card.srs_level ?? 0, card.lapses ?? 0, g)
+                      return (
+                        <button key={g} className={`btn ${g === 'good' ? 'btn-primary' : 'btn-secondary'}`} data-grade={g} disabled={busy} onClick={() => grade(g)} style={{ flexDirection: 'column', gap: 0, height: 'auto', padding: '8px 14px', lineHeight: 1.25 }}>
+                          <span>{t(`srs.${g}` as Key)}</span>
+                          <span data-grade-wait style={{ fontSize: 11, fontWeight: 400, opacity: 0.8 }}>{wait(o.minutes)}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
                 )}
                 <button className="btn btn-ghost" aria-label={t('vocab.hear')} onClick={hear}><i className="ph ph-speaker-high" /></button>
               </div>

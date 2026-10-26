@@ -56,7 +56,7 @@ class PlacementSubmit(BaseModel):
 
 
 class ReviewIn(BaseModel):
-    grade: Literal["again", "good"]
+    grade: Literal["again", "hard", "good", "easy"]
 
 
 WORD_PATTERN = r"^[A-Za-z]+(?:[ '\-][A-Za-z]+)*$"  # English letters, with single spaces, hyphens or apostrophes inside
@@ -222,7 +222,9 @@ def vocab_out(uv: UserVocab, learned: bool, now: datetime) -> dict:
         "image": word_image(w),
         "image_credit": w.image_credit,
         "image_auto": is_auto_image(w),
-        "status": "learned" if learned else ("due_now" if due <= now else "due_soon"),
+        "status": "due_now" if due <= now else ("learned" if learned else "due_soon"),  # a word that is due comes back whatever its level
         "due_at": iso(uv.due_at),
         "reps": uv.reps,
+        "srs_level": uv.level or 0,
+        "lapses": uv.lapses or 0,
     }

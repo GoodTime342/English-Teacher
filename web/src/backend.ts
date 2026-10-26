@@ -1,8 +1,9 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabWord } from './types'
+import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
+import { isLearned, outcome, type Grade } from './srs'
 import { toBase64 } from './wav'
 import { apiErrorCode, cleanRow } from './wordForm'
 
@@ -45,7 +46,9 @@ export interface Backend {
   /** The teacher's next line, given the conversation so far (the learner's newest line last). `source` says whether the language model or the scripted teacher wrote it. */
   teacherReply(sessionId: string, scenario: Scenario, messages: ChatMsg[]): Promise<{ reply: string; source: 'llm' | 'scripted' }>
   vocab(): Promise<VocabList>
-  reviewWord(id: number, grade: 'again' | 'good'): Promise<VocabWord>
+  reviewWord(id: number, grade: Grade): Promise<VocabWord>
+  /** The six memory levels with how many words are on each, and what comes due in the next days. */
+  vocabSchedule(): Promise<VocabSchedule>
   /** Today's word reviews against the daily goal, and the vocabulary streak. */
   vocabProgress(): Promise<VocabProgress>
   addWords(words: string[]): Promise<void>
@@ -156,6 +159,7 @@ export const apiBackend: Backend = {
   completeSession: (id, messages, seconds) => call(`/sessions/${id}/complete`, { method: 'POST', body: { messages: toApiMessages(messages), seconds: Math.round(seconds) } }),
   vocab: () => call('/vocab'),
   reviewWord: (id, grade) => call(`/vocab/${id}/review`, { method: 'POST', body: { grade } }),
+  vocabSchedule: () => call('/vocab/schedule'),
   vocabProgress: () => call('/vocab/progress'),
   addWords: async (words) => void (await call('/vocab', { method: 'POST', body: { words } })),
   createWord: (input) => call('/vocab/words', { method: 'POST', body: input }),
@@ -201,7 +205,7 @@ export function createOfflineBackend(): Backend {
     const i = LEVELS.indexOf(l)
     user = { ...user, level: l, level_name: names[l], next_level: LEVELS[i + 1] ?? null }
   }
-  const words = new Map<number, { w: VocabWord; reps: number; due: boolean }>(OFFLINE_VOCAB.map((v) => [v.id, { w: { ...v, level: v.level as Level, custom: false, status: 'due_now', reps: 0 }, reps: 0, due: true }]))
+  const words = new Map<number, { w: VocabWord; reps: number; due: boolean; level: number; lapses: number; dueAt: number }>(OFFLINE_VOCAB.map((v) => [v.id, { w: { ...v, level: v.level as Level, custom: false, status: 'due_now', reps: 0 }, reps: 0, due: true, level: 0, lapses: 0, dueAt: 0 }]))
   const known = new Set<number>() // the words said to be known in the offline word set
   const offlineIds = () => OFFLINE_DICTIONARY.map((d) => d.id)
   const offlinePack = (): PackSummary => {
@@ -214,7 +218,7 @@ export function createOfflineBackend(): Backend {
     const next = OFFLINE_DICTIONARY.find((d) => !words.has(d.id) && !known.has(d.id))
     return { pack: offlinePack(), word: next ? { id: next.id, word: next.word, pos: next.pos, level: next.level as Level, phonetic: null, definition: next.definition, example: next.example, image: null, in_my_list: false } : null }
   }
-  const wordList = (): VocabWord[] => [...words.values()].map(({ w, reps, due }) => ({ ...w, reps, status: reps >= 3 ? 'learned' : due ? 'due_now' : 'due_soon' }))
+  const wordList = (): VocabWord[] => [...words.values()].map(({ w, reps, due, level, lapses, dueAt }) => ({ ...w, reps, srs_level: level, lapses, due_at: new Date(dueAt).toISOString(), status: due ? 'due_now' : isLearned(level) ? 'learned' : 'due_soon' }))
   const history: Progress['history'] = []
   let nextWordId = 1000
   const reviewedToday = new Set<number>()
@@ -228,7 +232,7 @@ export function createOfflineBackend(): Backend {
     const { image, ...fields } = c.row
     const key = typeof raw.image_key === 'string' ? raw.image_key : ''
     const w: VocabWord = { id: nextWordId++, ...fields, phonetic: null, custom: true, image: (key && pictures.get(key)) || image || null, status: 'due_now', reps: 0 }
-    words.set(w.id, { w, reps: 0, due: true })
+    words.set(w.id, { w, reps: 0, due: true, level: 0, lapses: 0, dueAt: 0 })
     return w
   }
   let seconds = 0
@@ -317,9 +321,25 @@ export function createOfflineBackend(): Backend {
     reviewWord: async (id, grade) => {
       reviewedToday.add(id) // a word counts once a day, like the API
       const e = words.get(id)!
-      e.reps = grade === 'good' ? e.reps + 1 : 0
-      e.due = grade === 'again'
+      const o = outcome(e.level, e.lapses, grade)
+      e.lapses += grade === 'again' && e.level > 0 ? 1 : 0
+      e.level = o.level
+      e.reps = grade === 'again' ? 0 : e.reps + 1
+      e.dueAt = Date.now() + o.minutes * 60_000
+      e.due = false // due again when the time comes (the demo has no clock running: a word due in minutes or hours counts as waiting)
+      if (grade === 'again') e.due = true // forgotten: it is still on the list to do now
       return wordList().find((w) => w.id === id)!
+    },
+    vocabSchedule: async () => {
+      const list = [...words.values()]
+      const counts = Array.from({ length: 7 }, (_, i) => list.filter((e) => e.level === i).length)
+      const now = Date.now()
+      const forecast = Array.from({ length: 7 }, (_, i) => {
+        const day = new Date(now + i * 86_400_000).toISOString().slice(0, 10)
+        return { date: day, count: list.filter((e) => !e.due && e.dueAt > now && new Date(e.dueAt).toISOString().slice(0, 10) === day).length }
+      })
+      const upcoming = list.filter((e) => !e.due && e.dueAt > now).map((e) => e.dueAt)
+      return { total: list.length, due_now: list.filter((e) => e.due).length, new: counts[0], learned: list.filter((e) => isLearned(e.level)).length, levels: [2, 24, 48, 72, 120, 192].map((h, i) => ({ level: i + 1, wait_hours: h, count: counts[i + 1] })), forecast, next_due_at: upcoming.length ? new Date(Math.min(...upcoming)).toISOString() : null }
     },
     addWords: async () => undefined,
     searchDictionary: async (q, limit, offset) => {
@@ -346,7 +366,7 @@ export function createOfflineBackend(): Backend {
       const d = [...OFFLINE_VOCAB, ...OFFLINE_DICTIONARY].find((x) => x.id === id)
       if (!d) throw new Error('404 {"detail":"Word not found"}')
       const already = words.has(id)
-      if (!already) words.set(id, { w: { id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, example: d.example, custom: false, status: 'due_now', reps: 0 }, reps: 0, due: true })
+      if (!already) words.set(id, { w: { id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, example: d.example, custom: false, status: 'due_now', reps: 0 }, reps: 0, due: true, level: 0, lapses: 0, dueAt: 0 })
       return { word: wordList().find((w) => w.id === id)!, already }
     },
     createWord: async (input) => {
