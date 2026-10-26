@@ -144,7 +144,7 @@ export type NewsTopic = { id: string; en: string; vi: string }
 export type NewsList = { items: NewsCard[]; more: boolean; topics: string[]; mine: string[]; refreshing: boolean }
 /** A word worth adding, with where it occurs: `forms` are its spellings in the article, to mark. */
 export type NewsWord = DictionaryWord & { times: number; forms: string[] }
-export type NewsArticle = NewsCard & { paragraphs: string[]; translation: { title: string; summary: string; paragraphs: string[] } | null; translating: boolean; translation_error: string | null; can_read_full: boolean; author: string | null; url: string; license: string; license_url: string; suggested: NewsWord[] }
+export type NewsArticle = NewsCard & { paragraphs: string[]; translation: { title: string; summary: string; paragraphs: string[]; model?: string } | null; translating: boolean; translation_error: string | null; can_read_full: boolean; author: string | null; url: string; license: string; license_url: string; suggested: NewsWord[] }
 export type NewsQuery = { topics?: string; levels?: string[]; maxMinutes?: number; kind?: '' | 'full' | 'brief'; offset?: number }
 
 /** Where the learner's words are in the six memory levels and when they come due. */
