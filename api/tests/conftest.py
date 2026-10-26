@@ -2,7 +2,7 @@ import os
 
 # Tests always run on a throwaway SQLite file, never on the configured database.
 os.environ["DATABASE_URL"] = "sqlite:///./test.db"
-os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["GEMINI_API_KEY"] = ""  # never the real key from the local settings file: no test may call the real model
 os.environ["IMAGE_STORAGE"] = "off"  # never the real bucket: tests that need pictures use a fake
 os.environ["IMAGE_SEARCH"] = "off"  # and never the real picture search
 
@@ -33,3 +33,10 @@ def _reset_storage():
     yield
     image_storage.set_storage(False)
     image_search.set_provider(False)
+
+
+@pytest.fixture(autouse=True)
+def _no_waiting_between_gemini_tries(monkeypatch):
+    from app.services import gemini
+
+    monkeypatch.setattr(gemini, "RETRY_PAUSE", 0)

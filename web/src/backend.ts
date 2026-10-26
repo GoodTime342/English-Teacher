@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabWord } from './types'
+import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, LlmStatus, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabWord } from './types'
 import { LEVELS } from './types'
 import { normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
@@ -22,6 +22,8 @@ export interface Backend {
   dashboard(): Promise<Dashboard>
   startSession(scenarioId: string): Promise<{ id: string }>
   completeSession(id: string, messages: ChatMsg[], seconds: number): Promise<SessionResult>
+  /** Whether the language model is set up and working (the light next to the version). */
+  llmStatus(): Promise<LlmStatus>
   /** The chatbot assistant's answer to the conversation so far (the learner's newest line last). */
   assistantReply(turns: { who: 'me' | 'ai'; text: string }[]): Promise<{ reply: string; source: 'llm' | 'scripted' }>
   /** The teacher's next line, given the conversation so far (the learner's newest line last). `source` says whether the language model or the scripted teacher wrote it. */
@@ -110,6 +112,7 @@ export const apiBackend: Backend = {
   scenarios: () => call('/scenarios'),
   dashboard: () => call('/dashboard'),
   startSession: (scenario_id) => call('/sessions', { method: 'POST', body: { scenario_id } }),
+  llmStatus: () => call('/llm/status'),
   assistantReply: (turns) => call('/assistant/chat', { method: 'POST', body: { messages: turns.slice(-20).map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', text: m.text.slice(0, 500) })) } }),
   teacherReply: (id, _scenario, messages) => call(`/sessions/${id}/reply`, { method: 'POST', body: { messages: toApiMessages(messages.slice(-30)).map((m) => ({ role: m.role, text: m.text.slice(0, 500) })) } }),
   completeSession: (id, messages, seconds) => call(`/sessions/${id}/complete`, { method: 'POST', body: { messages: toApiMessages(messages), seconds: Math.round(seconds) } }),
@@ -238,6 +241,7 @@ export function createOfflineBackend(): Backend {
       }
     },
     startSession: async () => ({ id: `offline-${Date.now()}` }),
+    llmStatus: async () => ({ configured: false, ok: false, model: '', detail: 'offline' }),
     assistantReply: async (turns) => ({ reply: scriptedAssistant(turns.at(-1)?.text ?? ''), source: 'scripted' }),
     teacherReply: async (_id, scenario, messages) => ({ reply: scriptedReply(scenario, messages), source: 'scripted' }),
     completeSession: async (id, messages, secs) => {

@@ -3,13 +3,26 @@
 The key (GEMINI_API_KEY) is sent in a header, never in the address, so it does not end up in logs.
 """
 
+import time
+
 import httpx
 
+RETRIES = 1  # extra tries when Gemini is busy or unreachable
+RETRY_PAUSE = 0.8  # seconds before it
+BUSY = (429, 500, 502, 503, 504)
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
 class GeminiError(Exception):
     pass
+
+
+# How the last call to Gemini went (any call: a chat answer, an analysis, a probe), for the status light next to the version.
+last_call: dict = {"ok": None, "at": 0.0, "detail": ""}
+
+
+def _record(ok: bool, detail: str = "") -> None:
+    last_call.update(ok=ok, at=time.time(), detail=detail)
 
 
 class Gemini:
@@ -31,14 +44,27 @@ class Gemini:
             "contents": [{"role": role, "parts": [{"text": text}]} for role, text in turns],
             "generationConfig": config,
         }
-        try:
-            r = self.client.post(URL.format(model=model), json=body, headers={"x-goog-api-key": self.api_key})
-        except httpx.HTTPError as e:
-            raise GeminiError(f"could not reach Gemini: {type(e).__name__}") from e
+        for attempt in range(1 + RETRIES):
+            try:
+                r = self.client.post(URL.format(model=model), json=body, headers={"x-goog-api-key": self.api_key})
+            except httpx.HTTPError as e:
+                if attempt < RETRIES:
+                    time.sleep(RETRY_PAUSE)
+                    continue
+                _record(False, f"could not reach Gemini: {type(e).__name__}")
+                raise GeminiError(f"could not reach Gemini: {type(e).__name__}") from e
+            if r.status_code in BUSY and attempt < RETRIES:  # Gemini is often briefly overloaded (503): once more usually works
+                time.sleep(RETRY_PAUSE)
+                continue
+            break
         if r.status_code != 200:
+            _record(False, f"Gemini answered {r.status_code}")
             raise GeminiError(f"Gemini answered {r.status_code}")
         try:
             parts = r.json()["candidates"][0]["content"]["parts"]
-            return "".join(p.get("text", "") for p in parts)
+            text = "".join(p.get("text", "") for p in parts)
         except (KeyError, IndexError, TypeError, ValueError) as e:
+            _record(False, "Gemini gave no answer (blocked or empty)")
             raise GeminiError("Gemini gave no answer (blocked or empty)") from e
+        _record(True)
+        return text
