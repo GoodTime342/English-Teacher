@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session as Db
 
 from ..config import get_settings
 from ..models import DailyActivity, LearningPath, PronunciationAttempt, Scenario, Session, User, UserVocab, now
-from . import activity, levels, srs
+from . import activity, learner, levels, srs
 from .gemini import Gemini
 from .pronunciation import BASIC_WORDS
 
@@ -85,6 +85,8 @@ def profile(db: Db, user: User, today: date) -> dict:
         "pronunciation_to_practise": weak_sounds,
         "streak_days": activity.streak(db, user, today),
         "minutes_a_day_last_14_days": round(secs / 60 / 14),
+        "words_due_now": learner.vocabulary(db, user, datetime.now(timezone.utc))["due_now"],
+        "mistakes_that_come_back": [f"{m['said']} -> {m['better']}" for m in learner.conversations(db, user)["mistakes_to_fix"]],
     }
 
 

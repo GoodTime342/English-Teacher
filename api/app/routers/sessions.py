@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from ..deps import CurrentUser, DbDep
 from ..models import Message, Scenario, Session, VocabWord
 from ..schemas import SessionComplete, SessionCreate, SessionReply, scenario_out, session_out, user_out
-from ..services import activity, analysis, badges, chatbot
+from ..services import activity, analysis, badges, chatbot, learner
 from ..services.levels import apply_session_score
 from .vocab import enroll, visible_to
 
@@ -53,7 +53,7 @@ def teacher_reply(session_id: uuid.UUID, body: SessionReply, user: CurrentUser, 
     if len(q) >= limit:
         raise HTTPException(429, "rate_limited")
     q.append(now)
-    text, source = chatbot.reply(scenario_out(s.scenario), user.level, [m.model_dump() for m in body.messages])
+    text, source = chatbot.reply(scenario_out(s.scenario), user.level, [m.model_dump() for m in body.messages], learner.teacher_note(db, user))
     return {"reply": text, "source": source}
 
 
