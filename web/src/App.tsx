@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { signOut } from './auth'
 import { detectBackend, type Backend } from './backend'
 import Avatar from './Avatar'
@@ -6,6 +6,8 @@ import Buddy from './Buddy'
 import TopBar from './TopBar'
 import { isMascot } from './mascots'
 import Brand from './Brand'
+import { GROUPS, groupOf, tabsFor } from './navGroups'
+import Segmented from './Segmented'
 import Chat from './Chat'
 import { config } from './config'
 import { Pending } from './hooks'
@@ -28,16 +30,6 @@ import './App.css'
 
 type Screen = 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'news' | 'progress' | 'settings'
 
-const NAV: [Screen, string, Key][] = [
-  ['home', 'ph-house', 'nav.home'],
-  ['path', 'ph-path', 'nav.path'],
-  ['vocab', 'ph-cards', 'nav.vocabulary'],
-  ['scen', 'ph-chats-circle', 'nav.scenarios'],
-  ['pron', 'ph-microphone-stage', 'nav.pron'],
-  ['news', 'ph-newspaper', 'nav.news'],
-  ['progress', 'ph-chart-line-up', 'nav.progress'],
-  ['settings', 'ph-gear', 'nav.settings'],
-]
 
 export default function App() {
   const { t, lang } = useI18n()
@@ -48,6 +40,11 @@ export default function App() {
   const [notice, setNotice] = useState<Key | null>(null) // shown on the sign-in screen (the session ended)
   const [boot, setBoot] = useState(0)
   const [screen, setScreen] = useState<Screen>('onboard')
+  const lastIn = useRef<Record<string, Screen>>({}) // the page each menu entry was last left on (an entry can hold several)
+  useEffect(() => {
+    const g = groupOf(screen)
+    if (g && screen !== 'chat' && screen !== 'summary') lastIn.current[g.id] = screen
+  }, [screen])
   const [scenario, setScenario] = useState<Scenario | null>(null)
   const [result, setResult] = useState<SessionResult | null>(null)
   // Demo mode fakes the voice bot; it starts on until VITE_BOT_URL is configured.
@@ -109,7 +106,7 @@ export default function App() {
   }
 
   const start = (s: Scenario) => (setScenario(s), setScreen('chat'))
-  const active = (k: Screen) => screen === k || (k === 'scen' && (screen === 'chat' || screen === 'summary'))
+  const tabs = tabsFor(screen)
   // Optimistic: show the change at once, and roll back if the API refuses it.
   const patchSettings = (patch: Partial<UserSettings>) => {
     const before = user
@@ -128,9 +125,9 @@ export default function App() {
         <aside>
           <Brand><LlmDot backend={backend} /></Brand>
           <nav>
-            {NAV.map(([k, icon, label]) => (
-              <button key={k} className={active(k) ? 'active' : ''} onClick={() => (setAddReq(null), setScreen(k))}>
-                <i className={`ph ${icon}`} /><span className="nav-label">{t(label)}</span>
+            {GROUPS.map((g) => (
+              <button key={g.id} className={groupOf(screen)?.id === g.id ? 'active' : ''} data-nav={g.id} onClick={() => (setAddReq(null), setScreen((g.pages.includes(screen) ? screen : (lastIn.current[g.id] ?? g.pages[0])) as Screen))}>
+                <i className={`ph ${g.icon}`} /><span className="nav-label">{t(g.label as Key)}</span>
               </button>
             ))}
           </nav>
@@ -148,6 +145,7 @@ export default function App() {
       )}
       <main>
         {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
+        {tabs.length > 0 && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}
         {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} onDone={(u) => (setUser(u), setScreen('home'))} />}
         {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
         {screen === 'path' && <LearningPath backend={backend} user={user} onStart={start} go={setScreen} />}
