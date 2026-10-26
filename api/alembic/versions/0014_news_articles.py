@@ -20,6 +20,9 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
+    # a database can already have the table (made outside alembic) while still stamped 0013: keep its rows and indexes
+    if sa.inspect(op.get_bind()).has_table('news_articles'):
+        return
     op.create_table(
         'news_articles',
         sa.Column('id', sa.Integer(), nullable=False),
