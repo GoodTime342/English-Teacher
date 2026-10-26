@@ -7,7 +7,7 @@ from sqlalchemy import func, or_, select
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
 from ..schemas import CEFR_LEVELS, word_image, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
-from ..services import activity, srs
+from ..services import activity, picture_job, srs
 from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
 
@@ -95,6 +95,27 @@ def picture_progress(user: CurrentUser, db: DbDep):
             have += pic
             words.append({"id": uv.word.id, "word": uv.word.word, "pos": uv.word.pos, "has_picture": pic})
     return {"days": PICTURE_DAYS, "recent": recent, "recent_with_picture": have, "total": total, "with_picture": with_picture, "words": sorted(words, key=lambda w: (w["has_picture"], w["word"]))}
+
+
+@router.get("/pictures/find")
+def find_pictures_status(user: CurrentUser, db: DbDep):
+    """Where the learner's "find pictures" run is: `{running, busy, total, done, found, no_match, stopped, finished_at}`, and `can_start`/`waiting`: how many words a run would work on."""
+    return {**picture_job.status(user.id), "waiting": picture_job.how_many(db, user.id), "available": search_available() and get_storage() is not None}
+
+
+@router.post("/pictures/find")
+def find_pictures(user: CurrentUser, db: DbDep):
+    """Start looking for pictures for the words on the learner's list that have none (up to 20 at a time), in the background."""
+    if not search_available() or get_storage() is None:
+        raise HTTPException(503, "picture_search_off")
+    total = picture_job.how_many(db, user.id)
+    if total == 0:
+        raise HTTPException(409, "nothing_to_find")
+    try:
+        picture_job.start(user.id, total)
+    except picture_job.Busy:
+        raise HTTPException(409, "busy")
+    return {**picture_job.status(user.id), "waiting": total, "available": True}
 
 
 @router.get("/review")

@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, LlmStatus, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabWord } from './types'
+import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabWord } from './types'
 import { LEVELS } from './types'
 import { normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
@@ -22,6 +22,10 @@ export interface Backend {
   dashboard(): Promise<Dashboard>
   startSession(scenarioId: string): Promise<{ id: string }>
   completeSession(id: string, messages: ChatMsg[], seconds: number): Promise<SessionResult>
+  /** The learner's "find pictures for my words" run: its state. */
+  findPicturesStatus(): Promise<FindPicturesStatus>
+  /** Start a run (up to 20 words, in the background on the server). */
+  findPictures(): Promise<FindPicturesStatus>
   /** Whether the language model is set up and working (the light next to the version). */
   llmStatus(): Promise<LlmStatus>
   /** The chatbot assistant's answer to the conversation so far (the learner's newest line last). */
@@ -112,6 +116,8 @@ export const apiBackend: Backend = {
   scenarios: () => call('/scenarios'),
   dashboard: () => call('/dashboard'),
   startSession: (scenario_id) => call('/sessions', { method: 'POST', body: { scenario_id } }),
+  findPicturesStatus: () => call('/vocab/pictures/find'),
+  findPictures: () => call('/vocab/pictures/find', { method: 'POST' }),
   llmStatus: () => call('/llm/status'),
   assistantReply: (turns) => call('/assistant/chat', { method: 'POST', body: { messages: turns.slice(-20).map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', text: m.text.slice(0, 500) })) } }),
   teacherReply: (id, _scenario, messages) => call(`/sessions/${id}/reply`, { method: 'POST', body: { messages: toApiMessages(messages.slice(-30)).map((m) => ({ role: m.role, text: m.text.slice(0, 500) })) } }),
@@ -170,7 +176,7 @@ export function createOfflineBackend(): Backend {
     const ids = offlineIds()
     const added = ids.filter((i) => words.has(i)).length
     const k = ids.filter((i) => known.has(i) && !words.has(i)).length
-    return { id: 'demo', title: 'Starter words', title_vi: 'Từ khởi đầu', description: 'A few words to try the word sets.', description_vi: 'Vài từ để thử bộ từ vựng.', source: 'Talkwise demo', license: '', url: '', total: ids.length, added, known: k, left: ids.length - added - k }
+    return { id: 'demo-1', set: 'demo', part: 1, parts: 1, title: 'Starter words', title_vi: 'Từ khởi đầu', description: 'A few words to try the word sets.', description_vi: 'Vài từ để thử bộ từ vựng.', source: 'Talkwise demo', license: '', url: '', total: ids.length, added, known: k, left: ids.length - added - k }
   }
   const offlineCard = async (): Promise<PackCard> => {
     const next = OFFLINE_DICTIONARY.find((d) => !words.has(d.id) && !known.has(d.id))
@@ -241,6 +247,8 @@ export function createOfflineBackend(): Backend {
       }
     },
     startSession: async () => ({ id: `offline-${Date.now()}` }),
+    findPicturesStatus: async () => ({ running: false, busy: false, total: 0, done: 0, found: 0, no_match: 0, stopped: '', finished_at: null, waiting: 0, available: false }),
+    findPictures: async () => { throw new Error('offline') },
     llmStatus: async () => ({ configured: false, ok: false, model: '', detail: 'offline' }),
     assistantReply: async (turns) => ({ reply: scriptedAssistant(turns.at(-1)?.text ?? ''), source: 'scripted' }),
     teacherReply: async (_id, scenario, messages) => ({ reply: scriptedReply(scenario, messages), source: 'scripted' }),

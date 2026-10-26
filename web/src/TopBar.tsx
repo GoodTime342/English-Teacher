@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Backend } from './backend'
 import { VOCAB_CHANGED } from './backend'
 import { useI18n, type Key } from './i18n'
+import FindPictures from './FindPictures'
 import Modal from './Modal'
 import { buildNotices, localDay, markRead, readIds, unread, type Notice, type Screen } from './notifications'
 import { useTheme } from './ThemeProvider'
@@ -104,6 +105,7 @@ export default function TopBar({ backend, hasMascot, goto }: { backend: Backend;
               </div>
             ))}
           </div>
+          <FindPictures backend={backend} />
           <button type="button" className="btn btn-secondary" data-pics-goto onClick={() => (setPics(false), goto('vocab'))} style={{ alignSelf: 'flex-start' }}>{t('nav.vocabulary')}</button>
         </Modal>
       )}

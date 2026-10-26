@@ -85,7 +85,7 @@ export type ImportReport = { added: number; existing: number; skipped: { row: nu
 /** A word of the app dictionary (the shared list) as the search shows it. */
 export type DictionaryWord = { id: number; word: string; pos: string; level: Level; phonetic: string | null; definition: string; example: string; image: string | null; in_my_list: boolean }
 /** A word set (Vocabulary > Word sets): how many of its words the learner has put on their list, said they know, or has still to see. */
-export type PackSummary = { id: string; title: string; title_vi: string; description: string; description_vi: string; source: string; license: string; url: string; total: number; added: number; known: number; left: number }
+export type PackSummary = { id: string; set: string; part: number; parts: number; title: string; title_vi: string; description: string; description_vi: string; source: string; license: string; url: string; total: number; added: number; known: number; left: number }
 /** A set and the next word in it (null when the learner has been through it). */
 export type PackCard = { pack: PackSummary; word: DictionaryWord | null }
 /** How many of the words added lately have a picture (what the bell reports first). */
@@ -119,3 +119,6 @@ export type Achievements = {
 
 /** Whether the language model (Gemini) is set up and answered last time. `detail` says why not: `no_key`, or the reason a call failed. */
 export type LlmStatus = { configured: boolean; ok: boolean; model: string; detail: string }
+
+/** The learner's "find pictures" run: what it is doing, and how many words a new run would work on (`waiting`). */
+export type FindPicturesStatus = { running: boolean; busy: boolean; total: number; done: number; found: number; no_match: number; stopped: string; finished_at: string | null; waiting: number; available: boolean }

@@ -33,31 +33,35 @@ class Report:
     abstract: int = 0  # words passed over because they are not things you can photograph
 
 
-def pending(db, now: datetime, listed_only: bool = False, word: str | None = None):
+def pending(db, now: datetime, listed_only: bool = False, word: str | None = None, user_id=None):
     """The shared words to give a picture, in the order to do them: words some learner has first, then the easy levels."""
     q = select(VocabWord).where(
         VocabWord.user_id.is_(None), VocabWord.image_key.is_(None), VocabWord.image_url.is_(None), VocabWord.pos.in_(PARTS_OF_SPEECH),
         (VocabWord.image_tried_at.is_(None)) | (VocabWord.image_tried_at < now - RETRY_AFTER),
     )
     listed = exists().where(UserVocab.word_id == VocabWord.id)
-    if listed_only:
+    if user_id is not None:  # only the words on this learner's own list
+        q = q.where(exists().where(UserVocab.word_id == VocabWord.id, UserVocab.user_id == user_id))
+    elif listed_only:
         q = q.where(listed)
     if word:
         q = q.where(VocabWord.word == word.lower())
     return q.order_by(listed.desc(), VocabWord.level, VocabWord.word, VocabWord.id)
 
 
-def fill(db, provider, storage, *, limit: int, pause: float = 3.2, listed_only: bool = False, word: str | None = None, dry_run: bool = False,
+def fill(db, provider, storage, *, limit: int, pause: float = 3.2, listed_only: bool = False, word: str | None = None, dry_run: bool = False, user_id=None, concrete_only: bool = True, on_progress=None,
          allow_private: bool = False, log=print, sleep=time.sleep, now: datetime | None = None) -> Report:
     """Fill up to `limit` words. `pause` seconds between searches keeps under Openverse's 20 a minute."""
     now = now or datetime.now(timezone.utc)
     report = Report()
-    todo = db.scalars(pending(db, now, listed_only, word)).all()
-    words = [w for w in todo if is_concrete(w.word, w.pos)]
+    todo = db.scalars(pending(db, now, listed_only, word, user_id)).all()
+    words = [w for w in todo if not concrete_only or is_concrete(w.word, w.pos)]
     report.abstract = len(todo) - len(words)
     failures = 0
     searched = 0
     for row in words:
+        if on_progress:
+            on_progress(report, searched)  # the words dealt with so far
         if searched >= limit:
             report.stopped = "limit"
             break
@@ -120,5 +124,7 @@ def fill(db, provider, storage, *, limit: int, pause: float = 3.2, listed_only: 
             report.unusable.append(label)
             row.image_tried_at = now
             db.commit()
-    report.remaining = len([w for w in db.scalars(pending(db, now, listed_only, word)).all() if is_concrete(w.word, w.pos)])
+    if on_progress:
+        on_progress(report, searched)
+    report.remaining = len([w for w in db.scalars(pending(db, now, listed_only, word, user_id)).all() if not concrete_only or is_concrete(w.word, w.pos)])
     return report
