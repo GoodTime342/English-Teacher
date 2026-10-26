@@ -150,6 +150,10 @@ export type NewsQuery = { topics?: string; levels?: string[]; maxMinutes?: numbe
 /** Where the learner's words are in the six memory levels and when they come due. */
 export type VocabSchedule = { total: number; due_now: number; new: number; learned: number; levels: { level: number; wait_hours: number; count: number }[]; forecast: { date: string; count: number }[]; next_due_at: string | null }
 
+/** One saved conversation with the chat assistant. */
+export type AssistantChatSummary = { id: string; title: string; updated_at: string; messages: number }
+export type AssistantChat = { id: string; title: string; updated_at: string; messages: { role: 'user' | 'assistant'; text: string }[] }
+
 export type PathTask =
   | { kind: 'review'; count: number; target: number; minutes: number; done: boolean }
   | { kind: 'speak'; scenario_id: string; title: string; minutes: number; done: boolean }

@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, LearningPath, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
@@ -43,7 +43,12 @@ export interface Backend {
   /** Whether the language model is set up and working (the light next to the version). */
   llmStatus(): Promise<LlmStatus>
   /** The chatbot assistant's answer to the conversation so far (the learner's newest line last). */
-  assistantReply(turns: { who: 'me' | 'ai'; text: string }[]): Promise<{ reply: string; source: 'llm' | 'scripted' }>
+  /** `chatId` names the saved conversation this belongs to (none starts a new one); the answer says which one it was saved in. */
+  assistantReply(turns: { who: 'me' | 'ai'; text: string }[], chatId?: string | null): Promise<{ reply: string; source: 'llm' | 'scripted'; chat_id: string }>
+  /** The assistant conversations kept for the learner (the latest 5), one conversation, and deleting one. */
+  assistantChats(): Promise<AssistantChatSummary[]>
+  assistantChat(id: string): Promise<AssistantChat>
+  deleteAssistantChat(id: string): Promise<void>
   /** The teacher's next line, given the conversation so far (the learner's newest line last). `source` says whether the language model or the scripted teacher wrote it. */
   teacherReply(sessionId: string, scenario: Scenario, messages: ChatMsg[]): Promise<{ reply: string; source: 'llm' | 'scripted' }>
   vocab(): Promise<VocabList>
@@ -160,7 +165,10 @@ export const apiBackend: Backend = {
   pronAssess: (target, wav) => call('/pronunciation/assess', { method: 'POST', body: { target, audio: toBase64(wav) } }),
   pronProgress: () => call('/pronunciation/progress'),
   llmStatus: () => call('/llm/status'),
-  assistantReply: (turns) => call('/assistant/chat', { method: 'POST', body: { messages: turns.slice(-20).map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', text: m.text.slice(0, 500) })) } }),
+  assistantReply: (turns, chatId) => call('/assistant/chat', { method: 'POST', body: { messages: turns.slice(-20).map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', text: m.text.slice(0, 500) })), chat_id: chatId ?? null } }),
+  assistantChats: () => call('/assistant/chats'),
+  assistantChat: (id) => call(`/assistant/chats/${id}`),
+  deleteAssistantChat: (id) => call(`/assistant/chats/${id}`, { method: 'DELETE' }),
   teacherReply: (id, _scenario, messages) => call(`/sessions/${id}/reply`, { method: 'POST', body: { messages: toApiMessages(messages.slice(-30)).map((m) => ({ role: m.role, text: m.text.slice(0, 500) })) } }),
   completeSession: (id, messages, seconds) => call(`/sessions/${id}/complete`, { method: 'POST', body: { messages: toApiMessages(messages), seconds: Math.round(seconds) } }),
   vocab: () => call('/vocab'),
@@ -209,6 +217,8 @@ const OFFLINE_BADGES: [string, string, number][] = [
 /** In-memory stand-in so the UI is fully usable without a server. Nothing is persisted. */
 export function createOfflineBackend(): Backend {
   let pathPrefs: { target: Level; minutes: number } | null = null
+  const chats = new Map<string, AssistantChat>() // the demo's saved assistant conversations, the one used last at the end
+  let chatSeq = 0
   let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, account: null, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English', mascot: '', mascot_on: true, frame: '', news_topics: [] } }
   const names: Record<string, string> = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient' }
   const setLevel = (l: Level) => {
@@ -306,7 +316,20 @@ export function createOfflineBackend(): Backend {
     pronAssess: async () => { throw new Error('offline') },
     pronProgress: async () => ({ items: [], average: null }),
     llmStatus: async () => ({ configured: false, ok: false, model: '', detail: 'offline' }),
-    assistantReply: async (turns) => ({ reply: scriptedAssistant(turns.at(-1)?.text ?? ''), source: 'scripted' }),
+    assistantReply: async (turns, chatId) => {
+      const reply = scriptedAssistant(turns.at(-1)?.text ?? '')
+      const last = { role: 'user' as const, text: turns.at(-1)?.text ?? '' }
+      const chat = (chatId && chats.get(chatId)) || { id: `offline-${++chatSeq}`, title: last.text.slice(0, 40), updated_at: '', messages: turns.slice(0, -1).map((m) => ({ role: (m.who === 'me' ? 'user' : 'assistant') as 'user' | 'assistant', text: m.text })) }
+      chat.messages = [...chat.messages, last, { role: 'assistant' as const, text: reply }].slice(-100)
+      chat.updated_at = new Date().toISOString()
+      chats.delete(chat.id)
+      chats.set(chat.id, chat) // the one used last goes to the end
+      while (chats.size > 5) chats.delete(chats.keys().next().value as string)
+      return { reply, source: 'scripted' as const, chat_id: chat.id }
+    },
+    assistantChats: async () => [...chats.values()].reverse().map((c) => ({ id: c.id, title: c.title, updated_at: c.updated_at, messages: c.messages.length })),
+    assistantChat: async (id) => { const c = chats.get(id); if (!c) throw new Error('404'); return c },
+    deleteAssistantChat: async (id) => void chats.delete(id),
     teacherReply: async (_id, scenario, messages) => ({ reply: scriptedReply(scenario, messages), source: 'scripted' }),
     completeSession: async (id, messages, secs) => {
       const scenario = OFFLINE_SCENARIOS.find((s) => messages.length && s.opener === messages[0].text) ?? OFFLINE_SCENARIOS[0]

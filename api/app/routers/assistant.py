@@ -1,11 +1,13 @@
 import time
+import uuid
 from collections import defaultdict, deque
+from datetime import timezone
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 
 from ..deps import CurrentUser, DbDep
-from ..schemas import SessionReply
-from ..services import assistant, learner
+from ..schemas import AssistantReply, iso
+from ..services import assistant, assistant_history, learner
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
@@ -13,9 +15,14 @@ REPLY_LIMIT = (120, 3600)  # answers per learner per hour (each may be a call to
 _hits: dict = defaultdict(deque)
 
 
+def _when(d):
+    return iso(d if d.tzinfo else d.replace(tzinfo=timezone.utc))  # SQLite gives back times without a zone; they are UTC
+
+
 @router.post("/chat")
-def chat(body: SessionReply, user: CurrentUser, db: DbDep):
-    """The assistant's answer to the conversation so far (the learner's newest line last)."""
+def chat(body: AssistantReply, user: CurrentUser, db: DbDep):
+    """The assistant's answer to the conversation so far (the learner's newest line last). The exchange is saved: in the conversation
+    `chat_id` names, or in a new one; the answer says which (`chat_id`)."""
     if body.messages[-1].role != "user":
         raise HTTPException(422, "The last message must be the learner's")
     limit, window = REPLY_LIMIT
@@ -26,5 +33,30 @@ def chat(body: SessionReply, user: CurrentUser, db: DbDep):
     if len(q) >= limit:
         raise HTTPException(429, "rate_limited")
     q.append(now)
-    text, source = assistant.reply(db, user.level, (user.settings or {}).get("ui_lang", "English"), [m.model_dump() for m in body.messages], learner.summary(db, user))
-    return {"reply": text, "source": source}
+    turns = [m.model_dump() for m in body.messages]
+    text, source = assistant.reply(db, user.level, (user.settings or {}).get("ui_lang", "English"), turns, learner.summary(db, user))
+    saved = assistant_history.save(db, user, body.chat_id, turns, text)
+    return {"reply": text, "source": source, "chat_id": str(saved.id)}
+
+
+@router.get("/chats")
+def chats(user: CurrentUser, db: DbDep):
+    """The learner's saved conversations (at most 5), the one used last first."""
+    return [{"id": str(c.id), "title": c.title, "updated_at": _when(c.updated_at), "messages": len(c.messages)} for c in assistant_history.listing(db, user)]
+
+
+@router.get("/chats/{chat_id}")
+def one(chat_id: uuid.UUID, user: CurrentUser, db: DbDep):
+    c = assistant_history.get(db, user, chat_id)
+    if c is None:
+        raise HTTPException(404, "Conversation not found")
+    return {"id": str(c.id), "title": c.title, "updated_at": _when(c.updated_at), "messages": c.messages}
+
+
+@router.delete("/chats/{chat_id}", status_code=204)
+def remove(chat_id: uuid.UUID, user: CurrentUser, db: DbDep):
+    c = assistant_history.get(db, user, chat_id)
+    if c is not None:
+        db.delete(c)
+        db.commit()
+    return Response(status_code=204)
