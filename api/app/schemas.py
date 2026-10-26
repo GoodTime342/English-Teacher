@@ -196,6 +196,12 @@ def word_image(w) -> str | None:
     return w.image_url or None
 
 
+def my_image(uv) -> str | None:
+    """Where the browser can fetch the picture the learner gave this word, if they did."""
+    storage = get_storage()
+    return storage.view_url(uv.my_image_key) if uv.my_image_key and storage is not None else None
+
+
 def dictionary_out(w, in_my_list: bool, mine: dict | None = None) -> dict:
     """A word of the app dictionary (the shared list) as the search shows it, with whether the learner already has it."""
     return {
@@ -207,14 +213,17 @@ def dictionary_out(w, in_my_list: bool, mine: dict | None = None) -> dict:
         "definition": w.definition,
         "definition_vi": w.definition_vi,
         "example": w.example,
-        "image": word_image(w),
-        "image_credit": w.image_credit,
+        "image": ((mine or {}).get("image") if in_my_list else None) or word_image(w),  # the learner's own picture when they gave one
+        "image_credit": ((mine or {}).get("image_credit") if in_my_list and (mine or {}).get("image") else None) or w.image_credit,
         "image_auto": is_auto_image(w),
         "in_my_list": in_my_list,
         # what the learner chose when they added the word: the meanings (their numbers; null: all), and the definition and example as they wrote them
         "my_senses": (mine or {}).get("senses") if in_my_list else None,
         "my_definition": (mine or {}).get("definition") if in_my_list else None,
         "my_example": (mine or {}).get("example") if in_my_list else None,
+        "my_pos": (mine or {}).get("pos") if in_my_list else None,
+        "my_level": (mine or {}).get("level") if in_my_list else None,
+        "my_image": (mine or {}).get("image") if in_my_list else None,
     }
 
 
@@ -224,16 +233,16 @@ def vocab_out(uv: UserVocab, learned: bool, now: datetime) -> dict:
     return {
         "id": w.id,
         "word": w.word,
-        "pos": w.pos,
-        "level": w.level,
+        "pos": uv.my_pos or w.pos,  # as the learner set them when they added the word, else the dictionary's
+        "level": uv.my_level or w.level,
         "phonetic": w.phonetic,
         "definition": w.definition,
         "definition_vi": uv.my_definition or senses.chosen(w.definition_vi, uv.senses),  # the learner's own wording, else the meanings they picked
         "example": uv.my_example or w.example,
         "custom": w.user_id is not None,
-        "image": word_image(w),
-        "image_credit": w.image_credit,
-        "image_auto": is_auto_image(w),
+        "image": my_image(uv) or word_image(w),  # the learner's own picture when they gave one
+        "image_credit": uv.my_image_credit if my_image(uv) else w.image_credit,
+        "image_auto": False if my_image(uv) else is_auto_image(w),
         "status": "due_now" if due <= now else ("learned" if learned else "due_soon"),  # a word that is due comes back whatever its level
         "due_at": iso(uv.due_at),
         "reps": uv.reps,

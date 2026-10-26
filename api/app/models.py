@@ -106,6 +106,10 @@ class UserVocab(Base):
     senses: Mapped[list | None] = mapped_column(JSON, nullable=True)  # which of the word's meanings the learner added (their numbers); None: all (services/senses.py)
     my_definition: Mapped[str | None] = mapped_column(Text, nullable=True)  # the meaning as the learner wrote or edited it when adding the word; None: the dictionary's
     my_example: Mapped[str | None] = mapped_column(Text, nullable=True)  # likewise the example sentence
+    my_pos: Mapped[str | None] = mapped_column(String(20), nullable=True)  # the part of speech and level the learner gave the word, when not the dictionary's
+    my_level: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    my_image_key: Mapped[str | None] = mapped_column(String(200), nullable=True)  # the learner's own picture of the word (in their folder of the image bucket)
+    my_image_credit: Mapped[str | None] = mapped_column(String(400), nullable=True)
     added_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when it joined the list (not known for words that were there before this was kept)
 
     word: Mapped[VocabWord] = relationship(lazy="joined")

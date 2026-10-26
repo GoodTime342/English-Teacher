@@ -7,10 +7,12 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import case, func, or_, select
 
+from . import pictures
+from ..config import get_settings
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
-from ..schemas import CEFR_LEVELS, word_image, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
-from ..services import activity, picture_job, senses, srs, translate
+from ..schemas import CEFR_LEVELS, my_image, word_image, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
+from ..services import activity, image_fetch, picture_job, senses, srs, translate
 from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
 
@@ -197,7 +199,11 @@ def search_dictionary(user: CurrentUser, db: DbDep, q: str = Query("", max_lengt
         total = db.scalar(select(func.count()).select_from(base.subquery()))
         rows = db.scalars(base.order_by((VocabWord.word == q).desc(), (VocabWord.level == "").asc(), VocabWord.level, VocabWord.word, VocabWord.pos).offset(offset).limit(limit)).all()  # rated words before the ones with no CEFR level
     translate.for_search(db, user.id, rows)  # their Vietnamese meanings, made once and kept
-    mine = {r[0]: {"senses": r[1], "definition": r[2], "example": r[3]} for r in db.execute(select(UserVocab.word_id, UserVocab.senses, UserVocab.my_definition, UserVocab.my_example).where(UserVocab.user_id == user.id, UserVocab.word_id.in_([w.id for w in rows]))).all()}
+    storage = get_storage()
+    mine = {
+        r[0]: {"senses": r[1], "definition": r[2], "example": r[3], "pos": r[4], "level": r[5], "image": storage.view_url(r[6]) if r[6] and storage is not None else None, "image_credit": r[7]}
+        for r in db.execute(select(UserVocab.word_id, UserVocab.senses, UserVocab.my_definition, UserVocab.my_example, UserVocab.my_pos, UserVocab.my_level, UserVocab.my_image_key, UserVocab.my_image_credit).where(UserVocab.user_id == user.id, UserVocab.word_id.in_([w.id for w in rows]))).all()
+    }
     return {"total": total, "items": [dictionary_out(w, w.id in mine, mine.get(w.id)) for w in rows]}
 
 
@@ -205,6 +211,12 @@ class DictionaryAdd(BaseModel):
     senses: list[Annotated[int, Field(ge=0, le=99)]] | None = Field(None, max_length=30)  # the meanings to keep (their numbers in the entry); none: all
     definition: str | None = Field(None, max_length=500)  # the meaning as the learner wants it (they may have edited it)
     example: str | None = Field(None, max_length=300)
+    pos: str | None = Field(None, max_length=20)  # the part of speech and level as the learner sets them (the dictionary's when they leave them)
+    level: str | None = Field(None, max_length=2)
+    image_key: str | None = Field(None, max_length=200)  # a picture the learner uploaded (step 1 of the upload: POST /vocab/images)
+    image_url: str | None = Field(None, max_length=1000)  # or one they picked from the web search: the server downloads and keeps it
+    image_credit: str | None = Field(None, max_length=400)
+    remove_image: bool = False  # take away the picture they gave (the word shows the dictionary's again)
 
 
 @router.post("/dictionary/{word_id}")
@@ -213,18 +225,60 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
 
     Without a body all its meanings are added. With one, the learner has looked at the meanings and chosen: `senses` are the meanings
     they keep (a word has several, and they may know some), `definition` and `example` are the text as they want it (the dictionary's
-    may not be what they meant). Sending it again for a word already in the list changes that choice. `already` says nothing changed."""
+    may not be what they meant), `pos` and `level` the part of speech and level they give it, and a picture of their own: an uploaded one
+    (`image_key`) or one picked from the web search (`image_url`, `image_credit`). Sending it again for a word already in the list changes
+    that choice. `already` says nothing changed."""
     row = db.get(VocabWord, word_id)
     if row is None or row.user_id is not None:
         raise HTTPException(404, "Word not found")
     total = len(senses.split(row.definition_vi))
+    pos = level = None
+    new_image: tuple[str, str | None] | None = None  # the key of the learner's new picture, and its credit
+    if body is not None:
+        pos = POS_ALIASES.get((body.pos or "").strip().lower(), (body.pos or "").strip().lower()) or None
+        if pos and pos not in POS_LIST:
+            raise HTTPException(422, "pos_invalid")
+        level = (body.level or "").strip().upper() or None
+        if level and level not in CEFR_LEVELS:
+            raise HTTPException(422, "level_invalid")
+        if body.image_key and body.image_url:
+            raise HTTPException(422, "image_invalid")
+        if body.image_key:
+            try:
+                check_image_key(user, body.image_key)
+            except WordError as e:
+                raise HTTPException(503 if e.code == "images_disabled" else 422, e.code)
+            new_image = (body.image_key, None)
+        elif body.image_url:
+            if not re.fullmatch(r"https://\S+", body.image_url):
+                raise HTTPException(422, "image_invalid")
+            storage = get_storage()
+            if storage is None:
+                raise HTTPException(503, "images_disabled")
+            pictures.rate_limit(user)
+            try:
+                webp = image_fetch.to_webp(image_fetch.download(body.image_url, allow_private=get_settings().image_fetch_allow_private))
+            except image_fetch.FetchError as e:
+                raise HTTPException(pictures.FETCH_STATUS.get(e.code, 502), e.code)
+            name = new_key(user.id, "image/webp")
+            storage.put(name, webp, "image/webp")
+            new_image = (name, (body.image_credit or "").strip()[:400] or None)
     ensure_starter_words(db, user)
     before = db.get(UserVocab, (user.id, row.id))
-    had = None if before is None else (before.senses, before.my_definition, before.my_example)
+    had = None if before is None else (before.senses, before.my_definition, before.my_example, before.my_pos, before.my_level, before.my_image_key)
     enroll(db, user, [row.id])
     db.flush()
     uv = db.get(UserVocab, (user.id, row.id))
     if body is not None:
+        uv.my_pos = pos if pos and pos != row.pos else None
+        uv.my_level = level if level and level != row.level else None
+        old_image = uv.my_image_key
+        if new_image is not None:
+            uv.my_image_key, uv.my_image_credit = new_image
+        elif body.remove_image:
+            uv.my_image_key = uv.my_image_credit = None
+        if old_image and old_image != uv.my_image_key and get_storage() is not None:
+            get_storage().delete(old_image)  # the picture they had is replaced or taken away
         if body.senses is not None and total > 0 and any(i >= total for i in body.senses):
             raise HTTPException(422, "sense_invalid")
         uv.senses = senses.pick(body.senses, total)
@@ -234,8 +288,8 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
         uv.my_example = example if example and example != row.example else None
     elif before is None:
         uv.senses = uv.my_definition = uv.my_example = None
-    mine = {"senses": uv.senses, "definition": uv.my_definition, "example": uv.my_example}
-    already = before is not None and had == (uv.senses, uv.my_definition, uv.my_example)
+    mine = {"senses": uv.senses, "definition": uv.my_definition, "example": uv.my_example, "pos": uv.my_pos, "level": uv.my_level, "image": my_image(uv), "image_credit": uv.my_image_credit if uv.my_image_key else None}
+    already = before is not None and had == (uv.senses, uv.my_definition, uv.my_example, uv.my_pos, uv.my_level, uv.my_image_key)
     out = vocab_out(uv, srs.is_learned(uv), _now())
     db.commit()
     return {"word": out, "already": already, "mine": mine}
