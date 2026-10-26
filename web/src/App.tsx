@@ -15,7 +15,7 @@ import Onboarding from './Onboarding'
 import QuickActions from './QuickActions'
 import { Home, Progress, Scenarios, Settings, Summary, Vocab } from './Screens'
 import { clearSession, getSession, saveSession, type MockSession } from './session'
-import { resizeSquare } from './image'
+import { resizeSquare, type Crop } from './image'
 import LlmDot from './LlmDot'
 import Modal from './Modal'
 import News from './News'
@@ -116,8 +116,8 @@ export default function App() {
   }
   const setFixOn = (v: boolean) => patchSettings({ fix_on: v })
   const saveProfile = async (patch: { name: string; goal: string }) => setUser(await backend.updateMe(patch))
-  // a new photo: cropped to a square and shrunk here, uploaded straight to storage, then made the profile picture; null removes it
-  const changeAvatar = async (file: File | null) => setUser(await backend.setAvatar(file ? await backend.uploadAvatar(await resizeSquare(file)) : null))
+  // a new photo: cut to the square the learner placed (the middle one if none) and shrunk here, uploaded straight to storage, then made the profile picture; null removes it
+  const changeAvatar = async (file: File | null, crop?: Crop) => setUser(await backend.setAvatar(file ? await backend.uploadAvatar(await resizeSquare(file, crop)) : null))
 
   return (
     <div className="theme-root">
