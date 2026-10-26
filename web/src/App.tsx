@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { signOut } from './auth'
 import { detectBackend, type Backend } from './backend'
 import Avatar from './Avatar'
-import MascotRoamer from './MascotRoamer'
+import Buddy from './Buddy'
 import TopBar from './TopBar'
 import { isMascot } from './mascots'
 import Brand from './Brand'
@@ -173,7 +173,7 @@ export default function App() {
         {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>
       {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}><ProfileCard user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}
-      {screen !== 'onboard' && screen !== 'chat' && user.settings.mascot_on !== false && isMascot(user.settings.mascot) && <MascotRoamer id={user.settings.mascot} />}
+      {screen !== 'onboard' && screen !== 'chat' && isMascot(user.settings.mascot) && <Buddy id={user.settings.mascot} settings={user.settings} />}
       {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} onReview={() => setScreen('vocab')} />}
     </div>
     </div>

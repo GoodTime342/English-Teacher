@@ -48,3 +48,10 @@ export function spikes(): string {
   }
   return p.join(' ')
 }
+
+/** Phones and narrow windows: below this width (px) the buddy is off unless the learner turns it on, as there is little room. */
+export const NARROW = 700
+
+/** Whether the buddy walks. On a wide screen it follows the saved setting (on unless turned off); on a narrow one it is off until the
+ *  learner turned it on on this device (`localOn`), whatever the account setting says. */
+export const buddyWalks = (narrow: boolean, savedOn: boolean | undefined, localOn: boolean): boolean => (narrow ? localOn : savedOn !== false)

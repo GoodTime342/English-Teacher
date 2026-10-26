@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bounds, FRAMES, isFrame, isMascot, MASCOTS, nextSpot, spikes, walkSeconds, WALK_SPEED, type Area } from './mascots.ts'
+import { bounds, buddyWalks, FRAMES, isFrame, isMascot, MASCOTS, nextSpot, spikes, walkSeconds, WALK_SPEED, type Area } from './mascots.ts'
 
 const area: Area = { width: 1000, height: 700, size: 64, top: 80, right: 100, bottom: 120, left: 240 }
 
@@ -47,4 +47,12 @@ test('a longer walk takes longer, and a very short one is not instant', () => {
 
 test('the hedgehog back has 48 points', () => {
   assert.equal(spikes().split(' ').length, 48)
+})
+
+test('the buddy walks by the account setting on a wide screen, and only when turned on for the device on a narrow one', () => {
+  assert.equal(buddyWalks(false, true, false), true)
+  assert.equal(buddyWalks(false, undefined, false), true) // on unless turned off
+  assert.equal(buddyWalks(false, false, true), false)
+  assert.equal(buddyWalks(true, true, false), false) // phones: off by default, whatever the account says
+  assert.equal(buddyWalks(true, false, true), true) // until turned on for this device
 })

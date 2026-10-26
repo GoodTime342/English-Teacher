@@ -66,7 +66,7 @@ export default function MascotRoamer({ id }: { id: MascotId }) {
       <div ref={box} data-mascot={id} data-walking={walking} style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, willChange: 'transform' }}>
         <div data-facing={facingLeft ? 'left' : 'right'} style={{ transform: facingLeft ? 'scaleX(-1)' : undefined, transition: 'transform .25s' }}>
           <div className={walking ? 'mascot-walk' : 'mascot-idle'}>
-            <Mascot id={id} size={size} />
+            <Mascot id={id} size={size} moving={walking} />
           </div>
         </div>
       </div>

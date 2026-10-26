@@ -1,6 +1,7 @@
 import Avatar from './Avatar'
 import { useI18n, type Key } from './i18n'
 import Mascot from './Mascot'
+import { useBuddyWalk } from './useBuddyWalk'
 import { FRAMES, isFrame, isMascot, MASCOTS } from './mascots'
 import type { Settings, User } from './types'
 
@@ -31,7 +32,7 @@ export function BuddyPicker({ user, onSetting }: Props) {
   const { t } = useI18n()
   const { mascot, mascot_on } = user.settings
   const picked = isMascot(mascot) ? mascot : null
-  const on = mascot_on !== false
+  const { on, set, narrow } = useBuddyWalk({ mascot_on }, onSetting)
   return (
     <div data-buddy-picker style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -42,7 +43,7 @@ export function BuddyPicker({ user, onSetting }: Props) {
             {t('look.mascot.none')}
           </button>
           {MASCOTS.map((m) => (
-            <button key={m} type="button" className="look-pick" data-mascot-pick={m} aria-pressed={picked === m} onClick={() => onSetting({ mascot: m, mascot_on: true })}>
+            <button key={m} type="button" className="look-pick" data-mascot-pick={m} aria-pressed={picked === m} onClick={() => (onSetting({ mascot: m, mascot_on: true }), narrow && set(true))}>
               <Mascot id={m} size={52} />
               <span>{t(`mascot.${m}.n` as Key)}</span>
               <span className="card-meta" style={{ lineHeight: 1.3 }}>{t(`mascot.${m}.t` as Key)}</span>
@@ -52,10 +53,10 @@ export function BuddyPicker({ user, onSetting }: Props) {
         {picked && <div className="card-meta" data-mascot-blurb>{t(`mascot.${picked}.d` as Key)}</div>}
       </div>
 
-      <button className="togglerow" type="button" data-mascot-toggle disabled={!picked} onClick={() => onSetting({ mascot_on: !on })} aria-pressed={picked ? on : false} aria-label={t('look.walk')} style={{ opacity: picked ? 1 : 0.5 }}>
+      <button className="togglerow" type="button" data-mascot-toggle disabled={!picked} onClick={() => set(!on)} aria-pressed={picked ? on : false} aria-label={t('look.walk')} style={{ opacity: picked ? 1 : 0.5 }}>
         <span style={{ textAlign: 'left' }}>
           <span style={{ display: 'block', fontSize: 14, fontWeight: 500 }}>{t('look.walk')}</span>
-          <span style={{ display: 'block', fontSize: 12, color: 'var(--color-neutral-400)' }}>{t('look.walkSub')}</span>
+          <span style={{ display: 'block', fontSize: 12, color: 'var(--color-neutral-400)' }}>{t(narrow ? 'look.walkPhone' : 'look.walkSub')}</span>
         </span>
         <span className="switch" style={{ background: picked && on ? 'var(--color-accent)' : 'var(--color-neutral-700)' }}><span style={{ left: picked && on ? 17 : 3 }} /></span>
       </button>
