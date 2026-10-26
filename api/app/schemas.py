@@ -26,6 +26,15 @@ class SessionCreate(BaseModel):
     scenario_id: str
 
 
+class ChatTurn(BaseModel):
+    role: Role
+    text: str = Field(min_length=1, max_length=500)
+
+
+class SessionReply(BaseModel):
+    messages: list[ChatTurn] = Field(min_length=1, max_length=200)  # the conversation so far, the learner's newest line last
+
+
 class SessionComplete(BaseModel):
     messages: list[MessageIn] = Field(max_length=200)
     seconds: int = Field(ge=0, le=6 * 3600)

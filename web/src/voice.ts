@@ -85,8 +85,8 @@ type SR = {
   stop(): void
 }
 
-/** Mock backend: browser speech recognition + canned coach replies + browser TTS. */
-export function createMockSession(h: VoiceHandlers): VoiceSession {
+/** Without the bot: browser speech recognition + the teacher's replies (`getReply`, from the server; canned lines without it) + browser TTS. */
+export function createMockSession(h: VoiceHandlers, getReply?: (text: string) => Promise<string>): VoiceSession {
   let turn = 0
   let live = false
   let muted = false
@@ -100,7 +100,8 @@ export function createMockSession(h: VoiceHandlers): VoiceSession {
 
   const heard = (text: string) => {
     h.onUserText(text, true)
-    setTimeout(() => live && say(COACH[turn++ % COACH.length]), 600)
+    if (!getReply) return void setTimeout(() => live && say(COACH[turn++ % COACH.length]), 600)
+    getReply(text).then((r) => live && say(r), () => live && say(COACH[turn++ % COACH.length]))
   }
 
   function listen() {

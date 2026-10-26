@@ -9,7 +9,6 @@ export const GOALS = [
   { key: 'daily', icon: 'ph-users-three', t: 'Everyday conversation' },
 ] as const
 
-export const GENERIC_REPLIES = ['Interesting! Tell me a little more.', 'I see. Can you give me an example?', 'Good. And how do you feel about that?', 'Nice. What would you say next?', "Great job today! Let's wrap up when you're ready."]
 
 /** Demo-mode grammar rules for typed messages; with the API running, corrections come from the analysis. */
 const RULES: [RegExp, string, { en: string; vi: string }][] = [

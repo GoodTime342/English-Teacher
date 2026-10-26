@@ -1,4 +1,6 @@
 import uuid
+import time
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException
@@ -6,12 +8,15 @@ from sqlalchemy import func, select
 
 from ..deps import CurrentUser, DbDep
 from ..models import Message, Scenario, Session, VocabWord
-from ..schemas import SessionComplete, SessionCreate, scenario_out, session_out, user_out
-from ..services import activity, analysis, badges
+from ..schemas import SessionComplete, SessionCreate, SessionReply, scenario_out, session_out, user_out
+from ..services import activity, analysis, badges, chatbot
 from ..services.levels import apply_session_score
 from .vocab import enroll, visible_to
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
+
+REPLY_LIMIT = (120, 3600)  # teacher replies per learner per hour (each is a call to the language model)
+_replies: dict = defaultdict(deque)
 
 
 def _owned(db, user, session_id: uuid.UUID) -> Session:
@@ -30,6 +35,26 @@ def start(body: SessionCreate, user: CurrentUser, db: DbDep):
     db.add(s)
     db.commit()
     return {"id": str(s.id), "scenario": scenario_out(sc), "level": user.level, "started_at": s.started_at.isoformat()}
+
+
+@router.post("/{session_id}/reply")
+def teacher_reply(session_id: uuid.UUID, body: SessionReply, user: CurrentUser, db: DbDep):
+    """The teacher's next line, given the conversation so far (the learner's newest line last)."""
+    s = _owned(db, user, session_id)
+    if s.status == "done":
+        raise HTTPException(409, "Session already ended")
+    if body.messages[-1].role != "user":
+        raise HTTPException(422, "The last message must be the learner's")
+    limit, window = REPLY_LIMIT
+    now = time.monotonic()
+    q = _replies[user.id]
+    while q and now - q[0] > window:
+        q.popleft()
+    if len(q) >= limit:
+        raise HTTPException(429, "rate_limited")
+    q.append(now)
+    text, source = chatbot.reply(scenario_out(s.scenario), user.level, [m.model_dump() for m in body.messages])
+    return {"reply": text, "source": source}
 
 
 @router.post("/{session_id}/complete")
