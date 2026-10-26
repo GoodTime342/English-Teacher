@@ -347,3 +347,111 @@ def test_translating_needs_the_key_and_is_limited_per_learner(client, vi, monkey
     assert client.post("/api/news/1/translate").status_code == 200
     assert client.post("/api/news/3/translate").status_code == 429
     router._hits.clear()
+
+
+# ---- the whole article of a big paper (off unless NEWS_FULLTEXT is on) ----
+
+PAGE = """<html><head><script type="application/ld+json">{"@type":"NewsArticle","headline":"x"}</script></head><body><nav><p>Menu items here for the site</p></nav>
+<article><h1>Storm closes roads</h1><p>Get our breaking news email, free app or daily news podcast</p><p>ByAnna Reporter, correspondent</p><p>Updated 47 minutes ago</p>
+<p>{p1}</p><figure><p>A caption that is not part of the story text at all</p></figure><p>{p2}</p><p>{p3}</p><p>Explore more on these topics</p><p>NPR does not offer or accept money for coverage or interviews.</p></article><footer><p>Copyright the paper all rights</p></footer></body></html>"""
+BODY = [f"Heavy rain and strong winds hit the coast on Sunday night, closing roads across the region and cutting power to {n} homes." for n in ("ten thousand", "twenty thousand", "thirty thousand", "forty thousand", "fifty thousand")]
+PAGE = PAGE.replace("{p1}", " ".join(BODY[:2])).replace("{p2}", " ".join(BODY[2:4])).replace("{p3}", BODY[4])
+
+
+def test_the_article_is_the_text_of_the_page_without_the_headline_bylines_and_share_lines():
+    from app.services import news_fetch
+
+    paras = news_fetch.extract(PAGE, "Storm closes roads")
+    assert len(paras) == 3 and paras[0].startswith("Heavy rain and strong winds") and paras[2] == BODY[4]
+    assert not any(p.startswith(("Get our", "By", "Updated", "Explore", "NPR does", "Menu", "A caption")) for p in paras)
+
+
+def test_the_text_of_structured_data_is_used_when_the_page_carries_it_and_a_short_page_gives_nothing():
+    from app.services import news_fetch
+
+    ld = '<script type="application/ld+json">' + json.dumps({"@graph": [{"@type": "NewsArticle", "articleBody": "\n".join(BODY)}]}) + "</script>"
+    assert news_fetch.extract(ld + "<p>x</p>") == BODY
+    assert news_fetch.extract("<article><p>Only a few words in this one.</p></article>") == []
+    assert news_fetch.extract("<html>no article here</html>") == []
+
+
+def test_only_the_papers_pages_are_read():
+    from app.services import news_fetch
+
+    assert all(news_fetch.allowed(u) for u in ("https://www.bbc.co.uk/news/articles/x", "https://www.theguardian.com/a/b", "https://www.npr.org/2026/x", "http://bbc.com/x"))
+    assert not any(news_fetch.allowed(u) for u in ("https://evil.example/bbc.co.uk", "https://bbc.co.uk.evil.example/x", "file:///etc/passwd", "http://localhost/x", "http://169.254.169.254/", "https://notbbc.co.uk/x"))
+
+
+def page_client(body, status=200, ctype="text/html; charset=utf-8"):
+    return httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(status, content=body.encode(), headers={"content-type": ctype})))
+
+
+def test_a_page_that_is_blocked_or_not_html_gives_nothing():
+    from app.services import news_fetch
+
+    assert news_fetch.fetch("https://www.bbc.co.uk/x", client=page_client(PAGE, 403)) == []
+    assert news_fetch.fetch("https://www.bbc.co.uk/x", client=page_client(PAGE, ctype="application/json")) == []
+    assert news_fetch.fetch("https://evil.example/x", client=page_client(PAGE)) == []
+    assert len(news_fetch.fetch("https://www.bbc.co.uk/x", "Storm closes roads", client=page_client(PAGE))) == 3
+
+
+@pytest.fixture()
+def full(monkeypatch, vi):
+    monkeypatch.setattr(news, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m", news_fulltext=True))
+    monkeypatch.setattr("app.routers.news.get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m", news_fulltext=True))
+    monkeypatch.setattr(news.news_fetch, "fetch", lambda url, title="", client=None: list(BODY))
+    news._no_full.clear()
+
+
+def test_with_the_switch_off_a_big_papers_article_stays_a_summary(client, vi, monkeypatch):
+    seed(client)
+    monkeypatch.setattr(news.news_fetch, "fetch", lambda *a, **kw: pytest.fail("the page must not be read"))
+    a = client.get("/api/news/2").json()
+    assert a["has_body"] is False and a["paragraphs"] == [] and a["can_read_full"] is False
+
+
+def test_with_the_switch_on_opening_one_reads_the_page_and_works_out_its_real_size(client, full):
+    seed(client)
+    before = client.get("/api/news", params={"topics": "all"}).json()["items"][1]
+    assert before["has_body"] is False
+    a = client.get("/api/news/2").json()
+    assert a["has_body"] is True and a["paragraphs"] == BODY and a["kind"] == "brief" and a["can_read_full"] is False
+    assert a["words"] == sum(len(p.split()) for p in BODY) and a["minutes"] == 1 and a["level"] in news_text.LEVELS
+    with SessionLocal() as db:
+        assert db.get(NewsArticle, 2).full_at is not None
+    assert client.get("/api/news", params={"topics": "all"}).json()["items"][1]["has_body"] is True
+
+
+def test_a_page_that_cannot_be_read_is_not_asked_again_at_once_and_says_so(client, full, monkeypatch):
+    seed(client)
+    calls = []
+    monkeypatch.setattr(news.news_fetch, "fetch", lambda *a, **kw: calls.append(1) or [])
+    a = client.get("/api/news/2").json()
+    assert a["has_body"] is False and a["can_read_full"] is True and a["paragraphs"] == []
+    client.get("/api/news/2")
+    assert len(calls) == 1  # not again for half an hour
+
+
+def test_the_whole_text_is_translated_even_when_only_the_summary_was_before(client, full):
+    seed(client)
+    client.post("/api/news/2/translate")  # first the summary, before the text was read
+    with SessionLocal() as db:
+        a = db.get(NewsArticle, 2)
+        assert a.translation["paragraphs"] == [] and a.body is None
+    assert client.get("/api/news/2").json()["translation"] is None  # now the text is read: the old translation does not cover it
+    assert client.post("/api/news/2/translate").json() == {"translating": True, "done": False}
+    t = client.get("/api/news/2").json()["translation"]
+    assert len(t["paragraphs"]) == len(BODY)
+    assert client.post("/api/news/2/translate").json() == {"translating": False, "done": True}
+
+
+def test_a_read_text_is_dropped_after_a_few_days_and_the_article_is_a_summary_again(client, full):
+    seed(client)
+    client.get("/api/news/2")
+    client.post("/api/news/2/translate")
+    with SessionLocal() as db:
+        db.get(NewsArticle, 2).full_at = datetime.now(timezone.utc) - timedelta(days=news.news_fetch.FULL_DAYS + 1)
+        db.commit()
+        assert news.drop_old_bodies(db) == 1
+        a = db.get(NewsArticle, 2)
+        assert a.body is None and a.translation is None and a.full_at is None and a.words < 20

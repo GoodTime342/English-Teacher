@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://localhost:5174"
     # Optional: without a key, session analysis falls back to simple heuristics.
     gemini_api_key: str | None = None
+    # Off: the big papers (BBC, The Guardian, NPR) give only a headline and summary. On: opening one reads the whole article from its page.
+    news_fulltext: bool = False
     analysis_model: str = "gemini-3.1-flash-lite"  # any Gemini model name; ANALYSIS_MODEL changes it
 
     # Word pictures. "auto" uses Cloudflare R2 when all four R2 values below are set and has no pictures otherwise;

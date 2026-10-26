@@ -74,7 +74,7 @@ export default function NewsReader({ backend, id, onBack }: { backend: Backend; 
     pieces(text, forms).map((p, i) => p.id === undefined ? <span key={i}>{p.text}</span> : (
       <button key={i} type="button" data-mark={p.id} onClick={() => setWord(byId.get(p.id!) ?? null)} className={`news-mark${added.has(p.id) || byId.get(p.id)?.in_my_list ? ' done' : ''}`}>{p.text}</button>
     ))
-  const brief = a.kind === 'brief'
+  const brief = a.kind === 'brief' && !a.has_body // only the headline and summary: the rest is at the paper
   const en = brief ? [a.summary] : a.paragraphs
   const vi = brief ? (tr ? [tr.summary] : []) : (tr?.paragraphs ?? [])
   const title = (mode === 'vi' && tr ? tr.title : a.title)
@@ -110,13 +110,13 @@ export default function NewsReader({ backend, id, onBack }: { backend: Backend; 
           ))}
           {brief && (
             <div className="card" data-reader-brief style={{ padding: 14, gap: 8, border: '1px solid var(--color-divider)' }}>
-              <div style={{ fontSize: 14 }}>{t('news.briefNote', { source: a.source_name })}</div>
+              <div style={{ fontSize: 14 }}>{t('news.briefNote', { source: a.source_name })}{a.can_read_full ? ` ${t('news.cannotRead')}` : ''}</div>
               <a className="btn btn-secondary" data-reader-original href={a.url} target="_blank" rel="noopener noreferrer" style={{ alignSelf: 'flex-start' }}><i className="ph ph-arrow-square-out" />{t('news.readOriginal', { source: a.source_name })}</a>
             </div>
           )}
           <div className="card-meta" data-reader-credit style={{ fontSize: 12, lineHeight: 1.5 }}>
             {brief ? null : <>{t('news.credit', { source: a.source_name })}{a.author ? ` · ${a.author}` : ''} · </>}
-            {a.license_url ? <a href={a.license_url} target="_blank" rel="noopener noreferrer">{a.license}</a> : a.license}
+            {a.kind === 'brief' ? (brief ? null : t('news.privateCopy')) : a.license_url ? <a href={a.license_url} target="_blank" rel="noopener noreferrer">{a.license}</a> : a.license}
             {brief ? null : <> · <a href={a.url} target="_blank" rel="noopener noreferrer">{t('news.original')}</a></>}
             {tr ? ` · ${t('news.aiTranslated')}` : ''}
           </div>

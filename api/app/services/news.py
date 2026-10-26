@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from ..config import get_settings
 from ..db import SessionLocal
 from ..models import NewsArticle, VocabWord
-from . import news_feeds, news_text
+from . import news_feeds, news_fetch, news_text
 from .gemini import Gemini, GeminiError
 from .picture_pick import stem
 
@@ -121,6 +121,7 @@ def refresh(client: httpx.Client | None = None, sources=None) -> int:
         for old in db.scalars(select(NewsArticle).where(NewsArticle.id.in_(extra))) if extra else []:
             db.delete(old)
         db.commit()
+        drop_old_bodies(db)
     return added
 
 
@@ -149,6 +150,47 @@ def ensure_fresh(db, force: bool = False) -> bool:
 
     (_spawn or (lambda fn: threading.Thread(target=fn, daemon=True).start()))(work)
     return True
+
+
+# ---- the whole text of a big paper's article (only when NEWS_FULLTEXT is on) ----
+_no_full: dict[int, float] = {}  # article id -> when reading its page last failed
+_full_lock = threading.Lock()
+
+
+def ensure_body(db, art: NewsArticle) -> bool:
+    """For a headline-and-summary article: when the owner has switched on NEWS_FULLTEXT, read the whole text from the paper's page the
+    first time it is opened (and work out its real level, minutes and words). Returns whether the article now has its text."""
+    if art.body or art.kind != "brief" or not getattr(get_settings(), "news_fulltext", False):
+        return bool(art.body)
+    if time.time() - _no_full.get(art.id, 0) < 1800:
+        return False
+    with _full_lock:  # one page at a time
+        db.refresh(art)
+        if art.body:
+            return True
+        paras = news_fetch.fetch(art.url, art.title)
+        if not paras:
+            _no_full[art.id] = time.time()
+            return False
+        paras, _cut = news_text.trim(paras)
+        lex, _levels = lexicon(db)
+        a = news_text.analyse(paras, lex)
+        art.body, art.words, art.minutes, art.level, art.vocab, art.full_at = paras, a["words"], a["minutes"], a["level"], a["vocab"], datetime.now(timezone.utc)
+        db.commit()
+        return True
+
+
+def drop_old_bodies(db) -> int:
+    """Forget the text read from a paper's page after FULL_DAYS days, with its translation: the article goes back to headline and summary."""
+    cutoff = datetime.now(timezone.utc) - timedelta(days=news_fetch.FULL_DAYS)
+    lex, _levels = lexicon(db)
+    n = 0
+    for a in db.scalars(select(NewsArticle).where(NewsArticle.full_at.is_not(None), NewsArticle.full_at < cutoff)):
+        r = news_text.analyse([a.title, a.summary], lex)
+        a.body, a.translation, a.full_at, a.words, a.minutes, a.level, a.vocab = None, None, None, r["words"], r["minutes"], r["level"], r["vocab"]
+        n += 1
+    db.commit()
+    return n
 
 
 # ---- translating ----
@@ -201,13 +243,19 @@ def translate_texts(client: Gemini, model: str, paras: list[str]) -> list[str]:
     return out
 
 
+def covers(art: NewsArticle) -> bool:
+    """Whether the article's translation is complete: a text read later than a summary-only translation needs translating again."""
+    t = art.translation
+    return bool(t) and (not art.body or len(t.get("paragraphs", [])) == len(art.body))
+
+
 def translate(article_id: int, client: Gemini | None = None) -> None:
     """Make and keep the Vietnamese of an article (title, summary and, for a full one, every paragraph)."""
     s = get_settings()
     try:
         with SessionLocal() as db:
             art = db.get(NewsArticle, article_id)
-            if art is None or art.translation:
+            if art is None or covers(art):
                 return
             client = client or Gemini(s.gemini_api_key or "")
             head = _ask(client, s.analysis_model, 'Translate the title and the summary. Reply {"title": "...", "summary": "..."}:', {"title": art.title, "summary": art.summary})

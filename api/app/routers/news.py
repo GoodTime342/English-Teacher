@@ -43,7 +43,8 @@ def _card(a: NewsArticle, new_words: int) -> dict:
         "minutes": a.minutes,
         "words": a.words,
         "new_words": new_words,
-        "translated": bool(a.translation),
+        "translated": news.covers(a),
+        "has_body": bool(a.body),
     }
 
 
@@ -106,6 +107,7 @@ def article(article_id: int, user: CurrentUser, db: DbDep):
     a = db.get(NewsArticle, article_id)
     if a is None:
         raise HTTPException(404, "Article not found")
+    news.ensure_body(db, a)  # a big paper's article: read its page now when the owner has allowed it
     lex, levels_by_id = news.lexicon(db)
     picks = news_text.suggest(a.vocab, levels_by_id, _have(db, user), _rank(user), 12)
     ids = {i for i, _n in picks}
@@ -116,13 +118,14 @@ def article(article_id: int, user: CurrentUser, db: DbDep):
     return {
         **_card(a, len(news_text.suggest(a.vocab, levels_by_id, _have(db, user), _rank(user), 99))),
         "paragraphs": a.body or [],
-        "translation": a.translation,
+        "translation": a.translation if news.covers(a) else None,
         "translating": news.is_translating(a.id),
         "translation_error": news.errors.get(a.id),
         "author": a.author,
         "url": a.url,
         "license": src.license if src else "",
         "license_url": src.license_url if src else "",
+        "can_read_full": bool(getattr(get_settings(), "news_fulltext", False) and a.kind == "brief" and not a.body),
         "suggested": words,
     }
 
@@ -133,7 +136,7 @@ def translate(article_id: int, user: CurrentUser, db: DbDep):
     a = db.get(NewsArticle, article_id)
     if a is None:
         raise HTTPException(404, "Article not found")
-    if a.translation:
+    if news.covers(a):
         return {"translating": False, "done": True}
     if not get_settings().gemini_api_key:
         raise HTTPException(503, "ai_off")
