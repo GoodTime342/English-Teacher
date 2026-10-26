@@ -19,10 +19,17 @@ class Gemini:
 
     def generate(self, model: str, system: str, prompt: str, max_tokens: int = 1200) -> str:
         """The model's text answer to `prompt`, asked to reply with JSON (a JSON mime type, so no prose around it)."""
+        return self.chat(model, system, [("user", prompt)], max_tokens, as_json=True, temperature=0.4)
+
+    def chat(self, model: str, system: str, turns: list[tuple[str, str]], max_tokens: int = 300, as_json: bool = False, temperature: float = 0.8) -> str:
+        """The model's next turn in a conversation. `turns` is [("user" | "model", text), ...], ending with the user's turn."""
+        config: dict = {"maxOutputTokens": max_tokens, "temperature": temperature}
+        if as_json:
+            config["responseMimeType"] = "application/json"
         body = {
             "systemInstruction": {"parts": [{"text": system}]},
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"maxOutputTokens": max_tokens, "responseMimeType": "application/json", "temperature": 0.4},
+            "contents": [{"role": role, "parts": [{"text": text}]} for role, text in turns],
+            "generationConfig": config,
         }
         try:
             r = self.client.post(URL.format(model=model), json=body, headers={"x-goog-api-key": self.api_key})

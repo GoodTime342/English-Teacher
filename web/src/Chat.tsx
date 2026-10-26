@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Backend } from './backend'
-import { GENERIC_REPLIES, checkGrammar } from './data'
+import { scriptedReply } from './chatReply'
+import { checkGrammar } from './data'
 import { useI18n } from './i18n'
+import { speak, stopSpeaking } from './speech'
 import type { ChatMsg, Scenario, SessionResult } from './types'
 import { createMockSession, createPipecatSession, type VoiceSession, type VoiceStatus } from './voice'
 
@@ -19,14 +21,17 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
   const [hintWord, setHintWord] = useState('')
   const [info, setInfo] = useState(false) // goal and words panel, shown from the header on phones
   const [ending, setEnding] = useState(false)
+  const [thinking, setThinking] = useState(false) // waiting for the teacher's reply
+  const [readAloud, setReadAloud] = useState(() => { try { return localStorage.getItem('talkwise.readAloud') !== 'off' } catch { return true } })
   const [endError, setEndError] = useState('')
   const session = useRef<VoiceSession | null>(null)
   const sessionId = useRef<Promise<string> | null>(null)
-  const turn = useRef(0)
+  const convo = useRef<ChatMsg[]>([])
   const startedAt = useRef(Date.now())
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => { box.current && (box.current.scrollTop = box.current.scrollHeight) }, [messages, interim])
-  useEffect(() => () => session.current?.disconnect(), [])
+  convo.current = messages
+  useEffect(() => { box.current && (box.current.scrollTop = box.current.scrollHeight) }, [messages, interim, thinking])
+  useEffect(() => () => (session.current?.disconnect(), stopSpeaking()), [])
   // Register the session with the server as soon as the chat opens.
   useEffect(() => {
     sessionId.current = backend.startSession(scenario.id).then((s) => s.id)
@@ -36,15 +41,36 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
   const used = messages.filter((m) => m.who === 'me').map((m) => m.text.toLowerCase()).join(' ')
   const live = status === 'live' || status === 'connecting'
 
-  function sendText() {
+  /** The teacher's next line for what the learner just said: from the server (the language model when it is set up, the scripted
+   *  teacher when not), or the scripted one here when the server cannot be reached. */
+  async function teacher(learnerText: string): Promise<string> {
+    const so_far = convo.current.at(-1)?.who === 'me' && convo.current.at(-1)?.text === learnerText ? convo.current : [...convo.current, { who: 'me' as const, text: learnerText }]
+    try {
+      const id = await sessionId.current!
+      return (await backend.teacherReply(id, scenario, so_far)).reply
+    } catch {
+      return scriptedReply(scenario, so_far)
+    }
+  }
+
+  async function sendText() {
     const text = draft.trim()
-    if (!text) return
+    if (!text || thinking) return
     setDraft('')
     setHintWord('')
     setMessages((m) => [...m, { who: 'me', text, fix: checkGrammar(text, lang) }])
-    const replies = scenario.replies ?? GENERIC_REPLIES
-    const reply = replies[Math.min(turn.current++, replies.length - 1)]
-    setTimeout(() => setMessages((m) => [...m, { who: 'ai', text: reply }]), 900)
+    setThinking(true)
+    const reply = await teacher(text)
+    setThinking(false)
+    setMessages((m) => [...m, { who: 'ai', text: reply }])
+    if (readAloud) speak(reply)
+  }
+
+  function toggleReadAloud() {
+    const next = !readAloud
+    setReadAloud(next)
+    if (!next) stopSpeaking()
+    try { localStorage.setItem('talkwise.readAloud', next ? 'on' : 'off') } catch { /* not remembered */ }
   }
 
   async function toggleMic() {
@@ -64,7 +90,7 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
       onBotText: (text: string) => setMessages((m) => [...m, { who: 'ai', text }]),
       onSpeaking: setSpeaking,
     }
-    session.current = (demo ? createMockSession : createPipecatSession)(handlers)
+    session.current = (demo ? createMockSession(handlers, teacher) : createPipecatSession(handlers))
     await session.current.connect({ level, scenario, uiLang: lang, pace })
   }
 
@@ -95,6 +121,7 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
             <div style={{ fontSize: 14, fontWeight: 500 }}>{shown.title}</div>
             <div style={{ fontSize: 12, color: bad ? 'var(--color-danger)' : 'var(--color-accent-400)' }}>{statusText}</div>
           </div>
+          <button className="btn btn-ghost" data-read-aloud aria-pressed={readAloud} aria-label={t(readAloud ? 'chat.readOn' : 'chat.readOff')} title={t(readAloud ? 'chat.readOn' : 'chat.readOff')} onClick={toggleReadAloud} style={{ padding: 8 }}><i className={`ph ${readAloud ? 'ph-speaker-high' : 'ph-speaker-slash'}`} style={{ fontSize: 22 }} /></button>
           <button className="btn btn-ghost only-mobile" aria-label={t('chat.info')} aria-expanded={info} onClick={() => setInfo(!info)} style={{ padding: 8 }}><i className={`ph ${info ? 'ph-x' : 'ph-info'}`} style={{ fontSize: 22 }} /></button>
           <button className="btn btn-secondary" disabled={ending} onClick={end}>{ending ? t('chat.saving') : t('chat.end')}</button>
         </div>
@@ -111,6 +138,7 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
               )}
             </div>
           ))}
+          {thinking && <div data-thinking className="bubble" style={{ background: 'var(--color-neutral-800)', alignSelf: 'flex-start' }} aria-label={t('chat.thinking')}>…</div>}
           {interim && <div style={{ alignSelf: 'flex-end' }} className="bubble"><span style={{ opacity: 0.6 }}>{interim}</span></div>}
         </div>
         <div className="composer">
@@ -126,7 +154,7 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
             onKeyDown={(e) => e.key === 'Enter' && sendText()}
             placeholder={!demo ? t('chat.voiceOnly') : live ? t('chat.listeningPh') : t('chat.typePh')}
           />
-          <button className="btn btn-primary" style={{ minHeight: 40 }} disabled={!demo || live} onClick={sendText}>
+          <button className="btn btn-primary" style={{ minHeight: 40 }} disabled={!demo || live || thinking} onClick={sendText}>
             {t('chat.send')} <i className="ph ph-paper-plane-right" />
           </button>
         </div>
