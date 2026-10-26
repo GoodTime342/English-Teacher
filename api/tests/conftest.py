@@ -5,6 +5,7 @@ os.environ["DATABASE_URL"] = "sqlite:///./test.db"
 os.environ["GEMINI_API_KEY"] = ""  # never the real key from the local settings file: no test may call the real model
 os.environ["IMAGE_STORAGE"] = "off"  # never the real bucket: tests that need pictures use a fake
 os.environ["IMAGE_SEARCH"] = "off"  # and never the real picture search
+os.environ["NEWS_FULLTEXT"] = "0"  # the local settings may have it on: a test that needs it says so
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
