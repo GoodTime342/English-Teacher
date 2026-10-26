@@ -4,6 +4,7 @@ import { Pending, useLoad } from './hooks'
 import { useI18n, type Key } from './i18n'
 import LangSwitch from './LangSwitch'
 import { BadgeGrid, StreakCard, useBadgeText } from './Achievements'
+import { PathToday, type PathGo } from './LearningPath'
 import Quiz from './Quiz'
 import Segmented from './Segmented'
 import DictionaryTab from './DictionaryTab'
@@ -59,7 +60,7 @@ function ScenarioCard({ s, onStart }: { s: Scenario; onStart: (s: Scenario) => v
 
 type Common = { backend: Backend }
 
-export function Home({ backend, onStart, goScen, onAddOwn }: Common & { onStart: (s: Scenario) => void; goScen: () => void; onAddOwn: (word: string) => void }) {
+export function Home({ backend, onStart, goScen, goPath, go, onAddOwn }: Common & { onStart: (s: Scenario) => void; goScen: () => void; goPath: () => void; go: (to: PathGo) => void; onAddOwn: (word: string) => void }) {
   const { t, locale, scenario } = useI18n()
   const { data, error, reload } = useLoad(() => backend.dashboard())
   if (!data) return <Pending error={error} reload={reload} />
@@ -78,6 +79,7 @@ export function Home({ backend, onStart, goScen, onAddOwn }: Common & { onStart:
         <div className="card-kicker">{t('home.lookup')}</div>
         <DictionaryTab backend={backend} onAdded={() => undefined} onAddOwn={onAddOwn} />
       </div>
+      <PathToday backend={backend} onStart={onStart} go={go} goPath={goPath} />
       <div className="grid2">
         {next && nextShown ? (
           <div className="card elev-sm" style={{ padding: 20, gap: 14, background: 'linear-gradient(135deg,var(--color-accent-900),var(--color-surface) 70%)' }}>
@@ -271,6 +273,7 @@ export function Vocab({ backend, addWord }: Common & { addWord?: { word: string;
     return () => window.removeEventListener(VOCAB_CHANGED, again)
   }, [])
   const [prefill] = useState(addWord ?? { word: '', n: 0 }) // a word typed in the dictionary that is not in it: starts the add form
+  const wait = useWait()
   if (!data) return <Pending error={error} reload={reload} />
 
   const words = data.words.map((w) => updates[w.id] ?? w)
@@ -312,7 +315,6 @@ export function Vocab({ backend, addWord }: Common & { addWord?: { word: string;
     const upd = await backend.setWordImage(w.id, file ? await backend.uploadImage(await resizeImage(file)) : null)
     setUpdates((u) => ({ ...u, [w.id]: upd }))
   }
-  const wait = useWait()
 
   return (
     <div style={stack}>

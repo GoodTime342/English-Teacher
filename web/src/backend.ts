@@ -1,9 +1,10 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { Achievements, LearningPath, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
 import { isLearned, outcome, type Grade } from './srs'
+import { offlinePath } from './pathPlan'
 import { toBase64 } from './wav'
 import { apiErrorCode, cleanRow } from './wordForm'
 
@@ -49,6 +50,10 @@ export interface Backend {
   reviewWord(id: number, grade: Grade): Promise<VocabWord>
   /** The six memory levels with how many words are on each, and what comes due in the next days. */
   vocabSchedule(): Promise<VocabSchedule>
+  /** The learner's learning path with today's tasks (null when they have not made one), making or remaking it, and removing it. */
+  learningPath(): Promise<{ path: LearningPath | null }>
+  makePath(target: Level, minutes: number): Promise<{ path: LearningPath | null }>
+  removePath(): Promise<void>
   /** Today's word reviews against the daily goal, and the vocabulary streak. */
   vocabProgress(): Promise<VocabProgress>
   addWords(words: string[]): Promise<void>
@@ -160,6 +165,9 @@ export const apiBackend: Backend = {
   vocab: () => call('/vocab'),
   reviewWord: (id, grade) => call(`/vocab/${id}/review`, { method: 'POST', body: { grade } }),
   vocabSchedule: () => call('/vocab/schedule'),
+  learningPath: () => call('/path'),
+  makePath: (target_level, minutes) => call('/path', { method: 'PUT', body: { target_level, minutes } }),
+  removePath: () => call('/path', { method: 'DELETE' }),
   vocabProgress: () => call('/vocab/progress'),
   addWords: async (words) => void (await call('/vocab', { method: 'POST', body: { words } })),
   createWord: (input) => call('/vocab/words', { method: 'POST', body: input }),
@@ -199,6 +207,7 @@ const OFFLINE_BADGES: [string, string, number][] = [
 
 /** In-memory stand-in so the UI is fully usable without a server. Nothing is persisted. */
 export function createOfflineBackend(): Backend {
+  let pathPrefs: { target: Level; minutes: number } | null = null
   let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, account: null, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English', mascot: '', mascot_on: true, frame: '', news_topics: [] } }
   const names: Record<string, string> = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient' }
   const setLevel = (l: Level) => {
@@ -218,6 +227,7 @@ export function createOfflineBackend(): Backend {
     const next = OFFLINE_DICTIONARY.find((d) => !words.has(d.id) && !known.has(d.id))
     return { pack: offlinePack(), word: next ? { id: next.id, word: next.word, pos: next.pos, level: next.level as Level, phonetic: null, definition: next.definition, example: next.example, image: null, in_my_list: false } : null }
   }
+  const buildPath = (target: Level, minutes: number) => offlinePath(user.level, user.level_progress, target, minutes, OFFLINE_SCENARIOS, new Set(), [...words.values()].filter((e) => e.due).length)
   const wordList = (): VocabWord[] => [...words.values()].map(({ w, reps, due, level, lapses, dueAt }) => ({ ...w, reps, srs_level: level, lapses, due_at: new Date(dueAt).toISOString(), status: due ? 'due_now' : isLearned(level) ? 'learned' : 'due_soon' }))
   const history: Progress['history'] = []
   let nextWordId = 1000
@@ -330,6 +340,13 @@ export function createOfflineBackend(): Backend {
       if (grade === 'again') e.due = true // forgotten: it is still on the list to do now
       return wordList().find((w) => w.id === id)!
     },
+    learningPath: async () => ({ path: pathPrefs ? buildPath(pathPrefs.target, pathPrefs.minutes) : null }),
+    makePath: async (target, minutes) => {
+      if (LEVELS.indexOf(target) <= LEVELS.indexOf(user.level)) throw new Error('422 {"detail":"target_not_higher"}')
+      pathPrefs = { target, minutes }
+      return { path: buildPath(target, minutes) }
+    },
+    removePath: async () => void (pathPrefs = null),
     vocabSchedule: async () => {
       const list = [...words.values()]
       const counts = Array.from({ length: 7 }, (_, i) => list.filter((e) => e.level === i).length)
