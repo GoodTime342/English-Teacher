@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Backend } from './backend'
+import { EmmaFace } from './Emma'
+import { emmaMode, talkMs } from './emmaMode'
 import { shortAgo } from './highlight'
 import { useI18n } from './i18n'
 import type { AssistantChatSummary } from './types'
@@ -10,6 +12,7 @@ type Turn = { who: 'me' | 'ai'; text: string }
  *  The conversation stays while the page is open (it is kept by the parent, so closing the pop-up does not lose it). */
 export default function AssistantChat({ backend, turns, setTurns, chatId, setChatId }: { backend: Backend; turns: Turn[]; setTurns: (f: (t: Turn[]) => Turn[]) => void; chatId: string | null; setChatId: (id: string | null) => void }) {
   const { t, locale } = useI18n()
+  const [talking, setTalking] = useState(false) // her answer has just appeared
   const [showHistory, setShowHistory] = useState(false)
   const [history, setHistory] = useState<AssistantChatSummary[] | null>(null)
   const [draft, setDraft] = useState('')
@@ -36,6 +39,8 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
     }
     setWaiting(false)
     setTurns((cur) => [...cur, { who: 'ai', text: reply }])
+    setTalking(true)
+    window.setTimeout(() => setTalking(false), talkMs(reply))
   }
 
   const openHistory = () => {
@@ -87,7 +92,8 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
 
   return (
     <div data-assistant style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+      <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
+        <span style={{ marginRight: 'auto' }}><EmmaFace mode={emmaMode({ talking, thinking: waiting, listening: draft.length > 0 })} size={32} /></span>
         <button type="button" className="btn btn-ghost" data-asst-history-open onClick={openHistory} style={{ padding: '2px 8px', fontSize: 12 }}><i className="ph ph-clock-counter-clockwise" />{t('asst.history')}</button>
         {turns.length > 0 && <button type="button" className="btn btn-ghost" data-asst-new-chat onClick={fresh} style={{ padding: '2px 8px', fontSize: 12 }}><i className="ph ph-plus" />{t('asst.new')}</button>}
       </div>
