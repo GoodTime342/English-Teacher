@@ -15,7 +15,7 @@ import re
 import sqlite3
 from dataclasses import dataclass
 
-from sqlalchemy import insert, select
+from sqlalchemy import bindparam, insert, select, update
 
 from ..models import VocabWord
 
@@ -93,6 +93,7 @@ def import_entries(db, entries: list[Entry], limit: int | None = None) -> dict[s
     existing = {(w, p): (i, has) for i, w, p, has in db.execute(select(VocabWord.id, VocabWord.word, VocabWord.pos, VocabWord.definition_vi.is_not(None)).where(VocabWord.user_id.is_(None)))}
     filled = added = 0
     fresh: list[dict] = []
+    fill: list[dict] = []  # words the app already has: updated in batches (one by one it is thousands of round trips to a remote database)
     for e in entries:
         hit = existing.get((e.word, e.pos))
         if hit is None:
@@ -102,13 +103,17 @@ def import_entries(db, entries: list[Entry], limit: int | None = None) -> dict[s
             existing[(e.word, e.pos)] = (0, True)
             added += 1
         elif not hit[1]:
-            row = db.get(VocabWord, hit[0])
-            row.definition_vi = e.vi
-            if not row.phonetic and e.ipa:
-                row.phonetic = e.ipa
+            fill.append({"b_id": hit[0], "b_vi": e.vi, "b_ipa": e.ipa})
             existing[(e.word, e.pos)] = (hit[0], True)
             filled += 1
     for i in range(0, len(fresh), CHUNK):
         db.execute(insert(VocabWord), fresh[i : i + CHUNK])
+    words = VocabWord.__table__  # Core, not ORM: a plain executemany
+    for i in range(0, len(fill), CHUNK):
+        part = fill[i : i + CHUNK]
+        db.execute(update(words).where(words.c.id == bindparam("b_id")).values(definition_vi=bindparam("b_vi")), part)
+        with_ipa = [x for x in part if x["b_ipa"]]
+        if with_ipa:
+            db.execute(update(words).where(words.c.id == bindparam("b_id"), (words.c.phonetic.is_(None)) | (words.c.phonetic == "")).values(phonetic=bindparam("b_ipa")), with_ipa)
     db.commit()
     return {"filled": filled, "added": added}
