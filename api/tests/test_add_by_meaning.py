@@ -4,6 +4,8 @@ from app.db import SessionLocal
 from app.models import VocabWord
 from app.services import senses
 
+BASE = {"pos": None, "level": None, "image": None, "image_credit": None}  # what a learner who left the rest alone has
+
 
 def word(vi="đánh giá cao; quý trọng; coi là, cho là", example="She is held in great esteem."):
     with SessionLocal() as db:
@@ -32,7 +34,7 @@ def test_the_meanings_are_split_and_a_choice_is_stored_in_order(client):
 def test_adding_without_a_choice_adds_all_the_meanings_as_before(client):
     wid = word()
     r = client.post(f"/api/vocab/dictionary/{wid}").json()
-    assert r["already"] is False and r["mine"] == {"senses": None, "definition": None, "example": None}
+    assert r["already"] is False and r["mine"] == {**BASE, "senses": None, "definition": None, "example": None}
     assert mine(client, wid)["definition_vi"] == "đánh giá cao; quý trọng; coi là, cho là"
     e = entry(client, wid)
     assert e["in_my_list"] and e["my_senses"] is None and e["my_definition"] is None
@@ -42,7 +44,7 @@ def test_adding_without_a_choice_adds_all_the_meanings_as_before(client):
 def test_the_learner_keeps_only_the_meanings_they_did_not_know_and_reviews_only_those(client):
     wid = word()
     r = client.post(f"/api/vocab/dictionary/{wid}", json={"senses": [2], "definition": "coi là, cho là"}).json()
-    assert r["mine"] == {"senses": [2], "definition": None, "example": None}  # the text is what the dictionary shows for that choice: no override
+    assert r["mine"] == {**BASE, "senses": [2], "definition": None, "example": None}  # the text is what the dictionary shows for that choice: no override
     assert mine(client, wid)["definition_vi"] == "coi là, cho là"
     e = entry(client, wid)
     assert e["my_senses"] == [2] and e["in_my_list"]
@@ -51,7 +53,7 @@ def test_the_learner_keeps_only_the_meanings_they_did_not_know_and_reviews_only_
 def test_the_learner_can_word_the_meaning_and_the_example_themselves(client):
     wid = word()
     r = client.post(f"/api/vocab/dictionary/{wid}", json={"senses": [0], "definition": "rất kính trọng ai đó", "example": "I esteem my teacher."}).json()
-    assert r["mine"] == {"senses": [0], "definition": "rất kính trọng ai đó", "example": "I esteem my teacher."}
+    assert r["mine"] == {**BASE, "senses": [0], "definition": "rất kính trọng ai đó", "example": "I esteem my teacher."}
     w = mine(client, wid)
     assert w["definition_vi"] == "rất kính trọng ai đó" and w["example"] == "I esteem my teacher."
     e = entry(client, wid)
@@ -93,7 +95,7 @@ def test_an_add_without_a_body_keeps_what_the_learner_chose_before(client):
 def test_a_word_with_one_meaning_ignores_the_choice_of_meanings(client):
     wid = word(vi="một nghĩa")
     r = client.post(f"/api/vocab/dictionary/{wid}", json={"senses": [0], "definition": "nghĩa của tôi"}).json()
-    assert r["mine"] == {"senses": None, "definition": "nghĩa của tôi", "example": None}
+    assert r["mine"] == {**BASE, "senses": None, "definition": "nghĩa của tôi", "example": None}
 
 
 def test_the_choice_is_private_to_the_learner(client):
