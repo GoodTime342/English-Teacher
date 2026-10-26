@@ -60,6 +60,7 @@ export default function WordList({ words, imagesEnabled, pictureSearch, onFind, 
               {w.image && w.image_credit && <div className="card-meta" data-image-credit style={{ overflowWrap: 'anywhere' }}>{t('pic.credit', { credit: w.image_credit })}</div>}
             </div>
             <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0, marginLeft: 'auto' }}>
+              <span data-word-srs={w.srs_level ?? 0} title={t(`srs.l${w.srs_level ?? 0}` as Key)} className="tag tag-neutral" style={{ fontSize: 11 }}>{t('srs.lv', { n: w.srs_level ?? 0 })}</span>
               <span style={{ fontSize: 12, color: w.status === 'learned' ? 'var(--color-accent-300)' : 'var(--color-neutral-400)' }}>{t(`vocab.${w.status}` as Key)}</span>
               {pictureSearch && (!w.image || w.image_auto) && <button className="btn btn-secondary" data-find-picture aria-label={`${t(w.image ? 'pic.another' : 'pic.find')}: ${w.word}`} onClick={() => onFind(w)}><i className="ph ph-magnifying-glass" />{t(w.image ? 'pic.another' : 'pic.find')}</button>}
               {w.image_auto && !w.custom && imagesEnabled && <button className="btn btn-ghost" data-picture-remove aria-label={`${t('vocab.imageRemove')}: ${w.word}`} disabled={busyId === w.id} onClick={() => picture(w, null)}><i className="ph ph-image-broken" /></button>}

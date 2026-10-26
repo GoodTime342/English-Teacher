@@ -79,6 +79,9 @@ export type VocabWord = {
   image_auto?: boolean // a shared word's picture that was found by search: a learner may replace or remove it (one from a set may not)
   status: 'learned' | 'due_now' | 'due_soon'
   reps: number
+  srs_level?: number // the memory level 0 (not reviewed yet) to 6 (see srs.ts)
+  lapses?: number // how many times it was forgotten after being remembered
+  due_at?: string // when it is due next
 }
 export type NewWord = { word: string; pos: string; level: Level; definition?: string; example?: string; image_key?: string }
 export type ImportReport = { added: number; existing: number; skipped: { row: number; word: string; reason: string }[] }
@@ -142,3 +145,6 @@ export type NewsList = { items: NewsCard[]; more: boolean; topics: string[]; min
 export type NewsWord = DictionaryWord & { times: number; forms: string[] }
 export type NewsArticle = NewsCard & { paragraphs: string[]; translation: { title: string; summary: string; paragraphs: string[] } | null; translating: boolean; translation_error: string | null; can_read_full: boolean; author: string | null; url: string; license: string; license_url: string; suggested: NewsWord[] }
 export type NewsQuery = { topics?: string; levels?: string[]; maxMinutes?: number; kind?: '' | 'full' | 'brief'; offset?: number }
+
+/** Where the learner's words are in the six memory levels and when they come due. */
+export type VocabSchedule = { total: number; due_now: number; new: number; learned: number; levels: { level: number; wait_hours: number; count: number }[]; forecast: { date: string; count: number }[]; next_due_at: string | null }

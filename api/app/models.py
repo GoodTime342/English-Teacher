@@ -100,6 +100,8 @@ class UserVocab(Base):
     reps: Mapped[int] = mapped_column(Integer, default=0)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
     last_reviewed: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    level: Mapped[int] = mapped_column(Integer, default=0)  # memory level 0 (not reviewed) to 6: see services/srs.py
+    lapses: Mapped[int] = mapped_column(Integer, default=0)  # how many times it was forgotten after being remembered
     added_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when it joined the list (not known for words that were there before this was kept)
 
     word: Mapped[VocabWord] = relationship(lazy="joined")

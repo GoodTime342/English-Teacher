@@ -70,13 +70,47 @@ def my_vocab(user: CurrentUser, db: DbDep):
     now = _now()
     rows = _rows(db, user)
     words = [vocab_out(uv, srs.is_learned(uv), now) for uv in rows]
-    return {"due_now": sum(1 for w in words if w["status"] == "due_now"), "learned": sum(1 for w in words if w["status"] == "learned"), "images_enabled": get_storage() is not None, "picture_search": search_available(), "words": words}
+    return {"due_now": sum(1 for w in words if w["status"] == "due_now"), "learned": sum(1 for uv in rows if srs.is_learned(uv)), "images_enabled": get_storage() is not None, "picture_search": search_available(), "words": words}
 
 
 @router.get("/progress")
 def vocab_progress(user: CurrentUser, db: DbDep):
     """Today's word reviews against the daily goal, the streak of days that reached it, and the last 7 days."""
     return activity.vocab_progress(db, user, _now().date())
+
+
+@router.get("/schedule")
+def review_schedule(user: CurrentUser, db: DbDep):
+    """Where the learner's words are in the six memory levels and when they come due: `{total, due_now, new, learned, levels: [{level,
+    wait_hours, count}], forecast: [{date, count}] (today's rest, then each of the next 6 days), next_due_at}`."""
+    now = _now()
+    rows = _rows(db, user)
+
+    def due(uv):
+        return uv.due_at if uv.due_at.tzinfo else uv.due_at.replace(tzinfo=timezone.utc)
+
+    counts = [0] * (srs.MAX_LEVEL + 1)
+    forecast = {(now + timedelta(days=i)).date(): 0 for i in range(7)}
+    upcoming = []
+    due_now = 0
+    for uv in rows:
+        counts[min(uv.level or 0, srs.MAX_LEVEL)] += 1
+        d = due(uv)
+        if d <= now:
+            due_now += 1
+        else:
+            upcoming.append(d)
+            if d.date() in forecast:
+                forecast[d.date()] += 1
+    return {
+        "total": len(rows),
+        "due_now": due_now,
+        "new": counts[0],
+        "learned": sum(1 for uv in rows if srs.is_learned(uv)),
+        "levels": [{"level": i, "wait_hours": srs.WAIT_HOURS[i - 1], "count": counts[i]} for i in range(1, srs.MAX_LEVEL + 1)],
+        "forecast": [{"date": d.isoformat(), "count": n} for d, n in forecast.items()],
+        "next_due_at": min(upcoming).isoformat() if upcoming else None,
+    }
 
 
 @router.get("/pictures")
