@@ -3,6 +3,7 @@ import type { Backend } from './backend'
 import { scriptedReply } from './chatReply'
 import { checkGrammar } from './data'
 import { useI18n } from './i18n'
+import Logo from './Logo'
 import { speak, stopSpeaking } from './speech'
 import type { ChatMsg, Scenario, SessionResult } from './types'
 import { createMockSession, createPipecatSession, type VoiceSession, type VoiceStatus } from './voice'
@@ -119,7 +120,7 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
           <div className="avatar">E</div>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 14, fontWeight: 500 }}>{shown.title}</div>
-            <div style={{ fontSize: 12, color: bad ? 'var(--color-danger)' : 'var(--color-accent-400)' }}>{statusText}</div>
+            <div style={{ fontSize: 12, color: bad ? 'var(--color-danger)' : 'var(--color-accent-400)', display: 'flex', alignItems: 'center', gap: 6 }}>{live && <Logo size={16} animate={speaking !== null} />}{statusText}</div>
           </div>
           <button className="btn btn-ghost" data-read-aloud aria-pressed={readAloud} aria-label={t(readAloud ? 'chat.readOn' : 'chat.readOff')} title={t(readAloud ? 'chat.readOn' : 'chat.readOff')} onClick={toggleReadAloud} style={{ padding: 8 }}><i className={`ph ${readAloud ? 'ph-speaker-high' : 'ph-speaker-slash'}`} style={{ fontSize: 22 }} /></button>
           <button className="btn btn-ghost only-mobile" aria-label={t('chat.info')} aria-expanded={info} onClick={() => setInfo(!info)} style={{ padding: 8 }}><i className={`ph ${info ? 'ph-x' : 'ph-info'}`} style={{ fontSize: 22 }} /></button>
