@@ -2,8 +2,9 @@ import { useState } from 'react'
 import type { Backend } from './backend'
 import { useLoad, Pending } from './hooks'
 import { useI18n, type Key } from './i18n'
+import Modal from './Modal'
 import PronounceButtons from './PronounceButtons'
-import type { PackCard, PackSummary } from './types'
+import type { PackCard, PackSummary, PackWord } from './types'
 import { POS_LIST } from './wordForm'
 
 const pct = (p: PackSummary) => (p.total ? Math.round(((p.added + p.known) / p.total) * 100) : 0)
@@ -16,6 +17,7 @@ export default function WordPacks({ backend, onAdded }: { backend: Backend; onAd
   const [card, setCard] = useState<PackCard | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
+  const [overview, setOverview] = useState<PackWord[] | null>(null) // the whole set, when its pop-up is open
   const [undo, setUndo] = useState<{ pack: string; id: number; word: string } | null>(null)
   const title = (p: PackSummary) => (lang === 'vi' ? p.title_vi : p.title)
   const pos = (p: string) => ((POS_LIST as readonly string[]).includes(p) ? t(`pos.${p}` as Key) : p)
@@ -71,6 +73,7 @@ export default function WordPacks({ backend, onAdded }: { backend: Backend; onAd
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <button className="btn btn-ghost" data-pack-back onClick={close}><i className="ph ph-arrow-left" />{t('pk.all')}</button>
         <div style={{ fontSize: 15, fontWeight: 500 }}>{title(p)}</div>
+        <button className="btn btn-secondary" data-pack-overview disabled={busy} onClick={() => backend.packWords(p.id).then(setOverview, () => setError(true))}><i className="ph ph-list-bullets" />{t('pk.overview')}</button>
         <span className="card-meta" data-pack-count style={{ marginLeft: 'auto' }}>{t('pk.progress', { done: p.added + p.known, total: p.total })}</span>
       </div>
       <div style={{ height: 6, borderRadius: 3, background: 'var(--color-neutral-800)', overflow: 'hidden' }}>
@@ -101,6 +104,21 @@ export default function WordPacks({ backend, onAdded }: { backend: Backend; onAd
         </div>
       )}
       {undo && <div data-pack-undo className="card-meta" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{t('pk.knownNote', { word: undo.word })}<button className="btn btn-ghost" data-pack-undo-btn disabled={busy} onClick={back}>{t('pk.undo')}</button></div>}
+      {overview && (
+        <Modal title={`${t('pk.overviewTitle')} · ${title(p)}`} onClose={() => setOverview(null)} width={520}>
+          <div className="card-meta" data-overview-count>{t('pk.progress', { done: p.added + p.known, total: p.total })}</div>
+          <div data-pack-overview-list style={{ display: 'flex', flexDirection: 'column' }}>
+            {overview.map((o) => (
+              <div key={o.id} data-overview-word={o.word} data-status={o.status} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--color-divider)', fontSize: 14 }}>
+                <i className={`ph ${o.status === 'added' ? 'ph-check-circle' : o.status === 'known' ? 'ph-check' : 'ph-circle'}`} style={{ color: o.status === 'todo' ? 'var(--color-neutral-400)' : 'var(--color-accent)', fontSize: 18 }} />
+                <span style={{ flex: 1 }}>{o.word}<span style={{ marginLeft: 8, fontSize: 12, fontStyle: 'italic', color: 'var(--color-neutral-400)' }}>{pos(o.pos)}</span></span>
+                <span className="tag tag-neutral">{o.level}</span>
+                <span className="card-meta" style={{ minWidth: 96, textAlign: 'right' }}>{t(`pk.st.${o.status}` as Key)}</span>
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
       <div className="card-meta" data-pack-source style={{ fontSize: 11 }}>
         {t('pk.source')}: {p.url ? <a href={p.url} target="_blank" rel="noreferrer" style={{ color: 'var(--color-accent-300)' }}>{p.source}</a> : p.source}{p.license ? ` · ${p.license}` : ''}
       </div>

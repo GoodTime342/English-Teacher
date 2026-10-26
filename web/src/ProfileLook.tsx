@@ -5,29 +5,35 @@ import { FRAMES, isFrame, isMascot, MASCOTS } from './mascots'
 import type { Settings, User } from './types'
 
 type Patch = Partial<Pick<Settings, 'mascot' | 'mascot_on' | 'frame'>>
+type Props = { user: User; onSetting: (patch: Patch) => void }
 
-/** The inside of the pop-up (opened from the profile card) to make the profile your own: a frame for the profile picture, a study buddy, and whether the buddy walks around
- *  while you learn. A choice applies at once. */
-export default function ProfileLook({ user, onSetting }: { user: User; onSetting: (patch: Patch) => void }) {
+/** The frame for the profile picture. A choice applies at once. */
+export function FramePicker({ user, onSetting }: Props) {
   const { t } = useI18n()
-  const { mascot, mascot_on, frame } = user.settings
+  const { frame } = user.settings
+  return (
+    <div data-frame-picker style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ fontSize: 13, fontWeight: 500 }}>{t('look.frame')}</div>
+      <div className="look-grid" role="group" aria-label={t('look.frame')}>
+        {['', ...FRAMES].map((f) => (
+          <button key={f || 'none'} type="button" className="look-pick" data-frame-pick={f || 'none'} aria-pressed={(isFrame(frame) ? frame : '') === f} onClick={() => onSetting({ frame: f })}>
+            <Avatar user={user} size={52} frame={f} />
+            {t(`look.frame.${f || 'none'}` as Key)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** The study buddy, and whether it walks around while you learn. A choice applies at once. Used in the profile pop-up and in Settings. */
+export function BuddyPicker({ user, onSetting }: Props) {
+  const { t } = useI18n()
+  const { mascot, mascot_on } = user.settings
   const picked = isMascot(mascot) ? mascot : null
   const on = mascot_on !== false
-
   return (
-    <div data-look style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ fontSize: 13, fontWeight: 500 }}>{t('look.frame')}</div>
-        <div className="look-grid" role="group" aria-label={t('look.frame')}>
-          {['', ...FRAMES].map((f) => (
-            <button key={f || 'none'} type="button" className="look-pick" data-frame-pick={f || 'none'} aria-pressed={(isFrame(frame) ? frame : '') === f} onClick={() => onSetting({ frame: f })}>
-              <Avatar user={user} size={52} frame={f} />
-              {t(`look.frame.${f || 'none'}` as Key)}
-            </button>
-          ))}
-        </div>
-      </div>
-
+    <div data-buddy-picker style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ fontSize: 13, fontWeight: 500 }}>{t('look.mascot')}</div>
         <div className="look-grid" role="group" aria-label={t('look.mascot')}>
@@ -53,6 +59,16 @@ export default function ProfileLook({ user, onSetting }: { user: User; onSetting
         </span>
         <span className="switch" style={{ background: picked && on ? 'var(--color-accent)' : 'var(--color-neutral-700)' }}><span style={{ left: picked && on ? 17 : 3 }} /></span>
       </button>
+    </div>
+  )
+}
+
+/** Frame and buddy together: the "make it yours" part of the profile pop-up. */
+export default function ProfileLook({ user, onSetting }: Props) {
+  return (
+    <div data-look style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <FramePicker user={user} onSetting={onSetting} />
+      <BuddyPicker user={user} onSetting={onSetting} />
     </div>
   )
 }

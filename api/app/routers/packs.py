@@ -61,6 +61,15 @@ def next_word(pack_id: str, user: CurrentUser, db: DbDep):
     return _card(db, user, pack_id)
 
 
+@router.get("/{pack_id}/words")
+def all_words(pack_id: str, user: CurrentUser, db: DbDep):
+    """The whole set in order, each word with where the learner stands: in their list (added), known, or still to see (todo)."""
+    ids = _ids(db, user, pack_id)
+    mine, known = _state(db, user, ids)
+    rows = {w.id: w for w in db.scalars(select(VocabWord).where(VocabWord.id.in_(ids)))}
+    return [{"id": i, "word": rows[i].word, "pos": rows[i].pos, "level": rows[i].level, "status": "added" if i in mine else "known" if i in known else "todo"} for i in ids if i in rows]
+
+
 def _member(db, user, pack_id: str, word_id: int) -> VocabWord:
     if word_id not in _ids(db, user, pack_id):
         raise HTTPException(404, "Word not in this set")

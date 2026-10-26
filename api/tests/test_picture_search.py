@@ -485,3 +485,36 @@ def test_the_credit_shows_in_the_list_and_the_dictionary_search(client, search_o
     hit = next(i for i in client.get("/api/vocab/dictionary", params={"q": word["word"]}).json()["items"] if i["id"] == word["id"])
     assert hit["image"] is not None and hit["image_credit"] == "“Sprint” by Ann, BY 2.0, example.org"
     assert all("image_credit" in w for w in client.get("/api/vocab").json()["words"])
+
+
+# ---- a search that finds nothing is tried again with fewer words ----
+
+class FewResults:
+    """Finds something only for a query of at most `max_words` words."""
+    name = "few"
+
+    def __init__(self, max_words):
+        self.max_words, self.seen = max_words, []
+
+    def search(self, query, count, safe_licenses=False):
+        self.seen.append(query)
+        return [Candidate(url="https://example.org/a.png", thumb="https://example.org/a.png", title=query, page="https://example.org", credit="x", width=None, height=None)] if len(query.split()) <= self.max_words else []
+
+
+def test_a_word_whose_long_query_finds_nothing_is_searched_with_fewer_words():
+    p = FewResults(max_words=1)
+    query, found = pictures.search_word(p, "invoice", "An itemized statement of money owed for goods shipped.", 8)
+    assert query == "invoice" and len(found) == 1
+    assert p.seen == ["invoice itemized statement money", "invoice itemized", "invoice"]
+
+
+def test_the_first_query_that_finds_something_is_the_one_used():
+    p = FewResults(max_words=2)
+    assert pictures.search_word(p, "invoice", "An itemized statement of money.", 8)[0] == "invoice itemized"
+    assert pictures.search_word(FewResults(max_words=9), "dog", "A pet that barks.", 8)[0] == "dog pet barks"
+
+
+def test_nothing_found_at_all_gives_an_empty_result():
+    p = FewResults(max_words=0)
+    assert pictures.search_word(p, "zzz", "", 8) == ("zzz", [])
+    assert p.seen == ["zzz"]  # no meaning: just the word, once

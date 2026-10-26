@@ -72,7 +72,8 @@ def test_the_week_lists_seven_days_ending_today(client):
 @pytest.fixture()
 def clock(monkeypatch):
     """Control what time the API thinks it is."""
-    now = {"t": datetime(2026, 10, 25, 9, 0, tzinfo=timezone.utc)}
+    # today (09:00 UTC), not a fixed date: the dashboard reads the real date, so a fixed one stops agreeing with it the next day
+    now = {"t": datetime.now(timezone.utc).replace(hour=9, minute=0, second=0, microsecond=0)}
     monkeypatch.setattr(vocab, "_now", lambda: now["t"])
     return now
 
