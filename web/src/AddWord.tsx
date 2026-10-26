@@ -4,6 +4,7 @@ import { useI18n, type Key } from './i18n'
 import { nextIndex, splitMatch } from './dictionary'
 import { imageProblem, resizeImage, type ImageProblem } from './image'
 import PictureButton from './PictureButton'
+import { meaningOf } from './meaning'
 import { LEVELS, type DictionaryWord, type Level } from './types'
 import { useDictionarySearch } from './useDictionary'
 import { POS_LIST, WORD_MAX, apiErrorCode, checkWord, normalizeWord } from './wordForm'
@@ -141,9 +142,9 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureS
                   {w.image && <img src={w.image} alt="" loading="lazy" referrerPolicy="no-referrer" width={28} height={28} style={{ width: 28, height: 28, objectFit: 'contain', background: '#fff', borderRadius: 6, flexShrink: 0 }} />}
                   <span style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     <b style={{ fontWeight: 600 }}>{typed}</b>{rest} <i style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{(POS_LIST as readonly string[]).includes(w.pos) ? t(`pos.${w.pos}` as Key) : w.pos}</i>
-                    {w.definition && <span style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}> · {w.definition}</span>}
+                    {meaningOf(w) && <span style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}> · {meaningOf(w)}</span>}
                   </span>
-                  <span className="tag tag-neutral">{w.level}</span>
+                  {w.level && <span className="tag tag-neutral">{w.level}</span>}
                   {w.in_my_list ? <span style={{ fontSize: 12, color: 'var(--color-neutral-400)', whiteSpace: 'nowrap' }}><i className="ph ph-check" /> {t('dict.inList')}</span> : <i className="ph ph-plus" aria-hidden />}
                 </li>
               )

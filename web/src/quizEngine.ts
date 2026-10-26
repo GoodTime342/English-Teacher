@@ -61,9 +61,10 @@ function withChoices(correct: string, wrong: string[], rng: Rng): { options: str
 }
 
 /** A quiz is offered once there are four different words with a definition (enough for four-way questions). */
+import { meaningOf, sameLanguage } from './meaning.ts'
 export const MIN_QUIZ_WORDS = CHOICES
 export function canQuiz(words: VocabWord[]): boolean {
-  return new Set(words.filter((w) => w.definition.trim()).map((w) => w.word.trim().toLowerCase())).size >= MIN_QUIZ_WORDS
+  return new Set(words.filter((w) => meaningOf(w)).map((w) => w.word.trim().toLowerCase())).size >= MIN_QUIZ_WORDS
 }
 
 type Opts = { count?: number; canSpeak?: boolean; rng?: Rng }
@@ -82,19 +83,19 @@ export function buildQuiz(words: VocabWord[], { count = 10, canSpeak = true, rng
     seenWords.add(k)
     return true
   })
-  const defined = pool.filter((w) => w.definition.trim())
+  const defined = pool.filter((w) => meaningOf(w))
 
   const used: Record<Kind, number> = { meaning: 0, fill: 0, listen: 0 }
   const questions: Question[] = []
 
   for (const w of shuffle(pool, rng)) {
     if (questions.length >= count) break
-    const base: Base = { id: w.id, word: w.word, definition: w.definition, example: w.example }
+    const base: Base = { id: w.id, word: w.word, definition: meaningOf(w), example: w.example }
     const tries: Record<Kind, () => Question | null> = {
       meaning: () => {
-        if (!w.definition.trim()) return null
-        const wrong = wrongAnswers(defined, w, (x) => x.definition, rng)
-        return wrong.length === CHOICES - 1 ? { ...base, kind: 'meaning', phonetic: w.phonetic, ...withChoices(w.definition.trim(), wrong, rng) } : null
+        if (!meaningOf(w)) return null
+        const wrong = wrongAnswers(defined.filter((x) => sameLanguage(x, w)), w, meaningOf, rng)
+        return wrong.length === CHOICES - 1 ? { ...base, kind: 'meaning', phonetic: w.phonetic, ...withChoices(meaningOf(w), wrong, rng) } : null
       },
       fill: () => {
         const hit = findInExample(w.word, w.example)

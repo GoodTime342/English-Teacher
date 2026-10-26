@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Backend } from './backend'
 import { formsMap, pieces, shortAgo } from './highlight'
 import { useI18n, type Key } from './i18n'
+import { englishUnder, meaningOf } from './meaning'
 import Modal from './Modal'
 import PronounceButtons from './PronounceButtons'
 import Segmented from './Segmented'
@@ -133,7 +134,8 @@ export default function NewsReader({ backend, id, onBack }: { backend: Backend; 
         <Modal title={word.word} onClose={() => setWord(null)} width={420}>
           <div data-word-pop style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}><span style={{ fontSize: 12, fontStyle: 'italic', color: 'var(--color-neutral-400)' }}>{pos(word.pos)}</span><span className="tag tag-neutral">{word.level}</span><PronounceButtons word={word.word} /></div>
-            {word.definition && <div style={{ fontSize: 15 }}>{word.definition}</div>}
+            {meaningOf(word) && <div style={{ fontSize: 15 }}>{meaningOf(word)}</div>}
+            {englishUnder(word) && <div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{englishUnder(word)}</div>}
             {word.example && <div style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>“{word.example}”</div>}
             {word.in_my_list || added.has(word.id) ? <span className="tag tag-neutral" style={{ alignSelf: 'flex-start' }}><i className="ph ph-check" style={{ marginRight: 4 }} />{t('dict.inList')}</span> : <button className="btn btn-primary" data-pop-add onClick={() => add(word)} style={{ alignSelf: 'flex-start' }}><i className="ph ph-plus" />{t('dict.add')}</button>}
           </div>
