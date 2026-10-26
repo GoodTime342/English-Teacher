@@ -141,3 +141,21 @@ def auto_picture(word_id: int, user: CurrentUser, db: DbDep):
         except image_fetch.FetchError:
             continue  # this one would not download or was not a picture: try the next
     raise HTTPException(404, "no_picture_found")
+
+
+@router.get("/dictionary/{word_id}/picture-candidates")
+def dictionary_picture_candidates(word_id: int, user: CurrentUser, db: DbDep, q: str = Query("", max_length=120), count: int = Query(8, ge=1, le=10)):
+    """Pictures to choose from for a word of the app dictionary the learner is about to add (it need not be in their list yet): the
+    same search as for a word they have, so the add box can show them. Nothing is stored until the learner adds the word."""
+    provider = _need_search()
+    row = db.get(VocabWord, word_id)
+    if row is None or row.user_id is not None:
+        raise HTTPException(404, "Word not found")
+    rate_limit(user)
+    query = " ".join(q.split())
+    if query:
+        results = _search(provider, query, count)
+    else:
+        query, results = search_word(provider, row.word, row.definition, count)
+    found = [c for _s, c in rank(results, row.word, row.definition)]
+    return {"query": query, "provider": provider.name, "items": [c.asdict() for c in found]}

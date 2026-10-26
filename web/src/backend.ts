@@ -5,7 +5,7 @@ import { normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
 import { isLearned, outcome, type Grade } from './srs'
 import { offlinePath } from './pathPlan'
-import { textFor } from './addChoice'
+import { textFor, type AddChoice } from './addChoice'
 import { senses as splitSenses } from './dictionary'
 import { toBase64 } from './wav'
 import { apiErrorCode, cleanRow } from './wordForm'
@@ -83,7 +83,9 @@ export interface Backend {
   searchDictionary(q: string, limit: number, offset: number, byWord?: boolean): Promise<DictionaryPage>
   /** Put a word of the app dictionary into the learner's own list. */
   /** Put a dictionary word on the learner's list: all its meanings, or what they chose (the meanings kept and their wording of the definition and the example). */
-  addDictionaryWord(id: number, choice?: { senses: number[] | null; definition: string; example: string }): Promise<{ word: VocabWord; already: boolean; mine?: { senses: number[] | null; definition: string | null; example: string | null } }>
+  addDictionaryWord(id: number, choice?: AddChoice): Promise<{ word: VocabWord; already: boolean; mine?: { senses: number[] | null; definition: string | null; example: string | null; pos?: string | null; level?: string | null; image?: string | null; image_credit?: string | null } }>
+  /** Pictures from the web to choose from for a dictionary word the learner is about to add (nothing is kept until they add it). */
+  dictionaryPictures(id: number, q: string): Promise<{ query: string; provider: string; items: PictureCandidate[] }>
   createWord(input: NewWord): Promise<{ word: VocabWord; existing: boolean }>
   importWords(rows: Record<string, unknown>[]): Promise<ImportReport>
   /** Send a (shrunk) picture to storage; returns the key to give createWord or setWordImage. */
@@ -185,6 +187,7 @@ export const apiBackend: Backend = {
   createWord: (input) => call('/vocab/words', { method: 'POST', body: input }),
   importWords: (rows) => call('/vocab/words/import', { method: 'POST', body: { rows } }),
   searchDictionary: (q, limit, offset, byWord) => call(`/vocab/dictionary?q=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}${byWord ? '&by_word=true' : ''}`),
+  dictionaryPictures: (id, q) => call(`/vocab/dictionary/${id}/picture-candidates?q=${encodeURIComponent(q)}`),
   addDictionaryWord: (id, choice) => call(`/vocab/dictionary/${id}`, { method: 'POST', body: choice }),
   packs: () => call('/packs'),
   packWords: (id) => call(`/packs/${id}/words`),
@@ -408,6 +411,7 @@ export function createOfflineBackend(): Backend {
       const with_picture = list.filter((w) => w.image).length
       return { days: 3, recent: list.length, recent_with_picture: with_picture, total: list.length, with_picture, words: list.map((w) => ({ id: w.id, word: w.word, pos: w.pos, has_picture: !!w.image })).sort((a, c) => Number(a.has_picture) - Number(c.has_picture)) }
     },
+    dictionaryPictures: async () => { throw new Error('offline') },
     addDictionaryWord: async (id, choice) => {
       const d = [...OFFLINE_VOCAB, ...OFFLINE_DICTIONARY].find((x) => x.id === id)
       if (!d) throw new Error('404 {"detail":"Word not found"}')
