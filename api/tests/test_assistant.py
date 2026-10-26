@@ -71,14 +71,26 @@ def test_gemini_answers_as_emma_the_helper_at_the_learners_level(client, with_ge
     r = ask(client, "what does rude mean").json()
     assert r == {"reply": "“Rude” means not polite.", "source": "llm"}
     sys = FakeGemini.last["system"]
-    assert "Emma" in sys and "Talkwise" in sys and "Reply in simple English" in sys and "plain text" in sys.lower()
+    assert "Emma" in sys and "Talkwise" in sys and "plain text" in sys.lower()
     assert FakeGemini.last["turns"] == [("user", "what does rude mean")]
 
 
-def test_the_learners_language_goes_into_the_prompt(client, with_gemini):
-    client.patch("/api/users/me", json={"settings": {"ui_lang": "Vietnamese"}})
+def test_it_answers_in_the_language_the_learner_wrote(client, with_gemini):
     ask(client, "what does rude mean")
-    assert "natural Vietnamese" in FakeGemini.last["system"]
+    system = FakeGemini.last["system"]
+    assert "language of the learner's LAST message" in system
+    assert "write the whole explanation in natural Vietnamese" in system and "each example on its own line in double quotes" in system  # Vietnamese in, Vietnamese explanation
+    assert "answer only in simple English" in system and "no Vietnamese" in system  # English in, English out
+    assert "do not know live information" in system  # no made-up weather
+    assert "{" not in system  # every placeholder was filled
+
+
+def test_the_interface_language_only_decides_when_the_language_is_unclear(client, with_gemini):
+    ask(client, "hmm")
+    assert "answer in simple English" in FakeGemini.last["system"]
+    client.patch("/api/users/me", json={"settings": {"ui_lang": "Vietnamese"}})
+    ask(client, "hmm")
+    assert "answer in Vietnamese" in FakeGemini.last["system"] and "cannot tell which language they use, answer in simple English" not in FakeGemini.last["system"]
 
 
 def test_a_failing_gemini_falls_back_to_the_scripted_assistant(client, monkeypatch, rude):
