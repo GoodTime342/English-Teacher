@@ -5,6 +5,8 @@ import { normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
 import { isLearned, outcome, type Grade } from './srs'
 import { offlinePath } from './pathPlan'
+import { textFor } from './addChoice'
+import { senses as splitSenses } from './dictionary'
 import { toBase64 } from './wav'
 import { apiErrorCode, cleanRow } from './wordForm'
 
@@ -80,7 +82,8 @@ export interface Backend {
   /** Search the dictionary. With `byWord`, `total`, `limit` and `offset` count words and `items` holds every entry (part of speech) of those words. */
   searchDictionary(q: string, limit: number, offset: number, byWord?: boolean): Promise<DictionaryPage>
   /** Put a word of the app dictionary into the learner's own list. */
-  addDictionaryWord(id: number): Promise<{ word: VocabWord; already: boolean }>
+  /** Put a dictionary word on the learner's list: all its meanings, or what they chose (the meanings kept and their wording of the definition and the example). */
+  addDictionaryWord(id: number, choice?: { senses: number[] | null; definition: string; example: string }): Promise<{ word: VocabWord; already: boolean; mine?: { senses: number[] | null; definition: string | null; example: string | null } }>
   createWord(input: NewWord): Promise<{ word: VocabWord; existing: boolean }>
   importWords(rows: Record<string, unknown>[]): Promise<ImportReport>
   /** Send a (shrunk) picture to storage; returns the key to give createWord or setWordImage. */
@@ -182,7 +185,7 @@ export const apiBackend: Backend = {
   createWord: (input) => call('/vocab/words', { method: 'POST', body: input }),
   importWords: (rows) => call('/vocab/words/import', { method: 'POST', body: { rows } }),
   searchDictionary: (q, limit, offset, byWord) => call(`/vocab/dictionary?q=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}${byWord ? '&by_word=true' : ''}`),
-  addDictionaryWord: (id) => call(`/vocab/dictionary/${id}`, { method: 'POST' }),
+  addDictionaryWord: (id, choice) => call(`/vocab/dictionary/${id}`, { method: 'POST', body: choice }),
   packs: () => call('/packs'),
   packWords: (id) => call(`/packs/${id}/words`),
   pack: (id) => call(`/packs/${id}`),
@@ -217,6 +220,7 @@ const OFFLINE_BADGES: [string, string, number][] = [
 /** In-memory stand-in so the UI is fully usable without a server. Nothing is persisted. */
 export function createOfflineBackend(): Backend {
   let pathPrefs: { target: Level; minutes: number } | null = null
+  const mineOf = new Map<number, { senses: number[] | null; definition: string | null; example: string | null }>() // what the demo's learner chose when adding a dictionary word
   const chats = new Map<string, AssistantChat>() // the demo's saved assistant conversations, the one used last at the end
   let chatSeq = 0
   let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, account: null, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English', mascot: '', mascot_on: true, frame: '', news_topics: [] } }
@@ -391,7 +395,7 @@ export function createOfflineBackend(): Backend {
         .filter((d) => d.word.startsWith(n))
         .sort((a, b) => Number(b.word === n) - Number(a.word === n) || a.level.localeCompare(b.level) || a.word.localeCompare(b.word) || a.pos.localeCompare(b.pos))
       const page = byWord ? hits.filter((d) => [...new Set(hits.map((h) => h.word))].slice(offset, offset + limit).includes(d.word)) : hits.slice(offset, offset + limit)
-      return { total: byWord ? new Set(hits.map((h) => h.word)).size : hits.length, items: page.map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, definition_vi: 'definition_vi' in d ? d.definition_vi : null, example: d.example, image: null, in_my_list: words.has(d.id) })) }
+      return { total: byWord ? new Set(hits.map((h) => h.word)).size : hits.length, items: page.map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, definition_vi: 'definition_vi' in d ? d.definition_vi : null, example: d.example, image: null, in_my_list: words.has(d.id), my_senses: mineOf.get(d.id)?.senses ?? null, my_definition: mineOf.get(d.id)?.definition ?? null, my_example: mineOf.get(d.id)?.example ?? null })) }
     },
     packs: async () => [offlinePack()],
     packWords: async () => OFFLINE_DICTIONARY.map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, status: words.has(d.id) ? 'added' : known.has(d.id) ? 'known' : 'todo' })),
@@ -404,12 +408,20 @@ export function createOfflineBackend(): Backend {
       const with_picture = list.filter((w) => w.image).length
       return { days: 3, recent: list.length, recent_with_picture: with_picture, total: list.length, with_picture, words: list.map((w) => ({ id: w.id, word: w.word, pos: w.pos, has_picture: !!w.image })).sort((a, c) => Number(a.has_picture) - Number(c.has_picture)) }
     },
-    addDictionaryWord: async (id) => {
+    addDictionaryWord: async (id, choice) => {
       const d = [...OFFLINE_VOCAB, ...OFFLINE_DICTIONARY].find((x) => x.id === id)
       if (!d) throw new Error('404 {"detail":"Word not found"}')
       const already = words.has(id)
       if (!already) words.set(id, { w: { id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, example: d.example, custom: false, status: 'due_now', reps: 0 }, reps: 0, due: true, level: 0, lapses: 0, dueAt: 0 })
-      return { word: wordList().find((w) => w.id === id)!, already }
+      const e = words.get(id)
+      if (choice && e) {
+        const all = splitSenses('definition_vi' in d ? d.definition_vi : '')
+        const kept = choice.senses ? textFor(all, choice.senses) : all.join('; ')
+        const def = choice.definition && choice.definition !== kept ? choice.definition : null
+        e.w = { ...e.w, definition_vi: def ?? (kept || null), example: choice.example && choice.example !== d.example ? choice.example : d.example }
+        mineOf.set(id, { senses: choice.senses, definition: def, example: choice.example && choice.example !== d.example ? choice.example : null })
+      }
+      return { word: wordList().find((w) => w.id === id)!, already, mine: mineOf.get(id) ?? { senses: null, definition: null, example: null } }
     },
     createWord: async (input) => {
       const w = addOwn(input)
