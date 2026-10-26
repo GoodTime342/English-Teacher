@@ -3,6 +3,9 @@ import { useLoad, Pending } from './hooks'
 import { useI18n, type Key } from './i18n'
 import { waitParts } from './srs'
 
+/** The colour of each memory level in the chart: red for the weakest to blue for the deepest. */
+const COLORS = ['#e5604d', '#ee8a3d', '#e6b422', '#8bc34a', '#2e9e5b', '#4a56e2']
+
 /** The wait of a level as words ("2 hours", "1 day"). */
 export function useWait() {
   const { t } = useI18n()
@@ -23,37 +26,46 @@ export default function SrsPlan({ backend, onReview }: { backend: Backend; onRev
   const maxDay = Math.max(1, ...d.forecast.map((f) => f.count))
   const day = (iso: string, i: number) => (i === 0 ? t('srs.today') : i === 1 ? t('srs.tomorrow') : new Date(iso + 'T12:00:00').toLocaleDateString(locale, { weekday: 'short' }))
   const next = d.next_due_at ? Math.max(1, Math.round((new Date(d.next_due_at).getTime() - Date.now()) / 60000)) : null
-  const tile = (key: string, n: number, label: string) => (
-    <div key={key} data-srs-tile={key} style={{ minWidth: 90 }}><div style={{ fontSize: 28, fontWeight: 500 }}>{n}</div><div className="card-meta">{label}</div></div>
-  )
 
   return (
     <div data-srs-plan style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ fontSize: 13, color: 'var(--color-neutral-400)', maxWidth: 640 }}>{t('srs.intro')}</div>
-      <div className="card elev-sm" style={{ padding: 16, flexDirection: 'row', gap: 24, flexWrap: 'wrap', alignItems: 'center' }}>
-        {tile('due', d.due_now, t('srs.dueNow'))}
-        {tile('new', d.new, t('srs.new'))}
-        {tile('learned', d.learned, t('srs.learned'))}
-        {tile('total', d.total, t('srs.total'))}
-        <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
-          {d.due_now > 0 ? <button className="btn btn-primary" data-srs-start onClick={onReview}><i className="ph ph-cards" />{t('srs.start', { n: d.due_now })}</button> : <span className="card-meta" data-srs-nothing>{next !== null ? t('srs.nextIn', { when: next < 1440 ? wait(next) : wait(next) }) : t('srs.nothingDue')}</span>}
+      <div className="card elev-sm" data-srs-stats style={{ padding: 20, gap: 14 }}>
+        <div style={{ fontSize: 18, fontWeight: 500 }}>{t('srs.stats')}</div>
+        <div>
+          <div className="card-meta">{t('srs.learnedTotal')}</div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span data-srs-learned-total style={{ fontSize: 40, fontWeight: 600, letterSpacing: '-.02em' }}>{d.total - d.new}</span><span className="card-meta" style={{ fontSize: 18 }}>/{d.total}</span></div>
+        </div>
+        <div data-srs-chart role="img" aria-label={t('srs.levels')} style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 10, alignItems: 'end', height: 190, borderBottom: '1px solid var(--color-divider)', backgroundImage: 'repeating-linear-gradient(to top, transparent 0, transparent 62px, var(--color-divider) 62px, var(--color-divider) 63px)' }}>
+          {d.levels.map((l) => (
+            <div key={l.level} data-srs-level={l.level} title={`${t(`srs.l${l.level}` as Key)}: ${t(`srs.d${l.level}` as Key)}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 4, height: '100%' }}>
+              <b data-srs-count style={{ fontSize: 13 }}>{l.count}</b>
+              <div data-srs-bar style={{ width: '100%', maxWidth: 52, height: l.count ? Math.max(6, (l.count / maxLevel) * 140) : 4, borderRadius: 8, background: COLORS[l.level - 1], opacity: l.count ? 1 : 0.55 }} />
+            </div>
+          ))}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 10, marginTop: -6 }}>
+          {d.levels.map((l) => <span key={l.level} data-srs-label={l.level} className="card-meta" style={{ textAlign: 'center', fontSize: 11 }}>{l.level === 6 ? t('srs.l6') : t('srs.lvShort', { n: l.level })}</span>)}
         </div>
       </div>
 
-      <div className="card elev-sm" data-srs-levels style={{ padding: 16, gap: 12 }}>
+      <div className="card elev-sm" data-srs-due style={{ padding: 20, gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span data-srs-due-count style={{ fontSize: 40, fontWeight: 600, letterSpacing: '-.02em', color: 'var(--color-accent)' }}>{d.due_now}</span><span className="card-meta" style={{ fontSize: 16 }}>{t('srs.words')}</span></div>
+        <div style={{ fontSize: 16 }}>{t('srs.dueTitle')}</div>
+        {d.due_now > 0 ? <button className="btn btn-primary" data-srs-start onClick={onReview} style={{ width: '100%', justifyContent: 'center' }}><i className="ph ph-cards" />{t('srs.start', { n: d.due_now })}</button> : <span className="card-meta" data-srs-nothing>{next !== null ? t('srs.nextIn', { when: wait(next) }) : t('srs.nothingDue')}</span>}
+        <div className="card-meta" data-srs-new>{t('srs.newCount', { n: d.new })}</div>
+      </div>
+
+      <div className="card elev-sm" data-srs-levels style={{ padding: 16, gap: 10 }}>
         <div style={{ fontSize: 15, fontWeight: 500 }}>{t('srs.levels')}</div>
         {d.levels.map((l) => (
-          <div key={l.level} data-srs-level={l.level} style={{ display: 'grid', gridTemplateColumns: '28px minmax(120px, 1fr) minmax(90px, 1.2fr) 36px', gap: 10, alignItems: 'center' }}>
-            <span className="tag tag-neutral" style={{ justifySelf: 'start' }}>{l.level}</span>
+          <div key={l.level} data-srs-row={l.level} style={{ display: 'grid', gridTemplateColumns: '14px minmax(120px, 1fr) minmax(90px, auto)', gap: 12, alignItems: 'center' }}>
+            <span style={{ width: 12, height: 12, borderRadius: '50%', background: COLORS[l.level - 1] }} />
             <div>
-              <div style={{ fontSize: 14, fontWeight: 500 }}>{t(`srs.l${l.level}` as Key)}</div>
+              <div style={{ fontSize: 14, fontWeight: 500 }}>{t('srs.lvLong', { n: l.level, name: t(`srs.l${l.level}` as Key) })}</div>
               <div className="card-meta" style={{ lineHeight: 1.35 }}>{t(`srs.d${l.level}` as Key)}</div>
             </div>
-            <div>
-              <div style={{ height: 8, borderRadius: 4, background: 'var(--color-neutral-800)', overflow: 'hidden' }}><div data-srs-bar style={{ width: `${(l.count / maxLevel) * 100}%`, height: '100%', background: 'var(--color-accent)' }} /></div>
-              <div className="card-meta" style={{ marginTop: 4 }}>{t('srs.reviewAfter', { when: wait(l.wait_hours * 60) })}</div>
-            </div>
-            <b data-srs-count style={{ textAlign: 'right' }}>{l.count}</b>
+            <span className="card-meta" style={{ textAlign: 'right' }}>{t('srs.reviewAfter', { when: wait(l.wait_hours * 60) })}</span>
           </div>
         ))}
         <div className="card-meta" style={{ lineHeight: 1.4 }}>{t('srs.rules')}</div>

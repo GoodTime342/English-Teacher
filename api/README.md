@@ -34,7 +34,7 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | GET | `/dashboard` | next scenario, recommendations, streak, words learned, daily goals |
 | POST | `/sessions` | start a session for a scenario |
 | GET | `/llm/status` | `{configured, ok, model, detail}`: whether Gemini is set up and answered last time (`detail`: `no_key` or why a call failed). Uses the outcome of the last call if it is under two minutes old, else makes one tiny probe call |
-| POST | `/vocab/{id}/review` | grade a word: body `{grade: again|hard|good|easy}`; moves its memory level and sets when it is due (answer: the word with `srs_level`, `lapses`, `due_at`, `status`) |
+| POST | `/vocab/{id}/review` | grade a word (the web app derives the grade from the learner's answer: right = good, right with hint = hard, wrong = again): body `{grade: again|hard|good|easy}`; moves its memory level and sets when it is due (answer: the word with `srs_level`, `lapses`, `due_at`, `status`) |
 | GET | `/vocab/schedule` | `{total, due_now, new, learned, levels: [{level, wait_hours, count}], forecast: [{date, count}] (7 days from today), next_due_at}` |
 | GET | `/news/topics` | the topics to choose from `{topics: [{id, en, vi}], mine}` (a learner's choice is `settings.news_topics`) |
 | GET | `/news?topics=&levels=B1,B2&max_minutes=&kind=&limit=&offset=` | the newest articles: `{items: [{id, title, title_vi, summary, kind full|brief, topic, source_name, published_at, image, level, minutes, words, new_words, translated}], more, refreshing}`. No `topics` means the learner's own topics (or all if none), `topics=all` every topic. Starts reading the feeds in the background when the news is old |
