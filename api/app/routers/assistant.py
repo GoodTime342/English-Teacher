@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 
 from ..deps import CurrentUser, DbDep
 from ..schemas import SessionReply
-from ..services import assistant
+from ..services import assistant, learner
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
@@ -26,5 +26,5 @@ def chat(body: SessionReply, user: CurrentUser, db: DbDep):
     if len(q) >= limit:
         raise HTTPException(429, "rate_limited")
     q.append(now)
-    text, source = assistant.reply(db, user.level, (user.settings or {}).get("ui_lang", "English"), [m.model_dump() for m in body.messages])
+    text, source = assistant.reply(db, user.level, (user.settings or {}).get("ui_lang", "English"), [m.model_dump() for m in body.messages], learner.summary(db, user))
     return {"reply": text, "source": source}
