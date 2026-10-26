@@ -259,3 +259,16 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 .news-mark.done { background: transparent; border-bottom: 2px dotted var(--color-neutral-400); }
 .news-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 @media (max-width: 860px) { .news-pair { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+
+/* Emma (Emma.tsx): the speech bubble mascot of the chat */
+@keyframes emma-float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-7px) } }
+@keyframes emma-jump { 0%, 100% { transform: translateY(0) scale(1, 1) } 15% { transform: translateY(2px) scale(1.06, .92) } 45% { transform: translateY(-26px) scale(.96, 1.05) } 75% { transform: translateY(0) scale(1.04, .96) } }
+@keyframes emma-shake { 0%, 100% { transform: rotate(-7deg) } 50% { transform: rotate(-3deg) } }
+@keyframes emma-blink { 0%, 93%, 100% { transform: scaleY(1) } 96% { transform: scaleY(.1) } }
+@keyframes emma-talk { 0%, 100% { transform: scaleY(.35) } 50% { transform: scaleY(1) } }
+@keyframes emma-wave { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-28deg) } 75% { transform: rotate(12deg) } }
+@keyframes emma-spark { 0% { opacity: 0; transform: scale(.3) } 40% { opacity: 1; transform: scale(1.1) } 100% { opacity: 0; transform: scale(.6) translateY(-10px) } }
+@keyframes emma-think { 0%, 100% { opacity: .25 } 50% { opacity: 1 } }
+@keyframes emma-ear { 0% { opacity: 0; transform: scale(.7) } 50% { opacity: 1 } 100% { opacity: 0; transform: scale(1.25) } }
+@keyframes emma-sway { 0%, 100% { transform: rotate(-6deg) } 50% { transform: rotate(8deg) } }
+@media (prefers-reduced-motion: reduce) { [data-emma] *, [data-emma] { animation: none !important; transition: none !important; } [data-emma-face] { transition: none !important; } }

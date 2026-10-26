@@ -4,6 +4,7 @@ import { Pending, useLoad } from './hooks'
 import { useI18n, type Key } from './i18n'
 import LangSwitch from './LangSwitch'
 import { BadgeGrid, StreakCard, useBadgeText } from './Achievements'
+import { EmmaFace } from './Emma'
 import { useBuddyWalk } from './useBuddyWalk'
 import { PathToday, type PathGo } from './LearningPath'
 import Quiz from './Quiz'
@@ -86,7 +87,7 @@ export function Home({ backend, onStart, goScen, goPath, go, onAddOwn }: Common 
         {next && nextShown ? (
           <div className="card elev-sm" style={{ padding: 20, gap: 14, background: 'linear-gradient(135deg,var(--color-accent-900),var(--color-surface) 70%)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div className="avatar">E</div>
+              <EmmaFace mode="idle" />
               <div><div className="card-kicker">{t('home.next')}</div><div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{t('home.withEmma')}</div></div>
             </div>
             <div className="card-title" style={{ fontSize: 24 }}>{nextShown.title}</div>

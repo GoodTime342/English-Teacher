@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import Emma, { EmmaFace, useLook } from './Emma'
+import { emmaMode, newTargetHits, talkMs, type EmmaMode } from './emmaMode'
 import type { Backend } from './backend'
 import { scriptedReply } from './chatReply'
 import { checkGrammar } from './data'
@@ -25,6 +27,14 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
   const [thinking, setThinking] = useState(false) // waiting for the teacher's reply
   const [readAloud, setReadAloud] = useState(() => { try { return localStorage.getItem('talkwise.readAloud') !== 'off' } catch { return true } })
   const [endError, setEndError] = useState('')
+  const [focused, setFocused] = useState(false) // the learner is about to type: Emma leans in
+  const [flash, setFlash] = useState<EmmaMode | null>(null) // a moment Emma reacts to (celebrates, corrects)
+  const [replyTalking, setReplyTalking] = useState(false) // Emma's reply is being read out
+  const [hover, setHover] = useState(false)
+  const stage = useRef<HTMLDivElement>(null)
+  const look = useLook(stage)
+  const timers = useRef<number[]>([])
+  useEffect(() => () => timers.current.forEach(clearTimeout), [])
   const session = useRef<VoiceSession | null>(null)
   const sessionId = useRef<Promise<string> | null>(null)
   const convo = useRef<ChatMsg[]>([])
@@ -41,6 +51,16 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
 
   const used = messages.filter((m) => m.who === 'me').map((m) => m.text.toLowerCase()).join(' ')
   const live = status === 'live' || status === 'connecting'
+  const mode = emmaMode({ flash, talking: replyTalking || speaking === 'bot', thinking, listening: speaking === 'user' || (focused && !live) })
+
+  /** Emma reacts to what the learner just said: she celebrates a target word and helps with a mistake. */
+  function react(said: string, fix: unknown) {
+    const already = scenario.targets.filter((w) => used.includes(w.toLowerCase()))
+    const kind: EmmaMode | null = fix && fixOn ? 'correcting' : newTargetHits(scenario.targets, said, already).length ? 'happy' : null
+    if (!kind) return
+    setFlash(kind)
+    timers.current.push(window.setTimeout(() => setFlash(null), 1300))
+  }
 
   /** The teacher's next line for what the learner just said: from the server (the language model when it is set up, the scripted
    *  teacher when not), or the scripted one here when the server cannot be reached. */
@@ -59,12 +79,15 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
     if (!text || thinking) return
     setDraft('')
     setHintWord('')
-    setMessages((m) => [...m, { who: 'me', text, fix: checkGrammar(text, lang) }])
+    const fix = checkGrammar(text, lang)
+    setMessages((m) => [...m, { who: 'me', text, fix }])
     setThinking(true)
     const reply = await teacher(text)
     setThinking(false)
     setMessages((m) => [...m, { who: 'ai', text: reply }])
-    if (readAloud) speak(reply)
+    react(text, fix)
+    if (readAloud) speak(reply, { onstart: () => setReplyTalking(true), onend: () => setReplyTalking(false) })
+    else (setReplyTalking(true), timers.current.push(window.setTimeout(() => setReplyTalking(false), talkMs(reply))))
   }
 
   function toggleReadAloud() {
@@ -86,7 +109,9 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
       onUserText: (text: string, final: boolean) => {
         if (!final) return setInterim(text)
         setInterim('')
-        setMessages((m) => [...m, { who: 'me', text, fix: checkGrammar(text, lang) }])
+        const fix = checkGrammar(text, lang)
+        react(text, fix)
+        setMessages((m) => [...m, { who: 'me', text, fix }])
       },
       onBotText: (text: string) => setMessages((m) => [...m, { who: 'ai', text }]),
       onSpeaking: setSpeaking,
@@ -117,7 +142,7 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
     <div className="chatgrid">
       <div className="elev-sm chatmain">
         <div className="chathead">
-          <div className="avatar">E</div>
+          <EmmaFace mode={mode} />
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 14, fontWeight: 500 }}>{shown.title}</div>
             <div style={{ fontSize: 12, color: bad ? 'var(--color-danger)' : 'var(--color-accent-400)', display: 'flex', alignItems: 'center', gap: 6 }}>{live && <Logo size={16} animate={speaking !== null} />}{statusText}</div>
@@ -152,6 +177,8 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
             value={draft}
             disabled={!demo || live}
             onChange={(e) => setDraft(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             onKeyDown={(e) => e.key === 'Enter' && sendText()}
             placeholder={!demo ? t('chat.voiceOnly') : live ? t('chat.listeningPh') : t('chat.typePh')}
           />
@@ -161,6 +188,9 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
         </div>
       </div>
       <div className={`chatside${info ? ' open' : ''}`} style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'auto' }}>
+        <div ref={stage} className="card elev-sm" data-emma-stage style={{ alignItems: 'center', cursor: 'pointer', background: 'var(--color-accent-2-100)', padding: '18px 12px 10px' }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onClick={() => { setFlash('happy'); timers.current.push(window.setTimeout(() => setFlash(null), 900)); setHintWord(scenario.targets.find((w) => !used.includes(w.toLowerCase())) ?? scenario.targets[0]) }} title={t('chat.emmaTip')}>
+          <Emma mode={mode} size={150} hover={hover} look={look} />
+        </div>
         <div className="card elev-sm"><div className="card-kicker">{t('chat.goal')}</div><div style={{ fontSize: 14, lineHeight: 1.5 }}>{shown.goal}</div></div>
         <div className="card elev-sm" style={{ gap: 10 }}>
           <div className="card-kicker">{t('chat.targetWords')}</div>
