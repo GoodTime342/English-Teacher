@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Backend } from './backend'
 import { VOCAB_CHANGED } from './backend'
+import AssistantChat from './AssistantChat'
 import { useI18n } from './i18n'
 import type { VocabProgress } from './types'
 import WordsPanel from './WordsPanel'
@@ -9,7 +10,7 @@ const RING = 2 * Math.PI * 19
 
 type Open = null | 'chat' | 'streak'
 
-/** Three small round buttons at the bottom right of every screen but the chat: a chatbot (not built yet), today's vocabulary
+/** Three small round buttons at the bottom right of every screen but the chat: the chatbot assistant, today's vocabulary
  *  goal with the streak flame, and add a word. */
 export default function QuickActions({ backend, onReview }: { backend: Backend; onReview: () => void }) {
   const { t, locale } = useI18n()
@@ -18,6 +19,7 @@ export default function QuickActions({ backend, onReview }: { backend: Backend; 
   const [progress, setProgress] = useState<VocabProgress | null>(null)
   const [flags, setFlags] = useState({ images: false, search: false }) // what the add form can do, asked when it opens
   const stack = useRef<HTMLDivElement>(null)
+  const [turns, setTurns] = useState<{ who: 'me' | 'ai'; text: string }[]>([]) // what was said (the greeting is added when it is shown, in the language of the moment)
 
   const load = useCallback(() => {
     backend.vocabProgress().then(setProgress, () => undefined)
@@ -68,8 +70,8 @@ export default function QuickActions({ backend, onReview }: { backend: Backend; 
           <button className="fab" data-fab="chat" aria-label={t('fab.chat')} aria-expanded={open === 'chat'} onClick={() => toggle('chat')}><i className="ph ph-chat-circle-dots" /></button>
           {open === 'chat' && (
             <div className="fab-pop card elev-md" role="dialog" aria-label={t('fab.chatTitle')} data-fab-pop="chat">
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><strong style={{ fontSize: 15 }}>{t('fab.chatTitle')}</strong><span className="tag tag-accent">{t('fab.soon')}</span></div>
-              <div style={{ fontSize: 13, color: 'var(--color-neutral-300)' }}>{t('fab.chatBody')}</div>
+              <strong style={{ fontSize: 15 }}>{t('fab.chatTitle')}</strong>
+              <AssistantChat backend={backend} turns={turns} setTurns={setTurns} />
             </div>
           )}
         </div>

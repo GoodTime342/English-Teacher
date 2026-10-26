@@ -33,6 +33,7 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 | GET | `/scenarios?level=` | list; **`GET /scenarios/{id}` is public, for the Pipecat bot** |
 | GET | `/dashboard` | next scenario, recommendations, streak, words learned, daily goals |
 | POST | `/sessions` | start a session for a scenario |
+| POST | `/assistant/chat` | the chatbot assistant (the round chat button): body `{messages: [{role, text}]}` (the learner last), answer `{reply, source}` (`llm` or `scripted`: a dictionary lookup and a few small-talk answers). 120 an hour per learner |
 | POST | `/sessions/{id}/reply` | the teacher's next line: body `{messages: [{role: user|assistant, text}]}` (the conversation so far, the learner last), answer `{reply, source}` with `source` `llm` (Gemini) or `scripted`. 409 when the session has ended, 429 above 120 replies an hour per learner |
 | POST | `/sessions/{id}/complete` | `{messages:[{role,text,fix?}], seconds}` runs the analysis, updates score, level, streak, vocab, and returns `new_badges` (ids of badges this session earned) |
 | GET | `/sessions`, `/sessions/{id}` | history and one session with transcript and analysis |
