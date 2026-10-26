@@ -25,6 +25,8 @@ from .picture_pick import stem
 log = logging.getLogger(__name__)
 
 FRESH = 30 * 60  # seconds before the feeds are read again (when somebody opens the news list: there is no clock)
+PRETRANSLATE = 8  # new articles translated ahead of time in one go, newest first
+PRETRANSLATE_EVERY = 300  # seconds between two goes
 FULL_PER_READING = 10  # headline articles whose whole text is read in one reading of the feeds (only with NEWS_FULLTEXT)
 KEEP_DAYS = 14
 KEEP_MAX = 400
@@ -151,6 +153,7 @@ def ensure_fresh(db, force: bool = False) -> bool:
         try:
             n = refresh()
             state.update(added=n, error="")
+            pretranslate()
         except Exception as e:  # noqa: BLE001
             log.warning("News refresh failed: %s", e)
             state.update(error=type(e).__name__)
@@ -306,6 +309,54 @@ def start_translation(article_id: int) -> bool:
         _translating.add(article_id)
         errors.pop(article_id, None)
     (_spawn or (lambda fn: threading.Thread(target=fn, daemon=True).start()))(lambda: translate(article_id))
+    return True
+
+
+def pretranslate(limit: int | None = None) -> int:
+    """Translate the newest articles that have no Vietnamese yet, one after another, so a reader finds them already done instead of
+    waiting for the AI. Stops at the first failure (a busy or out-of-quota model must not be hammered). Returns how many were done."""
+    if not get_settings().gemini_api_key:
+        return 0
+    done = 0
+    with SessionLocal() as db:
+        todo = [a.id for a in db.scalars(select(NewsArticle).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(60)) if a.body and not covers(a)][: limit or PRETRANSLATE]
+    for article_id in todo:
+        with _lock:
+            if article_id in _translating:
+                continue  # a reader asked for it a moment ago
+            _translating.add(article_id)
+        translate(article_id)  # keeps its own errors and always lets the article go
+        with SessionLocal() as db:
+            art = db.get(NewsArticle, article_id)
+            if art is None or not covers(art):
+                break
+        done += 1
+    return done
+
+
+_pre = {"last": 0.0, "running": False}
+
+
+def ensure_translations(db) -> bool:
+    """Start translating the newest articles ahead of time in the background when there are some without Vietnamese and it was not done in
+    the last PRETRANSLATE_EVERY seconds. Returns whether one started."""
+    with _lock:
+        if _pre["running"] or time.time() - _pre["last"] < PRETRANSLATE_EVERY or state["running"] or not get_settings().gemini_api_key:
+            return False
+        newest = db.scalars(select(NewsArticle).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(PRETRANSLATE)).all()
+        if not any(a.body and not covers(a) for a in newest):
+            return False
+        _pre.update(running=True)
+
+    def work():
+        try:
+            pretranslate()
+        except Exception as e:  # noqa: BLE001
+            log.warning("Translating ahead failed: %s", e)
+        finally:
+            _pre.update(last=time.time(), running=False)
+
+    (_spawn or (lambda fn: threading.Thread(target=fn, daemon=True).start()))(work)
     return True
 
 

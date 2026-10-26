@@ -493,3 +493,43 @@ def test_when_the_news_model_is_busy_the_translation_is_made_with_the_analysis_m
     FakeGemini.fail_models = {"big", "small"}  # both fail: the error is shown as before
     client.post("/api/news/3/translate")
     assert client.get("/api/news/3").json()["translation"] is None
+
+
+# ---- translating ahead of time ----
+
+def test_the_newest_articles_with_their_text_are_translated_before_anybody_asks(client, vi):
+    seed(client)
+    assert news.pretranslate() == 2  # Story 0 and Story 2: Story 1 is only a headline
+    for i, title in ((1, "VI Story 0"), (3, "VI Story 2")):
+        assert client.get(f"/api/news/{i}").json()["translation"]["title"] == title
+    assert client.get("/api/news/2").json()["translation"] is None
+    n = len(FakeGemini.calls)
+    assert news.pretranslate() == 0 and len(FakeGemini.calls) == n  # nothing left, nothing asked again
+
+
+def test_translating_ahead_stops_at_the_first_failure_and_respects_the_limit(client, vi):
+    seed(client)
+    FakeGemini.fail_models = {"m"}
+    assert news.pretranslate() == 0
+    assert len(FakeGemini.models) == 1  # one article tried, and it stopped there
+    FakeGemini.fail_models, FakeGemini.models = set(), []
+    assert news.pretranslate(limit=1) == 1
+    assert client.get("/api/news/1").json()["translation"] is not None and client.get("/api/news/3").json()["translation"] is None
+
+
+def test_without_a_key_nothing_is_translated_ahead(client, monkeypatch):
+    seed(client)
+    assert news.pretranslate() == 0
+
+
+def test_asking_for_the_list_starts_translating_ahead_once_in_a_while(client, vi, monkeypatch):
+    monkeypatch.setattr(news, "state", {"last": 9e12, "running": False, "added": 0, "error": ""})
+    monkeypatch.setattr(news, "_pre", {"last": 0.0, "running": False})
+    seed(client)
+    client.get("/api/news", params={"topics": "all"})
+    assert client.get("/api/news/1").json()["translation"]["title"] == "VI Story 0"  # done by the time somebody opens it
+    n = len(FakeGemini.calls)
+    client.get("/api/news", params={"topics": "all"})  # not again within five minutes
+    assert len(FakeGemini.calls) == n
+    news._pre["last"] = 0.0
+    assert news.ensure_translations(SessionLocal()) is False  # and nothing is left to do
