@@ -103,6 +103,9 @@ class UserVocab(Base):
     last_reviewed: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     level: Mapped[int] = mapped_column(Integer, default=0)  # memory level 0 (not reviewed) to 6: see services/srs.py
     lapses: Mapped[int] = mapped_column(Integer, default=0)  # how many times it was forgotten after being remembered
+    senses: Mapped[list | None] = mapped_column(JSON, nullable=True)  # which of the word's meanings the learner added (their numbers); None: all (services/senses.py)
+    my_definition: Mapped[str | None] = mapped_column(Text, nullable=True)  # the meaning as the learner wrote or edited it when adding the word; None: the dictionary's
+    my_example: Mapped[str | None] = mapped_column(Text, nullable=True)  # likewise the example sentence
     added_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when it joined the list (not known for words that were there before this was kept)
 
     word: Mapped[VocabWord] = relationship(lazy="joined")

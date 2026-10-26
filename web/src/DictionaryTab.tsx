@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Backend } from './backend'
+import AddMeaning from './AddMeaning'
+import type { Choice } from './addChoice'
 import { groupByWord, senses, splitMatch } from './dictionary'
 import { useI18n, type Key } from './i18n'
 import type { DictionaryWord, VocabWord } from './types'
@@ -22,16 +24,24 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
     backend.searchDictionary('', 1, 0, true).then((p) => setSize(p.total), () => undefined)
   }, [backend])
 
-  async function add(w: DictionaryWord) {
+  const [dialog, setDialog] = useState<{ entry: DictionaryWord; only?: number } | null>(null) // the add box: the word, and the meaning whose + was pressed
+  const [saveError, setSaveError] = useState(false)
+
+  /** Save what the learner chose in the add box: the meanings kept and their wording of the definition and the example. */
+  async function save(choice: Choice) {
+    if (!dialog) return
+    const w = dialog.entry
     setBusyId(w.id)
+    setSaveError(false)
     setNote(null)
     try {
-      const r = await backend.addDictionaryWord(w.id)
-      dict.markAdded(w.id)
-      setNote({ kind: 'ok', text: t('dict.added', { word: w.word }) })
+      const r = await backend.addDictionaryWord(w.id, choice)
+      dict.patch(w.id, { in_my_list: true, my_senses: r.mine?.senses ?? null, my_definition: r.mine?.definition ?? null, my_example: r.mine?.example ?? null })
+      setNote({ kind: 'ok', text: t(w.in_my_list ? 'dict.updated' : 'dict.added', { word: w.word }) })
       onAdded(r.word)
+      setDialog(null)
     } catch {
-      setNote({ kind: 'error', text: t('vocab.errGeneric') })
+      setSaveError(true)
     } finally {
       setBusyId(null)
     }
@@ -75,7 +85,15 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
                           </div>
                           {list.length > 0 && (
                             <ul data-dict-vi style={{ margin: 0, paddingLeft: 18, fontSize: 14, fontWeight: 500, lineHeight: 1.5 }}>
-                              {list.map((m, i) => <li key={i} style={{ overflowWrap: 'anywhere' }}>{m}</li>)}
+                              {list.map((m, i) => {
+                                const kept = w.in_my_list && (w.my_senses == null || w.my_senses.includes(i))
+                                return (
+                                  <li key={i} data-dict-sense={i} data-kept={kept} style={{ overflowWrap: 'anywhere' }}>
+                                    {m}
+                                    <button type="button" className="btn btn-ghost" data-dict-add-sense={i} aria-label={t(kept ? 'addm.edit' : 'addm.addMeaning')} title={t(kept ? 'addm.edit' : 'addm.addMeaning')} onClick={() => (setSaveError(false), setDialog({ entry: w, only: kept ? undefined : i }))} style={{ padding: '0 6px', marginLeft: 6, minHeight: 24, color: kept ? 'var(--color-accent)' : undefined }}><i className={`ph ${kept ? 'ph-check-circle' : 'ph-plus-circle'}`} /></button>
+                                  </li>
+                                )
+                              })}
                             </ul>
                           )}
                           {w.definition && <div data-dict-en style={list.length ? { fontSize: 12, color: 'var(--color-neutral-400)', overflowWrap: 'anywhere' } : { fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}
@@ -83,9 +101,12 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
                         </div>
                         <div style={{ flexShrink: 0, marginLeft: 'auto' }}>
                           {w.in_my_list ? (
-                            <span className="tag tag-neutral" data-dict-in-list><i className="ph ph-check" style={{ marginRight: 4 }} />{t('dict.inList')}</span>
+                            <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                              <span className="tag tag-neutral" data-dict-in-list><i className="ph ph-check" style={{ marginRight: 4 }} />{t('dict.inList')}</span>
+                              <button className="btn btn-ghost" data-dict-edit disabled={busyId === w.id} onClick={() => (setSaveError(false), setDialog({ entry: w }))} style={{ padding: '4px 10px' }}><i className="ph ph-pencil-simple" />{t('addm.edit')}</button>
+                            </span>
                           ) : (
-                            <button className="btn btn-secondary" data-dict-add disabled={busyId === w.id} onClick={() => add(w)}><i className="ph ph-plus" />{t('dict.add')}</button>
+                            <button className="btn btn-secondary" data-dict-add disabled={busyId === w.id} onClick={() => (setSaveError(false), setDialog({ entry: w }))}><i className="ph ph-plus" />{t('dict.add')}</button>
                           )}
                         </div>
                       </div>
@@ -97,6 +118,7 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
           })}
         </div>
       )}
+      {dialog && <AddMeaning key={`${dialog.entry.id}-${dialog.only ?? 'all'}`} entry={dialog.entry} only={dialog.only} busy={busyId === dialog.entry.id} error={saveError} onSave={save} onClose={() => setDialog(null)} />}
       {dict.canLoadMore && <div><button className="btn btn-ghost" data-dict-more onClick={() => dict.more()}>{t('dict.more', { n: dict.total - dict.loaded })}</button></div>}
     </div>
   )

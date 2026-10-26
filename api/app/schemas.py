@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .models import Scenario, Session, User, UserVocab
+from .services import senses
 from .services.levels import LEVEL_NAMES, next_level
 from .services.storage import get_storage
 
@@ -195,7 +196,7 @@ def word_image(w) -> str | None:
     return w.image_url or None
 
 
-def dictionary_out(w, in_my_list: bool) -> dict:
+def dictionary_out(w, in_my_list: bool, mine: dict | None = None) -> dict:
     """A word of the app dictionary (the shared list) as the search shows it, with whether the learner already has it."""
     return {
         "id": w.id,
@@ -210,6 +211,10 @@ def dictionary_out(w, in_my_list: bool) -> dict:
         "image_credit": w.image_credit,
         "image_auto": is_auto_image(w),
         "in_my_list": in_my_list,
+        # what the learner chose when they added the word: the meanings (their numbers; null: all), and the definition and example as they wrote them
+        "my_senses": (mine or {}).get("senses") if in_my_list else None,
+        "my_definition": (mine or {}).get("definition") if in_my_list else None,
+        "my_example": (mine or {}).get("example") if in_my_list else None,
     }
 
 
@@ -223,8 +228,8 @@ def vocab_out(uv: UserVocab, learned: bool, now: datetime) -> dict:
         "level": w.level,
         "phonetic": w.phonetic,
         "definition": w.definition,
-        "definition_vi": w.definition_vi,
-        "example": w.example,
+        "definition_vi": uv.my_definition or senses.chosen(w.definition_vi, uv.senses),  # the learner's own wording, else the meanings they picked
+        "example": uv.my_example or w.example,
         "custom": w.user_id is not None,
         "image": word_image(w),
         "image_credit": w.image_credit,

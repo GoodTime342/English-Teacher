@@ -41,5 +41,8 @@ export function useDictionarySearch(backend: Backend, query: string, { limit, mi
   /** Mark one word as now in the learner's list without asking again. */
   const markAdded = useCallback((id: number) => setState((s) => ({ ...s, items: s.items.map((w) => (w.id === id ? { ...w, in_my_list: true } : w)) })), [])
 
-  return { ...state, query: q, loaded: byWord ? new Set(state.items.map((w) => w.word)).size : state.items.length, canLoadMore: (byWord ? new Set(state.items.map((w) => w.word)).size : state.items.length) < state.total, more, refresh, markAdded }
+  /** Show what the learner chose when they added (or edited) a word: in the list, with their meanings and wording. */
+  const patch = useCallback((id: number, change: Partial<DictionaryWord>) => setState((s) => ({ ...s, items: s.items.map((w) => (w.id === id ? { ...w, ...change } : w)) })), [])
+
+  return { ...state, patch, query: q, loaded: byWord ? new Set(state.items.map((w) => w.word)).size : state.items.length, canLoadMore: (byWord ? new Set(state.items.map((w) => w.word)).size : state.items.length) < state.total, more, refresh, markAdded }
 }

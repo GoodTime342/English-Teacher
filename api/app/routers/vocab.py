@@ -1,13 +1,16 @@
 import re
 from datetime import datetime, timedelta, timezone
 
+from typing import Annotated
+
 from fastapi import APIRouter, HTTPException, Query, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import case, func, or_, select
 
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
 from ..schemas import CEFR_LEVELS, word_image, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
-from ..services import activity, picture_job, srs, translate
+from ..services import activity, picture_job, senses, srs, translate
 from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
 
@@ -194,24 +197,48 @@ def search_dictionary(user: CurrentUser, db: DbDep, q: str = Query("", max_lengt
         total = db.scalar(select(func.count()).select_from(base.subquery()))
         rows = db.scalars(base.order_by((VocabWord.word == q).desc(), (VocabWord.level == "").asc(), VocabWord.level, VocabWord.word, VocabWord.pos).offset(offset).limit(limit)).all()  # rated words before the ones with no CEFR level
     translate.for_search(db, user.id, rows)  # their Vietnamese meanings, made once and kept
-    mine = set(db.scalars(select(UserVocab.word_id).where(UserVocab.user_id == user.id, UserVocab.word_id.in_([w.id for w in rows]))))
-    return {"total": total, "items": [dictionary_out(w, w.id in mine) for w in rows]}
+    mine = {r[0]: {"senses": r[1], "definition": r[2], "example": r[3]} for r in db.execute(select(UserVocab.word_id, UserVocab.senses, UserVocab.my_definition, UserVocab.my_example).where(UserVocab.user_id == user.id, UserVocab.word_id.in_([w.id for w in rows]))).all()}
+    return {"total": total, "items": [dictionary_out(w, w.id in mine, mine.get(w.id)) for w in rows]}
+
+
+class DictionaryAdd(BaseModel):
+    senses: list[Annotated[int, Field(ge=0, le=99)]] | None = Field(None, max_length=30)  # the meanings to keep (their numbers in the entry); none: all
+    definition: str | None = Field(None, max_length=500)  # the meaning as the learner wants it (they may have edited it)
+    example: str | None = Field(None, max_length=300)
 
 
 @router.post("/dictionary/{word_id}")
-def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep):
-    """Put a word of the app dictionary into the learner's own list (it is not copied: the learner's list points at it)."""
+def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: DictionaryAdd | None = None):
+    """Put a word of the app dictionary into the learner's own list (it is not copied: the learner's list points at it).
+
+    Without a body all its meanings are added. With one, the learner has looked at the meanings and chosen: `senses` are the meanings
+    they keep (a word has several, and they may know some), `definition` and `example` are the text as they want it (the dictionary's
+    may not be what they meant). Sending it again for a word already in the list changes that choice. `already` says nothing changed."""
     row = db.get(VocabWord, word_id)
     if row is None or row.user_id is not None:
         raise HTTPException(404, "Word not found")
+    total = len(senses.split(row.definition_vi))
     ensure_starter_words(db, user)
-    already = db.get(UserVocab, (user.id, row.id)) is not None
+    before = db.get(UserVocab, (user.id, row.id))
+    had = None if before is None else (before.senses, before.my_definition, before.my_example)
     enroll(db, user, [row.id])
     db.flush()
     uv = db.get(UserVocab, (user.id, row.id))
+    if body is not None:
+        if body.senses is not None and total > 0 and any(i >= total for i in body.senses):
+            raise HTTPException(422, "sense_invalid")
+        uv.senses = senses.pick(body.senses, total)
+        shown = senses.chosen(row.definition_vi, uv.senses) or row.definition  # what the dictionary itself would show for this choice
+        text, example = (body.definition or "").strip(), (body.example or "").strip()
+        uv.my_definition = text if text and text != shown else None
+        uv.my_example = example if example and example != row.example else None
+    elif before is None:
+        uv.senses = uv.my_definition = uv.my_example = None
+    mine = {"senses": uv.senses, "definition": uv.my_definition, "example": uv.my_example}
+    already = before is not None and had == (uv.senses, uv.my_definition, uv.my_example)
     out = vocab_out(uv, srs.is_learned(uv), _now())
     db.commit()
-    return {"word": out, "already": already}
+    return {"word": out, "already": already, "mine": mine}
 
 
 @router.post("/{word_id}/review")
