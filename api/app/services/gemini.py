@@ -42,25 +42,26 @@ class Gemini:
         body_turn = {"role": "user", "parts": [{"text": prompt}, {"inlineData": {"mimeType": mime, "data": base64.b64encode(audio).decode()}}]}
         return self._post(model, system, [body_turn], max_tokens, as_json=True, temperature=0.2, timeout=timeout)
 
-    def chat(self, model: str, system: str, turns: list[tuple[str, str]], max_tokens: int = 300, as_json: bool = False, temperature: float = 0.8) -> str:
+    def chat(self, model: str, system: str, turns: list[tuple[str, str]], max_tokens: int = 300, as_json: bool = False, temperature: float = 0.8, timeout: float | None = None, retries: int | None = None) -> str:
         """The model's next turn in a conversation. `turns` is [("user" | "model", text), ...], ending with the user's turn."""
-        return self._post(model, system, [{"role": role, "parts": [{"text": text}]} for role, text in turns], max_tokens, as_json, temperature)
+        return self._post(model, system, [{"role": role, "parts": [{"text": text}]} for role, text in turns], max_tokens, as_json, temperature, timeout, retries)
 
-    def _post(self, model: str, system: str, contents: list[dict], max_tokens: int, as_json: bool, temperature: float, timeout: float | None = None) -> str:
+    def _post(self, model: str, system: str, contents: list[dict], max_tokens: int, as_json: bool, temperature: float, timeout: float | None = None, retries: int | None = None) -> str:
         config: dict = {"maxOutputTokens": max_tokens, "temperature": temperature}
         if as_json:
             config["responseMimeType"] = "application/json"
         body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents, "generationConfig": config}
-        for attempt in range(1 + RETRIES):
+        tries = 1 + (RETRIES if retries is None else retries)
+        for attempt in range(tries):
             try:
                 r = self.client.post(URL.format(model=model), json=body, headers={"x-goog-api-key": self.api_key}, **({"timeout": timeout} if timeout else {}))
             except httpx.HTTPError as e:
-                if attempt < RETRIES:
+                if attempt < tries - 1:
                     time.sleep(RETRY_PAUSE)
                     continue
                 _record(False, f"could not reach Gemini: {type(e).__name__}")
                 raise GeminiError(f"could not reach Gemini: {type(e).__name__}") from e
-            if r.status_code in BUSY and attempt < RETRIES:  # Gemini is often briefly overloaded (503): once more usually works
+            if r.status_code in BUSY and attempt < tries - 1:  # Gemini is often briefly overloaded (503): once more usually works
                 time.sleep(RETRY_PAUSE)
                 continue
             break

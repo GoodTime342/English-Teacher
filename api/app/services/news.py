@@ -217,8 +217,8 @@ _translating: set[int] = set()
 errors: dict[int, str] = {}
 
 
-def _ask(client: Gemini, model: str, instruction: str, payload) -> dict:
-    raw = client.chat(model, SYSTEM, [("user", instruction + "\n\n" + json.dumps(payload, ensure_ascii=False))], max_tokens=7000, as_json=True, temperature=0.2)
+def _ask(client: Gemini, model: str, instruction: str, payload, **limits) -> dict:
+    raw = client.chat(model, SYSTEM, [("user", instruction + "\n\n" + json.dumps(payload, ensure_ascii=False))], max_tokens=7000, as_json=True, temperature=0.2, **limits)
     return json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
 
 
@@ -233,7 +233,7 @@ def _chunks(paras: list[str]) -> list[list[str]]:
     return out + ([cur] if cur else [])
 
 
-def translate_texts(client: Gemini, model: str, paras: list[str]) -> list[str]:
+def translate_texts(client: Gemini, model: str, paras: list[str], **limits) -> list[str]:
     """The Vietnamese of each paragraph, in order: a chunk at a time, and paragraph by paragraph when a chunk comes back with the
     wrong number of paragraphs."""
     out: list[str] = []
@@ -241,7 +241,7 @@ def translate_texts(client: Gemini, model: str, paras: list[str]) -> list[str]:
         got = None
         for _try in range(2):
             try:
-                r = _ask(client, model, 'Translate each paragraph. Reply {"paragraphs": [...]} with exactly one Vietnamese string per paragraph, in the same order:', {"paragraphs": chunk})
+                r = _ask(client, model, 'Translate each paragraph. Reply {"paragraphs": [...]} with exactly one Vietnamese string per paragraph, in the same order:', {"paragraphs": chunk}, **limits)
                 if isinstance(r.get("paragraphs"), list) and len(r["paragraphs"]) == len(chunk) and all(isinstance(x, str) for x in r["paragraphs"]):
                     got = [x.strip() for x in r["paragraphs"]]
                     break
@@ -250,7 +250,7 @@ def translate_texts(client: Gemini, model: str, paras: list[str]) -> list[str]:
         if got is None:
             got = []
             for p in chunk:
-                r = _ask(client, model, 'Translate this paragraph. Reply {"text": "..."} with the Vietnamese:', {"text": p})
+                r = _ask(client, model, 'Translate this paragraph. Reply {"text": "..."} with the Vietnamese:', {"text": p}, **limits)
                 got.append(str(r["text"]).strip())
         out.extend(got)
     return out
@@ -262,19 +262,36 @@ def covers(art: NewsArticle) -> bool:
     return bool(t) and (not art.body or len(t.get("paragraphs", [])) == len(art.body))
 
 
-def translate_article(client: Gemini, art: NewsArticle, model: str, fallback: str) -> tuple[dict, list[str]]:
-    """(title and summary, paragraphs) in Vietnamese with `model`; when it fails or is too busy, once more with `fallback`."""
-    def run(m: str):
-        head = _ask(client, m, 'Translate the title and the summary. Reply {"title": "...", "summary": "..."}:', {"title": art.title, "summary": art.summary})
-        return head, (translate_texts(client, m, art.body) if art.body else [])
+MODEL_REST = 600  # seconds a model that failed is left alone
+PREFERRED_TIMEOUT = 45  # seconds one call to a model that has another behind it may take (the last one gets TRANSLATE_TIMEOUT)
+_resting: dict[str, float] = {}  # model -> until when it is left alone
 
-    try:
-        return run(model)
-    except (GeminiError, ValueError, KeyError, TypeError) as e:
-        if fallback == model:
-            raise
-        log.warning("Translation with %s failed (%s), trying %s", model, e, fallback)
-        return run(fallback)
+
+def models_for(settings) -> list[str]:
+    """The models to translate with, best first (NEWS_MODELS); the analysis model alone when none are listed."""
+    listed = [m.strip() for m in (getattr(settings, "news_models", "") or "").split(",") if m.strip()]
+    return listed or [settings.analysis_model]
+
+
+def translate_article(client: Gemini, art: NewsArticle, models: list[str]) -> tuple[dict, list[str], str]:
+    """(title and summary, paragraphs, the model that made them) in Vietnamese. The best model is used while it answers: one that fails
+    (busy, out of quota, too slow) is left alone for MODEL_REST seconds and the next is tried, down to the last, which is given the time
+    it needs. A model that has others behind it is not waited for long and not retried: another one is a quicker way to an answer."""
+    ready = [m for m in models if _resting.get(m, 0) <= time.time()] or models[-1:]  # all resting: the last, the surest
+    error: Exception | None = None
+    for i, m in enumerate(ready):
+        limits = {"timeout": PREFERRED_TIMEOUT, "retries": 0} if i < len(ready) - 1 else {}
+        try:
+            head = _ask(client, m, 'Translate the title and the summary. Reply {"title": "...", "summary": "..."}:', {"title": art.title, "summary": art.summary}, **limits)
+            return head, (translate_texts(client, m, art.body, **limits) if art.body else []), m
+        except GeminiError as e:
+            _resting[m] = time.time() + MODEL_REST
+            log.warning("Translation with %s failed (%s): %s", m, e, "trying the next" if i < len(ready) - 1 else "no model left")
+            error = e
+        except (ValueError, KeyError, TypeError) as e:  # it answered, but not in the shape asked for
+            log.warning("Translation with %s gave an unusable answer (%s)", m, type(e).__name__)
+            error = e
+    raise error or GeminiError("no model to translate with")
 
 
 def translate(article_id: int, client: Gemini | None = None) -> None:
@@ -286,8 +303,8 @@ def translate(article_id: int, client: Gemini | None = None) -> None:
             if art is None or covers(art):
                 return
             client = client or Gemini(s.gemini_api_key or "", client=httpx.Client(timeout=TRANSLATE_TIMEOUT))  # a thinking model takes longer than the usual minute
-            head, paras = translate_article(client, art, getattr(s, "news_model", "") or s.analysis_model, s.analysis_model)
-            art.translation = {"title": str(head["title"]).strip(), "summary": str(head["summary"]).strip(), "paragraphs": paras}
+            head, paras, model = translate_article(client, art, models_for(s))
+            art.translation = {"title": str(head["title"]).strip(), "summary": str(head["summary"]).strip(), "paragraphs": paras, "model": model}
             db.commit()
             errors.pop(article_id, None)
     except (GeminiError, ValueError, KeyError, TypeError) as e:
