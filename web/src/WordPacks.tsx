@@ -5,6 +5,7 @@ import { useI18n, type Key } from './i18n'
 import Modal from './Modal'
 import PronounceButtons from './PronounceButtons'
 import { englishUnder, meaningOf } from './meaning'
+import { groupPacks, lookOf } from './packGroups'
 import type { PackCard, PackSummary, PackWord } from './types'
 import { POS_LIST } from './wordForm'
 
@@ -44,47 +45,59 @@ export default function WordPacks({ backend, onAdded }: { backend: Backend; onAd
 
   if (!card) {
     if (!list.data) return <Pending error={list.error} reload={list.reload} />
-    // the packages of a set together, the sets in the order they come
-    const groups: { set: string; items: PackSummary[] }[] = []
-    for (const p of list.data) {
-      const g = groups.find((x) => x.set === p.set)
-      if (g) g.items.push(p)
-      else groups.push({ set: p.set, items: [p] })
-    }
+    const families = groupPacks(list.data)
     return (
-      <div data-packs style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div data-packs style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
         <div style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{t('pk.intro')}</div>
         {list.data.length === 0 && <div data-pack-none style={{ color: 'var(--color-neutral-400)' }}>{t('pk.none')}</div>}
         {error && <div role="alert" style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t('vocab.errGeneric')}</div>}
-        {groups.map((g) => {
-          const first = g.items[0]
-          const total = g.items.reduce((n, p) => n + p.total, 0)
-          const done = g.items.reduce((n, p) => n + p.added + p.known, 0)
+        {families.map((f) => {
+          const look = lookOf(f.family)
           return (
-            <details key={g.set} className="card elev-sm" data-pack-set={g.set} open={done > 0} style={{ padding: '4px 16px' }}>
-              <summary style={{ cursor: 'pointer', padding: '12px 0', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: 15, fontWeight: 500 }}>{title(first)}</span>
-                <span className="card-meta" style={{ lineHeight: 1.4 }}>{lang === 'vi' ? first.description_vi : first.description}</span>
-                <span className="card-meta" data-set-count>{t('pk.setCount', { done, total, n: g.items.length })}</span>
-              </summary>
-              <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', padding: '4px 0 14px' }}>
-                {g.items.map((p) => (
-                  <div key={p.id} className="card" data-pack={p.id} style={{ padding: 14, gap: 8, border: '1px solid var(--color-divider)' }}>
-                    <div style={{ fontSize: 14, fontWeight: 500 }}>{t('pk.part', { k: p.part, n: p.parts })}</div>
-                    <div style={{ height: 6, borderRadius: 3, background: 'var(--color-neutral-800)', overflow: 'hidden' }}>
-                      <div data-pack-bar style={{ width: `${pct(p)}%`, height: '100%', background: 'var(--color-accent)' }} />
-                    </div>
-                    <div className="card-meta" data-pack-count>{t('pk.progress', { done: p.added + p.known, total: p.total })}</div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <button className="btn btn-ghost" data-pack-preview disabled={busy} onClick={() => backend.packWords(p.id).then((w) => setPreview({ pack: p, words: w }), () => setError(true))}><i className="ph ph-eye" />{t('pk.preview')}</button>
-                      <button className="btn btn-secondary" data-pack-open disabled={busy} onClick={() => open(p.id)}>
-                        {p.left === 0 ? t('pk.review') : p.added + p.known > 0 ? t('pk.continue') : t('pk.start')}
-                      </button>
-                    </div>
-                  </div>
-                ))}
+            <section key={f.family} data-pack-family={f.family} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', paddingBottom: 6, borderBottom: `2px solid ${look.color}` }}>
+                <h3 data-pack-family-title style={{ margin: 0, fontSize: 24 }}>{t(`pk.family.${f.family}` as Key)}</h3>
+                <span className="card-meta">{t('pk.familyCount', { sets: f.sets.length, done: f.done, total: f.total })}</span>
               </div>
-            </details>
+              {f.sets.map((g) => {
+                const first = g.items[0]
+                return (
+                  <details key={g.set} data-pack-set={g.set} open={g.done > 0 || f.sets.length === 1} style={{ display: 'flex', flexDirection: 'column' }}>
+                    <summary style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 3, padding: '4px 0 10px', listStyle: 'none' }}>
+                      <span style={{ fontSize: 17, fontWeight: 600 }}><i className="ph ph-caret-right" style={{ marginRight: 6, fontSize: 14 }} />{title(first)}</span>
+                      <span className="card-meta" style={{ lineHeight: 1.4 }}>{lang === 'vi' ? first.description_vi : first.description}</span>
+                      <span className="card-meta" data-set-count>{t('pk.setCount', { done: g.done, total: g.total, n: g.items.length })}</span>
+                    </summary>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 8 }}>
+                      {g.items.map((p) => (
+                        <div key={p.id} className="card elev-sm" data-pack={p.id} style={{ padding: 12, gap: 12, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+                          <span aria-hidden style={{ width: 56, height: 56, borderRadius: 14, background: look.color, color: '#fff7ea', display: 'grid', placeItems: 'center', flex: 'none', position: 'relative' }}>
+                            <i className={`ph ${look.icon}`} style={{ fontSize: 26 }} />
+                            <b style={{ position: 'absolute', right: -6, bottom: -6, minWidth: 22, height: 22, borderRadius: 11, background: 'var(--color-surface)', color: 'var(--color-text)', fontSize: 12, display: 'grid', placeItems: 'center', boxShadow: 'var(--shadow-sm)' }}>{p.part}</b>
+                          </span>
+                          <div style={{ flex: '1 1 200px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            <div style={{ fontSize: 15, fontWeight: 500, lineHeight: 1.3 }}>{title(p)} · {t('pk.part', { k: p.part, n: p.parts })}</div>
+                            <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }} className="card-meta">
+                              <span data-pack-total><i className="ph ph-list-bullets" /> {t('pk.words', { n: p.total })}</span>
+                              <span data-pack-count><i className="ph ph-check-circle" /> {t('pk.progress', { done: p.added + p.known, total: p.total })}</span>
+                            </div>
+                            <div style={{ height: 5, borderRadius: 3, background: 'var(--color-neutral-800)', overflow: 'hidden' }}>
+                              <div data-pack-bar style={{ width: `${pct(p)}%`, height: '100%', background: look.color }} />
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            <button className="btn btn-ghost" data-pack-preview disabled={busy} onClick={() => backend.packWords(p.id).then((w) => setPreview({ pack: p, words: w }), () => setError(true))}><i className="ph ph-eye" />{t('pk.preview')}</button>
+                            <button className="btn btn-secondary" data-pack-open disabled={busy} onClick={() => open(p.id)}>
+                              {p.left === 0 ? t('pk.review') : p.added + p.known > 0 ? t('pk.continue') : t('pk.start')}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )
+              })}
+            </section>
           )
         })}
         {preview && <WordsModal pack={preview.pack} words={preview.words} title={`${title(preview.pack)} · ${t('pk.part', { k: preview.pack.part, n: preview.pack.parts })}`} onClose={() => setPreview(null)} />}
