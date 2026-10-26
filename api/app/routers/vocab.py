@@ -7,7 +7,7 @@ from sqlalchemy import func, or_, select
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
 from ..schemas import CEFR_LEVELS, word_image, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
-from ..services import activity, picture_job, srs
+from ..services import activity, picture_job, srs, translate
 from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
 
@@ -173,6 +173,7 @@ def search_dictionary(user: CurrentUser, db: DbDep, q: str = Query("", max_lengt
     base = base.where(VocabWord.word.startswith(q, autoescape=True))
     total = db.scalar(select(func.count()).select_from(base.subquery()))
     rows = db.scalars(base.order_by((VocabWord.word == q).desc(), VocabWord.level, VocabWord.word, VocabWord.pos).offset(offset).limit(limit)).all()
+    translate.for_search(db, user.id, rows)  # their Vietnamese meanings, made once and kept
     mine = set(db.scalars(select(UserVocab.word_id).where(UserVocab.user_id == user.id, UserVocab.word_id.in_([w.id for w in rows]))))
     return {"total": total, "items": [dictionary_out(w, w.id in mine) for w in rows]}
 

@@ -65,7 +65,8 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
                     <span className="tag tag-neutral">{w.level}</span>
                     <PronounceButtons word={w.word} />
                   </div>
-                  {w.definition && <div style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}
+                  {w.definition_vi && <div data-dict-vi style={{ fontSize: 14, fontWeight: 500, overflowWrap: 'anywhere' }}>{w.definition_vi}</div>}
+                  {w.definition && <div data-dict-en style={w.definition_vi ? { fontSize: 12, color: 'var(--color-neutral-400)', overflowWrap: 'anywhere' } : { fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}
                   {w.example && <div style={{ fontSize: 12, color: 'var(--color-accent-300)', overflowWrap: 'anywhere' }}>“{w.example}”</div>}
                 </div>
                 <div style={{ flexShrink: 0, marginLeft: 'auto' }}>
