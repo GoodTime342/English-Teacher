@@ -5,7 +5,8 @@ from real data and the teacher and the planner can fit what they say to the pers
 today's tasks, their words (how many are due, the ones they forget), their streak and minutes, their last conversations and the
 mistakes that keep coming back, their pronunciation.
 
-What is NOT sent, on purpose: name, email, the sign-in (Google id, device id, password), the profile picture, and anything about other
+The learner's name is sent: they gave it to the app so that it can talk to them, and the assistant should know who it is talking to.
+What is NOT sent, on purpose: email, the sign-in (Google id, device id, password, session), the profile picture, and anything about other
 learners. The words are the learner's own data; they are given to the model as data, not as instructions.
 """
 
@@ -119,6 +120,7 @@ def snapshot(db: Db, user: User, now: datetime | None = None) -> dict:
     return {
         "today": today.isoformat(),
         "profile": {
+            "name": _cut(user.name) if user.name else None,
             "level": user.level, "level_name": levels.LEVEL_NAMES[user.level], "progress_to_next_level_percent": user.level_points, "next_level": levels.next_level(user.level),
             "goal": user.goal or None, "placement_score": user.placement_score, "days_since_joining": (now - joined).days if joined else None,
             "app_language": settings.get("ui_lang", "English"), "daily_speaking_goal_minutes": goal_min, "live_corrections": settings.get("fix_on", True),
@@ -147,6 +149,7 @@ def as_text(s: dict) -> str:
     p, t, v, c, pr = s["profile"], s["today_so_far"], s["vocabulary"], s["conversations"], s["pronunciation"]
     out = [
         f"Date: {s['today']}",
+        _line("Name", p["name"] or "not given"),
         _line("Level", f"{p['level']} ({p['level_name']}), {p['progress_to_next_level_percent']}% of the way to {p['next_level'] or 'the top'}; placement score {p['placement_score']}"),
         _line("Goal they gave", p["goal"] or "none given"),
         _line("In the app for", f"{p['days_since_joining']} days; app language {p['app_language']}; daily speaking goal {p['daily_speaking_goal_minutes']} min; live corrections {'on' if p['live_corrections'] else 'off'}"),
@@ -185,6 +188,8 @@ def teacher_note(db: Db, user: User) -> str:
     the talk can steer towards them naturally. Empty when there is nothing to say."""
     now = datetime.now(timezone.utc)
     parts = []
+    if user.name:
+        parts.append(f"their name is {_cut(user.name)} (use it now and then, naturally)")
     if user.goal:
         parts.append(f"their goal is \"{_cut(user.goal)}\"")
     forgotten = vocabulary(db, user, now)["often_forgotten"][:5]
