@@ -5,6 +5,27 @@ import type { DictionaryWord } from './types.ts'
 
 export type Choice = { senses: number[] | null; definition: string; example: string }
 
+/** What is sent when a dictionary word is added: the choice above, and the part of speech, level and picture the learner gave it. */
+export type AddChoice = Choice & { pos?: string; level?: string; image_url?: string; image_credit?: string; image_key?: string; remove_image?: boolean }
+
+/** The picture the learner has picked in the add box: from the web search (kept by the server when they add), one they uploaded (already in
+ *  storage under `file`), or the one they already have (`keep`). */
+export type Pic = { kind: 'web'; url: string; thumb: string; credit: string } | { kind: 'upload'; file: string; preview: string } | { kind: 'keep'; preview: string }
+
+/** The picture part of what is sent: a web picture by its address and credit, an uploaded one by its storage name, nothing when the learner
+ *  kept theirs, and `remove_image` when they took away the one they had. */
+export function pictureChoice(pic: Pic | null, hadOwn: boolean): Pick<AddChoice, 'image_url' | 'image_credit' | 'image_key' | 'remove_image'> {
+  if (!pic) return hadOwn ? { remove_image: true } : {}
+  if (pic.kind === 'web') return { image_url: pic.url, image_credit: pic.credit }
+  if (pic.kind === 'upload') return { image_key: pic.file }
+  return {}
+}
+
+/** The part of speech and level to send: only what the learner changed from the dictionary's (a blank level stays blank). */
+export function posLevelChoice(entry: Pick<DictionaryWord, 'pos' | 'level'>, pos: string, level: string): Pick<AddChoice, 'pos' | 'level'> {
+  return { ...(pos && pos !== entry.pos ? { pos } : {}), ...(level && level !== entry.level ? { level } : {}) }
+}
+
 /** The numbers of the meanings the box starts with: for a new word all of them, or only the one whose + was pressed; for a word already
  *  in the list those the learner kept, plus the one whose + was pressed. */
 export function pickedFor(entry: Pick<DictionaryWord, 'definition_vi' | 'my_senses' | 'in_my_list'>, only?: number): number[] {
