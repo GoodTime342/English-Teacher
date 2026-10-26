@@ -72,6 +72,7 @@ export type VocabWord = {
   level: Level
   phonetic: string | null
   definition: string
+  definition_vi?: string | null // the meaning in Vietnamese: shown first (meaning.ts); some words have only this one
   example: string
   custom?: boolean // a word this learner added (the API always sends it; the offline demo does too)
   image?: string | null // where to fetch the word's picture, if it has one
@@ -86,7 +87,7 @@ export type VocabWord = {
 export type NewWord = { word: string; pos: string; level: Level; definition?: string; example?: string; image_key?: string }
 export type ImportReport = { added: number; existing: number; skipped: { row: number; word: string; reason: string }[] }
 /** A word of the app dictionary (the shared list) as the search shows it. */
-export type DictionaryWord = { id: number; word: string; pos: string; level: Level; phonetic: string | null; definition: string; example: string; image: string | null; in_my_list: boolean }
+export type DictionaryWord = { id: number; word: string; pos: string; level: Level | '' /* '' = no CEFR level */; phonetic: string | null; definition: string; /** the meaning in Vietnamese, shown first; null until it has been made */ definition_vi?: string | null; example: string; image: string | null; in_my_list: boolean }
 /** A word set (Vocabulary > Word sets): how many of its words the learner has put on their list, said they know, or has still to see. */
 export type PackSummary = { id: string; set: string; part: number; parts: number; title: string; title_vi: string; description: string; description_vi: string; source: string; license: string; url: string; total: number; added: number; known: number; left: number }
 /** A set and the next word in it (null when the learner has been through it). */

@@ -36,7 +36,7 @@ class Report:
 def pending(db, now: datetime, listed_only: bool = False, word: str | None = None, user_id=None):
     """The shared words to give a picture, in the order to do them: words some learner has first, then the easy levels."""
     q = select(VocabWord).where(
-        VocabWord.user_id.is_(None), VocabWord.image_key.is_(None), VocabWord.image_url.is_(None), VocabWord.pos.in_(PARTS_OF_SPEECH),
+        VocabWord.user_id.is_(None), VocabWord.level != "", VocabWord.image_key.is_(None), VocabWord.image_url.is_(None), VocabWord.pos.in_(PARTS_OF_SPEECH),
         (VocabWord.image_tried_at.is_(None)) | (VocabWord.image_tried_at < now - RETRY_AFTER),
     )
     listed = exists().where(UserVocab.word_id == VocabWord.id)

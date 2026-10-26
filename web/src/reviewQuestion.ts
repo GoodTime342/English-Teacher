@@ -1,6 +1,7 @@
 // What a word is asked as in the flashcards, so the learner proves they remember it instead of grading themselves: pick the right meaning
 // of the word (recognition), or type the word from its meaning (recall). Pure, so it is tested (reviewQuestion.test.ts).
 import { findInExample, shuffle, type Rng } from './quizEngine.ts'
+import { meaningOf, sameLanguage } from './meaning.ts'
 import type { Grade } from './srs.ts'
 import type { VocabWord } from './types.ts'
 
@@ -15,16 +16,16 @@ export type ReviewQ = ChoiceQ | TypeQ | SelfQ
 /** Words of memory level 0-2 are asked as a choice (easier), 3 and up by typing, in "auto" mode. */
 export const TYPE_FROM_LEVEL = 3
 
-const base = (w: VocabWord): Base => ({ id: w.id, word: w.word, pos: w.pos, definition: w.definition, example: w.example, phonetic: w.phonetic })
+const base = (w: VocabWord): Base => ({ id: w.id, word: w.word, pos: w.pos, definition: meaningOf(w), example: w.example, phonetic: w.phonetic })
 
 /** Three other meanings for the wrong answers: the same part of speech first, no repeats. */
 function wrongMeanings(pool: VocabWord[], target: VocabWord, rng: Rng): string[] {
-  const seen = new Set([target.definition.trim().toLowerCase()])
-  const others = pool.filter((w) => w.id !== target.id && w.word.toLowerCase() !== target.word.toLowerCase() && w.definition.trim())
+  const seen = new Set([meaningOf(target).toLowerCase()])
+  const others = pool.filter((w) => w.id !== target.id && w.word.toLowerCase() !== target.word.toLowerCase() && meaningOf(w) && sameLanguage(w, target)) // the same language, or the odd one out gives the answer away
   const ranked = [...shuffle(others.filter((w) => w.pos === target.pos), rng), ...shuffle(others.filter((w) => w.pos !== target.pos), rng)]
   const out: string[] = []
   for (const w of ranked) {
-    const d = w.definition.trim()
+    const d = meaningOf(w)
     if (!seen.has(d.toLowerCase())) {
       seen.add(d.toLowerCase())
       out.push(d)
@@ -38,13 +39,14 @@ function wrongMeanings(pool: VocabWord[], target: VocabWord, rng: Rng): string[]
  *  both to self-grading, when the word has no meaning or there are too few other meanings. */
 export function questionFor(w: VocabWord, pool: VocabWord[], mode: Mode, level: number, rng: Rng = Math.random): ReviewQ {
   const b = base(w)
-  if (!w.definition.trim()) return { ...b, kind: 'self' }
+  const meaning = meaningOf(w)
+  if (!meaning) return { ...b, kind: 'self' }
   const wantType = mode === 'type' || (mode === 'auto' && level >= TYPE_FROM_LEVEL)
   if (!wantType) {
     const wrong = wrongMeanings(pool, w, rng)
     if (wrong.length === 3) {
-      const options = shuffle([w.definition.trim(), ...wrong], rng)
-      return { ...b, kind: 'choice', options, answer: options.indexOf(w.definition.trim()) }
+      const options = shuffle([meaning, ...wrong], rng)
+      return { ...b, kind: 'choice', options, answer: options.indexOf(meaning) }
     }
   }
   const hit = findInExample(w.word, w.example)

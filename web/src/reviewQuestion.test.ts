@@ -65,3 +65,27 @@ test('typing: exact, a one letter slip in a longer word counts, otherwise wrong'
 test('the grade: right is good, right with the hint is hard, wrong is again', () => {
   assert.deepEqual([gradeFor(true, false), gradeFor(true, true), gradeFor(false, false), gradeFor(false, true)], ['good', 'hard', 'again', 'again'])
 })
+
+test('a word with a Vietnamese meaning is asked in Vietnamese, with wrong answers in Vietnamese too', () => {
+  const vi = (id: number, word: string, text: string) => w(id, word, `meaning of ${word}`, { definition_vi: text })
+  const mixed = [vi(1, 'cat', 'con mèo'), vi(2, 'dog', 'con chó'), vi(3, 'bird', 'con chim'), vi(4, 'fish', 'con cá'), w(5, 'horse')]
+  const q = questionFor(mixed[0], mixed, 'choice', 0)
+  assert.equal(q.kind, 'choice')
+  if (q.kind !== 'choice') return
+  assert.equal(q.options[q.answer], 'con mèo')
+  assert.ok(q.options.every((o) => o.startsWith('con ')), q.options.join(' | ')) // the English one is never among them
+})
+
+test('a word with only a Vietnamese meaning has a meaning to ask about', () => {
+  const only = w(1, 'cat', '', { definition_vi: 'con mèo' })
+  const q = questionFor(only, [only], 'type', 0)
+  assert.equal(q.kind, 'type')
+  assert.equal(q.definition, 'con mèo')
+  assert.equal(questionFor(w(2, 'dog', ''), [], 'auto', 0).kind, 'self') // none at all
+})
+
+test('not enough meanings in the same language: typing instead of a lopsided choice', () => {
+  const vi = w(1, 'cat', 'x', { definition_vi: 'con mèo' })
+  const q = questionFor(vi, [vi, w(2, 'dog'), w(3, 'bird'), w(4, 'fish')], 'choice', 0)
+  assert.equal(q.kind, 'type')
+})

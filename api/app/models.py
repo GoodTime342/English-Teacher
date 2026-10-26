@@ -82,6 +82,7 @@ class VocabWord(Base):
     level: Mapped[str] = mapped_column(String(2), index=True)
     phonetic: Mapped[str | None] = mapped_column(String(80), nullable=True)
     definition: Mapped[str] = mapped_column(Text, default="")
+    definition_vi: Mapped[str | None] = mapped_column(Text, nullable=True)  # the meaning in Vietnamese, made by the language model the first time a shared word is looked up (services/translate.py)
     example: Mapped[str] = mapped_column(Text, default="")
     # a picture for the word: either one the learner uploaded (a key in the image bucket) or a link from an imported file
     image_key: Mapped[str | None] = mapped_column(String(200), nullable=True)

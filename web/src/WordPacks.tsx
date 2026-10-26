@@ -4,6 +4,7 @@ import { useLoad, Pending } from './hooks'
 import { useI18n, type Key } from './i18n'
 import Modal from './Modal'
 import PronounceButtons from './PronounceButtons'
+import { englishUnder, meaningOf } from './meaning'
 import type { PackCard, PackSummary, PackWord } from './types'
 import { POS_LIST } from './wordForm'
 
@@ -114,7 +115,8 @@ export default function WordPacks({ backend, onAdded }: { backend: Backend; onAd
             <span className="tag tag-neutral">{w.level}</span>
             <PronounceButtons word={w.word} />
           </div>
-          {w.definition && <div style={{ fontSize: 15, overflowWrap: 'anywhere' }}>{w.definition}</div>}
+          {meaningOf(w) && <div style={{ fontSize: 15, overflowWrap: 'anywhere' }}>{meaningOf(w)}</div>}
+          {englishUnder(w) && <div style={{ fontSize: 12, color: 'var(--color-neutral-400)', overflowWrap: 'anywhere' }}>{englishUnder(w)}</div>}
           {w.example && <div style={{ fontSize: 13, color: 'var(--color-accent-300)', overflowWrap: 'anywhere' }}>“{w.example}”</div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
             <button className="btn btn-primary" data-pack-add disabled={busy} onClick={() => add(card)}><i className="ph ph-plus" />{t('pk.add')}</button>

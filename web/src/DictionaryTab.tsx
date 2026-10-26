@@ -62,10 +62,11 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
                   <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 16 }}><b data-typed style={{ fontWeight: 600 }}>{typed}</b>{rest}</span>
                     {w.pos && <span style={{ fontSize: 12, fontStyle: 'italic', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
-                    <span className="tag tag-neutral">{w.level}</span>
+                    {w.level && <span className="tag tag-neutral">{w.level}</span>}
                     <PronounceButtons word={w.word} />
                   </div>
-                  {w.definition && <div style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}
+                  {w.definition_vi && <div data-dict-vi style={{ fontSize: 14, fontWeight: 500, overflowWrap: 'anywhere' }}>{w.definition_vi}</div>}
+                  {w.definition && <div data-dict-en style={w.definition_vi ? { fontSize: 12, color: 'var(--color-neutral-400)', overflowWrap: 'anywhere' } : { fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}
                   {w.example && <div style={{ fontSize: 12, color: 'var(--color-accent-300)', overflowWrap: 'anywhere' }}>“{w.example}”</div>}
                 </div>
                 <div style={{ flexShrink: 0, marginLeft: 'auto' }}>
@@ -80,6 +81,7 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
           })}
         </div>
       )}
+      {dict.items.some((w) => w.definition_vi) && <div className="card-meta" data-dict-credit style={{ fontSize: 11 }}>{t('dict.credit')} <a href="https://github.com/skypediacode/english-vietnamese-dictionary" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></div>}
       {dict.canLoadMore && <div><button className="btn btn-ghost" data-dict-more onClick={() => dict.more()}>{t('dict.more', { n: dict.total - dict.items.length })}</button></div>}
     </div>
   )

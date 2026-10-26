@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { IMAGE_ERRORS } from './AddWord'
 import { useI18n, type Key } from './i18n'
 import { imageProblem } from './image'
+import { englishUnder, meaningOf } from './meaning'
 import PictureButton from './PictureButton'
 import PronounceButtons from './PronounceButtons'
 import Segmented from './Segmented'
@@ -19,7 +20,7 @@ export default function WordList({ words, imagesEnabled, pictureSearch, onFind, 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
     return (scope === 'mine' ? mine : words)
-      .filter((w) => !q || w.word.toLowerCase().includes(q) || w.definition.toLowerCase().includes(q))
+      .filter((w) => !q || w.word.toLowerCase().includes(q) || w.definition.toLowerCase().includes(q) || (w.definition_vi ?? '').toLowerCase().includes(q))
       .sort((a, b) => a.word.localeCompare(b.word) || a.pos.localeCompare(b.pos))
   }, [words, mine, query, scope])
   async function picture(w: VocabWord, file: File | null) {
@@ -55,7 +56,8 @@ export default function WordList({ words, imagesEnabled, pictureSearch, onFind, 
                 <PronounceButtons word={w.word} />
                 {w.custom && <span className="tag tag-neutral" data-mine>{t('vocab.mine')}</span>}
               </div>
-              {w.definition && <div style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}
+              {meaningOf(w) && <div style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{meaningOf(w)}</div>}
+              {englishUnder(w) && <div style={{ fontSize: 12, color: 'var(--color-neutral-400)', overflowWrap: 'anywhere' }}>{englishUnder(w)}</div>}
               {w.example && <div style={{ fontSize: 12, color: 'var(--color-accent-300)', overflowWrap: 'anywhere' }}>“{w.example}”</div>}
               {w.image && w.image_credit && <div className="card-meta" data-image-credit style={{ overflowWrap: 'anywhere' }}>{t('pic.credit', { credit: w.image_credit })}</div>}
             </div>

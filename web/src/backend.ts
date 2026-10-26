@@ -366,7 +366,7 @@ export function createOfflineBackend(): Backend {
       const hits = all
         .filter((d) => d.word.startsWith(n))
         .sort((a, b) => Number(b.word === n) - Number(a.word === n) || a.level.localeCompare(b.level) || a.word.localeCompare(b.word) || a.pos.localeCompare(b.pos))
-      return { total: hits.length, items: hits.slice(offset, offset + limit).map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, example: d.example, image: null, in_my_list: words.has(d.id) })) }
+      return { total: hits.length, items: hits.slice(offset, offset + limit).map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, definition_vi: 'definition_vi' in d ? d.definition_vi : null, example: d.example, image: null, in_my_list: words.has(d.id) })) }
     },
     packs: async () => [offlinePack()],
     packWords: async () => OFFLINE_DICTIONARY.map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, status: words.has(d.id) ? 'added' : known.has(d.id) ? 'known' : 'todo' })),

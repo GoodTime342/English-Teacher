@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useI18n } from './i18n'
+import { englishUnder, meaningOf } from './meaning'
 import PronounceButtons from './PronounceButtons'
 import { checkTyped, gradeFor, hint, questionFor, type Mode } from './reviewQuestion'
 import type { Grade } from './srs'
@@ -36,7 +37,8 @@ export default function ReviewCard({ card, pool, mode, busy, onAnswer, onNext }:
         {card.phonetic && <span style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{card.phonetic}</span>}
         <PronounceButtons word={card.word} />
       </div>
-      <div style={{ fontSize: 15 }}>{card.definition || t('vocab.noDef')}</div>
+      <div style={{ fontSize: 15 }}>{meaningOf(card) || t('vocab.noDef')}</div>
+      {englishUnder(card) && <div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{englishUnder(card)}</div>}
       {card.example && <div style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>“{card.example}”</div>}
     </div>
   )

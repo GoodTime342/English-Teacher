@@ -38,12 +38,12 @@ def lexicon(db) -> tuple[news_text.Lexicon, dict[int, int]]:
     """(stem -> (word id, level rank, word), word id -> level rank) from the app dictionary; for a word with several entries the
     easiest level wins. Rebuilt when the dictionary changes size."""
     global _lex
-    size = db.scalar(select(func.count()).select_from(VocabWord).where(VocabWord.user_id.is_(None))) or 0
+    size = db.scalar(select(func.count()).select_from(VocabWord).where(VocabWord.user_id.is_(None), VocabWord.level != "")) or 0  # only words with a CEFR level
     if _lex is not None and _lex[0] == size:
         return _lex[1], _lex[2]
     lex: news_text.Lexicon = {}
     levels: dict[int, int] = {}
-    for w in db.scalars(select(VocabWord).where(VocabWord.user_id.is_(None)).order_by(VocabWord.id)):
+    for w in db.scalars(select(VocabWord).where(VocabWord.user_id.is_(None), VocabWord.level != "").order_by(VocabWord.id)):
         if w.level not in news_text.LEVELS or not w.word.isalpha():
             continue
         rank = news_text.LEVELS.index(w.level)
