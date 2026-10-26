@@ -1,4 +1,7 @@
+import logging
 import re
+import time
+from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 
 from typing import Annotated
@@ -7,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import case, func, or_, select
 
+from ..config import get_settings
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
 from ..schemas import CEFR_LEVELS, word_image, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
@@ -14,6 +18,7 @@ from ..services import activity, picture_job, senses, srs, translate
 from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/vocab", tags=["vocab"])
 
 STARTER_WORDS = 20
@@ -199,6 +204,38 @@ def search_dictionary(user: CurrentUser, db: DbDep, q: str = Query("", max_lengt
     translate.for_search(db, user.id, rows)  # their Vietnamese meanings, made once and kept
     mine = {r[0]: {"senses": r[1], "definition": r[2], "example": r[3]} for r in db.execute(select(UserVocab.word_id, UserVocab.senses, UserVocab.my_definition, UserVocab.my_example).where(UserVocab.user_id == user.id, UserVocab.word_id.in_([w.id for w in rows]))).all()}
     return {"total": total, "items": [dictionary_out(w, w.id in mine, mine.get(w.id)) for w in rows]}
+
+
+class SuggestIn(BaseModel):
+    word: str = Field(min_length=1, max_length=80)
+
+
+SUGGEST_LIMIT = (30, 3600)  # suggestions per learner per hour (each is a call to the language model)
+_suggest_hits: dict = defaultdict(deque)
+
+
+@router.post("/suggest")
+def suggest_word(body: SuggestIn, user: CurrentUser):
+    """For a word the dictionary does not have: its part of speech, a Vietnamese meaning and an example, written by the AI, to fill the
+    add form (the learner can change them). 503 `ai_off` without a key, 422 `word_invalid`, 429 `rate_limited`, 502 `ai_failed`."""
+    word = " ".join(body.word.split())
+    if not re.match(WORD_PATTERN, word):
+        raise HTTPException(422, "word_invalid")
+    if not get_settings().gemini_api_key:
+        raise HTTPException(503, "ai_off")
+    limit, window = SUGGEST_LIMIT
+    now = time.monotonic()
+    q = _suggest_hits[user.id]
+    while q and now - q[0] > window:
+        q.popleft()
+    if len(q) >= limit:
+        raise HTTPException(429, "rate_limited")
+    q.append(now)
+    try:
+        return translate.suggest(word, POS_LIST)
+    except Exception as e:  # noqa: BLE001 - the form still works by hand
+        log.warning("A suggestion for %r failed: %s", word, e)
+        raise HTTPException(502, "ai_failed") from e
 
 
 class DictionaryAdd(BaseModel):
