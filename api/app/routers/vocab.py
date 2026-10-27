@@ -490,6 +490,38 @@ def delete_word(word_id: int, user: CurrentUser, db: DbDep):
     return Response(status_code=204)
 
 
+class WordsRemove(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=5000)
+
+
+@router.post("/remove")
+def remove_words(body: WordsRemove, user: CurrentUser, db: DbDep):
+    """Take many words out of the learner's list at once (what DELETE /vocab/{id} does for one): the words of the app dictionary only
+    leave the list, the words the learner added are deleted. An id that is not on their list is skipped; the answer says how many went."""
+    ids = set(body.ids)
+    rows = db.scalars(select(VocabWord).where(VocabWord.id.in_(ids), or_(VocabWord.user_id.is_(None), VocabWord.user_id == user.id))).all()
+    listed = {uv.word_id: uv for uv in db.scalars(select(UserVocab).where(UserVocab.user_id == user.id, UserVocab.word_id.in_(ids)))}
+    removed, images = 0, []
+    for row in rows:
+        uv = listed.get(row.id)
+        if row.user_id is None:
+            if uv is None:
+                continue  # a word of the dictionary that was never on their list
+            db.delete(uv)
+        else:
+            if uv is not None:
+                db.delete(uv)
+            if row.image_key:
+                images.append(row.image_key)
+            db.delete(row)
+        removed += 1
+    db.commit()
+    if images and get_storage() is not None:
+        for key in images:
+            get_storage().delete(key)
+    return {"removed": removed}
+
+
 @router.post("/images")
 def start_image_upload(body: ImageUpload, user: CurrentUser):
     """Step 1 of adding a picture: get a short lived link to upload the file to, and the name it will have."""

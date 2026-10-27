@@ -315,6 +315,18 @@ export function Vocab({ backend, addWord }: Common & { addWord?: { word: string;
     setQueue(null)
     reload()
   }
+  /** Remove the ticked words together, after asking once (false: the learner said no, so the ticks stay). */
+  async function removeWords(ws: VocabWord[]): Promise<boolean> {
+    if (!window.confirm(t('list.deleteConfirm', { n: ws.length }))) return false
+    try {
+      await backend.deleteWords(ws.map((w) => w.id))
+    } catch {
+      /* the reload below shows what is really there */
+    }
+    setQueue(null)
+    reload()
+    return true
+  }
   // a new picture is shrunk, uploaded, then attached; no file removes the picture
   async function changePicture(w: VocabWord, file: File | null) {
     const upd = await backend.setWordImage(w.id, file ? await backend.uploadImage(await resizeImage(file)) : null)
@@ -335,7 +347,7 @@ export function Vocab({ backend, addWord }: Common & { addWord?: { word: string;
       {view === 'plan' && <SrsPlan backend={backend} onReview={() => (setView('cards'), setQueue(null), reload())} />}
       {view === 'sets' && <WordPacks backend={backend} onAdded={() => (setQueue(null), reload())} />}
       {view === 'list' && <FindPictures backend={backend} />}
-      {view === 'list' && <WordList words={words} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} onFind={(w) => setFinding(w)} onRemove={removeWord} onPicture={changePicture} />}
+      {view === 'list' && <WordList words={words} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} onFind={(w) => setFinding(w)} onRemove={removeWord} onRemoveMany={removeWords} onPicture={changePicture} />}
       {view === 'cards' && <div style={{ alignSelf: 'flex-start' }}><Segmented label={t('rev.mode')} value={reviewMode} onChange={chooseMode} options={[{ value: 'auto', label: t('rev.auto') }, { value: 'choice', label: t('rev.choice') }, { value: 'type', label: t('rev.type') }]} /></div>}
       <div className="grid2" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', alignItems: 'start', display: view === 'cards' ? undefined : 'none' }}>
         <div className="card elev-md" style={{ padding: 28, gap: 14, minHeight: 260, justifyContent: 'center' }}>
