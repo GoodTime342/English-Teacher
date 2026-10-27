@@ -8,6 +8,7 @@ import type { DictionaryWord, VocabWord } from './types'
 import PronounceButtons from './PronounceButtons'
 import { POS_LIST, apiErrorCode } from './wordForm'
 import { useDictionarySearch } from './useDictionary'
+import { levelText, levelTitle } from './levelText'
 
 const PAGE = 20
 
@@ -81,7 +82,7 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: '1 1 160px' }}>
                           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                             {w.pos && <span data-dict-pos style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
-                            {w.level && <span className="tag tag-neutral">{w.level}</span>}
+                            {w.level && <span className="tag tag-neutral" title={levelTitle(w, t('level.estimated'), t('level.estimatedAi'))}>{levelText(w)}</span>}
                           </div>
                           {list.length > 0 && (
                             <ul data-dict-vi style={{ margin: 0, paddingLeft: 18, fontSize: 14, fontWeight: 500, lineHeight: 1.5 }}>

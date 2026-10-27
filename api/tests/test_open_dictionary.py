@@ -113,9 +113,9 @@ def test_the_lookup_finds_them_after_the_rated_words_and_shows_the_vietnamese(cl
     items = client.get("/api/vocab/dictionary", params={"q": "re", "limit": 50}).json()["items"]
     items = [w for w in items if w["word"] in ("redo", "redden", "red")]  # the seed has other words starting with re
     words = [w["word"] for w in items]
-    assert [w["level"] for w in items] == ["B2", "C1", "", ""] and words == ["redo", "redden", "red", "red"]  # rated first, by level; then the unrated
+    assert [w["level"] for w in items] == ["B2", "C1", "A1", "A1"] and [w["level_estimated"] for w in items] == [False, False, True, True] and words == ["redo", "redden", "red", "red"]  # rated first, by level; then the unrated, which show an estimate
     red = next(w for w in items if w["word"] == "red" and w["pos"] == "adjective")
-    assert red["definition_vi"] == "Đỏ" and red["definition"] == "" and red["level"] == ""
+    assert red["definition_vi"] == "Đỏ" and red["definition"] == "" and red["level"] == "A1" and red["level_estimated"] is True
 
 
 def test_an_exact_match_still_comes_first(client, source):
@@ -149,7 +149,7 @@ def test_a_learner_can_add_one_to_their_list_and_it_has_its_meaning(client, sour
     zebra = client.get("/api/vocab/dictionary", params={"q": "zebra"}).json()["items"][0]
     client.post(f"/api/vocab/dictionary/{zebra['id']}")
     mine = [w for w in client.get("/api/vocab").json()["words"] if w["word"] == "zebra"][0]
-    assert mine["definition_vi"] == "Ngựa vằn" and mine["definition"] == "" and mine["level"] == ""
+    assert mine["definition_vi"] == "Ngựa vằn" and mine["definition"] == "" and mine["level"] in ("A1", "A2", "B1", "B2", "C1", "C2") and mine["level_estimated"] is True
 
 
 def test_the_script_counts_without_changing_anything(client, source, capsys):

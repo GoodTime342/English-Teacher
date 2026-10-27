@@ -9,6 +9,7 @@ import PronounceButtons from './PronounceButtons'
 import { baseForms, cleanSelection, wordsOf } from './selection'
 import type { DictionaryWord } from './types'
 import { POS_LIST, apiErrorCode } from './wordForm'
+import { levelText, levelTitle } from './levelText'
 
 type Found = { shown: string; groups: WordGroup[] } | 'none' | 'failed'
 
@@ -90,7 +91,7 @@ function WordLookup({ backend, text, onText, onAddOwn, onClose }: { backend: Bac
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: '1 1 200px' }}>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                           {w.pos && <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
-                          {w.level && <span className="tag tag-neutral">{w.level}</span>}
+                          {w.level && <span className="tag tag-neutral" title={levelTitle(w, t('level.estimated'), t('level.estimatedAi'))}>{levelText(w)}</span>}
                         </div>
                         {list.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, fontWeight: 500, lineHeight: 1.5 }}>{list.map((m, i) => <li key={i} style={{ overflowWrap: 'anywhere' }}>{m}</li>)}</ul>}
                         {w.definition && <div style={list.length ? { fontSize: 12, color: 'var(--color-neutral-400)', overflowWrap: 'anywhere' } : { fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}

@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .models import Scenario, Session, User, UserVocab
-from .services import senses
+from .services import senses, word_level
 from .services.levels import LEVEL_NAMES, next_level
 from .services.storage import get_storage
 
@@ -202,13 +202,17 @@ def my_image(uv) -> str | None:
     return storage.view_url(uv.my_image_key) if uv.my_image_key and storage is not None else None
 
 
-def dictionary_out(w, in_my_list: bool, mine: dict | None = None) -> dict:
-    """A word of the app dictionary (the shared list) as the search shows it, with whether the learner already has it."""
+def dictionary_out(w, in_my_list: bool, mine: dict | None = None, siblings=()) -> dict:
+    """A word of the app dictionary (the shared list) as the search shows it, with whether the learner already has it. A word with no
+    level shows an estimated one (`level_estimated`), from its other entries or how common it is (services/word_level.py)."""
+    level, source = word_level.shown(w.word, w.level, siblings, w.level_ai)
     return {
         "id": w.id,
         "word": w.word,
         "pos": w.pos,
-        "level": w.level,
+        "level": level,
+        "level_estimated": bool(source),
+        "level_source": source,  # "" its own, or ai | entry | rank: where an estimate comes from
         "phonetic": w.phonetic,
         "definition": w.definition,
         "definition_vi": w.definition_vi,
@@ -230,11 +234,14 @@ def dictionary_out(w, in_my_list: bool, mine: dict | None = None) -> dict:
 def vocab_out(uv: UserVocab, learned: bool, now: datetime) -> dict:
     w = uv.word
     due = uv.due_at if uv.due_at.tzinfo else uv.due_at.replace(tzinfo=now.tzinfo)
+    level, source = (uv.my_level or w.level, "") if w.user_id is not None else word_level.shown(w.word, uv.my_level or w.level, (), w.level_ai)  # a shared word with no level shows an estimate; a word the learner made keeps what they set
     return {
         "id": w.id,
         "word": w.word,
         "pos": uv.my_pos or w.pos,  # as the learner set them when they added the word, else the dictionary's
-        "level": uv.my_level or w.level,
+        "level": level,
+        "level_estimated": bool(source),
+        "level_source": source,
         "phonetic": w.phonetic,
         "definition": w.definition,
         "definition_vi": uv.my_definition or senses.chosen(w.definition_vi, uv.senses),  # the learner's own wording, else the meanings they picked

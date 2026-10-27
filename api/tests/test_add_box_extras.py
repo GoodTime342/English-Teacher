@@ -38,7 +38,7 @@ def test_the_learner_can_set_the_part_of_speech_and_the_level(client):
     w = mine(client, wid)
     assert w["pos"] == "verb" and w["level"] == "B2"
     e = entry(client, wid)
-    assert e["my_pos"] == "verb" and e["my_level"] == "B2" and e["pos"] == "noun" and e["level"] == ""  # the dictionary's own is not changed
+    assert e["my_pos"] == "verb" and e["my_level"] == "B2" and e["pos"] == "noun" and e["level"] in ("A1", "A2", "B1", "B2", "C1", "C2") and e["level_estimated"] is True  # the dictionary's own has no level: an estimate is shown, nothing is stored
 
 
 def test_choosing_what_the_dictionary_says_is_not_an_override_and_aliases_are_read(client):

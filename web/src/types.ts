@@ -70,6 +70,8 @@ export type VocabWord = {
   word: string
   pos: string
   level: Level
+  level_estimated?: boolean // the level is an estimate (a word of the shared dictionary that has none of its own)
+  level_source?: string // where the estimate comes from: ai | entry | rank
   phonetic: string | null
   definition: string
   definition_vi?: string | null // the meaning in Vietnamese: shown first (meaning.ts); some words have only this one
@@ -87,7 +89,7 @@ export type VocabWord = {
 export type NewWord = { word: string; pos: string; level: Level; definition?: string; example?: string; image_key?: string }
 export type ImportReport = { added: number; existing: number; skipped: { row: number; word: string; reason: string }[] }
 /** A word of the app dictionary (the shared list) as the search shows it. */
-export type DictionaryWord = { id: number; word: string; pos: string; level: Level | '' /* '' = no CEFR level */; phonetic: string | null; definition: string; /** the meaning in Vietnamese, shown first; null until it has been made */ definition_vi?: string | null; example: string; image: string | null; in_my_list: boolean; /** what the learner chose when they added it: the meanings kept (null: all) and their own wording of the definition and the example */ my_senses?: number[] | null; my_definition?: string | null; my_example?: string | null; my_pos?: string | null; my_level?: string | null; my_image?: string | null }
+export type DictionaryWord = { id: number; word: string; pos: string; level: Level | '' /* '' = no CEFR level */; /** the level is an estimate (the word has none of its own) */ level_estimated?: boolean; level_source?: string; phonetic: string | null; definition: string; /** the meaning in Vietnamese, shown first; null until it has been made */ definition_vi?: string | null; example: string; image: string | null; in_my_list: boolean; /** what the learner chose when they added it: the meanings kept (null: all) and their own wording of the definition and the example */ my_senses?: number[] | null; my_definition?: string | null; my_example?: string | null; my_pos?: string | null; my_level?: string | null; my_image?: string | null }
 /** A word set (Vocabulary > Word sets): how many of its words the learner has put on their list, said they know, or has still to see. */
 export type PackSummary = { id: string; set: string; part: number; parts: number; title: string; title_vi: string; description: string; description_vi: string; source: string; license: string; url: string; total: number; added: number; known: number; left: number }
 /** A set and the next word in it (null when the learner has been through it). */

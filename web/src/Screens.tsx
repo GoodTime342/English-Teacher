@@ -34,6 +34,7 @@ import { VERSION } from './version'
 import { PACES, SAMPLE, VOICE_SLOTS, availableSlots, setPace, setVoicePref, slotKey, speak, supported, getVoicePref, useEnglishVoices, DEFAULT_SLOT, type Pace, type VoiceSlot } from './speech'
 import type { MockSession } from './session'
 import { LEVELS, type Level, type Scenario, type SessionResult, type Settings as UserSettings, type User, type VocabWord } from './types'
+import { levelText, levelTitle } from './levelText'
 
 const A = 'var(--color-accent)'
 const heading = (kicker: string, title: string, sub?: string) => (
@@ -347,7 +348,7 @@ export function Vocab({ backend, addWord }: Common & { addWord?: { word: string;
             <>
               {srsNote && <div data-srs-note role="status" style={{ fontSize: 12, color: 'var(--color-accent-300)' }}>{t('srs.note', { word: srsNote.word, level: srsNote.level, when: wait(srsNote.minutes) })}</div>}
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span className="tag tag-accent">{card.level}</span>
+                <span className="tag tag-accent" title={levelTitle(card, t('level.estimated'), t('level.estimatedAi'))}>{levelText(card)}</span>
                 <span data-card-srs={card.srs_level ?? 0} title={t(`srs.d${Math.max(1, card.srs_level ?? 0)}` as Key)} style={{ display: 'inline-flex', gap: 3, alignItems: 'center', fontSize: 12, color: 'var(--color-neutral-400)' }}>
                   {[1, 2, 3, 4, 5, 6].map((n) => <i key={n} style={{ width: 7, height: 7, borderRadius: '50%', background: n <= (card.srs_level ?? 0) ? 'var(--color-accent)' : 'var(--color-neutral-700)' }} />)}
                   <span style={{ marginLeft: 4 }}>{t(`srs.l${card.srs_level ?? 0}` as Key)}</span>

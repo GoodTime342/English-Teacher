@@ -15,7 +15,7 @@ from ..config import get_settings
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
 from ..schemas import CEFR_LEVELS, my_image, word_image, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
-from ..services import activity, image_fetch, picture_job, senses, srs, translate
+from ..services import activity, image_fetch, picture_job, senses, srs, translate, word_level
 from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
 
@@ -208,7 +208,11 @@ def search_dictionary(user: CurrentUser, db: DbDep, q: str = Query("", max_lengt
         r[0]: {"senses": r[1], "definition": r[2], "example": r[3], "pos": r[4], "level": r[5], "image": storage.view_url(r[6]) if r[6] and storage is not None else None, "image_credit": r[7]}
         for r in db.execute(select(UserVocab.word_id, UserVocab.senses, UserVocab.my_definition, UserVocab.my_example, UserVocab.my_pos, UserVocab.my_level, UserVocab.my_image_key, UserVocab.my_image_credit).where(UserVocab.user_id == user.id, UserVocab.word_id.in_([w.id for w in rows]))).all()
     }
-    return {"total": total, "items": [dictionary_out(w, w.id in mine, mine.get(w.id)) for w in rows]}
+    best = {}  # the lowest level any entry of a word has, for the entries of it that have none
+    for w in rows:
+        if w.level and (w.word not in best or word_level.ORDER.index(w.level) < word_level.ORDER.index(best[w.word])):
+            best[w.word] = w.level
+    return {"total": total, "items": [dictionary_out(w, w.id in mine, mine.get(w.id), (best[w.word],) if w.word in best else ()) for w in rows]}
 
 
 class SuggestIn(BaseModel):

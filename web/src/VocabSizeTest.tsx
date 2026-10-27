@@ -5,6 +5,7 @@ import { useI18n, type Key } from './i18n'
 import { meaningOf } from './meaning'
 import type { DictionaryWord, VocabTestDone, VocabTestInfo, VocabTestResult } from './types'
 import { columnsOf, fakesTicked, markerAt, sizeText, toAnswers, type TestWord } from './vocabTest'
+import { levelText } from './levelText'
 
 const A = 'var(--color-accent)'
 const TOP = 20000 // the end of the word list the test draws from
@@ -72,7 +73,7 @@ function Result({ info, done, fakes, onAgain, go, backend }: { info: VocabTestIn
             return (
               <div key={w.id} data-vt-learn-word={w.word} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderTop: '1px solid var(--color-divider)' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 500 }}>{w.word} <span className="card-meta">{w.pos}{w.level ? ` · ${w.level}` : ''}</span></div>
+                  <div style={{ fontWeight: 500 }}>{w.word} <span className="card-meta">{w.pos}{w.level ? ` · ${levelText(w)}` : ''}</span></div>
                   <div className="card-meta" style={{ overflowWrap: 'anywhere' }}>{meaningOf(w)}</div>
                 </div>
                 <button type="button" className={`btn ${mine ? 'btn-ghost' : 'btn-secondary'}`} data-vt-add={w.word} disabled={mine} onClick={() => add(w)} style={{ padding: '4px 14px', flex: 'none' }}>{mine ? <><i className="ph ph-check" /> {t('vtest.added')}</> : <><i className="ph ph-plus" /> {t('vtest.add')}</>}</button>
