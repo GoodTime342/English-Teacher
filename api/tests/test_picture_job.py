@@ -1,6 +1,6 @@
 """The "find pictures for my words" button: a background run of the picture filler over one learner's list."""
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -78,10 +78,28 @@ def test_it_leaves_other_peoples_words_alone(env):
 
 def test_a_word_without_a_good_picture_is_counted_as_not_found(env):
     env.mine("penguin", "horse")
-    p = Provider({"penguin": [good("penguin")], "horse": [cand(title="Antarctica", tags=["ice"])]})
+    p = Provider({"penguin": [good("penguin")], "horse": [cand(title="Antarctica", tags=["ice"], license="by-nc")]})  # a licence that does not allow keeping a copy
     env.find(p)
     s = env.status()
     assert (s["found"], s["no_match"], s["done"]) == (1, 1, 2)
+
+
+def test_the_button_takes_any_part_of_speech_and_a_near_picture_and_retries_what_an_earlier_run_left(env):
+    env.mine("insistent", "recluse", "dire", pos="adjective")
+    long_ago = datetime.now(timezone.utc) - timedelta(hours=1)
+    just_now = datetime.now(timezone.utc) - timedelta(minutes=1)
+    with SessionLocal() as db:
+        db.query(VocabWord).filter(VocabWord.word == "recluse").update({"image_tried_at": long_ago})  # the strict automatic run found nothing
+        db.query(VocabWord).filter(VocabWord.word == "dire").update({"image_tried_at": just_now})  # tried a moment ago: left alone
+        db.commit()
+    near = cand(title="a sad man alone", tags=["lonely"], license="pexels")  # does not say the word, but is a picture the learner can replace
+    p = Provider({"insistent": [near], "recluse": [near]})
+    env.find(p)
+    s = env.status()
+    assert (s["total"], s["found"]) == (2, 2)
+    with SessionLocal() as db:
+        got = {w.word: bool(w.image_key) for w in db.query(VocabWord).all()}
+    assert got == {"insistent": True, "recluse": True, "dire": False}
 
 
 def test_only_a_batch_is_taken_at_a_time(env, monkeypatch):

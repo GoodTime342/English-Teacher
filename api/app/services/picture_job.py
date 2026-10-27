@@ -36,7 +36,7 @@ def status(user_id) -> dict:
 def how_many(db, user_id) -> int:
     """How many words a run would work on now."""
     now = datetime.now(timezone.utc)
-    return min(JOB_LIMIT, len(db.scalars(autofill.pending(db, now, user_id=user_id)).all()))
+    return min(JOB_LIMIT, len(db.scalars(autofill.pending(db, now, user_id=user_id, lenient=True)).all()))
 
 
 def start(user_id, total: int, spawn=None, follow: bool = False) -> dict:
@@ -76,7 +76,7 @@ def run(user_id, pause: float | None = None, follow: bool = False) -> None:
     try:
         for _ in range(MAX_ROUNDS if follow else 1):
             with SessionLocal() as db:
-                report = autofill.fill(db, get_provider(), get_storage(), limit=JOB_LIMIT, user_id=user_id, concrete_only=False, on_progress=progress, log=lambda *_: None, pause=PAUSE if pause is None else pause)
+                report = autofill.fill(db, get_provider(), get_storage(), limit=JOB_LIMIT, user_id=user_id, concrete_only=False, lenient=True, on_progress=progress, log=lambda *_: None, pause=PAUSE if pause is None else pause)
                 more = how_many(db, user_id) if follow and report.stopped == "limit" else 0
             with _lock:
                 _state["stopped"] = report.stopped
