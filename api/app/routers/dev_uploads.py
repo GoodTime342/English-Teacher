@@ -5,7 +5,7 @@ these routes answer 404, so they do nothing on the deployed app.
 """
 from fastapi import APIRouter, HTTPException, Request, Response
 
-from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, MemoryStorage, get_storage
+from ..services.storage import ALLOWED_TYPES, MAX_AVATAR_BYTES, MAX_IMAGE_BYTES, MemoryStorage, get_storage
 
 router = APIRouter(prefix="/dev-uploads", tags=["dev"])
 
@@ -22,7 +22,7 @@ async def put(name: str, request: Request):
     storage = _memory()
     content_type = request.headers.get("content-type", "")
     body = await request.body()
-    if content_type not in ALLOWED_TYPES or len(body) > MAX_IMAGE_BYTES * 4:  # the size check that counts is made when the picture is attached
+    if content_type not in ALLOWED_TYPES or len(body) > max(MAX_IMAGE_BYTES * 4, MAX_AVATAR_BYTES):  # the size check that counts is made when the picture is attached
         raise HTTPException(422, "image_invalid")
     storage.files[name] = (body, content_type)
     return {"ok": True}

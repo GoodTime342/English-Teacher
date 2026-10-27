@@ -12,7 +12,9 @@ export function fitWithin(width: number, height: number, max: number): { width: 
   return { width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)) }
 }
 
-export const AVATAR_SIDE = 256
+export const AVATAR_SIDE = 1024 // a profile picture is kept sharp: up to 1024 px (never enlarged), shown at up to ~460 px on a phone or a screen with 2x pixels
+export const AVATAR_MAX_BYTES = 1_500_000 // under MAX_AVATAR_BYTES in api/app/services/storage.py
+const AVATAR_QUALITIES = [0.95, 0.9, 0.85, 0.8, 0.7, 0.6, 0.5]
 
 export const MAX_ZOOM = 4
 
@@ -51,17 +53,24 @@ export const squareCrop = (width: number, height: number) => cropSquare(width, h
 
 const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) => new Promise<Blob | null>((done) => canvas.toBlob(done, type, quality))
 
-/** The canvas as WebP (JPEG where WebP cannot be written) of at most IMAGE_MAX_BYTES, or null if it will not fit. */
-async function encodeSmall(canvas: HTMLCanvasElement): Promise<Blob | null> {
+/** The side a profile picture is drawn at: the square cut out is kept whole up to `max` pixels, never enlarged. */
+export const avatarSide = (cut: number, max = AVATAR_SIDE): number => Math.max(1, Math.min(max, cut))
+
+/** The canvas as WebP (JPEG where WebP cannot be written) at the highest of `qualities` that is at most `maxBytes`, or null if none fits. */
+async function encodeBest(canvas: HTMLCanvasElement, maxBytes: number, qualities: readonly number[]): Promise<Blob | null> {
   for (const type of FORMATS)
-    for (const q of QUALITIES) {
+    for (const q of qualities) {
       const blob = await toBlob(canvas, type, q)
-      if (blob && blob.type === type && blob.size <= IMAGE_MAX_BYTES) return blob // a browser that cannot write WebP hands back a PNG: skip it
+      if (blob && blob.type === type && blob.size <= maxBytes) return blob // a browser that cannot write WebP hands back a PNG: skip it
     }
   return null
 }
 
-/** A profile picture: the chosen square (the middle one by default) of any picture the browser can open, 256 px, as a small WebP. Throws 'image_unreadable'. */
+/** The same for a word picture: a small file (IMAGE_MAX_BYTES). */
+const encodeSmall = (canvas: HTMLCanvasElement) => encodeBest(canvas, IMAGE_MAX_BYTES, QUALITIES)
+
+/** A profile picture: the chosen square (the middle one by default) of any picture the browser can open, as sharp as it can be (up to 1024 px,
+ *  never enlarged, WebP at the highest quality that fits in 1.5 MB). Throws 'image_unreadable' or 'image_too_big'. */
 export async function resizeSquare(file: Blob, crop: Crop = CENTRED, side = AVATAR_SIDE): Promise<Blob> {
   let bitmap: ImageBitmap
   try {
@@ -70,13 +79,15 @@ export async function resizeSquare(file: Blob, crop: Crop = CENTRED, side = AVAT
     throw new Error('image_unreadable')
   }
   const { sx, sy, side: s } = cropSquare(bitmap.width, bitmap.height, crop)
-  const canvas = Object.assign(document.createElement('canvas'), { width: side, height: side })
+  const out = avatarSide(s, side)
+  const canvas = Object.assign(document.createElement('canvas'), { width: out, height: out })
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('image_unreadable')
   ctx.fillStyle = '#fff'
-  ctx.fillRect(0, 0, side, side)
-  ctx.drawImage(bitmap, sx, sy, s, s, 0, 0, side, side)
-  const blob = await encodeSmall(canvas)
+  ctx.fillRect(0, 0, out, out)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(bitmap, sx, sy, s, s, 0, 0, out, out)
+  const blob = await encodeBest(canvas, AVATAR_MAX_BYTES, AVATAR_QUALITIES)
   if (!blob) throw new Error('image_too_big')
   return blob
 }

@@ -57,3 +57,11 @@ test('zoomCrop keeps the middle, and pulls the cut back in when zooming out near
   assert.deepEqual(cropSquare(1000, 1000, z), { sx: 0, sy: 0, side: 500 })
   assert.equal(zoomCrop(1000, 1000, { zoom: 1, x: 0.5, y: 0.5 }, 9).zoom, 4)
 })
+
+test('a profile picture keeps the whole cut, up to 1024 px, and is never enlarged', async () => {
+  const { avatarSide, AVATAR_SIDE } = await import('./image.ts')
+  assert.equal(AVATAR_SIDE, 1024)
+  assert.equal(avatarSide(3000), 1024)
+  assert.equal(avatarSide(700), 700)
+  assert.equal(avatarSide(0), 1)
+})
