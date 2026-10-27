@@ -105,3 +105,8 @@ def test_api_refuses_unknown_words(client):
     assert client.post("/api/vocab-test/finish", json={"answers": answers}).status_code == 422
     answers[0] = {"word": start[0]["word"], "fake": not start[0]["fake"], "ticked": True}
     assert client.post("/api/vocab-test/finish", json={"answers": answers}).status_code == 422
+
+
+def test_the_progress_page_shows_the_same_level_sizes_as_the_vocabulary_test(client):
+    shown = {l["level"]: l["words_from"] for l in client.get("/api/progress").json()["levels"]}
+    assert shown == dict(vt.LEVEL_STARTS)

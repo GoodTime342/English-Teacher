@@ -401,14 +401,13 @@ export function Vocab({ backend, addWord }: Common & { addWord?: { word: string;
 }
 
 export function Progress({ backend }: Common) {
-  const { t, lang, locale } = useI18n()
+  const { t, locale } = useI18n()
   const { data, error, reload } = useLoad(() => backend.progress())
   const ach = useLoad(() => backend.achievements()) // a nice-to-have: the page works without it
   if (!data) return <Pending error={error} reload={reload} />
   const top = Math.max(1, ...data.week.map((d) => d.minutes))
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
   const weekday = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString(locale, { weekday: 'short' })
-  const words = (s: string) => (lang === 'vi' ? s.replace(/\bwords\b/, 'từ') : s)
   return (
     <div style={stack}>
       {heading(t('prog.kicker'), t('prog.title'))}
@@ -419,7 +418,7 @@ export function Progress({ backend }: Common) {
             <div key={l.level} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div style={{ height: 4, borderRadius: 2, background: l.state === 'done' ? A : l.state === 'current' ? `linear-gradient(90deg,var(--color-accent) ${l.percent}%,var(--color-neutral-800) ${l.percent}%)` : 'var(--color-neutral-800)' }} />
               <div style={{ fontSize: 15, fontWeight: 500, color: l.state === 'locked' ? 'var(--color-neutral-500)' : 'var(--color-text)' }}>{l.level}</div>
-              <div className="card-meta">{words(l.words)}</div>
+              <div className="card-meta">{l.words_from === 0 ? t('prog.wordsStart') : t('prog.wordsFrom', { n: l.words_from.toLocaleString(locale) })}</div>
             </div>
           ))}
         </div>
