@@ -224,7 +224,7 @@ def test_review_task_appears_when_words_are_due(client):
         u = db.query(User).filter_by(device_id="test-device-0001").one()
         words = db.query(VocabWord).filter(VocabWord.user_id.is_(None)).limit(3).all()
         for w in words:
-            db.add(UserVocab(user_id=u.id, word_id=w.id))
+            db.add(UserVocab(user_id=u.id, word_id=w.id, level=1, reps=1))  # already through the learning step
         db.commit()
     p = put(client, "C1", 30).json()["path"]
     review = next(t for t in p["today"] if t["kind"] == "review")

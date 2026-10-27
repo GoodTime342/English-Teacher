@@ -109,8 +109,8 @@ def test_session_ownership_and_empty_session(client):
 
 def test_vocab_review_cycle(client):
     before = client.get("/api/vocab").json()
-    assert before["due_now"] >= 1
-    card = client.get("/api/vocab/review").json()[0]
+    assert before["due_now"] == 0 and client.get("/api/vocab/review").json() == []  # new words wait for the learning step
+    card = client.get("/api/vocab/learn").json()["words"][0]
     for _ in range(3):
         r = client.post(f"/api/vocab/{card['id']}/review", json={"grade": "good"}).json()
     assert r["status"] == "learned" and r["reps"] == 3

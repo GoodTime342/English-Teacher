@@ -35,7 +35,7 @@ def _aware(d: datetime | None) -> datetime | None:
 
 def vocabulary(db: Db, user: User, now: datetime) -> dict:
     rows = db.scalars(select(UserVocab).where(UserVocab.user_id == user.id)).unique().all()
-    due = [uv for uv in rows if _aware(uv.due_at) <= now]
+    due = [uv for uv in rows if not srs.is_new(uv) and _aware(uv.due_at) <= now]
     by_level = {i: 0 for i in range(0, srs.MAX_LEVEL + 1)}
     for uv in rows:
         by_level[min(uv.level or 0, srs.MAX_LEVEL)] += 1

@@ -81,7 +81,7 @@ export type VocabWord = {
   image?: string | null // where to fetch the word's picture, if it has one
   image_credit?: string | null // who a picture found on the web is credited to
   image_auto?: boolean // a shared word's picture that was found by search: a learner may replace or remove it (one from a set may not)
-  status: 'learned' | 'due_now' | 'due_soon'
+  status: 'new' | 'learned' | 'due_now' | 'due_soon' // new: added but not yet through the learning step (see Learn.tsx)
   reps: number
   srs_level?: number // the memory level 0 (not reviewed yet) to 6 (see srs.ts)
   lapses?: number // how many times it was forgotten after being remembered

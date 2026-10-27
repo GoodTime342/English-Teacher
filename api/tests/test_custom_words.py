@@ -24,11 +24,12 @@ def test_add_a_word_with_pos_level_meaning_and_example(client):
     body = r.json()
     assert body["existing"] is False
     w = body["word"]
-    assert w["word"] == "serendipity" and w["custom"] is True and w["status"] == "due_now"
+    assert w["word"] == "serendipity" and w["custom"] is True and w["status"] == "new"
     assert (w["pos"], w["level"]) == ("noun", "C1")
     assert w["definition"] == "finding good things by chance" and w["example"] == "It was pure serendipity."
     assert my_words(client)["serendipity"]["custom"] is True
-    assert client.get("/api/vocab/review").json()  # reviewable straight away
+    assert client.get("/api/vocab/review").json() == []  # not reviewed until the learning step is done
+    assert "serendipity" in [x["word"] for x in client.get("/api/vocab/learn").json()["words"]]
 
 
 def test_pos_and_level_are_required_and_checked(client):

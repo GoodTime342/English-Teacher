@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .models import Scenario, Session, User, UserVocab
-from .services import admin as admin_service, senses, word_level
+from .services import admin as admin_service, senses, srs, word_level
 from .services.levels import LEVEL_NAMES, next_level
 from .services.storage import get_storage
 
@@ -261,7 +261,7 @@ def vocab_out(uv: UserVocab, learned: bool, now: datetime) -> dict:
         "image": my_image(uv) or word_image(w),  # the learner's own picture when they gave one
         "image_credit": uv.my_image_credit if my_image(uv) else w.image_credit,
         "image_auto": False if my_image(uv) else is_auto_image(w),
-        "status": "due_now" if due <= now else ("learned" if learned else "due_soon"),  # a word that is due comes back whatever its level
+        "status": "new" if srs.is_new(uv) else "due_now" if due <= now else ("learned" if learned else "due_soon"),  # new: waiting for the learning step; a word that is due comes back whatever its level
         "due_at": iso(uv.due_at),
         "reps": uv.reps,
         "srs_level": uv.level or 0,
