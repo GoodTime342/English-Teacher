@@ -53,7 +53,7 @@ export default function WordList({ words, imagesEnabled, pictureSearch, onFind, 
               <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 16, fontWeight: 500 }}>{w.word}</span>
                 {w.pos && <span data-pos style={{ fontSize: 12, fontStyle: 'italic', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
-                <span className="tag tag-neutral" title={levelTitle(w, t('level.estimated'))}>{levelText(w)}</span>
+                <span className="tag tag-neutral" title={levelTitle(w, t('level.estimated'), t('level.estimatedAi'))}>{levelText(w)}</span>
                 <PronounceButtons word={w.word} />
                 {w.custom && <span className="tag tag-neutral" data-mine>{t('vocab.mine')}</span>}
               </div>

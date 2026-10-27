@@ -178,7 +178,7 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureS
                     <b style={{ fontWeight: 600 }}>{typed}</b>{rest} <i style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{(POS_LIST as readonly string[]).includes(w.pos) ? t(`pos.${w.pos}` as Key) : w.pos}</i>
                     {meaningOf(w) && <span style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}> · {meaningOf(w)}</span>}
                   </span>
-                  {w.level && <span className="tag tag-neutral" title={levelTitle(w, t('level.estimated'))}>{levelText(w)}</span>}
+                  {w.level && <span className="tag tag-neutral" title={levelTitle(w, t('level.estimated'), t('level.estimatedAi'))}>{levelText(w)}</span>}
                   {w.in_my_list ? <span style={{ fontSize: 12, color: 'var(--color-neutral-400)', whiteSpace: 'nowrap' }}><i className="ph ph-check" /> {t('dict.inList')}</span> : <i className="ph ph-plus" aria-hidden />}
                 </li>
               )

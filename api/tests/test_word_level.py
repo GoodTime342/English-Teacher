@@ -11,11 +11,14 @@ def test_the_rank_gives_the_level_and_a_word_rarer_than_the_list_is_c2():
 
 
 def test_a_level_that_is_set_is_kept_and_a_sibling_gives_the_lowest_level():
-    assert word_level.shown("other", "B2") == ("B2", False)
-    assert word_level.shown("other", "", ["A2", "A1", ""]) == ("A1", True)
+    assert word_level.shown("other", "B2") == ("B2", "")
+    assert word_level.shown("other", "", ["A2", "A1", ""]) == ("A1", "entry")
     word = vocab_test.ranked()[6000]
-    assert word_level.shown(word, "") == (word_level.level_for_rank(6001), True)
-    assert word_level.shown("zzzzqx", "") == ("C2", True)
+    assert word_level.shown(word, "") == (word_level.level_for_rank(6001), "rank")
+    assert word_level.shown("zzzzqx", "") == ("C2", "rank")
+    assert word_level.shown("zzzzqx", "", ["A1"], "B1") == ("B1", "ai")  # the AI's level comes before the other entries and the rank
+    assert word_level.shown("zzzzqx", "A2", [], "B1") == ("A2", "")  # the word's own always wins
+    assert word_level.shown("zzzzqx", "", [], "Z9") == ("C2", "rank")  # not a level: ignored
 
 
 def add_unrated(word: str, pos: str, level: str = ""):

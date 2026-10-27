@@ -3,7 +3,8 @@
 Most of the dictionary (the open English-Vietnamese dictionary) is not rated: the source has no CEFR levels, and the features that go
 by level (the quiz, the starter words, the news suggestions, the picture search) leave those words out on purpose, so the stored
 level stays empty. But a learner who looks one up should still see a level. It is estimated here, only for showing, never stored:
-  - another entry of the same word that has a level gives its level (the commonest meaning, so the lowest);
+  - the level Gemini gave it, when `scripts/fill_levels.py` has been run (`vocab_words.level_ai`);
+  - else another entry of the same word that has a level gives its level (the commonest meaning, so the lowest);
   - else from how common the word is: its rank in data/word_rank.txt (the dictionary's words by frequency) against cuts halfway
     between the median ranks of the CEFR-tagged words of each level (A1 910, A2 2,274, B1 4,018, B2 6,788, C1 10,275, C2 13,803);
   - a word rarer than the list (about 20,000 words) is C2.
@@ -31,11 +32,14 @@ def lowest(levels) -> str:
     return min(rated, key=ORDER.index) if rated else ""
 
 
-def shown(word: str, level: str, siblings=()) -> tuple[str, bool]:
-    """(the level to show, whether it is an estimate). `siblings` are the levels of the other entries of the same word."""
+def shown(word: str, level: str, siblings=(), ai: str | None = None) -> tuple[str, str]:
+    """(the level to show, where it comes from): "" its own CEFR level, "ai" the level Gemini gave it (scripts/fill_levels.py), "entry"
+    another entry of the same word (`siblings` are their levels), "rank" how common the word is."""
     if level:
-        return level, False
+        return level, ""
+    if ai in ORDER:
+        return ai, "ai"
     other = lowest(siblings)
     if other:
-        return other, True
-    return level_for_rank(vocab_test.rank_of(word)), True
+        return other, "entry"
+    return level_for_rank(vocab_test.rank_of(word)), "rank"
