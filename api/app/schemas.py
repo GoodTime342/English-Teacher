@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .models import Scenario, Session, User, UserVocab
-from .services import senses, word_level
+from .services import admin as admin_service, senses, word_level
 from .services.levels import LEVEL_NAMES, next_level
 from .services.storage import get_storage
 
@@ -155,6 +155,7 @@ def user_out(u: User) -> dict:
         "avatar": avatar_url(u),
         "account": {"provider": "google", "email": u.email} if u.google_sub else {"provider": "password", "email": u.email} if u.password_hash else None,
         "avatars_enabled": get_storage() is not None,
+        "admin": admin_service.is_admin(u),
         "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": "", "mascot_on": True, "frame": "", "news_topics": [], **REVIEW_DEFAULTS, **{k: v for k, v in (u.settings or {}).items() if not k.startswith("_")}},
     }
 

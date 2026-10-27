@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { AdminFeedbackPage, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
@@ -22,6 +22,14 @@ export interface Backend {
   uploadAvatar(image: Blob): Promise<string>
   /** Use an uploaded picture as the profile picture, or none (null). */
   setAvatar(imageKey: string | null): Promise<User>
+  /** Send a note from the flag button; the pictures are uploaded first (already shrunk). */
+  sendFeedback(note: { category: FeedbackCategory; message: string; images: Blob[]; page: string; version: string }): Promise<void>
+  /** The admin pages (a 403 for anybody else). */
+  adminOverview(): Promise<AdminOverview>
+  adminUsers(offset?: number): Promise<{ total: number; items: AdminUserRow[] }>
+  adminFeedback(status: FeedbackStatus | 'all', offset?: number): Promise<AdminFeedbackPage>
+  adminSetFeedback(id: number, status: FeedbackStatus): Promise<void>
+  adminDeleteFeedback(id: number): Promise<void>
   placementQuestions(): Promise<Question[]>
   submitPlacement(answers: { question_id: number; choice: number }[]): Promise<PlacementResult>
   scenarios(): Promise<Scenario[]>
@@ -154,6 +162,21 @@ export const apiBackend: Backend = {
     return r.image_key
   },
   setAvatar: (imageKey) => (imageKey === null ? call('/users/me/avatar', { method: 'DELETE' }) : call('/users/me/avatar', { method: 'PUT', body: { image_key: imageKey } })),
+  sendFeedback: async (note) => {
+    const keys: string[] = []
+    for (const image of note.images) {
+      const r = await call<{ image_key: string; url: string; headers: Record<string, string> }>('/feedback/upload', { method: 'POST', body: { content_type: image.type, size: image.size } })
+      const put = await fetch(r.url, { method: 'PUT', headers: r.headers, body: image })
+      if (!put.ok) throw new Error(`${put.status} {"detail":"upload_failed"}`)
+      keys.push(r.image_key)
+    }
+    await call('/feedback', { method: 'POST', body: { category: note.category, message: note.message, image_keys: keys, page: note.page, version: note.version } })
+  },
+  adminOverview: () => call('/admin/overview'),
+  adminUsers: (offset = 0) => call(`/admin/users?limit=50&offset=${offset}`),
+  adminFeedback: (status, offset = 0) => call(`/admin/feedback?status=${status}&limit=30&offset=${offset}`),
+  adminSetFeedback: async (id, status) => void (await call(`/admin/feedback/${id}`, { method: 'PATCH', body: { status } })),
+  adminDeleteFeedback: async (id) => void (await call(`/admin/feedback/${id}`, { method: 'DELETE' })),
   placementQuestions: () => call('/placement/questions'),
   submitPlacement: (answers) => call('/placement', { method: 'POST', body: { answers } }),
   scenarios: () => call('/scenarios'),
@@ -305,6 +328,12 @@ export function createOfflineBackend(): Backend {
       return key
     },
     setAvatar: async (imageKey) => ((user = { ...user, avatar: imageKey ? (pictures.get(imageKey) ?? null) : null }), user),
+    sendFeedback: async () => undefined, // nobody to send it to
+    adminOverview: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminUsers: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminSetFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminDeleteFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },
     placementQuestions: async () => OFFLINE_QUESTIONS.map(({ id, prompt, options }) => ({ id, prompt, options })),
     submitPlacement: async (answers) => {
       const score = answers.filter((a) => OFFLINE_QUESTIONS.find((q) => q.id === a.question_id)?.answer === a.choice).length

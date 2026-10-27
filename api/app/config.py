@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # Signing in with Google (services/auth.py). The client id is the public id of an OAuth client made in the Google Cloud
     # console (not a secret). Without it the sign-in screen offers only the guest and demo options.
     google_client_id: str | None = None
+    # Who may open the admin pages: Google-verified email addresses, comma separated (ADMIN_EMAILS). Nobody when empty. An account made with
+    # an email and password never counts, since that email is not verified.
+    admin_emails: str = ""
     google_fake_tokens: bool = False  # testing only: accept "fake:{json}" as a Google credential (refused when RENDER is set)
     email_signup: bool = True  # accounts with an email and password (off: the old demo login form shows when Google is not set up)
     session_days: int = 30  # how long a sign-in lasts
