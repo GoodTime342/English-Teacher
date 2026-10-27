@@ -861,6 +861,7 @@ const en = {
   'pace.Normal': 'Normal',
   'pace.Fast': 'Fast',
   // CEFR level names
+  'level.estimated': 'Estimated from how common the word is',
   'level.A1': 'Beginner',
   'level.A2': 'Elementary',
   'level.B1': 'Intermediate',
@@ -1702,6 +1703,7 @@ const vi: Record<Key, string> = {
   'pace.Slow': 'Chậm',
   'pace.Normal': 'Bình thường',
   'pace.Fast': 'Nhanh',
+  'level.estimated': 'Ước lượng theo độ phổ biến của từ',
   'level.A1': 'Mới bắt đầu',
   'level.A2': 'Sơ cấp',
   'level.B1': 'Trung cấp',
