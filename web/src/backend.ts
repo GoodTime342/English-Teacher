@@ -1,7 +1,7 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
 import type { Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
-import { normalizeQuery } from './dictionary'
+import { isVietnamese, normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
 import { isLearned, outcome, type Grade } from './srs'
 import { offlinePath } from './pathPlan'
@@ -418,11 +418,15 @@ export function createOfflineBackend(): Backend {
       const n = normalizeQuery(q)
       const all = [...OFFLINE_VOCAB, ...OFFLINE_DICTIONARY]
       if (!n) return { total: byWord ? new Set(all.map((d) => d.word)).size : all.length, items: [] }
-      const hits = all
-        .filter((d) => d.word.startsWith(n))
+      const vietnamese = isVietnamese(n)
+      const byMeaning = (d: object) => ((d as { definition_vi?: string | null }).definition_vi ?? '').toLowerCase().includes(n)
+      let matched: 'word' | 'meaning' = vietnamese ? 'meaning' : 'word'
+      let hits = all
+        .filter((d) => (vietnamese ? byMeaning(d) : d.word.startsWith(n)))
         .sort((a, b) => Number(b.word === n) - Number(a.word === n) || a.level.localeCompare(b.level) || a.word.localeCompare(b.word) || a.pos.localeCompare(b.pos))
+      if (byWord && !hits.length && !vietnamese) (hits = all.filter(byMeaning), matched = hits.length ? 'meaning' : 'word') // no English word starts with it: maybe Vietnamese without accents
       const page = byWord ? hits.filter((d) => [...new Set(hits.map((h) => h.word))].slice(offset, offset + limit).includes(d.word)) : hits.slice(offset, offset + limit)
-      return { total: byWord ? new Set(hits.map((h) => h.word)).size : hits.length, items: page.map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, definition_vi: 'definition_vi' in d ? d.definition_vi : null, example: d.example, image: null, in_my_list: words.has(d.id), my_senses: mineOf.get(d.id)?.senses ?? null, my_definition: mineOf.get(d.id)?.definition ?? null, my_example: mineOf.get(d.id)?.example ?? null })) }
+      return { total: byWord ? new Set(hits.map((h) => h.word)).size : hits.length, matched, items: page.map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, definition_vi: 'definition_vi' in d ? d.definition_vi : null, example: d.example, image: null, in_my_list: words.has(d.id), my_senses: mineOf.get(d.id)?.senses ?? null, my_definition: mineOf.get(d.id)?.definition ?? null, my_example: mineOf.get(d.id)?.example ?? null })) }
     },
     packs: async () => [offlinePack()],
     packWords: async () => OFFLINE_DICTIONARY.map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, status: words.has(d.id) ? 'added' : known.has(d.id) ? 'known' : 'todo' })),

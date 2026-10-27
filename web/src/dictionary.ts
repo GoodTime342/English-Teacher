@@ -12,6 +12,25 @@ export function splitMatch(word: string, query: string): [string, string] {
   return q && word.toLowerCase().startsWith(q) ? [word.slice(0, q.length), word.slice(q.length)] : ['', word]
 }
 
+/** Does the text have a letter English does not use (an accented Vietnamese letter, đ)? Such a search is looked up in the Vietnamese meanings. */
+export const isVietnamese = (text: string): boolean => /[^\u0000-\u007f\s\d\p{P}]/u.test(text) && /\p{L}/u.test(text)
+
+/** A text cut into the pieces that are the searched text (`hit`) and those that are not, to highlight what matched. */
+export function highlight(text: string, query: string): { text: string; hit: boolean }[] {
+  const q = normalizeQuery(query)
+  if (!q) return [{ text, hit: false }]
+  const out: { text: string; hit: boolean }[] = []
+  const low = text.toLowerCase()
+  let at = 0
+  for (let i = low.indexOf(q); i >= 0; i = low.indexOf(q, at)) {
+    if (i > at) out.push({ text: text.slice(at, i), hit: false })
+    out.push({ text: text.slice(i, i + q.length), hit: true })
+    at = i + q.length
+  }
+  if (at < text.length) out.push({ text: text.slice(at), hit: false })
+  return out.length ? out : [{ text, hit: false }]
+}
+
 /** Move the highlighted suggestion with the arrow keys; -1 means none. Wraps round, and skips nothing (callers skip the unavailable ones). */
 export function nextIndex(current: number, count: number, key: 'ArrowDown' | 'ArrowUp'): number {
   if (count <= 0) return -1

@@ -233,7 +233,7 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 .me-open:hover { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
 
 /* the chatbot assistant's pop-up is wider than the others */
-.fab-pop[data-fab-pop='chat'] { width: 340px; max-width: calc(100vw - 88px); }
+.fab-pop[data-fab-pop='chat'] { width: 480px; max-width: calc(100vw - 88px); padding: 18px; }
 
 /* the language model's status light next to the version (LlmDot.tsx) */
 .llm-dot { display: inline-block; width: 9px; height: 9px; margin-left: 6px; border-radius: 50%; vertical-align: middle; flex: none; background: var(--color-danger); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-danger) 25%, transparent); }

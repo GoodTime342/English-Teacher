@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Backend } from './backend'
 import { VOCAB_CHANGED } from './backend'
 import AssistantChat from './AssistantChat'
+import LookupModal from './LookupModal'
+import { useLookupFab } from './lookupFab'
 import { useI18n } from './i18n'
 import type { VocabProgress } from './types'
 import WordsPanel from './WordsPanel'
@@ -12,10 +14,12 @@ type Open = null | 'chat' | 'streak'
 
 /** Three small round buttons at the bottom right of every screen but the chat: the chatbot assistant, today's vocabulary
  *  goal with the streak flame, and add a word. */
-export default function QuickActions({ backend, onReview }: { backend: Backend; onReview: () => void }) {
+export default function QuickActions({ backend, onReview, onAddOwn }: { backend: Backend; onReview: () => void; onAddOwn: (word: string) => void }) {
   const { t, locale } = useI18n()
   const [open, setOpen] = useState<Open>(null)
   const [adding, setAdding] = useState(false)
+  const [looking, setLooking] = useState(false)
+  const showLookup = useLookupFab()
   const [progress, setProgress] = useState<VocabProgress | null>(null)
   const [flags, setFlags] = useState({ images: false, search: false }) // what the add form can do, asked when it opens
   const stack = useRef<HTMLDivElement>(null)
@@ -67,6 +71,12 @@ export default function QuickActions({ backend, onReview }: { backend: Backend; 
   return (
     <>
       <div className="fab-stack" ref={stack} data-fab-stack>
+        {showLookup && (
+          <div className="fab-item">
+            <button className="fab" data-fab="lookup" aria-label={t('fab.lookup')} title={t('fab.lookup')} onClick={() => (setOpen(null), setLooking(true))}><i className="ph ph-magnifying-glass" /></button>
+          </div>
+        )}
+
         <div className="fab-item">
           <button className="fab" data-fab="chat" aria-label={t('fab.chat')} aria-expanded={open === 'chat'} onClick={() => toggle('chat')}><i className="ph ph-chat-circle-dots" /></button>
           {open === 'chat' && (
@@ -115,6 +125,8 @@ export default function QuickActions({ backend, onReview }: { backend: Backend; 
           <button className="fab fab-primary" data-fab="add" aria-label={t('fab.add')} onClick={openAdd}><i className="ph ph-plus" /></button>
         </div>
       </div>
+
+      {looking && <LookupModal backend={backend} onAddOwn={onAddOwn} onClose={() => setLooking(false)} />}
 
       {adding && (
         <div data-add-modal style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onMouseDown={(e) => e.target === e.currentTarget && setAdding(false)}>
