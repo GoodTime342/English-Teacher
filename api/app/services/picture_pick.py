@@ -100,6 +100,13 @@ def rank(cands: list[Candidate], word: str, definition: str = "") -> list[tuple[
     return [(s, c) for s, _i, c in sorted(scored, key=lambda t: (-t[0], t[1]))]
 
 
+def eligible_loose(c: Candidate) -> bool:
+    """For a word the learner asked a picture for by pressing the button: any picture with a licence that allows keeping a copy and nothing
+    adult about it. The word need not be in its tags and the meaning need not show, since an abstract word has no such picture and the
+    learner would rather have a near one (which they can replace) than none."""
+    return c.license.lower() in GOOD_LICENSES and not is_adult(c)
+
+
 def eligible(c: Candidate, s: int, word: str, definition: str = "") -> bool:
     """Good enough to be used without anybody looking: the word is in the picture's title or tags, its licence allows keeping a
     copy, its score is high, and (when the word has a meaning to check) the picture's title or tags also show a telling word of

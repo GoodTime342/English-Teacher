@@ -13,11 +13,12 @@ from sqlalchemy import exists, select
 from ..models import UserVocab, VocabWord
 from . import image_fetch
 from .image_search import SearchError
-from .picture_pick import MIN_AUTO_SCORE, eligible, is_concrete, rank
+from .picture_pick import MIN_AUTO_SCORE, eligible, eligible_loose, is_concrete, rank
 from .storage import new_shared_key
 
 PARTS_OF_SPEECH = ("noun",)  # only nouns for things (see picture_pick.is_concrete): a photo search for a verb or an idea finds anything
 RETRY_AFTER = timedelta(days=90)
+LENIENT_RETRY_AFTER = timedelta(minutes=10)  # a learner's own run tries again what an earlier run left, but not what it has just tried
 TRIES_PER_WORD = 4  # how many of the good results to try downloading
 SEARCH_SIZE = 20
 MAX_SEARCH_FAILURES = 5  # in a row: something is wrong (no network, the service is down), so stop
@@ -33,12 +34,15 @@ class Report:
     abstract: int = 0  # words passed over because they are not things you can photograph
 
 
-def pending(db, now: datetime, listed_only: bool = False, word: str | None = None, user_id=None):
-    """The shared words to give a picture, in the order to do them: words some learner has first, then the easy levels."""
+def pending(db, now: datetime, listed_only: bool = False, word: str | None = None, user_id=None, lenient: bool = False):
+    """The shared words to give a picture, in the order to do them: words some learner has first, then the easy levels. `lenient` (a learner
+    pressing the button) takes every part of speech and tries again what an earlier run left without a picture."""
     q = select(VocabWord).where(
-        VocabWord.user_id.is_(None), VocabWord.level != "", VocabWord.image_key.is_(None), VocabWord.image_url.is_(None), VocabWord.pos.in_(PARTS_OF_SPEECH),
-        (VocabWord.image_tried_at.is_(None)) | (VocabWord.image_tried_at < now - RETRY_AFTER),
+        VocabWord.user_id.is_(None), VocabWord.level != "", VocabWord.image_key.is_(None), VocabWord.image_url.is_(None),
+        (VocabWord.image_tried_at.is_(None)) | (VocabWord.image_tried_at < now - (LENIENT_RETRY_AFTER if lenient else RETRY_AFTER)),
     )
+    if not lenient:
+        q = q.where(VocabWord.pos.in_(PARTS_OF_SPEECH))
     listed = exists().where(UserVocab.word_id == VocabWord.id)
     if user_id is not None:  # only the words on this learner's own list
         q = q.where(exists().where(UserVocab.word_id == VocabWord.id, UserVocab.user_id == user_id))
@@ -50,11 +54,11 @@ def pending(db, now: datetime, listed_only: bool = False, word: str | None = Non
 
 
 def fill(db, provider, storage, *, limit: int, pause: float = 3.2, listed_only: bool = False, word: str | None = None, dry_run: bool = False, user_id=None, concrete_only: bool = True, on_progress=None,
-         allow_private: bool = False, log=print, sleep=time.sleep, now: datetime | None = None) -> Report:
+         allow_private: bool = False, lenient: bool = False, log=print, sleep=time.sleep, now: datetime | None = None) -> Report:
     """Fill up to `limit` words. `pause` seconds between searches keeps under Openverse's 20 a minute."""
     now = now or datetime.now(timezone.utc)
     report = Report()
-    todo = db.scalars(pending(db, now, listed_only, word, user_id)).all()
+    todo = db.scalars(pending(db, now, listed_only, word, user_id, lenient)).all()
     words = [w for w in todo if not concrete_only or is_concrete(w.word, w.pos)]
     report.abstract = len(todo) - len(words)
     failures = 0
@@ -91,7 +95,7 @@ def fill(db, provider, storage, *, limit: int, pause: float = 3.2, listed_only: 
         failures = 0
         searched += 1
         ranked = rank(found, row.word, row.definition)
-        good = [(s, c) for s, c in ranked if eligible(c, s, row.word, row.definition)]
+        good = [(s, c) for s, c in ranked if (eligible_loose(c) if lenient else eligible(c, s, row.word, row.definition))]
         if not good:
             best = ranked[0][0] if ranked else None
             log(f"no good match: {label} (best score {best}, needs {MIN_AUTO_SCORE})")
@@ -126,5 +130,5 @@ def fill(db, provider, storage, *, limit: int, pause: float = 3.2, listed_only: 
             db.commit()
     if on_progress:
         on_progress(report, searched)
-    report.remaining = len([w for w in db.scalars(pending(db, now, listed_only, word, user_id)).all() if not concrete_only or is_concrete(w.word, w.pos)])
+    report.remaining = len([w for w in db.scalars(pending(db, now, listed_only, word, user_id, lenient)).all() if not concrete_only or is_concrete(w.word, w.pos)])
     return report
