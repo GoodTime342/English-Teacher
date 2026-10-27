@@ -26,6 +26,7 @@ import { isMascot } from './mascots'
 import SrsPlan, { useWait } from './SrsPlan'
 import ReviewCard from './ReviewCard'
 import ReviewSettings from './ReviewSettings'
+import Learn from './Learn'
 import VocabHome, { type VocabView } from './VocabHome'
 import { prefsOf, sessionQueue } from './reviewQueue'
 import type { Mode } from './reviewQuestion'
@@ -289,6 +290,7 @@ export function Vocab({ backend, addWord, settings, onSetting }: Common & { addW
   const words = data.words.map((w) => updates[w.id] ?? w)
   // after a quiz some words are due again later, so without a manual queue the due list is recomputed from the latest data
   const dueNow = words.filter((w) => w.status === 'due_now')
+  const waitingNew = words.filter((w) => w.status === 'new') // added, but not through the learning step yet: not reviewed until then
   const q = queue ?? sessionQueue(dueNow, prefs)
   const more = dueNow.filter((w) => !q.includes(w.id)).length // due words left over once this session's share is done
   const card = words.find((w) => w.id === q[0])
@@ -349,13 +351,14 @@ export function Vocab({ backend, addWord, settings, onSetting }: Common & { addW
       </div>
       {adding && <WordsPanel key={prefill.n} backend={backend} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} initialWord={prefill.word} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), reload())} />}
       {view === 'quiz' && (
-        <Quiz backend={backend} words={words} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('home'), setQueue(null))} />
+        <Quiz backend={backend} words={words.filter((w) => w.status !== 'new')} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('home'), setQueue(null))} />
       )}
       {view === 'plan' && <SrsPlan backend={backend} onReview={() => (setView('cards'), setQueue(null), reload())} />}
       {view === 'sets' && <WordPacks backend={backend} onAdded={() => (setQueue(null), reload())} />}
       {view === 'list' && <FindPictures backend={backend} />}
       {view === 'list' && <WordList words={words} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} onFind={(w) => setFinding(w)} onRemove={removeWord} onRemoveMany={removeWords} onPicture={changePicture} />}
-      {view === 'home' && <VocabHome words={words} due={dueNow.length} session={sessionQueue(dueNow, prefs).length} onReview={() => (setQueue(sessionQueue(dueNow, prefs)), setSrsNote(null), setReviewN((n) => n + 1), setView('cards'))} onOpen={setView} />}
+      {view === 'learn' && <Learn backend={backend} prefs={prefs} onExit={() => (setView('home'), setQueue(null), reload())} />}
+      {view === 'home' && <VocabHome words={words} due={dueNow.length} session={sessionQueue(dueNow, prefs).length} waiting={waitingNew.length} learnSession={Math.min(prefs.newLimit, waitingNew.length)} onReview={() => (setQueue(sessionQueue(dueNow, prefs)), setSrsNote(null), setReviewN((n) => n + 1), setView('cards'))} onOpen={setView} />}
       {view === 'settings' && <ReviewSettings prefs={prefs} onSetting={onSetting} />}
       {view === 'cards' && <div style={{ alignSelf: 'flex-start' }}><Segmented label={t('rev.mode')} value={reviewMode} onChange={chooseMode} options={[{ value: 'auto', label: t('rev.auto') }, { value: 'choice', label: t('rev.choice') }, { value: 'type', label: t('rev.type') }]} /></div>}
       {view === 'cards' && (

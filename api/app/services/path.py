@@ -240,7 +240,7 @@ def today_tasks(db: Db, user: User, row: LearningPath, today: date | None = None
     moment = datetime.now(timezone.utc)
     tasks: list[dict] = []
 
-    due = db.scalar(select(func.count()).select_from(UserVocab).where(UserVocab.user_id == user.id, UserVocab.due_at <= moment)) or 0
+    due = db.scalar(select(func.count()).select_from(UserVocab).where(UserVocab.user_id == user.id, UserVocab.level > 0, UserVocab.due_at <= moment)) or 0
     reviewed = db.scalar(select(func.count()).select_from(UserVocab).where(UserVocab.user_id == user.id, UserVocab.last_reviewed >= start)) or 0
     target = min(REVIEW_CAP, due + reviewed)
     if target > 0:

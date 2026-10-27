@@ -59,5 +59,24 @@ def review(uv: UserVocab, grade: str, at: datetime) -> None:
     uv.last_reviewed = at
 
 
+def is_new(uv: UserVocab) -> bool:
+    """A word the learner has added but not yet been through the learning step (see `start`): it is not reviewed until then."""
+    return (uv.level or 0) == 0 and (uv.reps or 0) == 0
+
+
+def start(uv: UserVocab, known: bool, at: datetime) -> None:
+    """The learning step is over for a new word. After the exercises (`known` False) it becomes level 1 and comes back for its first review
+    in 2 hours; a word the learner says they already know skips ahead to the level where a word counts as learned."""
+    if known:
+        uv.level = LEARNED_AT_LEVEL
+        uv.reps = 1
+        w = wait(uv.level)
+        uv.interval_days = round(w.total_seconds() / 86400)
+        uv.due_at = at + w
+        uv.last_reviewed = at
+    else:
+        review(uv, "hard", at)
+
+
 def is_learned(uv: UserVocab) -> bool:
     return (uv.level or 0) >= LEARNED_AT_LEVEL

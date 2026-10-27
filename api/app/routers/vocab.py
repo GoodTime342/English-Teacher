@@ -105,6 +105,8 @@ def review_schedule(user: CurrentUser, db: DbDep):
     for uv in rows:
         counts[min(uv.level or 0, srs.MAX_LEVEL)] += 1
         d = due(uv)
+        if srs.is_new(uv):
+            continue  # waits for the learning step, not for a review
         if d <= now:
             due_now += 1
         else:
@@ -166,7 +168,7 @@ def review_queue(user: CurrentUser, db: DbDep, limit: int = 20):
     """Cards due now, oldest first."""
     ensure_starter_words(db, user)
     now = _now()
-    rows = [uv for uv in _rows(db, user) if (uv.due_at if uv.due_at.tzinfo else uv.due_at.replace(tzinfo=timezone.utc)) <= now]
+    rows = [uv for uv in _rows(db, user) if not srs.is_new(uv) and (uv.due_at if uv.due_at.tzinfo else uv.due_at.replace(tzinfo=timezone.utc)) <= now]
     return [vocab_out(uv, srs.is_learned(uv), now) for uv in rows[: max(1, min(limit, 100))]]
 
 
@@ -356,6 +358,35 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
     if before is None and new_image is None:
         picture_job.kick(user.id)  # a picture for the new word, in the background
     return {"word": out, "already": already, "mine": mine}
+
+
+@router.get("/learn")
+def learn_queue(user: CurrentUser, db: DbDep, limit: int = Query(20, ge=1, le=100)):
+    """The new words waiting for the learning step, the ones added first first: `{total, words}` (`words` is at most `limit`)."""
+    ensure_starter_words(db, user)
+    now = _now()
+    waiting = [uv for uv in _rows(db, user) if srs.is_new(uv)]
+    waiting.sort(key=lambda uv: (uv.added_at is None, uv.added_at.timestamp() if uv.added_at else 0, uv.word_id))
+    return {"total": len(waiting), "words": [vocab_out(uv, False, now) for uv in waiting[:limit]]}
+
+
+class LearnIn(BaseModel):
+    known: bool = False  # "I already know it": skip the exercises and start at the level where a word counts as learned
+
+
+@router.post("/{word_id}/learn")
+def learn_word(word_id: int, body: LearnIn, user: CurrentUser, db: DbDep):
+    """The learning step of a new word is done (the exercises, or `known`): it enters the review levels. Calling it again for a word that is
+    no longer new changes nothing."""
+    uv = db.get(UserVocab, (user.id, word_id))
+    if uv is None:
+        raise HTTPException(404, "Word is not in your list")
+    now = _now()
+    if srs.is_new(uv):
+        activity.add_review(db, user, now.date())  # learning a word counts toward the day's goal like a review
+        srs.start(uv, body.known, now)
+        db.commit()
+    return vocab_out(uv, srs.is_learned(uv), now)
 
 
 @router.post("/{word_id}/review")

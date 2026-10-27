@@ -84,7 +84,7 @@ def test_adding_a_word_puts_it_in_my_list_and_not_in_the_dictionary(client):
     r = client.post(f"/api/vocab/dictionary/{run['id']}")
     assert r.status_code == 200
     body = r.json()
-    assert body["already"] is False and body["word"]["word"] == "run" and body["word"]["custom"] is False and body["word"]["status"] == "due_now"
+    assert body["already"] is False and body["word"]["word"] == "run" and body["word"]["custom"] is False and body["word"]["status"] == "new"
     assert body["word"]["definition"] == "run means something."
     mine = my_words(client)
     assert mine["run"]["id"] == run["id"]  # the list points at the dictionary's word: nothing was copied

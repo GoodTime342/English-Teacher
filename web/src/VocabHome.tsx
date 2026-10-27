@@ -2,11 +2,11 @@ import { useI18n, type Key } from './i18n'
 import { byLevel } from './reviewQueue'
 import type { VocabWord } from './types'
 
-export type VocabView = 'home' | 'cards' | 'quiz' | 'list' | 'plan' | 'sets' | 'settings'
+export type VocabView = 'home' | 'learn' | 'cards' | 'quiz' | 'list' | 'plan' | 'sets' | 'settings'
 
 /** The Vocabulary page at a glance: how many words you know and how well, how many are due and a button to review them, and the way to
  *  everything else (your words, word sets, the quiz, the review plan, the review settings). */
-export default function VocabHome({ words, due, session, onReview, onOpen }: { words: VocabWord[]; due: number; session: number; onReview: () => void; onOpen: (v: VocabView) => void }) {
+export default function VocabHome({ words, due, session, waiting, learnSession, onReview, onOpen }: { words: VocabWord[]; due: number; session: number; waiting: number; learnSession: number; onReview: () => void; onOpen: (v: VocabView) => void }) {
   const { t } = useI18n()
   const counts = byLevel(words)
   const top = Math.max(1, ...counts)
@@ -41,12 +41,21 @@ export default function VocabHome({ words, due, session, onReview, onOpen }: { w
         </div>
       </div>
 
+      <div className="card elev-md" data-vh-new={waiting} style={{ padding: 20, gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+          <span style={{ fontSize: 40, fontWeight: 500, letterSpacing: '-.02em' }} data-vh-new-count={waiting}>{waiting.toLocaleString()}</span>
+          <span style={{ fontSize: 15 }}>{t('vh.newWords')}</span>
+        </div>
+        <div className="card-meta">{waiting > 0 ? `${t('vh.learnSession', { n: learnSession })} · ${t('vh.learnSub')}` : t('vh.noneNew')}</div>
+        <button type="button" className="btn btn-primary" data-vh-learn disabled={waiting === 0} onClick={() => onOpen('learn')} style={{ justifyContent: 'center', padding: '14px 20px' }}><i className="ph ph-target" />{t('vh.learnNow')}</button>
+      </div>
+
       <div className="card elev-md" data-vh-due style={{ padding: 20, gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
           <span style={{ fontSize: 40, fontWeight: 500, letterSpacing: '-.02em', color: 'var(--color-accent)' }} data-vh-due-count={due}>{due.toLocaleString()}</span>
           <span style={{ fontSize: 15 }}>{t('vh.due')}</span>
         </div>
-        {due > 0 ? <div className="card-meta">{t('vh.session', { n: session })}</div> : <div className="card-meta">{t('vh.none')}</div>}
+        {due > 0 ? <div className="card-meta">{t('vh.session', { n: session })}</div> : <div className="card-meta">{t(waiting > 0 ? 'vh.learnFirst' : 'vh.none')}</div>}
         <button type="button" className="btn btn-primary" data-vh-review disabled={due === 0 || session === 0} onClick={onReview} style={{ justifyContent: 'center', padding: '14px 20px' }}><i className="ph ph-play" />{t('vh.reviewNow')}</button>
       </div>
 
