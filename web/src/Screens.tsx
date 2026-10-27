@@ -5,6 +5,7 @@ import { useI18n, type Key } from './i18n'
 import LangSwitch from './LangSwitch'
 import { BadgeGrid, StreakCard, useBadgeText } from './Achievements'
 import { EmmaFace } from './Emma'
+import { greetKey } from './greeting'
 import { useBuddyWalk } from './useBuddyWalk'
 import { PathToday, type PathGo } from './LearningPath'
 import Quiz from './Quiz'
@@ -70,7 +71,7 @@ export function Home({ backend, onStart, goScen, goPath, go, onAddOwn }: Common 
   const { user, next, recommended, streak, words_learned, daily } = data
   const now = new Date()
   const hour = now.getHours()
-  const greet = t(hour < 12 ? 'greet.morning' : hour < 18 ? 'greet.afternoon' : 'greet.evening')
+  const greet = t(greetKey(hour))
   const nextShown = next && scenario(next)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
