@@ -34,6 +34,8 @@ export interface Backend {
   findPictures(): Promise<FindPicturesStatus>
   /** Bilingual reading: the topics to choose from, the articles (newest first), one article, and starting its Vietnamese translation. */
   newsTopics(): Promise<NewsTopic[]>
+  /** The topics the learner keeps opening and has not chosen yet (the news page suggests adding them). */
+  newsLiked(): Promise<{ id: string; opens: number }[]>
   news(q: NewsQuery): Promise<NewsList>
   newsArticle(id: number): Promise<NewsArticle>
   newsTranslate(id: number): Promise<{ translating: boolean; done: boolean }>
@@ -158,6 +160,7 @@ export const apiBackend: Backend = {
   findPicturesStatus: () => call('/vocab/pictures/find'),
   findPictures: () => call('/vocab/pictures/find', { method: 'POST' }),
   newsTopics: async () => (await call<{ topics: NewsTopic[] }>('/news/topics')).topics,
+  newsLiked: async () => (await call<{ liked: { id: string; opens: number }[] }>('/news/topics')).liked,
   news: (q) => {
     const p = new URLSearchParams({ limit: '24' })
     if (q.topics !== undefined) p.set('topics', q.topics)
@@ -327,6 +330,7 @@ export function createOfflineBackend(): Backend {
     findPicturesStatus: async () => ({ running: false, busy: false, total: 0, done: 0, found: 0, no_match: 0, stopped: '', finished_at: null, waiting: 0, available: false }),
     findPictures: async () => { throw new Error('offline') },
     newsTopics: async () => [],
+    newsLiked: async () => [],
     news: async () => ({ items: [], more: false, topics: [], mine: [], refreshing: false }),
     newsArticle: async () => { throw new Error('offline') },
     newsTranslate: async () => { throw new Error('offline') },

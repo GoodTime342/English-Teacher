@@ -12,6 +12,7 @@ const MINUTES = [0, 3, 6] as const
 export default function News({ backend, user, onSetting, onAddOwn }: { backend: Backend; user: User; onSetting: (patch: Partial<Settings>) => void; onAddOwn: (word: string) => void }) {
   const { t, lang, locale } = useI18n()
   const [topics, setTopics] = useState<NewsTopic[]>([])
+  const [liked, setLiked] = useState<{ id: string; opens: number }[]>([]) // topics they keep opening and have not chosen
   const mine = user.settings.news_topics ?? []
   const [levels, setLevels] = useState<string[]>([])
   const [maxMinutes, setMaxMinutes] = useState<(typeof MINUTES)[number]>(0)
@@ -22,6 +23,8 @@ export default function News({ backend, user, onSetting, onAddOwn }: { backend: 
   const [open, setOpen] = useState<number | null>(null)
 
   useEffect(() => { backend.newsTopics().then(setTopics, () => undefined) }, [backend])
+  const chosen = mine.join(',')
+  useEffect(() => { backend.newsLiked().then(setLiked, () => undefined) }, [backend, chosen, open])
 
   const load = useCallback(
     (offset = 0) =>
@@ -69,6 +72,12 @@ export default function News({ backend, user, onSetting, onAddOwn }: { backend: 
             {mine.length > 0 && <button type="button" className="btn btn-ghost" data-topics-clear onClick={() => onSetting({ news_topics: [] })} style={{ padding: '4px 10px' }}>{t('news.clearTopics')}</button>}
           </div>
         </div>
+        {liked.length > 0 && (
+          <div data-liked style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="card-meta">{t('news.liked')}</span>
+            {liked.map((x) => <button key={x.id} type="button" className="btn btn-secondary" data-liked-add={x.id} onClick={() => toggleTopic(x.id)} title={t('news.likedOpens', { n: x.opens })} style={{ padding: '4px 12px' }}><i className="ph ph-plus" />{topicName(x.id)}</button>)}
+          </div>
+        )}
         <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ fontSize: 13, fontWeight: 500 }}>{t('news.level')}</div>
