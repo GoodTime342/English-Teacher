@@ -3,6 +3,7 @@
     uv run python -m scripts.fill_levels                  # up to 1000 words, the commonest first
     uv run python -m scripts.fill_levels --limit 5000
     uv run python -m scripts.fill_levels --limit 100000 --batch 200    # everything that is left, as few calls as possible
+    uv run python -m scripts.fill_levels --part 1/4                    # one quarter of the words: run 4 of them at once, each with its own model
     uv run python -m scripts.fill_levels --dry-run        # count what is left, change nothing
 
 The level goes in its own column (`level_ai`) and is only shown, as an estimate: the stored level stays empty, so these words stay out of
@@ -22,6 +23,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Give the unrated shared words a CEFR level with Gemini.")
     ap.add_argument("--limit", type=int, default=1000, help="most words in this run (default 1000)")
     ap.add_argument("--batch", type=int, default=ai_level.BATCH, help=f"words in one call (default {ai_level.BATCH}, at most {ai_level.MAX_BATCH}; fewer calls use less of the daily allowance)")
+    ap.add_argument("--part", help="K/N: only every Nth word from the Kth (1/4, 2/4, 3/4, 4/4), so that N runs at once never rate the same word twice")
     ap.add_argument("--dry-run", action="store_true", help="count the words still waiting, change nothing")
     args = ap.parse_args(argv)
     if not get_settings().gemini_api_key and not args.dry_run:
@@ -29,6 +31,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     with SessionLocal() as db:
         waiting = ai_level.pending(db)
+        try:
+            waiting = ai_level.part_of(waiting, args.part)
+        except ValueError as e:
+            print(e)
+            return 1
         todo = waiting[: args.limit]
         print(f"{len(waiting)} shared words have no level yet; this run takes {len(todo)}.")
         if args.dry_run or not todo:
