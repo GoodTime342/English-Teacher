@@ -4,6 +4,7 @@ import { formsMap, pieces, shortAgo } from './highlight'
 import { useI18n, type Key } from './i18n'
 import { englishUnder, meaningOf } from './meaning'
 import Modal from './Modal'
+import LookupOnSelect from './LookupOnSelect'
 import { modelName } from './modelName'
 import PronounceButtons from './PronounceButtons'
 import Segmented from './Segmented'
@@ -14,7 +15,7 @@ type Mode = 'en' | 'both' | 'vi'
 
 /** One article, to read in English, side by side with the Vietnamese, or in Vietnamese. The words worth adding are marked in the text
  *  (tap one for its meaning) and listed beside it. The Vietnamese is made by the AI the first time it is wanted and then kept. */
-export default function NewsReader({ backend, id, onBack }: { backend: Backend; id: number; onBack: () => void }) {
+export default function NewsReader({ backend, id, onBack, onAddOwn }: { backend: Backend; id: number; onBack: () => void; onAddOwn: (word: string) => void }) {
   const { t, locale } = useI18n()
   const [a, setA] = useState<NewsArticle | null>(null)
   const [failed, setFailed] = useState(false)
@@ -83,6 +84,7 @@ export default function NewsReader({ backend, id, onBack }: { backend: Backend; 
   const left = a.suggested.filter((w) => !w.in_my_list && !added.has(w.id)).length
 
   return (
+    <LookupOnSelect backend={backend} onAddOwn={onAddOwn} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
     <div data-reader style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <button className="btn btn-ghost" data-reader-back onClick={onBack}><i className="ph ph-arrow-left" />{t('news.back')}</button>
@@ -105,6 +107,7 @@ export default function NewsReader({ backend, id, onBack }: { backend: Backend; 
           {left > 1 && <button className="btn btn-ghost" data-add-all onClick={addAll} style={{ padding: '2px 10px' }}>{t('news.addAll', { n: left })}</button>}
         </div>
       )}
+      <div data-reader-select-hint className="card-meta">{t('sel.hint')}</div>
       {waiting && <div data-reader-wait role="status" className="card-meta">{error || (a.translating ? t('news.translating') : t('news.needTranslation'))}</div>}
       {error && !waiting && <div role="alert" style={{ color: 'var(--color-danger)', fontSize: 13 }}>{error}</div>}
 
@@ -143,5 +146,6 @@ export default function NewsReader({ backend, id, onBack }: { backend: Backend; 
         </Modal>
       )}
     </div>
+    </LookupOnSelect>
   )
 }

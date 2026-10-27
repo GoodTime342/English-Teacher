@@ -9,7 +9,7 @@ const MINUTES = [0, 3, 6] as const
 
 /** Bilingual reading: the newest articles from the news feeds, by the topics you like, each with its reading level, minutes and how many
  *  words in it are worth adding. Open one to read it side by side with its Vietnamese. */
-export default function News({ backend, user, onSetting }: { backend: Backend; user: User; onSetting: (patch: Partial<Settings>) => void }) {
+export default function News({ backend, user, onSetting, onAddOwn }: { backend: Backend; user: User; onSetting: (patch: Partial<Settings>) => void; onAddOwn: (word: string) => void }) {
   const { t, lang, locale } = useI18n()
   const [topics, setTopics] = useState<NewsTopic[]>([])
   const mine = user.settings.news_topics ?? []
@@ -49,7 +49,7 @@ export default function News({ backend, user, onSetting }: { backend: Backend; u
   const toggleLevel = (l: string) => setLevels((cur) => (cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l]))
   const topicName = (id: string) => { const x = topics.find((y) => y.id === id); return x ? (lang === 'vi' ? x.vi : x.en) : id }
 
-  if (open !== null) return <NewsReader backend={backend} id={open} onBack={() => (setOpen(null), load())} />
+  if (open !== null) return <NewsReader backend={backend} id={open} onAddOwn={onAddOwn} onBack={() => (setOpen(null), load())} />
 
   const chip = (on: boolean) => ({ cursor: 'pointer', padding: '6px 12px', borderRadius: 999, border: 0, font: '500 13px var(--font-body)', color: on ? 'var(--color-accent)' : 'inherit', background: 'transparent', boxShadow: on ? 'inset 0 0 0 1.5px var(--color-accent)' : 'inset 0 0 0 1px var(--color-divider)' }) as const
 
