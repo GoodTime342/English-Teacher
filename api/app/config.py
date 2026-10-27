@@ -39,11 +39,13 @@ class Settings(BaseSettings):
     email_signup: bool = True  # accounts with an email and password (off: the old demo login form shows when Google is not set up)
     session_days: int = 30  # how long a sign-in lasts
     cookie_secure: str = "auto"  # the session cookie's Secure flag: auto (when the request came over https), true or false
-    # Finding a picture for a word on the web (services/image_search.py). "auto": Google when both Google values are set,
-    # otherwise Openverse. "off" turns it off. It also needs the picture storage above.
+    # Finding a picture for a word on the web (services/image_search.py). "auto": every search that is set up (Google, Pexels,
+    # Pixabay) and Openverse last. "off" turns it off. It also needs the picture storage above.
     image_search: str = "auto"
     google_cse_api_key: str | None = None
     google_cse_id: str | None = None
+    pixabay_api_key: str | None = None  # free stock photos with a wide set of tags (pixabay.com/api/docs); used by "auto" when set
+    pexels_api_key: str | None = None  # free stock photos (pexels.com/api); used by "auto" when set
     openverse_client_id: str | None = None  # optional: a registered Openverse application, for a higher search allowance
     openverse_client_secret: str | None = None
     image_search_fake_urls: str = ""  # with IMAGE_SEARCH=fake: comma separated picture links to offer (testing only)
