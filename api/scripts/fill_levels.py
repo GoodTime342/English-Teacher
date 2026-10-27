@@ -1,0 +1,46 @@
+"""Give the words that have no CEFR level one by Gemini, so a lookup shows a better guess than the frequency estimate.
+
+    uv run python -m scripts.fill_levels                  # up to 1000 words, the commonest first
+    uv run python -m scripts.fill_levels --limit 5000
+    uv run python -m scripts.fill_levels --dry-run        # count what is left, change nothing
+
+The level goes in its own column (`level_ai`) and is only shown, as an estimate: the stored level stays empty, so these words stay out of
+the quiz, the starter words, the news suggestions and the picture search. It uses the same settings as the API (DATABASE_URL,
+GEMINI_API_KEY): run it where those are set. About 80 words go in each call; what is done stays done, so it can be stopped and run again.
+"""
+import argparse
+import sys
+
+from app.config import get_settings
+from app.db import SessionLocal
+from app.services import ai_level
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Give the unrated shared words a CEFR level with Gemini.")
+    ap.add_argument("--limit", type=int, default=1000, help="most words in this run (default 1000)")
+    ap.add_argument("--dry-run", action="store_true", help="count the words still waiting, change nothing")
+    args = ap.parse_args(argv)
+    if not get_settings().gemini_api_key and not args.dry_run:
+        print("GEMINI_API_KEY is not set: nothing to rate with.")
+        return 1
+    with SessionLocal() as db:
+        waiting = ai_level.pending(db)
+        todo = waiting[: args.limit]
+        print(f"{len(waiting)} shared words have no level yet; this run takes {len(todo)}.")
+        if args.dry_run or not todo:
+            return 0
+        done = 0
+        for i in range(0, len(todo), ai_level.BATCH):
+            try:
+                done += ai_level.fill(db, todo[i : i + ai_level.BATCH])
+            except Exception as e:  # noqa: BLE001
+                print(f"stopped after {done} words: {e}")
+                return 1
+            print(f"{done} / {len(todo)}")
+        print(f"rated {done} words; {len(waiting) - done} still to do.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

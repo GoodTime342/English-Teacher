@@ -1,0 +1,105 @@
+"""A CEFR level from Gemini for the words that have none: kept apart from the stored level, shown as an estimate."""
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from app.db import SessionLocal
+from app.models import VocabWord
+from app.services import ai_level, vocab_test
+
+
+class FakeGemini:
+    calls: list = []
+    answer = None
+
+    def __init__(self, key):
+        pass
+
+    def generate(self, model, system, prompt, max_tokens=1200):
+        data = json.loads(prompt)
+        FakeGemini.calls.append(data["words"])
+        if callable(FakeGemini.answer):
+            return FakeGemini.answer(data)
+        return json.dumps({"items": [{"id": w["id"], "level": "B2"} for w in data["words"]]})
+
+
+@pytest.fixture()
+def with_gemini(monkeypatch):
+    monkeypatch.setattr(ai_level, "Gemini", FakeGemini)
+    monkeypatch.setattr(ai_level, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
+    FakeGemini.calls, FakeGemini.answer = [], None
+
+
+def add(word, pos="noun", level="", vi="nghĩa", user_id=None, level_ai=None):
+    with SessionLocal() as db:
+        row = VocabWord(word=word, pos=pos, level=level, definition="", definition_vi=vi, example="", user_id=user_id, level_ai=level_ai)
+        db.add(row)
+        db.commit()
+        return row.id
+
+
+def test_only_shared_words_with_no_level_and_no_ai_level_are_waiting_the_commonest_first(client):
+    rare, common = "zzrareword", vocab_test.ranked()[40]
+    add(rare)
+    add(common)
+    add("zzrated", level="B1")
+    add("zzdone", level_ai="A2")
+    with SessionLocal() as db:
+        words = [w.word for w in ai_level.pending(db)]
+    assert words.index(common) < words.index(rare) and "zzrated" not in words and "zzdone" not in words
+
+
+def test_the_levels_are_asked_with_the_part_of_speech_and_meaning_and_kept_in_their_own_column(client, with_gemini):
+    a, b = add("zzone", "verb", vi="làm một"), add("zztwo", "noun")
+    FakeGemini.answer = lambda data: json.dumps({"items": [{"id": data["words"][0]["id"], "level": "c1"}, {"id": data["words"][1]["id"], "level": "Z9"}, {"id": 999999, "level": "A1"}]})
+    with SessionLocal() as db:
+        rows = db.query(VocabWord).filter(VocabWord.id.in_([a, b])).order_by(VocabWord.id).all()
+        assert ai_level.fill(db, rows) == 1  # a made-up level and an id nobody asked about are dropped
+        got = {r.word: (r.level, r.level_ai) for r in db.query(VocabWord).filter(VocabWord.id.in_([a, b]))}
+    assert got == {"zzone": ("", "C1"), "zztwo": ("", None)}  # the stored level stays empty
+    sent = {w["word"]: w for w in FakeGemini.calls[0]}
+    assert sent["zzone"]["pos"] == "verb" and sent["zzone"]["vi"] == "làm một"
+
+
+def test_words_go_in_batches_and_what_is_done_stays_done_when_a_call_fails(client, with_gemini, monkeypatch):
+    monkeypatch.setattr(ai_level, "BATCH", 2)
+    ids = [add(f"zzbatch{i}") for i in range(5)]
+    calls = {"n": 0}
+
+    def answer(data):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("Gemini answered 429")
+        return json.dumps({"items": [{"id": w["id"], "level": "A2"} for w in data["words"]]})
+
+    FakeGemini.answer = answer
+    with SessionLocal() as db:
+        rows = db.query(VocabWord).filter(VocabWord.id.in_(ids)).order_by(VocabWord.id).all()
+        with pytest.raises(RuntimeError):
+            ai_level.fill(db, rows)
+    with SessionLocal() as db:
+        done = sorted(r.word for r in db.query(VocabWord).filter(VocabWord.id.in_(ids), VocabWord.level_ai == "A2"))
+    assert done == ["zzbatch0", "zzbatch1"] and [len(c) for c in FakeGemini.calls] == [2, 2]
+
+
+def test_the_lookup_shows_the_ai_level_as_an_estimate_from_the_ai(client):
+    add("zzsplendid", level_ai="C1")
+    add("zzplain", level="A2", level_ai="C2")  # its own level wins
+    items = {i["word"]: i for i in client.get("/api/vocab/dictionary", params={"q": "zz", "by_word": "true", "limit": 20}).json()["items"]}
+    assert (items["zzsplendid"]["level"], items["zzsplendid"]["level_estimated"], items["zzsplendid"]["level_source"]) == ("C1", True, "ai")
+    assert (items["zzplain"]["level"], items["zzplain"]["level_estimated"], items["zzplain"]["level_source"]) == ("A2", False, "")
+
+
+def test_the_script_counts_and_rates(client, with_gemini, monkeypatch, capsys):
+    from scripts import fill_levels
+
+    monkeypatch.setattr(fill_levels, "get_settings", lambda: SimpleNamespace(gemini_api_key="k"))
+    add("zzscript1")
+    add("zzscript2")
+    assert fill_levels.main(["--dry-run"]) == 0
+    assert "no level yet" in capsys.readouterr().out and FakeGemini.calls == []
+    assert fill_levels.main(["--limit", "2"]) == 0
+    with SessionLocal() as db:
+        assert sum(1 for r in db.query(VocabWord).filter(VocabWord.word.like("zzscript%")) if r.level_ai == "B2") <= 2
+    assert "rated" in capsys.readouterr().out
