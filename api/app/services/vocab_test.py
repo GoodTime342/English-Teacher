@@ -21,8 +21,12 @@ FIRST_RANK = 100  # phase 1 starts after the very commonest words: everyone know
 SPAN = (0.4, 2.6)  # phase 2 covers from 0.4 to 2.6 times the phase 1 estimate (in rank)
 MIN_WINDOW = 1500  # but at least this many ranks wide, from the start of the list, for someone who knows very few words
 TOO_MANY_FAKE = 0.4  # the share of made-up words ticked above which the answers say little
-# the size where each CEFR level starts (words known): A1 up to 1000, ... C2 from 12000. Rough, as every such table is.
-LEVEL_STARTS = (("A1", 0), ("A2", 1000), ("B1", 2000), ("B2", 3500), ("C1", 5500), ("C2", 12000))
+# The size (words known) where each CEFR level starts. Taken from the app's own CEFR-tagged words (CEFR-J for A1-B2, Octanove for C1-C2):
+# a learner is placed at a level once they know about the commonest quarter of that level's words, that is the 25th percentile of those
+# words' frequency ranks in word_rank.txt (A2 1,133, B1 2,410, B2 4,283, C1 7,101, C2 10,636), rounded. Compared with the sizes in the
+# literature (Milton & Alexiou 2009; Nation's CEFR ranges: C1 about 5,000-6,000 and C2 7,000-9,000 word families) it is a middle road:
+# those sources disagree with each other by up to a factor of two, and count words differently. See README, "Vocabulary-size test".
+LEVEL_STARTS = (("A1", 0), ("A2", 1000), ("B1", 2500), ("B2", 4500), ("C1", 7000), ("C2", 10500))
 
 
 @lru_cache(maxsize=1)
