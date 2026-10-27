@@ -21,7 +21,7 @@ test('the home entry holds today, the path and progress; speaking holds scenario
 
 test('tabs show on the pages that are tabs, not in a conversation or its summary, and not for single-page entries', () => {
   assert.deepEqual(tabsFor('home').map((t) => t.page), ['home', 'path', 'progress'])
-  assert.deepEqual(tabsFor('pron').map((t) => t.page), ['scen', 'pron'])
+  assert.deepEqual(tabsFor('pron').map((t) => t.page), ['scen', 'pron', 'shadow'])
   assert.deepEqual(tabsFor('chat'), [])
   assert.deepEqual(tabsFor('summary'), [])
   assert.deepEqual(tabsFor('vocab').map((t) => t.page), ['vocab', 'vtest'])

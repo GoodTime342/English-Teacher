@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { parsePath, pathFor, type Page } from './route.ts'
 
 test('every page that can be opened from an address round-trips', () => {
-  for (const p of ['home', 'path', 'scen', 'vocab', 'vtest', 'pron', 'news', 'progress', 'settings'] as Page[]) assert.deepEqual(parsePath(pathFor(p)), { page: p, article: null }, p)
+  for (const p of ['home', 'path', 'scen', 'vocab', 'vtest', 'pron', 'shadow', 'news', 'progress', 'settings'] as Page[]) assert.deepEqual(parsePath(pathFor(p)), { page: p, article: null }, p)
 })
 
 test('a news article has its own address', () => {
