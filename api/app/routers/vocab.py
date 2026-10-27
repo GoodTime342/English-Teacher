@@ -353,6 +353,8 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
     already = before is not None and had == (uv.senses, uv.my_definition, uv.my_example, uv.my_pos, uv.my_level, uv.my_image_key)
     out = vocab_out(uv, srs.is_learned(uv), _now())
     db.commit()
+    if before is None and new_image is None:
+        picture_job.kick(user.id)  # a picture for the new word, in the background
     return {"word": out, "already": already, "mine": mine}
 
 
@@ -484,6 +486,8 @@ def import_words(body: WordImport, user: CurrentUser, db: DbDep):
         existing += shared
         added += not shared
     db.commit()
+    if added or existing:
+        picture_job.kick(user.id)  # pictures for the new words, in the background
     return {"added": added, "existing": existing, "skipped": skipped}
 
 

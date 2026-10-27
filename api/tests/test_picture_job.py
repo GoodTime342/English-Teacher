@@ -129,3 +129,32 @@ def test_a_failing_run_does_not_leave_the_button_stuck(env, monkeypatch):
     env.client.post("/api/vocab/pictures/find")
     s = env.status()
     assert s["running"] is False and s["stopped"] == "error" and s["finished_at"]
+
+
+def test_a_word_added_from_the_dictionary_gets_its_picture_without_pressing_the_button(env):
+    image_search.set_provider(Provider({"penguin": [good("penguin")]}))
+    with SessionLocal() as db:
+        wid = shared(db, "penguin")
+    assert env.client.post(f"/api/vocab/dictionary/{wid}").status_code == 200
+    s = env.status()
+    assert (s["running"], s["total"], s["found"]) == (False, 1, 1)
+    with SessionLocal() as db:
+        assert db.get(VocabWord, wid).image_key
+
+
+def test_words_added_while_a_run_goes_are_picked_up_by_that_run(env, monkeypatch):
+    monkeypatch.setattr(picture_job, "JOB_LIMIT", 2)
+    names = ["penguin", "horse", "beaver", "otter", "badger"]
+    env.mine(*names)
+    image_search.set_provider(Provider({n: [good(n)] for n in names}))
+    assert picture_job.kick(uuid.UUID(env.client.get("/api/users/me").json()["id"])) is True
+    s = env.status()
+    assert (s["running"], s["total"], s["done"], s["found"], s["waiting"]) == (False, 5, 5, 5, 0)  # three rounds of two, one run
+
+
+def test_adding_words_never_fails_when_pictures_are_off(client):
+    image_search.set_provider(False)
+    with SessionLocal() as db:
+        wid = shared(db, "penguin")
+    assert picture_job.kick(uuid.uuid4()) is False
+    assert client.post(f"/api/vocab/dictionary/{wid}").status_code == 200
