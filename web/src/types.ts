@@ -106,7 +106,7 @@ export type VocabProgress = { goal: number; today: number; done: boolean; streak
 export type VocabList = { due_now: number; learned: number; images_enabled?: boolean; picture_search?: boolean; words: VocabWord[] }
 
 export type Progress = {
-  levels: { level: Level; words: string; state: 'done' | 'current' | 'locked'; percent: number }[]
+  levels: { level: Level; /** the number of words known where the level starts (the same as the vocabulary test) */ words_from: number; state: 'done' | 'current' | 'locked'; percent: number }[]
   week: { date: string; day: string; minutes: number }[]
   history: { id: string; title: string; ended_at: string; score: number | null }[]
 }

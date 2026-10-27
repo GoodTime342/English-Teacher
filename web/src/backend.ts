@@ -507,7 +507,7 @@ export function createOfflineBackend(): Backend {
       const cur = LEVELS.indexOf(user.level)
       const today = new Date()
       return {
-        levels: LEVELS.map((level, i) => ({ level, words: ['500 words', '1,000', '2,000', '4,000', '8,000', '16,000'][i], state: i < cur ? 'done' : i === cur ? 'current' : 'locked', percent: i === cur ? user.level_progress : i < cur ? 100 : 0 })),
+        levels: LEVELS.map((level, i) => ({ level, words_from: [0, 1000, 2500, 4500, 7000, 10500][i], state: i < cur ? 'done' : i === cur ? 'current' : 'locked', percent: i === cur ? user.level_progress : i < cur ? 100 : 0 })),
         week: Array.from({ length: 7 }, (_, i) => {
           const d = new Date(today.getTime() - (6 - i) * 86400000)
           return { date: d.toISOString().slice(0, 10), day: d.toLocaleDateString('en-GB', { weekday: 'short' }), minutes: i === 6 ? Math.round(seconds / 60) : 0 }
