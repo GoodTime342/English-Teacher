@@ -8,6 +8,7 @@ import { meaningOf } from './meaning'
 import { LEVELS, type DictionaryWord, type Level } from './types'
 import { useDictionarySearch } from './useDictionary'
 import { POS_LIST, WORD_MAX, apiErrorCode, checkWord, normalizeWord } from './wordForm'
+import { levelText, levelTitle } from './levelText'
 
 const API_ERRORS: Record<string, Key> = { word_invalid: 'vocab.errLetters', pos_invalid: 'vocab.errPos', level_invalid: 'vocab.errGeneric', already_in_list: 'vocab.errDup', too_many_words: 'vocab.errLimit', image_invalid: 'vocab.errImage', image_too_big: 'vocab.errImageBig', images_disabled: 'vocab.errImagesOff' }
 const PROBLEMS: Record<string, Key> = { empty: 'vocab.errEmpty', long: 'vocab.errLong', letters: 'vocab.errLetters' }
@@ -177,7 +178,7 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureS
                     <b style={{ fontWeight: 600 }}>{typed}</b>{rest} <i style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{(POS_LIST as readonly string[]).includes(w.pos) ? t(`pos.${w.pos}` as Key) : w.pos}</i>
                     {meaningOf(w) && <span style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}> · {meaningOf(w)}</span>}
                   </span>
-                  {w.level && <span className="tag tag-neutral">{w.level}</span>}
+                  {w.level && <span className="tag tag-neutral" title={levelTitle(w, t('level.estimated'))}>{levelText(w)}</span>}
                   {w.in_my_list ? <span style={{ fontSize: 12, color: 'var(--color-neutral-400)', whiteSpace: 'nowrap' }}><i className="ph ph-check" /> {t('dict.inList')}</span> : <i className="ph ph-plus" aria-hidden />}
                 </li>
               )

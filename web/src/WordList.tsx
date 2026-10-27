@@ -8,6 +8,7 @@ import PronounceButtons from './PronounceButtons'
 import Segmented from './Segmented'
 import type { VocabWord } from './types'
 import { POS_LIST } from './wordForm'
+import { levelText, levelTitle } from './levelText'
 
 /** Every word on the learner's list, with its part of speech, level, meaning and status. Search, or show only the ones they added. */
 export default function WordList({ words, imagesEnabled, pictureSearch, onFind, onRemove, onPicture }: { words: VocabWord[]; imagesEnabled: boolean; pictureSearch: boolean; onFind: (w: VocabWord) => void; onRemove: (w: VocabWord) => void; onPicture: (w: VocabWord, file: File | null) => Promise<void> }) {
@@ -52,7 +53,7 @@ export default function WordList({ words, imagesEnabled, pictureSearch, onFind, 
               <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 16, fontWeight: 500 }}>{w.word}</span>
                 {w.pos && <span data-pos style={{ fontSize: 12, fontStyle: 'italic', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
-                <span className="tag tag-neutral">{w.level}</span>
+                <span className="tag tag-neutral" title={levelTitle(w, t('level.estimated'))}>{levelText(w)}</span>
                 <PronounceButtons word={w.word} />
                 {w.custom && <span className="tag tag-neutral" data-mine>{t('vocab.mine')}</span>}
               </div>

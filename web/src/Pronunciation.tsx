@@ -6,6 +6,7 @@ import { useI18n, type Key } from './i18n'
 import PronounceButtons from './PronounceButtons'
 import Segmented from './Segmented'
 import type { PronProgress, PronResult, PronSound, PronWord } from './types'
+import { levelText, levelTitle } from './levelText'
 
 type Tab = 'mine' | 'sounds' | 'basic' | 'text'
 const SHOWN = 40
@@ -86,7 +87,7 @@ function MyWords({ backend, badge, mic }: { backend: Backend } & Row) {
         {visible.map((w) => row(`${w.word}|${w.pos}`, <>
           <span style={{ fontSize: 16, minWidth: 110 }}>{w.word}</span>
           <span style={{ color: 'var(--color-accent-300)', minWidth: 90 }}>{ipa[w.word] ?? ''}</span>
-          <span className="tag tag-neutral">{w.level}</span>
+          <span className="tag tag-neutral" title={levelTitle(w, t('level.estimated'))}>{levelText(w)}</span>
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>{badge(w.word)}{mic(w.word)}</span>
         </>))}
       </div>
