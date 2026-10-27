@@ -10,7 +10,7 @@ import re
 from .image_search import Candidate, auto_query
 
 # licences that allow keeping and shrinking a copy, also if the app one day stops being private (no NC, no ND)
-GOOD_LICENSES = {"by", "by-sa", "cc0", "pdm"}
+GOOD_LICENSES = {"by", "by-sa", "cc0", "pdm", "pixabay", "pexels"}  # the last two: the free licences of those stock photo sites (copies may be kept, also commercially)
 MIN_AUTO_SCORE = 5
 HINT_WORDS = 3  # telling words of the meaning that raise a result's score
 MEANING_WORDS = 8  # telling words of the meaning that one of which a picture must show (when the word has a meaning to check)
