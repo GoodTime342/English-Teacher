@@ -146,7 +146,7 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 .feedback.bad { background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-danger) 40%, transparent); }
 
 /* Vietnamese needs fonts with the full set of accented letters (see organic.css). */
-:root[lang='vi'] { --font-heading: 'Fraunces', Georgia, serif; --font-heading-weight: 700; --font-body: 'Be Vietnam Pro', system-ui, sans-serif; }
+:root[lang='vi'] { --font-heading: 'Fraunces', Georgia, serif; --font-heading-weight: 900; --font-body: 'Nunito Sans', system-ui, sans-serif; }
 
 /* Login */
 .login-card { width: 100%; max-width: 420px; margin: auto; padding: 28px; gap: 16px; }
