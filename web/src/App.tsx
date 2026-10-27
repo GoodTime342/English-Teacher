@@ -195,7 +195,7 @@ export default function App() {
           />
         )}
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
-        {screen === 'vocab' && <Vocab backend={backend} addWord={addReq} />}
+        {screen === 'vocab' && <Vocab backend={backend} addWord={addReq} settings={user.settings} onSetting={patchSettings} />}
         {screen === 'pron' && <Pronunciation backend={backend} />}
         {screen === 'shadow' && <Shadowing backend={backend} />}
         {screen === 'news' && <News backend={backend} user={user} open={newsId} setOpen={setNewsId} onSetting={patchSettings} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}

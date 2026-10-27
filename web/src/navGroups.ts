@@ -16,7 +16,7 @@ export type NavGroup = {
 
 export const GROUPS: NavGroup[] = [
   { id: 'home', icon: 'ph-house', label: 'nav.home', pages: ['home', 'path', 'progress'], tabs: [{ page: 'home', label: 'path.today' }, { page: 'path', label: 'nav.path' }, { page: 'progress', label: 'nav.progress' }] },
-  { id: 'vocab', icon: 'ph-cards', label: 'nav.vocabulary', pages: ['vocab', 'vtest'], tabs: [{ page: 'vocab', label: 'nav.myWords' }, { page: 'vtest', label: 'nav.vtest' }] },
+  { id: 'vocab', icon: 'ph-cards', label: 'nav.vocabulary', pages: ['vocab', 'vtest'], tabs: [{ page: 'vocab', label: 'nav.overview' }, { page: 'vtest', label: 'nav.vtest' }] },
   { id: 'speak', icon: 'ph-chats-circle', label: 'nav.speak', pages: ['scen', 'chat', 'summary', 'pron', 'shadow'], tabs: [{ page: 'scen', label: 'nav.scenarios' }, { page: 'pron', label: 'nav.pron' }, { page: 'shadow', label: 'nav.shadow' }] },
   { id: 'news', icon: 'ph-newspaper', label: 'nav.news', pages: ['news'], tabs: [] },
   { id: 'settings', icon: 'ph-gear', label: 'nav.settings', pages: ['settings'], tabs: [] },

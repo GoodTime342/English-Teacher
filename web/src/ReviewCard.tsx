@@ -1,19 +1,26 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from './i18n'
 import { englishUnder, meaningOf } from './meaning'
 import PronounceButtons from './PronounceButtons'
 import { checkTyped, gradeFor, hint, questionFor, type Mode } from './reviewQuestion'
+import { DEFAULT_PREFS, type ReviewPrefs } from './reviewQueue'
+import { speak } from './speech'
 import type { Grade } from './srs'
 import type { VocabWord } from './types'
 
 /** One review of a word: the learner proves they remember it (pick the meaning of the word, or type the word from its meaning) and the
  *  answer is the grade: right moves the word up a level, wrong brings it back soon. A word with no meaning to ask about is shown and
  *  the learner says whether they remembered it. `onAnswer` is told the grade at once; `onNext` when they move on. */
-export default function ReviewCard({ card, pool, mode, busy, onAnswer, onNext }: { card: VocabWord; pool: VocabWord[]; mode: Mode; busy: boolean; onAnswer: (g: Grade) => void; onNext: () => void }) {
+export default function ReviewCard({ card, pool, mode, busy, prefs = DEFAULT_PREFS, onAnswer, onNext }: { card: VocabWord; pool: VocabWord[]; mode: Mode; busy: boolean; prefs?: ReviewPrefs; onAnswer: (g: Grade) => void; onNext: () => void }) {
   const { t } = useI18n()
   // asked once for this word: its level changes when the answer is graded, and the question must not change under the learner
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const q = useMemo(() => questionFor(card, pool, mode, card.srs_level ?? 0), [card.id, mode])
+  // read the word aloud as its card shows (never when the question is to type it: that would give the answer away)
+  useEffect(() => {
+    if (prefs.autoSpeak && q.kind !== 'type') speak(card.word)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card.id])
   const [picked, setPicked] = useState<number | null>(null)
   const [typed, setTyped] = useState('')
   const [hinted, setHinted] = useState(false)
@@ -38,8 +45,8 @@ export default function ReviewCard({ card, pool, mode, busy, onAnswer, onNext }:
         <PronounceButtons word={card.word} />
       </div>
       <div style={{ fontSize: 15 }}>{meaningOf(card) || t('vocab.noDef')}</div>
-      {englishUnder(card) && <div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{englishUnder(card)}</div>}
-      {card.example && <div style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>“{card.example}”</div>}
+      {prefs.showEnglish && englishUnder(card) && <div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{englishUnder(card)}</div>}
+      {prefs.showExample && card.example && <div style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>“{card.example}”</div>}
     </div>
   )
   const verdict = result && (

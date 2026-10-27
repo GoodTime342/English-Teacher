@@ -120,7 +120,17 @@ ALLOWED_SETTINGS = {
     "mascot_on": bool,
     "frame": str,
     "news_topics": list,
+    # how the learner likes to review words (the Vocabulary > Review settings screen)
+    "rev_new_limit": int,  # most new (never reviewed) words in one review session
+    "rev_limit": int,  # most words already learned in one session
+    "rev_random": bool,  # pick the new words at random instead of in the order of the list
+    "rev_auto_speak": bool,  # read the word aloud when its card shows
+    "rev_show_image": bool,
+    "rev_show_english": bool,  # the English definition under the Vietnamese meaning
+    "rev_show_example": bool,
 }
+REVIEW_LIMITS = {"rev_new_limit": (0, 200), "rev_limit": (1, 500)}
+REVIEW_DEFAULTS = {"rev_new_limit": 20, "rev_limit": 100, "rev_random": False, "rev_auto_speak": False, "rev_show_image": True, "rev_show_english": True, "rev_show_example": True}
 # The study buddies and picture frames a learner can pick ("" = none). Keep in step with web/src/mascots.ts.
 MASCOTS = ("pip", "olu", "fenn", "tilly", "hedgy")
 FRAMES = ("sunny", "leaf", "berry", "sky", "rainbow", "dashed")
@@ -145,7 +155,7 @@ def user_out(u: User) -> dict:
         "avatar": avatar_url(u),
         "account": {"provider": "google", "email": u.email} if u.google_sub else {"provider": "password", "email": u.email} if u.password_hash else None,
         "avatars_enabled": get_storage() is not None,
-        "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": "", "mascot_on": True, "frame": "", "news_topics": [], **{k: v for k, v in (u.settings or {}).items() if not k.startswith("_")}},
+        "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": "", "mascot_on": True, "frame": "", "news_topics": [], **REVIEW_DEFAULTS, **{k: v for k, v in (u.settings or {}).items() if not k.startswith("_")}},
     }
 
 
