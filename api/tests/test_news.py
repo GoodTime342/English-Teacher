@@ -631,3 +631,49 @@ def test_translating_ahead_uses_the_best_models_and_leaves_a_readers_job_alone(c
     assert set(FakeGemini.models) == {"best"} and 1 in news._translating  # the reader's job was not let go of
     news._translating.discard(1)
     assert client.get("/api/news/3").json()["translation"]["model"] == "best"
+
+
+def article_ids(client):
+    with SessionLocal() as db:
+        return {a.topic: a.id for a in db.query(NewsArticle).all()}
+
+
+def test_topics_a_learner_keeps_opening_are_remembered_and_suggested(client, monkeypatch):
+    monkeypatch.setattr(news, "state", {"last": 9e12, "running": False, "added": 0, "error": ""})
+    seed(client)
+    ids = article_ids(client)
+    liked = lambda: client.get("/api/news/topics").json()["liked"]
+    assert liked() == []
+    client.get(f"/api/news/{ids['world']}")
+    assert liked() == []  # one opening is not a liking
+    client.get(f"/api/news/{ids['world']}")
+    for _ in range(3):
+        client.get(f"/api/news/{ids['environment']}")
+    assert liked() == [{"id": "environment", "opens": 3}, {"id": "world", "opens": 2}]  # the most opened first
+    client.patch("/api/users/me", json={"settings": {"news_topics": ["environment"]}})
+    assert liked() == [{"id": "world", "opens": 2}]  # a topic already chosen is not suggested again
+
+
+def test_what_one_learner_opens_is_not_another_learners_liking(client, monkeypatch):
+    monkeypatch.setattr(news, "state", {"last": 9e12, "running": False, "added": 0, "error": ""})
+    seed(client)
+    ids = article_ids(client)
+    for _ in range(3):
+        client.get(f"/api/news/{ids['world']}")
+    other = client.get("/api/news/topics", headers={"X-Device-Id": "another-device-0002"}).json()
+    assert other["liked"] == [] and client.get("/api/news/topics").json()["liked"] == [{"id": "world", "opens": 3}]
+
+
+def test_at_most_three_topics_are_suggested(client, monkeypatch):
+    monkeypatch.setattr(news, "state", {"last": 9e12, "running": False, "added": 0, "error": ""})
+    seed(client)
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        for i, topic in enumerate(["society", "science", "space", "health"]):
+            db.add(NewsArticle(url=f"https://b/{i}", source="gv", kind="full", topic=topic, title=f"T{i}", published_at=now, body=["Text."], level="B1", minutes=1, words=100, vocab=[]))
+        db.commit()
+    ids = article_ids(client)
+    for topic in ("society", "science", "space", "health"):
+        for _ in range(2):
+            client.get(f"/api/news/{ids[topic]}")
+    assert len(client.get("/api/news/topics").json()["liked"]) == 3

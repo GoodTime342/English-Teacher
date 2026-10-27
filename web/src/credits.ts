@@ -25,6 +25,8 @@ export const SOURCES: Source[] = [
   { id: 'arasaac', use: 'src.usePictograms', name: 'ARASAAC pictograms', by: 'Sergio Palao, Gobierno de Aragón', licence: 'CC BY-NC-SA 4.0', licenceUrl: 'https://creativecommons.org/licenses/by-nc-sa/4.0/', url: 'https://arasaac.org' },
   { id: 'openmoji', use: 'src.useEmoji', name: 'OpenMoji', by: 'HfG Schwäbisch Gmünd and contributors', licence: 'CC BY-SA 4.0', licenceUrl: BY_SA, url: 'https://openmoji.org' },
   { id: 'openverse', use: 'src.usePhotos', name: 'Openverse', licence: 'CC licences', url: 'https://openverse.org' },
+  { id: 'pixabay', use: 'src.usePhotos', name: 'Pixabay', licence: 'Pixabay Content Licence', url: 'https://pixabay.com/service/license-summary/' },
+  { id: 'pexels', use: 'src.usePhotos', name: 'Pexels', licence: 'Pexels licence', url: 'https://www.pexels.com/license/' },
   { id: 'globalvoices', use: 'src.useNewsFull', name: 'Global Voices', licence: 'CC BY 3.0', licenceUrl: 'https://creativecommons.org/licenses/by/3.0/', url: 'https://globalvoices.org' },
   { id: 'nasa', use: 'src.useNewsFull', name: 'NASA', licence: 'Public domain', url: 'https://www.nasa.gov' },
   { id: 'papers', use: 'src.useNewsBrief', name: 'BBC, The Guardian and NPR', licence: 'their own terms', url: 'https://www.bbc.co.uk/news' },

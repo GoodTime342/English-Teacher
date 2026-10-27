@@ -13,7 +13,7 @@ from app.routers import pictures
 from app.services import image_fetch, image_search
 from app.services import storage as image_storage
 from app.services.image_fetch import FetchError
-from app.services.image_search import Candidate, GoogleCSE, Openverse, SearchError, auto_query
+from app.services.image_search import Candidate, Chain, GoogleCSE, Openverse, Pexels, Pixabay, SearchError, auto_query
 from app.services.storage import MAX_IMAGE_BYTES
 from tests.test_custom_words import add, my_words
 
@@ -100,8 +100,14 @@ def test_which_provider_is_chosen():
         return image_search.build(Settings(_env_file=None, **kw))
 
     both = dict(google_cse_api_key="k", google_cse_id="c")
-    assert isinstance(pick(image_search="auto", **both), GoogleCSE)
-    assert isinstance(pick(image_search="auto"), Openverse)  # no Google values: the openly licensed one
+    auto = pick(image_search="auto", **both)
+    assert isinstance(auto, Chain) and [p.name for p in auto.providers] == ["google", "openverse"]  # Google first, Openverse as the back-up
+    assert isinstance(pick(image_search="auto"), Openverse)  # no other values: the openly licensed one alone
+    stock = pick(image_search="auto", pexels_api_key="x", pixabay_api_key="y", **both)
+    assert [p.name for p in stock.providers] == ["google", "pexels", "pixabay", "openverse"]
+    assert [p.name for p in pick(image_search="auto", pixabay_api_key="y").providers] == ["pixabay", "openverse"]
+    assert isinstance(pick(image_search="pixabay", pixabay_api_key="y"), Pixabay) and pick(image_search="pixabay") is None
+    assert isinstance(pick(image_search="pexels", pexels_api_key="x"), Pexels) and pick(image_search="pexels") is None
     assert isinstance(pick(image_search="auto", google_cse_api_key="k"), Openverse)  # half of them is none
     assert pick(image_search="google") is None
     assert isinstance(pick(image_search="google", **both), GoogleCSE)
@@ -109,6 +115,67 @@ def test_which_provider_is_chosen():
     assert pick(image_search="off", **both) is None
     fake = pick(image_search="fake", image_search_fake_urls="https://a/1.png, https://a/2.png")
     assert [c.url for c in fake.search("q", 5)] == ["https://a/1.png", "https://a/2.png"]
+
+
+def test_pixabay_reads_the_results_with_their_tags_and_says_when_the_allowance_is_used_up():
+    seen = {}
+
+    def handler(request):
+        seen.update(dict(request.url.params))
+        if request.url.params["q"] == "limit":
+            return httpx.Response(429, text="limit")
+        return httpx.Response(200, json={"hits": [
+            {"pageURL": "https://pixabay.com/photos/girl-shy-1/", "tags": "timid, shy, afraid, child", "previewURL": "https://cdn/p1.jpg", "webformatURL": "https://cdn/w1.jpg", "imageWidth": 4000, "imageHeight": 3000, "user": "Ann"},
+            {"tags": "no picture address"},
+            {"pageURL": "https://pixabay.com/photos/b/", "tags": "", "webformatURL": "https://cdn/w2.jpg"},
+        ]})
+
+    p = Pixabay("secret-value", client_for(handler))
+    found = p.search("timid", 8)
+    assert seen["q"] == "timid" and seen["safesearch"] == "true" and seen["image_type"] == "photo" and int(seen["per_page"]) >= 3
+    assert [c.url for c in found] == ["https://cdn/w1.jpg", "https://cdn/w2.jpg"]
+    first = found[0]
+    assert first.tags == ["timid", "shy", "afraid", "child"] and first.license == "pixabay" and first.thumb == "https://cdn/p1.jpg" and "Ann" in first.credit and "Pixabay" in first.credit
+    with pytest.raises(SearchError) as e:
+        p.search("limit", 3)
+    assert e.value.code == "search_quota"
+    with pytest.raises(SearchError):
+        Pixabay("k", client_for(lambda r: httpx.Response(500))).search("x", 3)
+
+
+def test_pexels_sends_its_key_in_the_header_and_reads_the_photos():
+    seen = {}
+
+    def handler(request):
+        seen["auth"], seen["q"] = request.headers.get("authorization"), request.url.params["query"]
+        return httpx.Response(200, json={"photos": [{"url": "https://www.pexels.com/photo/1/", "alt": "A shy girl", "photographer": "Bo", "width": 3000, "height": 2000, "src": {"large": "https://img/l.jpg", "medium": "https://img/m.jpg"}}, {"alt": "no src", "src": {}}]})
+
+    found = Pexels("secret-value", client_for(handler)).search("shy", 5)
+    assert seen == {"auth": "secret-value", "q": "shy"}
+    assert len(found) == 1 and found[0].url == "https://img/l.jpg" and found[0].thumb == "https://img/m.jpg" and found[0].license == "pexels" and "Bo" in found[0].credit
+    with pytest.raises(SearchError) as e:
+        Pexels("k", client_for(lambda r: httpx.Response(429))).search("x", 3)
+    assert e.value.code == "search_quota"
+
+
+def test_the_chain_fills_up_from_the_next_search_skips_one_that_fails_and_drops_repeats():
+    a = image_search.Fake(["https://x/1.png", "https://x/2.png"])
+    b = image_search.Fake(["https://x/2.png", "https://x/3.png", "https://x/4.png"])
+
+    class Down:
+        name = "down"
+
+        def search(self, query, count, safe_licenses=False):
+            raise SearchError("search_quota")
+
+    assert [c.url for c in Chain([a, b]).search("q", 3)] == ["https://x/1.png", "https://x/2.png", "https://x/3.png"]
+    assert [c.url for c in Chain([a, b]).search("q", 1)] == ["https://x/1.png"]  # enough from the first: the second is not asked
+    assert [c.url for c in Chain([Down(), b]).search("q", 5)] == ["https://x/2.png", "https://x/3.png", "https://x/4.png"]
+    with pytest.raises(SearchError) as e:
+        Chain([Down(), Down()]).search("q", 3)
+    assert e.value.code == "search_quota"  # every one failed
+    assert Chain([Down(), image_search.Fake([])]).search("q", 3) == []  # one answered, with nothing: not an error
+    assert Chain([a, b]).name == "fake+fake"
 
 
 # ---- the safe download ----

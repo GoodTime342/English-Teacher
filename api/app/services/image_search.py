@@ -5,11 +5,16 @@ Providers (IMAGE_SEARCH, default "auto"):
              Its results are ordinary web pages' pictures with unknown licences: fine for one person's private use, not
              for a public app (the Programmable Search terms also forbid keeping its results, which is why only the
              picture the learner picks is downloaded and stored).
+  pixabay    Pixabay (https://pixabay.com/api/docs/): free stock photos, needs PIXABAY_API_KEY (free to register). Its pictures carry
+             a long list of tags, abstract words included ("timid": shy, afraid, ...), so it finds more for verbs and adjectives.
+             The Pixabay licence lets a copy be kept and used, also commercially, without credit (the credit is shown anyway).
+  pexels     Pexels (https://www.pexels.com/api/): free stock photos, needs PEXELS_API_KEY (free to register). Same kind of licence.
   openverse  Openverse (https://openverse.org): openly licensed pictures, no key needed. Each result carries its author and
              licence, which the page then shows.
   fake       fixed links from IMAGE_SEARCH_FAKE_URLS, for trying and testing the feature without the network.
   off        no search.
-"auto" is google when both Google values are set, otherwise openverse.
+"auto" asks every search that is set up, in this order, until there are enough pictures: google (both Google values set),
+pexels (key set), pixabay (key set), and always openverse last. One that fails or has used its allowance is skipped.
 """
 import re
 import time
@@ -154,6 +159,93 @@ class Openverse:
         return out
 
 
+class Pixabay:
+    name = "pixabay"
+    URL = "https://pixabay.com/api/"
+
+    def __init__(self, api_key: str, client: httpx.Client | None = None):
+        self.api_key, self.client = api_key, client or httpx.Client(timeout=10)
+
+    def search(self, query: str, count: int, safe_licenses: bool = False) -> list[Candidate]:
+        # per_page is 3 to 200; the pictures' addresses only work for 24 hours, which is fine: the one picked is downloaded at once
+        params = {"key": self.api_key, "q": query[:100], "image_type": "photo", "safesearch": "true", "per_page": max(3, min(count, 20)), "lang": "en"}
+        try:
+            r = self.client.get(self.URL, params=params)
+        except httpx.HTTPError:
+            raise SearchError("search_failed")
+        if r.status_code == 429:
+            raise SearchError("search_quota")
+        if r.status_code != 200:
+            raise SearchError("search_failed")
+        out = []
+        for item in r.json().get("hits", [])[:count]:
+            url = item.get("webformatURL") or item.get("largeImageURL") or ""
+            if not url:
+                continue
+            tags = [t.strip() for t in (item.get("tags") or "").split(",") if t.strip()]
+            who = f" by {item['user']}" if item.get("user") else ""
+            out.append(Candidate(url=url, thumb=item.get("previewURL") or url, title=", ".join(tags[:3]), page=item.get("pageURL") or url, credit=f"Picture{who} on Pixabay", width=item.get("imageWidth"), height=item.get("imageHeight"), tags=tags, license="pixabay"))
+        return out
+
+
+class Pexels:
+    name = "pexels"
+    URL = "https://api.pexels.com/v1/search"
+
+    def __init__(self, api_key: str, client: httpx.Client | None = None):
+        self.api_key, self.client = api_key, client or httpx.Client(timeout=10)
+
+    def search(self, query: str, count: int, safe_licenses: bool = False) -> list[Candidate]:
+        try:
+            r = self.client.get(self.URL, params={"query": query[:100], "per_page": max(1, min(count, 40))}, headers={"Authorization": self.api_key})
+        except httpx.HTTPError:
+            raise SearchError("search_failed")
+        if r.status_code == 429:
+            raise SearchError("search_quota")
+        if r.status_code != 200:
+            raise SearchError("search_failed")
+        out = []
+        for item in r.json().get("photos", [])[:count]:
+            src = item.get("src") or {}
+            url = src.get("large") or src.get("original") or ""
+            if not url:
+                continue
+            who = f" by {item['photographer']}" if item.get("photographer") else ""
+            out.append(Candidate(url=url, thumb=src.get("medium") or url, title=item.get("alt") or "", page=item.get("url") or url, credit=f"Photo{who} on Pexels", width=item.get("width"), height=item.get("height"), license="pexels"))
+        return out
+
+
+class Chain:
+    """Several searches asked one after the other until there are enough pictures. One that fails (or has no allowance left) is skipped;
+    only when every one failed does the search fail, with the last error."""
+
+    def __init__(self, providers: list[Provider]):
+        self.providers = providers
+        self.name = "+".join(p.name for p in providers)
+
+    def search(self, query: str, count: int, safe_licenses: bool = False) -> list[Candidate]:
+        out: list[Candidate] = []
+        seen: set[str] = set()
+        error: SearchError | None = None
+        answered = False
+        for p in self.providers:
+            try:
+                found = p.search(query, count, safe_licenses)
+            except SearchError as e:
+                error = e
+                continue
+            answered = True
+            for c in found:
+                if c.url not in seen:
+                    seen.add(c.url)
+                    out.append(c)
+            if len(out) >= count:
+                break
+        if not answered and error is not None:
+            raise error
+        return out[:count]
+
+
 class Fake:
     name = "fake"
 
@@ -177,11 +269,25 @@ def build(s: Settings) -> Provider | None:
     if mode == "fake":
         return Fake([u.strip() for u in s.image_search_fake_urls.split(",") if u.strip()])
     google = bool(s.google_cse_api_key and s.google_cse_id)
-    if mode == "google" or (mode == "auto" and google):
+    if mode == "google":
         return GoogleCSE(s.google_cse_api_key, s.google_cse_id) if google else None
-    if mode in ("auto", "openverse"):
+    if mode == "pixabay":
+        return Pixabay(s.pixabay_api_key) if s.pixabay_api_key else None
+    if mode == "pexels":
+        return Pexels(s.pexels_api_key) if s.pexels_api_key else None
+    if mode == "openverse":
         return Openverse(client_id=s.openverse_client_id, client_secret=s.openverse_client_secret)
-    return None
+    if mode != "auto":
+        return None
+    chain: list[Provider] = []
+    if google:
+        chain.append(GoogleCSE(s.google_cse_api_key, s.google_cse_id))
+    if s.pexels_api_key:
+        chain.append(Pexels(s.pexels_api_key))
+    if s.pixabay_api_key:
+        chain.append(Pixabay(s.pixabay_api_key))
+    chain.append(Openverse(client_id=s.openverse_client_id, client_secret=s.openverse_client_secret))
+    return chain[0] if len(chain) == 1 else Chain(chain)
 
 
 _built: dict = {}
@@ -199,7 +305,7 @@ def get_provider() -> Provider | None:
     if _override is not False:
         return _override  # type: ignore[return-value]
     s = get_settings()
-    key = (s.image_search, s.google_cse_api_key, s.google_cse_id, s.image_search_fake_urls, s.openverse_client_id, s.openverse_client_secret)
+    key = (s.image_search, s.google_cse_api_key, s.google_cse_id, s.pixabay_api_key, s.pexels_api_key, s.image_search_fake_urls, s.openverse_client_id, s.openverse_client_secret)
     if key not in _built:
         _built.clear()
         _built[key] = build(s)

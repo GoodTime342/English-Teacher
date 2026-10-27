@@ -186,7 +186,9 @@ Words without a picture can be given one found on the web: `GET /vocab/{id}/pict
 
 | Value | What | Needs |
 |---|---|---|
-| `auto` | Google when both Google values are set, otherwise Openverse | |
+| `auto` | every search that is set up, asked in this order until there are enough pictures: Google (both values set), Pexels (key set), Pixabay (key set), then Openverse (always); one that fails or has used its allowance is skipped | |
+| `pixabay` | [Pixabay](https://pixabay.com/api/docs/) free stock photos with long tag lists, abstract words included (so more verbs and adjectives get a picture); the Pixabay licence lets a copy be kept and used, also commercially | `PIXABAY_API_KEY` (free to register) |
+| `pexels` | [Pexels](https://www.pexels.com/api/) free stock photos, same kind of licence | `PEXELS_API_KEY` (free to register) |
 | `google` | Google Images through the Custom Search JSON API | `GOOGLE_CSE_API_KEY`, `GOOGLE_CSE_ID`; 100 free searches a day, then $5 per 1,000 (up to 10,000 a day) |
 | `openverse` | [Openverse](https://openverse.org), openly licensed pictures; the author and licence are stored and shown under the picture | nothing |
 | `off` | no search | |
