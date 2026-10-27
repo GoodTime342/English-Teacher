@@ -167,7 +167,7 @@ export default function App() {
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
         {screen === 'vocab' && <Vocab backend={backend} addWord={addReq} />}
         {screen === 'pron' && <Pronunciation backend={backend} />}
-        {screen === 'news' && <News backend={backend} user={user} onSetting={patchSettings} />}
+        {screen === 'news' && <News backend={backend} user={user} onSetting={patchSettings} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
         {screen === 'progress' && <Progress backend={backend} />}
         {screen === 'vtest' && <VocabSizeTest backend={backend} go={setScreen} />}
         {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
