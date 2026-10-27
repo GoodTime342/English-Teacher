@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Backend } from './backend'
 import { VOCAB_CHANGED } from './backend'
 import AssistantChat from './AssistantChat'
+import FeedbackModal from './FeedbackModal'
 import LookupModal from './LookupModal'
 import { useLookupFab } from './lookupFab'
 import { useI18n } from './i18n'
@@ -19,6 +20,7 @@ export default function QuickActions({ backend, onReview, onAddOwn }: { backend:
   const [open, setOpen] = useState<Open>(null)
   const [adding, setAdding] = useState(false)
   const [looking, setLooking] = useState(false)
+  const [feedback, setFeedback] = useState(false)
   const showLookup = useLookupFab()
   const [progress, setProgress] = useState<VocabProgress | null>(null)
   const [flags, setFlags] = useState({ images: false, search: false }) // what the add form can do, asked when it opens
@@ -71,6 +73,10 @@ export default function QuickActions({ backend, onReview, onAddOwn }: { backend:
   return (
     <>
       <div className="fab-stack" ref={stack} data-fab-stack>
+        <div className="fab-item">
+          <button className="fab fab-small" data-fab="feedback" aria-label={t('fab.feedback')} title={t('fab.feedback')} onClick={() => (setOpen(null), setFeedback(true))}><i className="ph ph-flag" /></button>
+        </div>
+
         {showLookup && (
           <div className="fab-item">
             <button className="fab" data-fab="lookup" aria-label={t('fab.lookup')} title={t('fab.lookup')} onClick={() => (setOpen(null), setLooking(true))}><i className="ph ph-magnifying-glass" /></button>
@@ -126,6 +132,7 @@ export default function QuickActions({ backend, onReview, onAddOwn }: { backend:
         </div>
       </div>
 
+      {feedback && <FeedbackModal backend={backend} onClose={() => setFeedback(false)} />}
       {looking && <LookupModal backend={backend} onAddOwn={onAddOwn} onClose={() => setLooking(false)} />}
 
       {adding && (

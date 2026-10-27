@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GROUPS, SCREENS, groupOf, tabsFor } from './navGroups.ts'
 
-test('five menu entries, and every page belongs to exactly one of them', () => {
-  assert.equal(GROUPS.length, 5)
+test('five menu entries and one more for admins, and every page belongs to exactly one of them', () => {
+  assert.equal(GROUPS.length, 6)
+  assert.equal(GROUPS[GROUPS.length - 1].id, 'admin') // App.tsx shows it only to an admin
   for (const s of SCREENS) assert.equal(GROUPS.filter((g) => (g.pages as string[]).includes(s)).length, 1, s)
 })
 

@@ -56,6 +56,7 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 .fab-stack { position: fixed; right: 20px; bottom: 20px; z-index: 40; display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
 .fab-item { position: relative; }
 .fab { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; cursor: pointer; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-divider); box-shadow: var(--shadow-md); }
+.fab-small { width: 36px; height: 36px; font-size: 18px; margin-right: 4px; } /* the flag: a smaller button than the others, centred over them */
 .fab:hover { border-color: var(--color-accent); }
 .fab-primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-bg); }
 .fab-badge { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; background: var(--color-accent); color: var(--color-bg); }

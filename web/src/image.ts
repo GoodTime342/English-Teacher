@@ -92,6 +92,33 @@ export async function resizeSquare(file: Blob, crop: Crop = CENTRED, side = AVAT
   return blob
 }
 
+export const SHOT_SIDE = 1600 // a screenshot has to stay readable: up to 1600 px on its longer side
+export const SHOT_MAX_BYTES = 1_500_000 // under what the server accepts for feedback pictures (MAX_AVATAR_BYTES in api/app/services/storage.py)
+
+/** A screenshot for the feedback form: as sharp as it can be (up to 1600 px, never enlarged), at most 1.5 MB. Throws 'image_unreadable' or 'image_too_big'. */
+export async function resizeScreenshot(file: Blob): Promise<Blob> {
+  let bitmap: ImageBitmap
+  try {
+    bitmap = await createImageBitmap(file)
+  } catch {
+    throw new Error('image_unreadable')
+  }
+  let side = SHOT_SIDE
+  for (let round = 0; round < 3; round++, side = Math.round(side * 0.7)) {
+    const { width, height } = fitWithin(bitmap.width, bitmap.height, side)
+    const canvas = Object.assign(document.createElement('canvas'), { width, height })
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('image_unreadable')
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, width, height)
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(bitmap, 0, 0, width, height)
+    const blob = await encodeBest(canvas, SHOT_MAX_BYTES, AVATAR_QUALITIES)
+    if (blob) return blob
+  }
+  throw new Error('image_too_big')
+}
+
 /** Any picture the browser can open -> a small WebP (JPEG where WebP cannot be written). Throws 'image_unreadable' or 'image_too_big'. */
 export async function resizeImage(file: Blob): Promise<Blob> {
   let bitmap: ImageBitmap

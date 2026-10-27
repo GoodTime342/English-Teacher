@@ -49,7 +49,7 @@ def owns_key(user_id: uuid.UUID, key: str, folder: str = "words") -> bool:
 
 def max_bytes(folder: str) -> int:
     """The largest file a learner may upload to a folder: profile pictures are bigger than word pictures."""
-    return MAX_AVATAR_BYTES if folder == "avatars" else MAX_IMAGE_BYTES
+    return MAX_AVATAR_BYTES if folder in ("avatars", "feedback") else MAX_IMAGE_BYTES  # a screenshot must stay readable
 
 
 def verify_upload(storage: "Storage", user_id: uuid.UUID, key: str, folder: str) -> str | None:

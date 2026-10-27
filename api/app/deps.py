@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session as Db
 
 from .db import get_db
 from .models import User
-from .services import auth
+from .services import admin as admin_service, auth
 
 DEVICE_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
@@ -44,4 +44,14 @@ def current_user(
 
 
 CurrentUser = Annotated[User, Depends(current_user)]
+
+
+def admin_user(user: CurrentUser) -> User:
+    """Only an admin (see services/admin.py); anybody else gets 403 with nothing to tell the page exists."""
+    if not admin_service.is_admin(user):
+        raise HTTPException(403, "forbidden")
+    return user
+
+
+AdminUser = Annotated[User, Depends(admin_user)]
 DbDep = Annotated[Db, Depends(get_db)]

@@ -6,6 +6,7 @@ import Buddy from './Buddy'
 import TopBar from './TopBar'
 import { isMascot } from './mascots'
 import Brand from './Brand'
+import Admin from './Admin'
 import { GROUPS, groupOf, tabsFor } from './navGroups'
 import Segmented from './Segmented'
 import Chat from './Chat'
@@ -75,7 +76,7 @@ export default function App() {
         setBackend(b)
         setUser(u)
         const where = parsePath(window.location.pathname) // a reload (or a link) opens the page in the address
-        setScreen(u.onboarded ? where.page : 'onboard')
+        setScreen(!u.onboarded ? 'onboard' : where.page === 'admin' && !u.admin ? 'home' : where.page)
         setNewsId(u.onboarded ? where.article : null)
       })
       .catch((e) => setBootError(String(e.message ?? e)))
@@ -156,7 +157,7 @@ export default function App() {
         <aside>
           <Brand><LlmDot backend={backend} /></Brand>
           <nav>
-            {GROUPS.map((g) => (
+            {GROUPS.filter((g) => g.id !== 'admin' || user.admin).map((g) => (
               <button key={g.id} className={groupOf(screen)?.id === g.id ? 'active' : ''} data-nav={g.id} onClick={() => (setAddReq(null), setNewsId(null), setScreen((g.pages.includes(screen) ? screen : (lastIn.current[g.id] ?? g.pages[0])) as Screen))}>
                 <i className={`ph ${g.icon}`} /><span className="nav-label">{t(g.label as Key)}</span>
               </button>
@@ -201,6 +202,7 @@ export default function App() {
         {screen === 'news' && <News backend={backend} user={user} open={newsId} setOpen={setNewsId} onSetting={patchSettings} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
         {screen === 'progress' && <Progress backend={backend} />}
         {screen === 'vtest' && <VocabSizeTest backend={backend} go={setScreen} />}
+        {screen === 'admin' && user.admin && <Admin backend={backend} />}
         {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>
       {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}><ProfileCard user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}

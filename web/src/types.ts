@@ -30,6 +30,7 @@ export type User = {
   onboarded: boolean
   avatar?: string | null // where to fetch the profile picture, if there is one
   avatars_enabled?: boolean // whether pictures can be kept (the image bucket is set up)
+  admin?: boolean // may open the admin pages (a Google account listed in ADMIN_EMAILS on the server)
   account?: { provider: 'google' | 'password'; email: string } | null // set when signed in to an account; null for a guest
   settings: Settings
 }
@@ -192,3 +193,12 @@ export type LearningPath = {
 export type VocabTestResult = { id: number; size: number; low: number; high: number; level: Level; false_alarms: number; reliable: boolean; taken_at: string }
 export type VocabTestInfo = { results: VocabTestResult[]; levels: { level: Level; from: number }[]; available: boolean }
 export type VocabTestDone = { result: VocabTestResult; capped: boolean; learn: DictionaryWord[] }
+
+/** What the flag button sends, and what the admin pages show of it (a learner is a first name, a level and a kind of account only). */
+export type FeedbackCategory = 'bug' | 'idea' | 'other'
+export type FeedbackStatus = 'new' | 'read' | 'done'
+export type AdminPerson = { ref: string; name: string; level: string; kind: 'google' | 'password' | 'guest' | 'deleted' }
+export type AdminFeedback = { id: number; person: AdminPerson; category: FeedbackCategory; message: string; page: string; version: string; status: FeedbackStatus; created_at: string; images: string[] }
+export type AdminFeedbackPage = { total: number; counts: Record<FeedbackStatus, number>; items: AdminFeedback[] }
+export type AdminUserRow = AdminPerson & { joined: string; last_active: string; words: number }
+export type AdminOverview = { users: number; kinds: { google: number; password: number; guest: number }; new_7d: number; active_7d: number; feedback_new: number; feedback_total: number }

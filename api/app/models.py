@@ -294,3 +294,19 @@ class NewsInterest(Base):
     topic: Mapped[str] = mapped_column(String(20), primary_key=True)
     opens: Mapped[int] = mapped_column(Integer, default=0)
     last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Feedback(Base):
+    """What a learner sent from the flag button: a note, up to three screenshots, and where in the app they were."""
+
+    __tablename__ = "feedback"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)  # the note stays if the account goes
+    category: Mapped[str] = mapped_column(String(10), default="other")  # bug, idea or other
+    message: Mapped[str] = mapped_column(Text)
+    image_keys: Mapped[list] = mapped_column(JSON, default=list)  # names in the image bucket (feedback/<learner id>/...)
+    page: Mapped[str] = mapped_column(String(120), default="")  # the address of the page they were on
+    app_version: Mapped[str] = mapped_column(String(20), default="")
+    status: Mapped[str] = mapped_column(String(10), default="new", index=True)  # new, read or done
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)

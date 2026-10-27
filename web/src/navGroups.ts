@@ -1,6 +1,6 @@
 // The side menu has five entries; some hold several pages, shown as tabs at the top of the page. Pure, so it is tested on its own.
 
-export const SCREENS = ['home', 'path', 'scen', 'chat', 'summary', 'vocab', 'pron', 'shadow', 'news', 'progress', 'vtest', 'settings'] as const
+export const SCREENS = ['home', 'path', 'scen', 'chat', 'summary', 'vocab', 'pron', 'shadow', 'news', 'progress', 'vtest', 'settings', 'admin'] as const
 export type PageId = (typeof SCREENS)[number]
 
 export type NavGroup = {
@@ -20,6 +20,7 @@ export const GROUPS: NavGroup[] = [
   { id: 'speak', icon: 'ph-chats-circle', label: 'nav.speak', pages: ['scen', 'chat', 'summary', 'pron', 'shadow'], tabs: [{ page: 'scen', label: 'nav.scenarios' }, { page: 'pron', label: 'nav.pron' }, { page: 'shadow', label: 'nav.shadow' }] },
   { id: 'news', icon: 'ph-newspaper', label: 'nav.news', pages: ['news'], tabs: [] },
   { id: 'settings', icon: 'ph-gear', label: 'nav.settings', pages: ['settings'], tabs: [] },
+  { id: 'admin', icon: 'ph-shield-check', label: 'nav.admin', pages: ['admin'], tabs: [] }, // shown to admins only
 ]
 
 export const groupOf = (page: string): NavGroup | undefined => GROUPS.find((g) => (g.pages as string[]).includes(page))
