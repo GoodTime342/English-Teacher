@@ -21,6 +21,7 @@ import { resizeSquare, type Crop } from './image'
 import LlmDot from './LlmDot'
 import Modal from './Modal'
 import LearningPath from './LearningPath'
+import VocabSizeTest from './VocabSizeTest'
 import News from './News'
 import ProfileCard from './ProfileCard'
 import Pronunciation from './Pronunciation'
@@ -28,7 +29,7 @@ import { setPace } from './speech'
 import type { Scenario, SessionResult, Settings as UserSettings, User } from './types'
 import './App.css'
 
-type Screen = 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'news' | 'progress' | 'settings'
+type Screen = 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'news' | 'progress' | 'vtest' | 'settings'
 
 
 export default function App() {
@@ -168,6 +169,7 @@ export default function App() {
         {screen === 'pron' && <Pronunciation backend={backend} />}
         {screen === 'news' && <News backend={backend} user={user} onSetting={patchSettings} />}
         {screen === 'progress' && <Progress backend={backend} />}
+        {screen === 'vtest' && <VocabSizeTest backend={backend} go={setScreen} />}
         {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>
       {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}><ProfileCard user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}
