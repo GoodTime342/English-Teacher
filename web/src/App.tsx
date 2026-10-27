@@ -27,9 +27,10 @@ import ProfileCard from './ProfileCard'
 import Pronunciation from './Pronunciation'
 import { setPace } from './speech'
 import type { Scenario, SessionResult, Settings as UserSettings, User } from './types'
+import { parsePath, pathFor, type Page } from './route'
 import './App.css'
 
-type Screen = 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'news' | 'progress' | 'vtest' | 'settings'
+type Screen = Page
 
 
 export default function App() {
@@ -41,6 +42,9 @@ export default function App() {
   const [notice, setNotice] = useState<Key | null>(null) // shown on the sign-in screen (the session ended)
   const [boot, setBoot] = useState(0)
   const [screen, setScreen] = useState<Screen>('onboard')
+  const [newsId, setNewsId] = useState<number | null>(null) // the news article being read: part of the address (/news/42)
+  const firstUrl = useRef(true) // the first address written after loading replaces the entry the browser opened with
+  const popped = useRef(false) // the page was changed by the back or forward button, so the address is already right
   const lastIn = useRef<Record<string, Screen>>({}) // the page each menu entry was last left on (an entry can hold several)
   useEffect(() => {
     const g = groupOf(screen)
@@ -69,10 +73,34 @@ export default function App() {
         }
         setBackend(b)
         setUser(u)
-        setScreen(u.onboarded ? 'home' : 'onboard')
+        const where = parsePath(window.location.pathname) // a reload (or a link) opens the page in the address
+        setScreen(u.onboarded ? where.page : 'onboard')
+        setNewsId(u.onboarded ? where.article : null)
       })
       .catch((e) => setBootError(String(e.message ?? e)))
   }, [boot, session])
+
+  // The address follows the page (each page is a step in the browser's history), and the back and forward buttons change the page.
+  useEffect(() => {
+    if (!user) return
+    const want = pathFor(screen, newsId)
+    if (window.location.pathname !== want) {
+      if (firstUrl.current || popped.current) window.history.replaceState(null, '', want)
+      else window.history.pushState(null, '', want)
+    }
+    firstUrl.current = false
+    popped.current = false
+  }, [screen, newsId, user])
+  useEffect(() => {
+    const back = () => {
+      const where = parsePath(window.location.pathname)
+      popped.current = true
+      setScreen((cur) => (cur === 'onboard' ? cur : where.page))
+      setNewsId(where.article)
+    }
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [])
 
   // Keep the API's copy of the interface language equal to this device's, so session feedback is written in it.
   useEffect(() => {
@@ -96,6 +124,7 @@ export default function App() {
     setBackend(null)
     setScenario(null)
     setResult(null)
+    firstUrl.current = true
   }
 
   if (!session) return <Login onLogin={(s) => (setNotice(null), login(s))} notice={notice} />
@@ -127,7 +156,7 @@ export default function App() {
           <Brand><LlmDot backend={backend} /></Brand>
           <nav>
             {GROUPS.map((g) => (
-              <button key={g.id} className={groupOf(screen)?.id === g.id ? 'active' : ''} data-nav={g.id} onClick={() => (setAddReq(null), setScreen((g.pages.includes(screen) ? screen : (lastIn.current[g.id] ?? g.pages[0])) as Screen))}>
+              <button key={g.id} className={groupOf(screen)?.id === g.id ? 'active' : ''} data-nav={g.id} onClick={() => (setAddReq(null), setNewsId(null), setScreen((g.pages.includes(screen) ? screen : (lastIn.current[g.id] ?? g.pages[0])) as Screen))}>
                 <i className={`ph ${g.icon}`} /><span className="nav-label">{t(g.label as Key)}</span>
               </button>
             ))}
@@ -167,7 +196,7 @@ export default function App() {
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
         {screen === 'vocab' && <Vocab backend={backend} addWord={addReq} />}
         {screen === 'pron' && <Pronunciation backend={backend} />}
-        {screen === 'news' && <News backend={backend} user={user} onSetting={patchSettings} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
+        {screen === 'news' && <News backend={backend} user={user} open={newsId} setOpen={setNewsId} onSetting={patchSettings} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
         {screen === 'progress' && <Progress backend={backend} />}
         {screen === 'vtest' && <VocabSizeTest backend={backend} go={setScreen} />}
         {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}

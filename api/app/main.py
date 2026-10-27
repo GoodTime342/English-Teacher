@@ -3,11 +3,11 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from .config import get_settings
 from .db import engine
+from .spa import SPAStaticFiles
 from .routers import achievements, assistant, auth, dashboard, dev_uploads, llm, news, packs, path, pictures, placement, progress, pronunciation, scenarios, sessions, users, vocab, vocab_test
 
 app = FastAPI(title="Talkwise API", version="0.1.0")
@@ -40,4 +40,4 @@ def health():
 # In the Docker image the built frontend sits in ./static; serve it last so it never shadows the API.
 STATIC = Path(__file__).resolve().parent.parent / "static"
 if STATIC.is_dir():
-    app.mount("/", StaticFiles(directory=STATIC, html=True), name="web")
+    app.mount("/", SPAStaticFiles(directory=STATIC, html=True), name="web")

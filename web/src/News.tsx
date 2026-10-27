@@ -9,7 +9,7 @@ const MINUTES = [0, 3, 6] as const
 
 /** Bilingual reading: the newest articles from the news feeds, by the topics you like, each with its reading level, minutes and how many
  *  words in it are worth adding. Open one to read it side by side with its Vietnamese. */
-export default function News({ backend, user, onSetting, onAddOwn }: { backend: Backend; user: User; onSetting: (patch: Partial<Settings>) => void; onAddOwn: (word: string) => void }) {
+export default function News({ backend, user, open, setOpen, onSetting, onAddOwn }: { backend: Backend; user: User; open: number | null; setOpen: (id: number | null) => void; onSetting: (patch: Partial<Settings>) => void; onAddOwn: (word: string) => void }) {
   const { t, lang, locale } = useI18n()
   const [topics, setTopics] = useState<NewsTopic[]>([])
   const [liked, setLiked] = useState<{ id: string; opens: number }[]>([]) // topics they keep opening and have not chosen
@@ -20,7 +20,6 @@ export default function News({ backend, user, onSetting, onAddOwn }: { backend: 
   const [more, setMore] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [open, setOpen] = useState<number | null>(null)
 
   useEffect(() => { backend.newsTopics().then(setTopics, () => undefined) }, [backend])
   const chosen = mine.join(',')
