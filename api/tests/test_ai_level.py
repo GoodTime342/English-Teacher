@@ -103,3 +103,24 @@ def test_the_script_counts_and_rates(client, with_gemini, monkeypatch, capsys):
     with SessionLocal() as db:
         assert sum(1 for r in db.query(VocabWord).filter(VocabWord.word.like("zzscript%")) if r.level_ai == "B2") <= 2
     assert "rated" in capsys.readouterr().out
+
+
+def test_a_cut_off_or_untidy_answer_still_gives_the_words_it_reached():
+    wanted = {1, 2, 3, 4}
+    whole = '{"items": [{"id": 1, "level": "a1"}, {"id": 2, "level": "C2"}]}'
+    assert ai_level.parse(whole, wanted) == {1: "A1", 2: "C2"}
+    cut = '{"items": [{"id": 1, "level": "B1"}, {"id": 2, "level": "B2"}, {"id": 3, "lev'  # a model that ran out of tokens
+    assert ai_level.parse(cut, wanted) == {1: "B1", 2: "B2"}
+    untidy = 'Here you go:\n```json\n{"items": [{"id": 3, "level": "A2"}, {"level": "C1", "id": 4},]}\n```'
+    assert ai_level.parse(untidy, wanted) == {3: "A2", 4: "C1"}
+    assert ai_level.parse('{"items": [{"id": 9, "level": "A1"}, {"id": 1, "level": "Z9"}]}', wanted) == {}  # nobody asked about 9; Z9 is no level
+    assert ai_level.parse("sorry, I cannot", wanted) == {}
+
+
+def test_a_bad_answer_does_not_stop_the_run_and_the_words_stay_waiting(client, with_gemini):
+    ids = [add(f"zzbad{i}") for i in range(3)]
+    FakeGemini.answer = lambda data: "not json at all"
+    with SessionLocal() as db:
+        rows = db.query(VocabWord).filter(VocabWord.id.in_(ids)).all()
+        assert ai_level.fill(db, rows) == 0
+        assert {w.word for w in ai_level.pending(db)} >= {f"zzbad{i}" for i in range(3)}
