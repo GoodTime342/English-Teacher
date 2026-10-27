@@ -138,3 +138,27 @@ def test_the_batch_size_is_the_default_200_and_can_be_changed_but_not_past_the_m
         ai_level.fill(db, rows, batch=10_000)  # asking for more than the maximum gets the maximum
     assert [len(c) for c in FakeGemini.calls] == [ai_level.MAX_BATCH, 5]
     assert ai_level.BATCH == 200
+
+
+def test_parts_share_the_words_out_without_overlap():
+    rows = list(range(10))
+    parts = [ai_level.part_of(rows, f"{k}/3") for k in (1, 2, 3)]
+    assert parts == [[0, 3, 6, 9], [1, 4, 7], [2, 5, 8]]
+    assert sorted(x for p in parts for x in p) == rows and ai_level.part_of(rows, None) == rows and ai_level.part_of(rows, "1/1") == rows
+    for bad in ("0/4", "5/4", "1/21", "a/b", "1", "1/0", "1/2/3"):
+        with pytest.raises(ValueError):
+            ai_level.part_of(rows, bad)
+
+
+def test_the_script_takes_only_its_part(client, with_gemini, monkeypatch, capsys):
+    from scripts import fill_levels
+
+    monkeypatch.setattr(fill_levels, "get_settings", lambda: SimpleNamespace(gemini_api_key="k"))
+    for i in range(6):
+        add(f"zzpart{i}")
+    assert fill_levels.main(["--part", "2/3", "--limit", "100000"]) == 0
+    with SessionLocal() as db:
+        done = {r.word for r in db.query(VocabWord).filter(VocabWord.word.like("zzpart%"), VocabWord.level_ai.is_not(None))}
+        left = {r.word for r in db.query(VocabWord).filter(VocabWord.word.like("zzpart%"), VocabWord.level_ai.is_(None))}
+    assert len(done) == 2 and len(left) == 4 and not done & left
+    assert fill_levels.main(["--part", "9/3"]) == 1 and "needs 1 <= K <= N" in capsys.readouterr().out

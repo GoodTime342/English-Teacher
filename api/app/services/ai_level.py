@@ -80,3 +80,17 @@ def pending(db) -> list[VocabWord]:
     """The shared words with no level and no AI level yet, the commonest first (by the frequency list), then the rest by spelling."""
     rows = db.scalars(select(VocabWord).where(VocabWord.user_id.is_(None), VocabWord.level == "", VocabWord.level_ai.is_(None))).all()
     return sorted(rows, key=lambda w: (vocab_test.rank_of(w.word) or 10**9, w.word, w.pos))
+
+
+def part_of(rows: list, part: str | None) -> list:
+    """Every Nth of `rows` from the Kth, for "K/N" (None: all). Runs with the same N and different K never share a word, and each gets
+    commonest and rarer words alike. Raises ValueError for anything that is not K/N with 1 <= K <= N <= 20."""
+    if not part:
+        return rows
+    try:
+        k, n = (int(x) for x in part.split("/"))
+    except ValueError:
+        raise ValueError(f'--part must look like 1/4, not "{part}"') from None
+    if not 1 <= k <= n <= 20:
+        raise ValueError(f'--part K/N needs 1 <= K <= N <= 20, not "{part}"')
+    return rows[k - 1 :: n]
