@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { Backend } from './backend'
-import AddMeaning from './AddMeaning'
-import type { Choice } from './addChoice'
+import AddMeaning, { addProblem } from './AddMeaning'
+import type { AddChoice } from './addChoice'
 import { groupByWord, senses, splitMatch } from './dictionary'
 import { useI18n, type Key } from './i18n'
 import type { DictionaryWord, VocabWord } from './types'
 import PronounceButtons from './PronounceButtons'
-import { POS_LIST } from './wordForm'
+import { POS_LIST, apiErrorCode } from './wordForm'
 import { useDictionarySearch } from './useDictionary'
 
 const PAGE = 20
@@ -25,23 +25,23 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
   }, [backend])
 
   const [dialog, setDialog] = useState<{ entry: DictionaryWord; only?: number } | null>(null) // the add box: the word, and the meaning whose + was pressed
-  const [saveError, setSaveError] = useState(false)
+  const [saveError, setSaveError] = useState<Key | null>(null)
 
   /** Save what the learner chose in the add box: the meanings kept and their wording of the definition and the example. */
-  async function save(choice: Choice) {
+  async function save(choice: AddChoice) {
     if (!dialog) return
     const w = dialog.entry
     setBusyId(w.id)
-    setSaveError(false)
+    setSaveError(null)
     setNote(null)
     try {
       const r = await backend.addDictionaryWord(w.id, choice)
-      dict.patch(w.id, { in_my_list: true, my_senses: r.mine?.senses ?? null, my_definition: r.mine?.definition ?? null, my_example: r.mine?.example ?? null })
+      dict.patch(w.id, { in_my_list: true, my_senses: r.mine?.senses ?? null, my_definition: r.mine?.definition ?? null, my_example: r.mine?.example ?? null, my_pos: r.mine?.pos ?? null, my_level: r.mine?.level ?? null, my_image: r.mine?.image ?? null, ...(r.mine?.image ? { image: r.mine.image } : {}) })
       setNote({ kind: 'ok', text: t(w.in_my_list ? 'dict.updated' : 'dict.added', { word: w.word }) })
       onAdded(r.word)
       setDialog(null)
-    } catch {
-      setSaveError(true)
+    } catch (err) {
+      setSaveError(addProblem(apiErrorCode(err)))
     } finally {
       setBusyId(null)
     }
@@ -90,7 +90,7 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
                                 return (
                                   <li key={i} data-dict-sense={i} data-kept={kept} style={{ overflowWrap: 'anywhere' }}>
                                     {m}
-                                    <button type="button" className="btn btn-ghost" data-dict-add-sense={i} aria-label={t(kept ? 'addm.edit' : 'addm.addMeaning')} title={t(kept ? 'addm.edit' : 'addm.addMeaning')} onClick={() => (setSaveError(false), setDialog({ entry: w, only: kept ? undefined : i }))} style={{ padding: '0 6px', marginLeft: 6, minHeight: 24, color: kept ? 'var(--color-accent)' : undefined }}><i className={`ph ${kept ? 'ph-check-circle' : 'ph-plus-circle'}`} /></button>
+                                    <button type="button" className="btn btn-ghost" data-dict-add-sense={i} aria-label={t(kept ? 'addm.edit' : 'addm.addMeaning')} title={t(kept ? 'addm.edit' : 'addm.addMeaning')} onClick={() => (setSaveError(null), setDialog({ entry: w, only: kept ? undefined : i }))} style={{ padding: '0 6px', marginLeft: 6, minHeight: 24, color: kept ? 'var(--color-accent)' : undefined }}><i className={`ph ${kept ? 'ph-check-circle' : 'ph-plus-circle'}`} /></button>
                                   </li>
                                 )
                               })}
@@ -103,10 +103,10 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
                           {w.in_my_list ? (
                             <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                               <span className="tag tag-neutral" data-dict-in-list><i className="ph ph-check" style={{ marginRight: 4 }} />{t('dict.inList')}</span>
-                              <button className="btn btn-ghost" data-dict-edit disabled={busyId === w.id} onClick={() => (setSaveError(false), setDialog({ entry: w }))} style={{ padding: '4px 10px' }}><i className="ph ph-pencil-simple" />{t('addm.edit')}</button>
+                              <button className="btn btn-ghost" data-dict-edit disabled={busyId === w.id} onClick={() => (setSaveError(null), setDialog({ entry: w }))} style={{ padding: '4px 10px' }}><i className="ph ph-pencil-simple" />{t('addm.edit')}</button>
                             </span>
                           ) : (
-                            <button className="btn btn-secondary" data-dict-add disabled={busyId === w.id} onClick={() => (setSaveError(false), setDialog({ entry: w }))}><i className="ph ph-plus" />{t('dict.add')}</button>
+                            <button className="btn btn-secondary" data-dict-add disabled={busyId === w.id} onClick={() => (setSaveError(null), setDialog({ entry: w }))}><i className="ph ph-plus" />{t('dict.add')}</button>
                           )}
                         </div>
                       </div>
@@ -118,7 +118,7 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
           })}
         </div>
       )}
-      {dialog && <AddMeaning key={`${dialog.entry.id}-${dialog.only ?? 'all'}`} entry={dialog.entry} only={dialog.only} busy={busyId === dialog.entry.id} error={saveError} onSave={save} onClose={() => setDialog(null)} />}
+      {dialog && <AddMeaning key={`${dialog.entry.id}-${dialog.only ?? 'all'}`} backend={backend} entry={dialog.entry} only={dialog.only} busy={busyId === dialog.entry.id} error={saveError} onSave={save} onClose={() => setDialog(null)} />}
       {dict.canLoadMore && <div><button className="btn btn-ghost" data-dict-more onClick={() => dict.more()}>{t('dict.more', { n: dict.total - dict.loaded })}</button></div>}
     </div>
   )

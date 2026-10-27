@@ -87,7 +87,7 @@ export type VocabWord = {
 export type NewWord = { word: string; pos: string; level: Level; definition?: string; example?: string; image_key?: string }
 export type ImportReport = { added: number; existing: number; skipped: { row: number; word: string; reason: string }[] }
 /** A word of the app dictionary (the shared list) as the search shows it. */
-export type DictionaryWord = { id: number; word: string; pos: string; level: Level | '' /* '' = no CEFR level */; phonetic: string | null; definition: string; /** the meaning in Vietnamese, shown first; null until it has been made */ definition_vi?: string | null; example: string; image: string | null; in_my_list: boolean; /** what the learner chose when they added it: the meanings kept (null: all) and their own wording of the definition and the example */ my_senses?: number[] | null; my_definition?: string | null; my_example?: string | null }
+export type DictionaryWord = { id: number; word: string; pos: string; level: Level | '' /* '' = no CEFR level */; phonetic: string | null; definition: string; /** the meaning in Vietnamese, shown first; null until it has been made */ definition_vi?: string | null; example: string; image: string | null; in_my_list: boolean; /** what the learner chose when they added it: the meanings kept (null: all) and their own wording of the definition and the example */ my_senses?: number[] | null; my_definition?: string | null; my_example?: string | null; my_pos?: string | null; my_level?: string | null; my_image?: string | null }
 /** A word set (Vocabulary > Word sets): how many of its words the learner has put on their list, said they know, or has still to see. */
 export type PackSummary = { id: string; set: string; part: number; parts: number; title: string; title_vi: string; description: string; description_vi: string; source: string; license: string; url: string; total: number; added: number; known: number; left: number }
 /** A set and the next word in it (null when the learner has been through it). */
@@ -144,7 +144,7 @@ export type NewsTopic = { id: string; en: string; vi: string }
 export type NewsList = { items: NewsCard[]; more: boolean; topics: string[]; mine: string[]; refreshing: boolean }
 /** A word worth adding, with where it occurs: `forms` are its spellings in the article, to mark. */
 export type NewsWord = DictionaryWord & { times: number; forms: string[] }
-export type NewsArticle = NewsCard & { paragraphs: string[]; translation: { title: string; summary: string; paragraphs: string[] } | null; translating: boolean; translation_error: string | null; can_read_full: boolean; author: string | null; url: string; license: string; license_url: string; suggested: NewsWord[] }
+export type NewsArticle = NewsCard & { paragraphs: string[]; translation: { title: string; summary: string; paragraphs: string[]; model?: string } | null; translating: boolean; translation_error: string | null; can_read_full: boolean; author: string | null; url: string; license: string; license_url: string; suggested: NewsWord[] }
 export type NewsQuery = { topics?: string; levels?: string[]; maxMinutes?: number; kind?: '' | 'full' | 'brief'; offset?: number }
 
 /** Where the learner's words are in the six memory levels and when they come due. */
@@ -183,3 +183,8 @@ export type LearningPath = {
   updated_at: string
   today: PathTask[]
 }
+
+/** One time the learner took the vocabulary-size test. */
+export type VocabTestResult = { id: number; size: number; low: number; high: number; level: Level; false_alarms: number; reliable: boolean; taken_at: string }
+export type VocabTestInfo = { results: VocabTestResult[]; levels: { level: Level; from: number }[]; available: boolean }
+export type VocabTestDone = { result: VocabTestResult; capped: boolean; learn: DictionaryWord[] }

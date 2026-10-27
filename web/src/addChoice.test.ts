@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pickedFor, startDefinition, textFor, toChoice } from './addChoice.ts'
+import { pickedFor, pictureChoice, posLevelChoice, startDefinition, textFor, toChoice } from './addChoice.ts'
 
 const word = { definition: 'To respect.', definition_vi: 'đánh giá cao; quý trọng; coi là, cho là', in_my_list: false, my_senses: undefined as number[] | null | undefined, my_definition: undefined as string | null | undefined }
 
@@ -37,4 +37,19 @@ test('the definition box starts with the learner\'s wording, else the meanings, 
   assert.equal(startDefinition(word), 'đánh giá cao; quý trọng; coi là, cho là')
   assert.equal(startDefinition({ ...word, in_my_list: true, my_senses: [2] }), 'coi là, cho là')
   assert.equal(startDefinition({ definition: 'To respect.', definition_vi: null, in_my_list: false, my_definition: null, my_senses: null }), 'To respect.')
+})
+
+test('the picture part of what is sent follows what the learner did', () => {
+  assert.deepEqual(pictureChoice(null, false), {})
+  assert.deepEqual(pictureChoice(null, true), { remove_image: true }) // they took their picture away
+  assert.deepEqual(pictureChoice({ kind: 'web', url: 'https://a/1.jpg', thumb: 't', credit: 'by x' }, false), { image_url: 'https://a/1.jpg', image_credit: 'by x' })
+  assert.deepEqual(pictureChoice({ kind: 'upload', file: 'words/me/k.webp', preview: 'blob:x' }, true), { image_key: 'words/me/k.webp' })
+  assert.deepEqual(pictureChoice({ kind: 'keep', preview: 'u' }, true), {})
+})
+
+test('only a part of speech or level the learner changed is sent', () => {
+  assert.deepEqual(posLevelChoice({ pos: 'noun', level: '' }, 'noun', ''), {})
+  assert.deepEqual(posLevelChoice({ pos: 'noun', level: '' }, 'verb', 'B2'), { pos: 'verb', level: 'B2' })
+  assert.deepEqual(posLevelChoice({ pos: 'noun', level: 'B1' }, 'noun', 'B1'), {})
+  assert.deepEqual(posLevelChoice({ pos: 'noun', level: 'B1' }, '', ''), {})
 })

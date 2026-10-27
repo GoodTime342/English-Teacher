@@ -24,6 +24,7 @@ test('tabs show on the pages that are tabs, not in a conversation or its summary
   assert.deepEqual(tabsFor('pron').map((t) => t.page), ['scen', 'pron'])
   assert.deepEqual(tabsFor('chat'), [])
   assert.deepEqual(tabsFor('summary'), [])
-  assert.deepEqual(tabsFor('vocab'), [])
+  assert.deepEqual(tabsFor('vocab').map((t) => t.page), ['vocab', 'vtest'])
+  assert.equal(groupOf('vtest')?.id, 'vocab')
   assert.deepEqual(tabsFor('settings'), [])
 })

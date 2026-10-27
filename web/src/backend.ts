@@ -1,11 +1,12 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
 import { isLearned, outcome, type Grade } from './srs'
 import { offlinePath } from './pathPlan'
-import { textFor } from './addChoice'
+import type { TestAnswer, TestWord } from './vocabTest'
+import { textFor, type AddChoice } from './addChoice'
 import { senses as splitSenses } from './dictionary'
 import { toBase64 } from './wav'
 import { apiErrorCode, cleanRow } from './wordForm'
@@ -61,6 +62,11 @@ export interface Backend {
   learningPath(): Promise<{ path: LearningPath | null }>
   makePath(target: Level, minutes: number): Promise<{ path: LearningPath | null }>
   removePath(): Promise<void>
+  /** The vocabulary-size test: earlier results, the first list of words, the second list (around the rough size from the first), and the result. */
+  vocabTestInfo(): Promise<VocabTestInfo>
+  vocabTestStart(): Promise<{ words: TestWord[] }>
+  vocabTestNext(answers: TestAnswer[]): Promise<{ rough: number; words: TestWord[] }>
+  vocabTestFinish(answers: TestAnswer[]): Promise<VocabTestDone>
   /** Today's word reviews against the daily goal, and the vocabulary streak. */
   vocabProgress(): Promise<VocabProgress>
   addWords(words: string[]): Promise<void>
@@ -85,7 +91,9 @@ export interface Backend {
   /** For a word the dictionary does not have: its part of speech, a Vietnamese meaning and an example, written by the AI (empty where it did not know). */
   suggestWord(word: string): Promise<{ pos: string; meaning: string; example: string; ipa: string }>
   /** Put a dictionary word on the learner's list: all its meanings, or what they chose (the meanings kept and their wording of the definition and the example). */
-  addDictionaryWord(id: number, choice?: { senses: number[] | null; definition: string; example: string }): Promise<{ word: VocabWord; already: boolean; mine?: { senses: number[] | null; definition: string | null; example: string | null } }>
+  addDictionaryWord(id: number, choice?: AddChoice): Promise<{ word: VocabWord; already: boolean; mine?: { senses: number[] | null; definition: string | null; example: string | null; pos?: string | null; level?: string | null; image?: string | null; image_credit?: string | null } }>
+  /** Pictures from the web to choose from for a dictionary word the learner is about to add (nothing is kept until they add it). */
+  dictionaryPictures(id: number, q: string): Promise<{ query: string; provider: string; items: PictureCandidate[] }>
   createWord(input: NewWord): Promise<{ word: VocabWord; existing: boolean }>
   importWords(rows: Record<string, unknown>[]): Promise<ImportReport>
   /** Send a (shrunk) picture to storage; returns the key to give createWord or setWordImage. */
@@ -182,12 +190,17 @@ export const apiBackend: Backend = {
   learningPath: () => call('/path'),
   makePath: (target_level, minutes) => call('/path', { method: 'PUT', body: { target_level, minutes } }),
   removePath: () => call('/path', { method: 'DELETE' }),
+  vocabTestInfo: () => call('/vocab-test'),
+  vocabTestStart: () => call('/vocab-test/start', { method: 'POST' }),
+  vocabTestNext: (answers) => call('/vocab-test/next', { method: 'POST', body: { answers } }),
+  vocabTestFinish: (answers) => call('/vocab-test/finish', { method: 'POST', body: { answers } }),
   vocabProgress: () => call('/vocab/progress'),
   addWords: async (words) => void (await call('/vocab', { method: 'POST', body: { words } })),
   createWord: (input) => call('/vocab/words', { method: 'POST', body: input }),
   importWords: (rows) => call('/vocab/words/import', { method: 'POST', body: { rows } }),
   searchDictionary: (q, limit, offset, byWord) => call(`/vocab/dictionary?q=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}${byWord ? '&by_word=true' : ''}`),
   suggestWord: (word) => call('/vocab/suggest', { method: 'POST', body: { word } }),
+  dictionaryPictures: (id, q) => call(`/vocab/dictionary/${id}/picture-candidates?q=${encodeURIComponent(q)}`),
   addDictionaryWord: (id, choice) => call(`/vocab/dictionary/${id}`, { method: 'POST', body: choice }),
   packs: () => call('/packs'),
   packWords: (id) => call(`/packs/${id}/words`),
@@ -378,6 +391,10 @@ export function createOfflineBackend(): Backend {
       return { path: buildPath(target, minutes) }
     },
     removePath: async () => void (pathPrefs = null),
+    vocabTestInfo: async () => ({ results: [], levels: [], available: false }), // the word list lives on the server
+    vocabTestStart: async () => Promise.reject(new Error('test_unavailable')),
+    vocabTestNext: async () => Promise.reject(new Error('test_unavailable')),
+    vocabTestFinish: async () => Promise.reject(new Error('test_unavailable')),
     vocabSchedule: async () => {
       const list = [...words.values()]
       const counts = Array.from({ length: 7 }, (_, i) => list.filter((e) => e.level === i).length)
@@ -412,6 +429,7 @@ export function createOfflineBackend(): Backend {
       return { days: 3, recent: list.length, recent_with_picture: with_picture, total: list.length, with_picture, words: list.map((w) => ({ id: w.id, word: w.word, pos: w.pos, has_picture: !!w.image })).sort((a, c) => Number(a.has_picture) - Number(c.has_picture)) }
     },
     suggestWord: async () => { throw new Error('offline') },
+    dictionaryPictures: async () => { throw new Error('offline') },
     addDictionaryWord: async (id, choice) => {
       const d = [...OFFLINE_VOCAB, ...OFFLINE_DICTIONARY].find((x) => x.id === id)
       if (!d) throw new Error('404 {"detail":"Word not found"}')
