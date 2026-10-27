@@ -37,6 +37,7 @@ On phones (up to 860px wide) the sidebar becomes a bottom tab bar. Settings hold
 
 ## How it fits
 
+- Every page has an address (`/vocabulary`, `/news/42`, ...): reload stays on the page and the back button goes to the page before. The server returns `index.html` for those addresses.
 - The frontend identifies a guest with an anonymous device id (`X-Device-Id`); an account (email or Google) takes over the same profile.
 - A conversation starts a session (`POST /api/sessions`), talks to the Pipecat bot over WebRTC and posts the transcript on **End session**; the API analyses it (Gemini, or heuristics without a key) and updates score, level, streak and badges. The bot reads a scenario from the public `GET /api/scenarios/{id}`.
 - Without the API the frontend falls back to an offline demo. Without a Gemini key every AI feature has a plain fallback and the green or red dot beside the version says which it is.
