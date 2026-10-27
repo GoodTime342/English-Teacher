@@ -32,6 +32,7 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureS
   const [autoFind, setAutoFind] = useState(true) // look for a picture on the web for a word added without one
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<Note | null>(null)
+  const [suggesting, setSuggesting] = useState(false) // the AI is writing the meaning
   const wordInput = useRef<HTMLInputElement>(null)
 
   // While typing, the app dictionary suggests words that start with it: picking one puts that word on the learner's own list.
@@ -94,14 +95,46 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureS
     }
   }
 
+  /** The AI writes the part of speech, the Vietnamese meaning and an example for a word the dictionary lacks. It only fills what is still
+   *  empty (the learner's own text stays), and says so: they can change it. `quiet`: on adding, with no messages (the form is going). */
+  async function suggest(quiet = false): Promise<{ pos: string; meaning: string; example: string } | null> {
+    if (checkWord(word)) return null
+    if (!quiet) { setSuggesting(true); setNote({ kind: 'ok', text: t('ai.writing') }) }
+    try {
+      const r = await backend.suggestWord(normalizeWord(word))
+      if (!r.meaning && !r.pos) { if (!quiet) setNote({ kind: 'error', text: t('ai.unknown') }); return null }
+      setPos((p) => p || r.pos)
+      setMeaning((m) => m || r.meaning)
+      setExample((x) => x || r.example)
+      if (!quiet) setNote({ kind: 'ok', text: t('ai.filled') })
+      return r
+    } catch (err) {
+      if (!quiet) setNote({ kind: 'error', text: t(apiErrorCode(err) === 'ai_off' ? 'ai.off' : apiErrorCode(err) === 'rate_limited' ? 'ai.rate' : 'ai.failed') })
+      return null
+    } finally {
+      if (!quiet) setSuggesting(false)
+    }
+  }
+  // a word the dictionary lacks, brought here from the lookup: the AI writes its meaning at once
+  useEffect(() => {
+    if (initialWord && !checkWord(initialWord)) void suggest()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialWord])
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     const problem = checkWord(word)
     if (problem) return setNote({ kind: 'error', text: t(PROBLEMS[problem]) })
-    if (!pos) return setNote({ kind: 'error', text: t('vocab.errPos') })
+    let [p, m, ex] = [pos, meaning, example]
+    if (!m.trim() || !p) { // adding with the meaning or the part of speech empty: the AI fills them in
+      setBusy(true)
+      const r = await suggest(true)
+      if (r) [p, m, ex] = [p || r.pos, m || r.meaning, ex || r.example]
+    }
+    if (!p) { setBusy(false); return setNote({ kind: 'error', text: t('vocab.errPos') }) }
     setBusy(true)
     try {
-      const r = await backend.createWord({ word, pos, level: level || defaultLevel, definition: meaning, example, image_key: picture ? picture.imageKey : undefined })
+      const r = await backend.createWord({ word, pos: p, level: level || defaultLevel, definition: m, example: ex, image_key: picture ? picture.imageKey : undefined })
       setNote({ kind: 'ok', text: t(r.existing ? 'vocab.addedShared' : 'vocab.added', { word: r.word.word }) })
       setWord('')
       setMeaning('')
@@ -169,7 +202,9 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureS
         </div>
       </div>
       <div className="field">
-        <label htmlFor="aw-meaning">{t('vocab.fMeaning')}</label>
+        <label htmlFor="aw-meaning" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>{t('vocab.fMeaning')}
+          <button type="button" className="btn btn-ghost" data-ai-fill disabled={suggesting || !!checkWord(word)} onClick={() => void suggest()} style={{ padding: '2px 10px', fontSize: 12 }}><i className="ph ph-sparkle" />{t(suggesting ? 'ai.writing' : 'ai.fill')}</button>
+        </label>
         <input id="aw-meaning" className="input" value={meaning} maxLength={300} onChange={(e) => setMeaning(e.target.value)} />
       </div>
       <div className="field">
