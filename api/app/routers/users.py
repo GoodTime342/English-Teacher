@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException
 from ..deps import CurrentUser, DbDep
 from ..services.news_feeds import TOPIC_IDS
 from ..schemas import ALLOWED_SETTINGS, FRAMES, MASCOTS, ImageAttach, ImageUpload, UserPatch, user_out
-from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
+from ..services.storage import ALLOWED_TYPES, MAX_AVATAR_BYTES, get_storage, new_key, verify_upload
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -57,7 +57,7 @@ def start_avatar_upload(body: ImageUpload, user: CurrentUser):
         raise HTTPException(503, "images_disabled")
     if body.content_type not in ALLOWED_TYPES:
         raise HTTPException(422, "image_invalid")
-    if body.size > MAX_IMAGE_BYTES:
+    if body.size > MAX_AVATAR_BYTES:
         raise HTTPException(422, "image_too_big")
     name = new_key(user.id, body.content_type, "avatars")
     return {"image_key": name, **storage.upload(name, body.content_type)}

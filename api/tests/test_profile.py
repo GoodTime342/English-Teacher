@@ -2,7 +2,7 @@
 import pytest
 
 from app.services import storage as image_storage
-from app.services.storage import MAX_IMAGE_BYTES
+from app.services.storage import MAX_AVATAR_BYTES, MAX_IMAGE_BYTES
 from tests.test_word_images import FakeStorage
 
 
@@ -66,8 +66,9 @@ def test_the_upload_link_is_for_the_learners_own_avatar_folder(client, fake):
 def test_only_small_pictures_of_the_allowed_types(client, fake):
     for ct in ("image/svg+xml", "image/gif", "text/html"):
         assert client.post("/api/users/me/avatar/upload", json={"content_type": ct, "size": 100}).json()["detail"] == "image_invalid"
-    r = client.post("/api/users/me/avatar/upload", json={"content_type": "image/webp", "size": MAX_IMAGE_BYTES + 1})
+    r = client.post("/api/users/me/avatar/upload", json={"content_type": "image/webp", "size": MAX_AVATAR_BYTES + 1})
     assert r.status_code == 422 and r.json()["detail"] == "image_too_big"
+    assert client.post("/api/users/me/avatar/upload", json={"content_type": "image/webp", "size": MAX_IMAGE_BYTES + 1}).status_code == 200  # a sharp profile picture is bigger than a word picture
 
 
 def test_setting_the_profile_picture_shows_it_in_the_profile(client, fake):
@@ -98,7 +99,7 @@ def test_removing_the_picture_deletes_the_file(client, fake):
 def test_the_file_must_really_be_there_and_be_small(client, fake):
     uid = me(client)["id"]
     assert client.put("/api/users/me/avatar", json={"image_key": f"avatars/{uid}/never.webp"}).json()["detail"] == "image_invalid"
-    big = upload(client, fake, size=1000, stored_size=MAX_IMAGE_BYTES + 1)
+    big = upload(client, fake, size=1000, stored_size=MAX_AVATAR_BYTES + 1)
     r = client.put("/api/users/me/avatar", json={"image_key": big})
     assert r.status_code == 422 and r.json()["detail"] == "image_too_big" and big in fake.deleted
     wrong = upload(client, fake, size=1000, stored_type="text/html")

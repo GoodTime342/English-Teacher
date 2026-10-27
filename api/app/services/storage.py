@@ -11,6 +11,7 @@ from ..config import Settings, get_settings
 
 ALLOWED_TYPES = {"image/webp": "webp", "image/jpeg": "jpg", "image/png": "png"}
 MAX_IMAGE_BYTES = 150_000  # the page shrinks pictures to about 30 KB; this only stops abuse
+MAX_AVATAR_BYTES = 2_000_000  # a profile picture is kept sharp (up to 1024 px, about 100 to 600 KB); the page stays under 1.5 MB
 UPLOAD_SECONDS = 300
 VIEW_SECONDS = 6 * 3600
 
@@ -46,6 +47,11 @@ def owns_key(user_id: uuid.UUID, key: str, folder: str = "words") -> bool:
     return key.startswith(prefix) and "/" not in key[len(prefix):] and ".." not in key
 
 
+def max_bytes(folder: str) -> int:
+    """The largest file a learner may upload to a folder: profile pictures are bigger than word pictures."""
+    return MAX_AVATAR_BYTES if folder == "avatars" else MAX_IMAGE_BYTES
+
+
 def verify_upload(storage: "Storage", user_id: uuid.UUID, key: str, folder: str) -> str | None:
     """Is `key` a small picture the learner really uploaded to their own folder? None if so, else the reason (image_invalid or
     image_too_big); a file that is not what was announced is deleted."""
@@ -55,7 +61,7 @@ def verify_upload(storage: "Storage", user_id: uuid.UUID, key: str, folder: str)
     if found is None:
         return "image_invalid"
     size, content_type = found
-    if content_type not in ALLOWED_TYPES or size > MAX_IMAGE_BYTES:
+    if content_type not in ALLOWED_TYPES or size > max_bytes(folder):
         storage.delete(key)
         return "image_too_big" if content_type in ALLOWED_TYPES else "image_invalid"
     return None
