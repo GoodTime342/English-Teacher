@@ -83,7 +83,7 @@ def test_nothing_ticked_and_everything_ticked():
 
 
 def test_levels():
-    assert [vt.level_of(n) for n in (0, 999, 1000, 2500, 4000, 7000, 8500, 20000)] == ["A1", "A1", "A2", "B1", "B2", "C1", "C2", "C2"]
+    assert [vt.level_of(n) for n in (0, 999, 1000, 2499, 2500, 4499, 4500, 6999, 7000, 8700, 10499, 10500, 20000)] == ["A1", "A1", "A2", "A2", "B1", "B1", "B2", "B2", "C1", "C1", "C1", "C2", "C2"]
 
 
 def test_api_round_trip(client):
