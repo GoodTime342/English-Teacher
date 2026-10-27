@@ -4,6 +4,7 @@ import { VOCAB_CHANGED } from './backend'
 import { useI18n, type Key } from './i18n'
 import FindPictures from './FindPictures'
 import Modal from './Modal'
+import PictureRunChip from './PictureRunChip'
 import { buildNotices, localDay, markRead, readIds, unread, type Notice, type Screen } from './notifications'
 import { useTheme } from './ThemeProvider'
 import type { PictureProgress, VocabProgress } from './types'
@@ -66,6 +67,7 @@ export default function TopBar({ backend, hasMascot, goto }: { backend: Backend;
 
   return (
     <div className="topbar" data-topbar ref={box}>
+      <PictureRunChip backend={backend} onOpen={() => setPics(true)} />
       <button type="button" className="topbar-btn" data-top-lang={lang} aria-label={t('top.lang')} title={t('top.lang')} onClick={() => setLang(lang === 'en' ? 'vi' : 'en')}>
         <i className="ph ph-translate" />
         <span className="topbar-code">{lang.toUpperCase()}</span>
