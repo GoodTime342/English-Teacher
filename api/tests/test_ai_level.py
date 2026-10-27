@@ -124,3 +124,17 @@ def test_a_bad_answer_does_not_stop_the_run_and_the_words_stay_waiting(client, w
         rows = db.query(VocabWord).filter(VocabWord.id.in_(ids)).all()
         assert ai_level.fill(db, rows) == 0
         assert {w.word for w in ai_level.pending(db)} >= {f"zzbad{i}" for i in range(3)}
+
+
+def test_the_batch_size_is_the_default_200_and_can_be_changed_but_not_past_the_maximum(client, with_gemini):
+    ids = [add(f"zzsize{i}") for i in range(7)]
+    with SessionLocal() as db:
+        rows = db.query(VocabWord).filter(VocabWord.id.in_(ids)).order_by(VocabWord.id).all()
+        assert ai_level.fill(db, rows) == 7 and [len(c) for c in FakeGemini.calls] == [7]  # fewer than 200: one call
+    ids = [add(f"zzmany{i}") for i in range(ai_level.MAX_BATCH + 5)]
+    FakeGemini.calls.clear()
+    with SessionLocal() as db:
+        rows = db.query(VocabWord).filter(VocabWord.id.in_(ids)).order_by(VocabWord.id).all()
+        ai_level.fill(db, rows, batch=10_000)  # asking for more than the maximum gets the maximum
+    assert [len(c) for c in FakeGemini.calls] == [ai_level.MAX_BATCH, 5]
+    assert ai_level.BATCH == 200

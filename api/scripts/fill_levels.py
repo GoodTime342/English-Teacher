@@ -2,11 +2,13 @@
 
     uv run python -m scripts.fill_levels                  # up to 1000 words, the commonest first
     uv run python -m scripts.fill_levels --limit 5000
+    uv run python -m scripts.fill_levels --limit 100000 --batch 200    # everything that is left, as few calls as possible
     uv run python -m scripts.fill_levels --dry-run        # count what is left, change nothing
 
 The level goes in its own column (`level_ai`) and is only shown, as an estimate: the stored level stays empty, so these words stay out of
 the quiz, the starter words, the news suggestions and the picture search. It uses the same settings as the API (DATABASE_URL,
-GEMINI_API_KEY): run it where those are set. About 80 words go in each call; what is done stays done, so it can be stopped and run again.
+GEMINI_API_KEY): run it where those are set. 200 words go in each call (--batch; Gemini's free allowance counts calls, 500 a day for 3.1 Flash-Lite,
+shared with the app); what is done stays done, so it can be stopped and run again.
 """
 import argparse
 import sys
@@ -19,6 +21,7 @@ from app.services import ai_level
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Give the unrated shared words a CEFR level with Gemini.")
     ap.add_argument("--limit", type=int, default=1000, help="most words in this run (default 1000)")
+    ap.add_argument("--batch", type=int, default=ai_level.BATCH, help=f"words in one call (default {ai_level.BATCH}, at most {ai_level.MAX_BATCH}; fewer calls use less of the daily allowance)")
     ap.add_argument("--dry-run", action="store_true", help="count the words still waiting, change nothing")
     args = ap.parse_args(argv)
     if not get_settings().gemini_api_key and not args.dry_run:
@@ -31,9 +34,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.dry_run or not todo:
             return 0
         done = 0
-        for i in range(0, len(todo), ai_level.BATCH):
+        size = max(1, min(args.batch, ai_level.MAX_BATCH))
+        calls = -(-len(todo) // size)
+        print(f"{size} words to a call, about {calls} calls.")
+        for i in range(0, len(todo), size):
             try:
-                done += ai_level.fill(db, todo[i : i + ai_level.BATCH])
+                done += ai_level.fill(db, todo[i : i + size], size)
             except Exception as e:  # noqa: BLE001
                 print(f"stopped after {done} words: {e}")
                 return 1

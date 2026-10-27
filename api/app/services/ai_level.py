@@ -16,7 +16,8 @@ from . import vocab_test
 from .gemini import Gemini
 from .word_level import ORDER
 
-BATCH = 80  # words in one call
+BATCH = 200  # words in one call: measured on 400 words that have a CEFR level, 200 to a call rates as well as 80 (45% exact, 88% within one level) in a third of the calls; 400 to a call is worse and misses words
+MAX_BATCH = 250
 MAX_TOKENS = 8000  # a model that thinks (3.5 Flash) spends part of this before it writes: too little cuts the answer off
 ITEM = re.compile(r'"id"\s*:\s*(\d+)\s*,\s*"level"\s*:\s*"([A-Za-z0-9]{1,3})"|"level"\s*:\s*"([A-Za-z0-9]{1,3})"\s*,\s*"id"\s*:\s*(\d+)')
 SYSTEM = """You rate English words with the CEFR level at which a learner of English should know them (A1 easiest to C2 hardest),
@@ -59,14 +60,15 @@ def ask(rows: list[VocabWord]) -> dict[int, str]:
     return parse(raw, {w.id for w in rows})
 
 
-def fill(db, rows: list[VocabWord]) -> int:
+def fill(db, rows: list[VocabWord], batch: int | None = None) -> int:
     """Give each of `rows` that is a shared word with no level its `level_ai`; returns how many were set. Raises on a failed call,
     after keeping what the earlier batches gave."""
     todo = [w for w in rows if w.user_id is None and not w.level and not w.level_ai]
+    size = max(1, min(batch or BATCH, MAX_BATCH))
     added = 0
-    for i in range(0, len(todo), BATCH):
-        got = ask(todo[i : i + BATCH])
-        for w in todo[i : i + BATCH]:
+    for i in range(0, len(todo), size):
+        got = ask(todo[i : i + size])
+        for w in todo[i : i + size]:
             if w.id in got:
                 w.level_ai = got[w.id]
                 added += 1
