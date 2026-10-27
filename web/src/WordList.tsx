@@ -9,14 +9,17 @@ import Segmented from './Segmented'
 import type { VocabWord } from './types'
 import { POS_LIST } from './wordForm'
 import { levelText, levelTitle } from './levelText'
+import { allTicked, toggle, toggleShown } from './wordSelect'
 
 /** Every word on the learner's list, with its part of speech, level, meaning and status. Search, or show only the ones they added. */
-export default function WordList({ words, imagesEnabled, pictureSearch, onFind, onRemove, onPicture }: { words: VocabWord[]; imagesEnabled: boolean; pictureSearch: boolean; onFind: (w: VocabWord) => void; onRemove: (w: VocabWord) => void; onPicture: (w: VocabWord, file: File | null) => Promise<void> }) {
+export default function WordList({ words, imagesEnabled, pictureSearch, onFind, onRemove, onRemoveMany, onPicture }: { words: VocabWord[]; imagesEnabled: boolean; pictureSearch: boolean; onFind: (w: VocabWord) => void; onRemove: (w: VocabWord) => void; onRemoveMany: (ws: VocabWord[]) => Promise<boolean>; onPicture: (w: VocabWord, file: File | null) => Promise<void> }) {
   const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<'all' | 'mine'>('all')
   const [busyId, setBusyId] = useState<number | null>(null) // the word whose picture is being changed
   const [problem, setProblem] = useState<string | null>(null)
+  const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set())
+  const [removing, setRemoving] = useState(false)
   const mine = words.filter((w) => w.custom)
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -24,6 +27,16 @@ export default function WordList({ words, imagesEnabled, pictureSearch, onFind, 
       .filter((w) => !q || w.word.toLowerCase().includes(q) || w.definition.toLowerCase().includes(q) || (w.definition_vi ?? '').toLowerCase().includes(q))
       .sort((a, b) => a.word.localeCompare(b.word) || a.pos.localeCompare(b.pos))
   }, [words, mine, query, scope])
+  const shownIds = shown.map((w) => w.id)
+  const chosen = useMemo(() => words.filter((w) => ticked.has(w.id)), [words, ticked]) // ticks of words that are gone (removed elsewhere) are not counted
+  async function removeChosen() {
+    setRemoving(true)
+    try {
+      if (await onRemoveMany(chosen)) setTicked(new Set())
+    } finally {
+      setRemoving(false)
+    }
+  }
   async function picture(w: VocabWord, file: File | null) {
     setBusyId(w.id)
     setProblem(null)
@@ -43,11 +56,27 @@ export default function WordList({ words, imagesEnabled, pictureSearch, onFind, 
         <input className="input" type="search" aria-label={t('list.search')} placeholder={t('list.search')} value={query} onChange={(e) => setQuery(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 320 }} />
         <Segmented label={t('vocab.tabList')} value={scope} onChange={setScope} options={[{ value: 'all', label: t('list.all', { n: words.length }) }, { value: 'mine', label: t('list.mine', { n: mine.length }) }]} />
       </div>
+      {shown.length > 0 && (
+        <div data-bulk style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, cursor: 'pointer' }}>
+            <input type="checkbox" data-select-shown checked={allTicked(shownIds, ticked)} onChange={() => setTicked(toggleShown(shownIds, ticked))} style={{ width: 18, height: 18, accentColor: 'var(--color-accent)' }} />
+            {t('list.selectShown', { n: shown.length })}
+          </label>
+          {chosen.length > 0 && (
+            <>
+              <span data-selected-count={chosen.length} className="card-meta" role="status">{t('list.selected', { n: chosen.length })}</span>
+              <button className="btn btn-secondary" data-remove-selected disabled={removing} onClick={removeChosen} style={{ color: 'var(--color-danger)' }}><i className="ph ph-trash" />{t('list.deleteSelected', { n: chosen.length })}</button>
+              <button className="btn btn-ghost" data-clear-selected onClick={() => setTicked(new Set())}>{t('list.clear')}</button>
+            </>
+          )}
+        </div>
+      )}
       {problem && <div role="alert" data-picture-error style={{ fontSize: 13, color: 'var(--color-danger)' }}>{problem}</div>}
       <div className="card elev-sm" style={{ padding: '4px 16px', gap: 0 }}>
         {shown.length === 0 && <div data-empty style={{ padding: '14px 0', color: 'var(--color-neutral-400)' }}>{t(scope === 'mine' && !query ? 'list.emptyMine' : 'list.empty')}</div>}
         {shown.map((w) => (
           <div key={w.id} data-word-row={w.word} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--color-divider)' }}>
+            <input type="checkbox" data-select-word={w.word} aria-label={t('list.selectWord', { word: w.word })} checked={ticked.has(w.id)} onChange={() => setTicked(toggle(ticked, w.id))} style={{ width: 18, height: 18, marginTop: 4, flexShrink: 0, accentColor: 'var(--color-accent)', cursor: 'pointer' }} />
             {w.image && <img data-word-image src={w.image} alt={t('vocab.imageAlt', { word: w.word })} loading="lazy" referrerPolicy="no-referrer" width={64} height={64} style={{ width: 64, height: 64, objectFit: 'contain', background: '#fff', padding: 3, borderRadius: 12, flexShrink: 0 }} />}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: '1 1 160px' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>

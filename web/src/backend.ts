@@ -108,6 +108,8 @@ export interface Backend {
   /** The same without choosing: the first result that works. */
   autoPicture(id: number): Promise<VocabWord>
   deleteWord(id: number): Promise<void>
+  /** Take many words off the list at once; resolves with how many went. */
+  deleteWords(ids: number[]): Promise<number>
   progress(): Promise<Progress>
   achievements(): Promise<Achievements>
 }
@@ -224,6 +226,7 @@ export const apiBackend: Backend = {
   autoPicture: (id) => call(`/vocab/${id}/auto-picture`, { method: 'POST' }),
   setWordImage: (id, imageKey) => (imageKey === null ? call(`/vocab/${id}/image`, { method: 'DELETE' }) : call(`/vocab/${id}/image`, { method: 'PUT', body: { image_key: imageKey } })),
   deleteWord: (id) => call(`/vocab/${id}`, { method: 'DELETE' }),
+  deleteWords: async (ids) => (await call<{ removed: number }>('/vocab/remove', { method: 'POST', body: { ids } })).removed,
   progress: () => call('/progress'),
   achievements: () => call('/achievements'),
 }
@@ -483,6 +486,7 @@ export function createOfflineBackend(): Backend {
     deleteWord: async (id) => {
       words.delete(id) // a word of the app dictionary only leaves the learner's list
     },
+    deleteWords: async (ids) => ids.filter((id) => words.delete(id)).length,
     achievements: async () => {
       const minutes = Math.floor(seconds / 60)
       const stats: Record<string, number> = {
@@ -524,7 +528,7 @@ export function createOfflineBackend(): Backend {
 export const VOCAB_CHANGED = 'talkwise:vocab-changed'
 const notifyVocabChanged = () => typeof window !== 'undefined' && window.dispatchEvent(new Event(VOCAB_CHANGED))
 
-const CHANGES_VOCAB = ['reviewWord', 'createWord', 'addDictionaryWord', 'importWords', 'deleteWord', 'packAdd', 'choosePicture', 'autoPicture'] as const
+const CHANGES_VOCAB = ['reviewWord', 'createWord', 'addDictionaryWord', 'importWords', 'deleteWord', 'deleteWords', 'packAdd', 'choosePicture', 'autoPicture'] as const
 
 /** The same backend, announcing a change to the vocabulary after each call that makes one. */
 export function notifying(b: Backend): Backend {

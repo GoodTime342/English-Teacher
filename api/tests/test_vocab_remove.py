@@ -94,3 +94,32 @@ def test_the_progress_of_a_removed_word_is_reset_when_it_is_added_again(client):
     client.delete(f"/api/vocab/{shared['id']}")
     assert client.post(f"/api/vocab/dictionary/{shared['id']}").status_code == 200
     assert next(w for w in listed(client) if w["id"] == shared["id"])["reps"] == 0
+
+
+def test_many_words_can_be_removed_at_once_and_what_is_not_theirs_is_skipped(client):
+    words = listed(client)
+    shared = [w for w in words if not w["custom"]][:3]
+    mine = client.post("/api/vocab/words", json={"word": "zzbulk", "pos": "noun", "level": "A1", "definition": "x"}).json()["word"]
+    ids = [w["id"] for w in shared] + [mine["id"], 987654321]  # the last one does not exist
+    r = client.post("/api/vocab/remove", json={"ids": ids})
+    assert r.status_code == 200 and r.json() == {"removed": len(shared) + 1}
+    left = {w["id"] for w in listed(client)}
+    assert not left & set(ids) and len(left) == len(words) - len(shared)
+    with SessionLocal() as db:
+        assert db.get(VocabWord, shared[0]["id"]) is not None and db.get(VocabWord, mine["id"]) is None  # the dictionary keeps its words
+    assert client.post("/api/vocab/remove", json={"ids": ids}).json() == {"removed": 0}  # again: nothing is left to remove
+
+
+def test_removing_many_words_leaves_another_learners_list_and_words_alone(client):
+    shared = next(w for w in listed(client) if not w["custom"])
+    client.headers["X-Device-Id"] = "second-learner-0002"
+    theirs = client.post("/api/vocab/words", json={"word": "zzother", "pos": "noun", "level": "A1", "definition": "x"}).json()["word"]
+    client.headers["X-Device-Id"] = "test-device-0001"
+    assert client.post("/api/vocab/remove", json={"ids": [theirs["id"], shared["id"]]}).json() == {"removed": 1}  # only their own
+    client.headers["X-Device-Id"] = "second-learner-0002"
+    assert theirs["id"] in {w["id"] for w in listed(client)} and shared["id"] in {w["id"] for w in listed(client)}
+
+
+def test_the_list_to_remove_must_not_be_empty_or_huge(client):
+    assert client.post("/api/vocab/remove", json={"ids": []}).status_code == 422
+    assert client.post("/api/vocab/remove", json={"ids": list(range(5001))}).status_code == 422
