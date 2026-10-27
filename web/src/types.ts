@@ -183,3 +183,8 @@ export type LearningPath = {
   updated_at: string
   today: PathTask[]
 }
+
+/** One time the learner took the vocabulary-size test. */
+export type VocabTestResult = { id: number; size: number; low: number; high: number; level: Level; false_alarms: number; reliable: boolean; taken_at: string }
+export type VocabTestInfo = { results: VocabTestResult[]; levels: { level: Level; from: number }[]; available: boolean }
+export type VocabTestDone = { result: VocabTestResult; capped: boolean; learn: DictionaryWord[] }

@@ -1,10 +1,11 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
 import { isLearned, outcome, type Grade } from './srs'
 import { offlinePath } from './pathPlan'
+import type { TestAnswer, TestWord } from './vocabTest'
 import { textFor, type AddChoice } from './addChoice'
 import { senses as splitSenses } from './dictionary'
 import { toBase64 } from './wav'
@@ -61,6 +62,11 @@ export interface Backend {
   learningPath(): Promise<{ path: LearningPath | null }>
   makePath(target: Level, minutes: number): Promise<{ path: LearningPath | null }>
   removePath(): Promise<void>
+  /** The vocabulary-size test: earlier results, the first list of words, the second list (around the rough size from the first), and the result. */
+  vocabTestInfo(): Promise<VocabTestInfo>
+  vocabTestStart(): Promise<{ words: TestWord[] }>
+  vocabTestNext(answers: TestAnswer[]): Promise<{ rough: number; words: TestWord[] }>
+  vocabTestFinish(answers: TestAnswer[]): Promise<VocabTestDone>
   /** Today's word reviews against the daily goal, and the vocabulary streak. */
   vocabProgress(): Promise<VocabProgress>
   addWords(words: string[]): Promise<void>
@@ -182,6 +188,10 @@ export const apiBackend: Backend = {
   learningPath: () => call('/path'),
   makePath: (target_level, minutes) => call('/path', { method: 'PUT', body: { target_level, minutes } }),
   removePath: () => call('/path', { method: 'DELETE' }),
+  vocabTestInfo: () => call('/vocab-test'),
+  vocabTestStart: () => call('/vocab-test/start', { method: 'POST' }),
+  vocabTestNext: (answers) => call('/vocab-test/next', { method: 'POST', body: { answers } }),
+  vocabTestFinish: (answers) => call('/vocab-test/finish', { method: 'POST', body: { answers } }),
   vocabProgress: () => call('/vocab/progress'),
   addWords: async (words) => void (await call('/vocab', { method: 'POST', body: { words } })),
   createWord: (input) => call('/vocab/words', { method: 'POST', body: input }),
@@ -378,6 +388,10 @@ export function createOfflineBackend(): Backend {
       return { path: buildPath(target, minutes) }
     },
     removePath: async () => void (pathPrefs = null),
+    vocabTestInfo: async () => ({ results: [], levels: [], available: false }), // the word list lives on the server
+    vocabTestStart: async () => Promise.reject(new Error('test_unavailable')),
+    vocabTestNext: async () => Promise.reject(new Error('test_unavailable')),
+    vocabTestFinish: async () => Promise.reject(new Error('test_unavailable')),
     vocabSchedule: async () => {
       const list = [...words.values()]
       const counts = Array.from({ length: 7 }, (_, i) => list.filter((e) => e.level === i).length)

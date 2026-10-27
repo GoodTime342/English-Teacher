@@ -266,3 +266,19 @@ class AuthNonce(Base):
 
     nonce: Mapped[str] = mapped_column(String(64), primary_key=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class VocabTest(Base):
+    """One time a learner took the vocabulary-size test: about how many words they know (and the range it is likely to be in)."""
+
+    __tablename__ = "vocab_tests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    size: Mapped[int] = mapped_column(Integer)
+    low: Mapped[int] = mapped_column(Integer)
+    high: Mapped[int] = mapped_column(Integer)
+    level: Mapped[str] = mapped_column(String(2))  # the CEFR level the size stands for
+    false_alarms: Mapped[float] = mapped_column(Float, default=0.0)  # the share of made-up words they ticked
+    reliable: Mapped[bool] = mapped_column(Boolean, default=True)
+    taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
