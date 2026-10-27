@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 
 from ..deps import CurrentUser, DbDep
 from ..services.news_feeds import TOPIC_IDS
-from ..schemas import ALLOWED_SETTINGS, FRAMES, MASCOTS, ImageAttach, ImageUpload, UserPatch, user_out
+from ..schemas import ALLOWED_SETTINGS, FRAMES, MASCOTS, REVIEW_LIMITS, ImageAttach, ImageUpload, UserPatch, user_out
 from ..services.storage import ALLOWED_TYPES, MAX_AVATAR_BYTES, get_storage, new_key, verify_upload
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -42,6 +42,8 @@ def patch_me(body: UserPatch, user: CurrentUser, db: DbDep):
                 value = list(dict.fromkeys(value))
             if key == "daily_goal_min" and not 1 <= value <= 240:
                 raise HTTPException(422, "daily_goal_min must be 1-240")
+            if key in REVIEW_LIMITS and not REVIEW_LIMITS[key][0] <= value <= REVIEW_LIMITS[key][1]:
+                raise HTTPException(422, f"{key} must be {REVIEW_LIMITS[key][0]}-{REVIEW_LIMITS[key][1]}")
             merged[key] = value
         user.settings = merged
     db.add(user)

@@ -265,3 +265,17 @@ def test_daily_goal_drives_the_dashboard(client):
     assert speak()["target"] == 1 and speak()["value"] == 1 and speak()["done"] is True  # one minute spoken meets a 1 minute goal
     client.patch("/api/users/me", json={"settings": {"daily_goal_min": 30}})
     assert speak()["target"] == 30 and speak()["done"] is False
+
+
+def test_review_settings_have_defaults_are_saved_and_checked(client):
+    s = client.get("/api/users/me").json()["settings"]
+    assert (s["rev_new_limit"], s["rev_limit"], s["rev_random"], s["rev_auto_speak"], s["rev_show_image"], s["rev_show_english"], s["rev_show_example"]) == (20, 100, False, False, True, True, True)
+    r = client.patch("/api/users/me", json={"settings": {"rev_new_limit": 5, "rev_limit": 40, "rev_random": True, "rev_show_image": False}})
+    got = r.json()["settings"]
+    assert (got["rev_new_limit"], got["rev_limit"], got["rev_random"], got["rev_show_image"]) == (5, 40, True, False)
+    assert client.get("/api/users/me").json()["settings"]["rev_limit"] == 40  # kept on the account
+    assert client.patch("/api/users/me", json={"settings": {"rev_limit": 0}}).status_code == 422
+    assert client.patch("/api/users/me", json={"settings": {"rev_new_limit": 201}}).status_code == 422
+    assert client.patch("/api/users/me", json={"settings": {"rev_random": 1}}).status_code == 422  # a yes or no, not a number
+    assert client.patch("/api/users/me", json={"settings": {"rev_new_limit": True}}).status_code == 422
+    assert client.get("/api/users/me").json()["settings"]["rev_limit"] == 40  # the bad values changed nothing
