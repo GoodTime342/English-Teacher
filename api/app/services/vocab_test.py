@@ -21,8 +21,8 @@ FIRST_RANK = 100  # phase 1 starts after the very commonest words: everyone know
 SPAN = (0.4, 2.6)  # phase 2 covers from 0.4 to 2.6 times the phase 1 estimate (in rank)
 MIN_WINDOW = 1500  # but at least this many ranks wide, from the start of the list, for someone who knows very few words
 TOO_MANY_FAKE = 0.4  # the share of made-up words ticked above which the answers say little
-# the size where each CEFR level starts (words known): A1 up to 1000, ... C2 from 8500. Rough, as every such table is.
-LEVEL_STARTS = (("A1", 0), ("A2", 1000), ("B1", 2000), ("B2", 3500), ("C1", 5500), ("C2", 8500))
+# the size where each CEFR level starts (words known): A1 up to 1000, ... C2 from 12000. Rough, as every such table is.
+LEVEL_STARTS = (("A1", 0), ("A2", 1000), ("B1", 2000), ("B2", 3500), ("C1", 5500), ("C2", 12000))
 
 
 @lru_cache(maxsize=1)
