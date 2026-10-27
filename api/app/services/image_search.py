@@ -224,17 +224,25 @@ class Chain:
         self.name = "+".join(p.name for p in providers)
 
     def search(self, query: str, count: int, safe_licenses: bool = False) -> list[Candidate]:
+        return self.search_traced(query, count, safe_licenses)[0]
+
+    def search_traced(self, query: str, count: int, safe_licenses: bool = False) -> tuple[list[Candidate], list[dict]]:
+        """The search, and what each source did: `{source, found}` for one that answered, `{source, error}` for one that failed. Sources
+        after the one that gave enough pictures were not asked and are not listed."""
         out: list[Candidate] = []
         seen: set[str] = set()
         error: SearchError | None = None
         answered = False
+        trace: list[dict] = []
         for p in self.providers:
             try:
                 found = p.search(query, count, safe_licenses)
             except SearchError as e:
                 error = e
+                trace.append({"source": p.name, "error": e.code})
                 continue
             answered = True
+            trace.append({"source": p.name, "found": len(found)})
             for c in found:
                 if c.url not in seen:
                     seen.add(c.url)
@@ -243,7 +251,7 @@ class Chain:
                 break
         if not answered and error is not None:
             raise error
-        return out[:count]
+        return out[:count], trace
 
 
 class Fake:

@@ -95,14 +95,14 @@ export interface Backend {
   /** Put a dictionary word on the learner's list: all its meanings, or what they chose (the meanings kept and their wording of the definition and the example). */
   addDictionaryWord(id: number, choice?: AddChoice): Promise<{ word: VocabWord; already: boolean; mine?: { senses: number[] | null; definition: string | null; example: string | null; pos?: string | null; level?: string | null; image?: string | null; image_credit?: string | null } }>
   /** Pictures from the web to choose from for a dictionary word the learner is about to add (nothing is kept until they add it). */
-  dictionaryPictures(id: number, q: string): Promise<{ query: string; provider: string; items: PictureCandidate[] }>
+  dictionaryPictures(id: number, q: string): Promise<{ query: string; provider: string; sources?: PictureSource[]; items: PictureCandidate[] }>
   createWord(input: NewWord): Promise<{ word: VocabWord; existing: boolean }>
   importWords(rows: Record<string, unknown>[]): Promise<ImportReport>
   /** Send a (shrunk) picture to storage; returns the key to give createWord or setWordImage. */
   uploadImage(image: Blob): Promise<string>
   setWordImage(id: number, imageKey: string | null): Promise<VocabWord>
   /** Pictures found on the web for a word (an empty `q` searches for the word and the first words of its meaning). */
-  pictureCandidates(id: number, q: string): Promise<{ query: string; provider: string; items: PictureCandidate[] }>
+  pictureCandidates(id: number, q: string): Promise<{ query: string; provider: string; sources?: PictureSource[]; items: PictureCandidate[] }>
   /** The learner picked one: the server downloads, shrinks and keeps it. */
   choosePicture(id: number, picked: { url: string; credit?: string | null }): Promise<VocabWord>
   /** The same without choosing: the first result that works. */

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Backend } from './backend'
 import { useI18n, type Key } from './i18n'
 import { pictureProblem, type PictureProblem } from './image'
-import type { PictureCandidate, VocabWord } from './types'
+import type { PictureCandidate, PictureSource, VocabWord } from './types'
 
 export const PICTURE_ERRORS: Record<PictureProblem, Key> = {
   search_quota: 'pic.errQuota', search_failed: 'pic.errSearch', rate_limited: 'pic.errRate', picture_search_off: 'pic.errOff', has_picture: 'pic.errHas',
@@ -15,6 +15,7 @@ export default function PictureSearch({ backend, word, onClose, onChosen }: { ba
   const [query, setQuery] = useState('')
   const [items, setItems] = useState<PictureCandidate[] | null>(null)
   const [provider, setProvider] = useState('')
+  const [sources, setSources] = useState<PictureSource[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState<string | null>(null)
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set()) // results whose picture cannot be shown are left out
@@ -29,6 +30,7 @@ export default function PictureSearch({ backend, word, onClose, onChosen }: { ba
       setItems(r.items)
       setBroken(new Set())
       setProvider(r.provider)
+      setSources(r.sources ?? [])
       setQuery(r.query) // an empty search starts from the word and the first words of its meaning
     } catch (err) {
       setItems(null)
@@ -74,6 +76,9 @@ export default function PictureSearch({ backend, word, onClose, onChosen }: { ba
         {loading && <div role="status" data-picture-loading style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('pic.loading')}</div>}
         {error && <div role="alert" data-picture-error style={{ color: 'var(--color-danger)', fontSize: 13 }}>{t(error)}</div>}
         {!loading && items && items.every((c) => broken.has(c.url)) && <div data-picture-none style={{ color: 'var(--color-neutral-400)' }}>{t('pic.none')}</div>}
+        {!loading && items && items.length === 0 && sources.length > 0 && (
+          <div data-picture-sources className="card-meta">{t('pic.asked')} {sources.map((x) => `${x.source} (${x.error === 'search_quota' ? t('pic.srcQuota') : x.error ? t('pic.srcFailed') : t('pic.srcCount', { n: x.found })})`).join(', ')}</div>
+        )}
         {items && items.some((c) => !broken.has(c.url)) && (
           <div data-candidates style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 10, opacity: saving ? 0.6 : 1 }}>
             {items.filter((c) => !broken.has(c.url)).map((c) => (

@@ -100,6 +100,8 @@ export type PictureProgress = { days: number; recent: number; recent_with_pictur
 export type PackWord = { id: number; word: string; pos: string; level: Level; status: 'added' | 'known' | 'todo' }
 export type DictionaryPage = { total: number; /** how the words were found: by the word itself or by their Vietnamese meaning (a Vietnamese search) */ matched?: 'word' | 'meaning'; items: DictionaryWord[] }
 /** A picture found on the web for a word, to choose from. */
+/** What one picture source did in a search: the pictures it gave, or the error it had (`search_quota`, `search_failed`). */
+export type PictureSource = { source: string; found: number; error: string }
 export type PictureCandidate = { url: string; thumb: string; title: string; page: string; credit: string; width: number | null; height: number | null }
 /** Today's word reviews against the daily goal, and the streak of days that reached it. */
 export type VocabProgress = { goal: number; today: number; done: boolean; streak: number; longest: number; at_risk: boolean; week: { date: string; day: string; reviews: number; met: boolean }[] }

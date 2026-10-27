@@ -585,3 +585,36 @@ def test_nothing_found_at_all_gives_an_empty_result():
     p = FewResults(max_words=0)
     assert pictures.search_word(p, "zzz", "", 8) == ("zzz", [])
     assert p.seen == ["zzz"]  # no meaning: just the word, once
+
+
+def test_the_answer_says_what_each_source_did(client, monkeypatch):
+    class Down:
+        name = "google"
+
+        def search(self, query, count, safe_licenses=False):
+            raise SearchError("search_quota")
+
+    class Empty:
+        name = "pixabay"
+
+        def search(self, query, count, safe_licenses=False):
+            return []
+
+    image_storage.set_storage(FakeStorage())
+    image_search.set_provider(Chain([Down(), Empty()]))
+    word = shared_word(client)
+    r = candidates(client, word["id"]).json()
+    assert r["items"] == []
+    # asked for the word with its meaning, then with fewer words, then alone: three queries, summed per source
+    assert r["sources"] == [{"source": "google", "found": 0, "error": "search_quota"}, {"source": "pixabay", "found": 0, "error": ""}]
+    one = FakeProvider()
+    image_search.set_provider(one)
+    assert candidates(client, word["id"]).json()["sources"] == [{"source": "fake", "found": 3, "error": ""}]
+    s = candidates(client, word["id"], q="x").json()
+    assert s["sources"] == [{"source": "fake", "found": 3, "error": ""}]
+
+
+def test_the_chain_lists_the_sources_it_asked(client):
+    a, b = image_search.Fake(["https://x/1.png"]), image_search.Fake(["https://x/2.png"])
+    out, trace = Chain([a, b]).search_traced("q", 1)
+    assert [c.url for c in out] == ["https://x/1.png"] and trace == [{"source": "fake", "found": 1}]  # enough from the first: the second is not listed

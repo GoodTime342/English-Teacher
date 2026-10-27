@@ -61,14 +61,35 @@ def _word_for_picture(db, user: User, word_id: int) -> VocabWord:
     return row
 
 
-def _search(provider, query: str, count: int):
+def _search(provider, query: str, count: int, trace: list | None = None):
+    """Search; when `trace` is given, what each source did is added to it (see Chain.search_traced)."""
     try:
-        return provider.search(query, count)
+        if trace is not None and hasattr(provider, "search_traced"):
+            found, steps = provider.search_traced(query, count)
+            trace.extend(steps)
+            return found
+        found = provider.search(query, count)
+        if trace is not None:
+            trace.append({"source": provider.name, "found": len(found)})
+        return found
     except SearchError as e:
+        if trace is not None and not hasattr(provider, "search_traced"):
+            trace.append({"source": provider.name, "error": e.code})
         raise HTTPException(SEARCH_STATUS.get(e.code, 502), e.code)
 
 
-def search_word(provider, word: str, definition: str, count: int) -> tuple[str, list]:
+def sources_summary(trace: list[dict]) -> list[dict]:
+    """One line per source over all the queries tried: how many pictures it gave in all, and the last error it had (if any)."""
+    out: dict[str, dict] = {}
+    for step in trace:
+        row = out.setdefault(step["source"], {"source": step["source"], "found": 0, "error": ""})
+        row["found"] += step.get("found", 0)
+        if "error" in step:
+            row["error"] = step["error"]
+    return list(out.values())
+
+
+def search_word(provider, word: str, definition: str, count: int, trace: list | None = None) -> tuple[str, list]:
     """Search for a word's pictures: the word with the telling words of its meaning first (it finds the race for "sprint", not the
     phone company), and when that finds nothing (more words means fewer matches: "invoice itemized statement money" finds none)
     the word with one telling word, then the word alone. Returns the query that found something and what it found."""
@@ -78,7 +99,7 @@ def search_word(provider, word: str, definition: str, count: int) -> tuple[str, 
         if query in tried:
             continue
         tried.append(query)
-        found = _search(provider, query, count)
+        found = _search(provider, query, count, trace)
         if found:
             return query, found
     return tried[0], []
@@ -108,12 +129,13 @@ def picture_candidates(word_id: int, user: CurrentUser, db: DbDep, q: str = Quer
     row = _word_for_picture(db, user, word_id)
     rate_limit(user)
     query = " ".join(q.split())
+    trace: list[dict] = []
     if query:
-        results = _search(provider, query, count)
+        results = _search(provider, query, count, trace)
     else:
-        query, results = search_word(provider, row.word, row.definition, count)
+        query, results = search_word(provider, row.word, row.definition, count, trace)
     found = [c for _s, c in rank(results, row.word, row.definition)]  # best first
-    return {"query": query, "provider": provider.name, "items": [c.asdict() for c in found]}
+    return {"query": query, "provider": provider.name, "sources": sources_summary(trace), "items": [c.asdict() for c in found]}
 
 
 @router.post("/{word_id}/picture")
@@ -153,9 +175,10 @@ def dictionary_picture_candidates(word_id: int, user: CurrentUser, db: DbDep, q:
         raise HTTPException(404, "Word not found")
     rate_limit(user)
     query = " ".join(q.split())
+    trace: list[dict] = []
     if query:
-        results = _search(provider, query, count)
+        results = _search(provider, query, count, trace)
     else:
-        query, results = search_word(provider, row.word, row.definition, count)
+        query, results = search_word(provider, row.word, row.definition, count, trace)
     found = [c for _s, c in rank(results, row.word, row.definition)]
-    return {"query": query, "provider": provider.name, "items": [c.asdict() for c in found]}
+    return {"query": query, "provider": provider.name, "sources": sources_summary(trace), "items": [c.asdict() for c in found]}
