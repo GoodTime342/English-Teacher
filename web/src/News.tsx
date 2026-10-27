@@ -9,9 +9,10 @@ const MINUTES = [0, 3, 6] as const
 
 /** Bilingual reading: the newest articles from the news feeds, by the topics you like, each with its reading level, minutes and how many
  *  words in it are worth adding. Open one to read it side by side with its Vietnamese. */
-export default function News({ backend, user, onSetting }: { backend: Backend; user: User; onSetting: (patch: Partial<Settings>) => void }) {
+export default function News({ backend, user, onSetting, onAddOwn }: { backend: Backend; user: User; onSetting: (patch: Partial<Settings>) => void; onAddOwn: (word: string) => void }) {
   const { t, lang, locale } = useI18n()
   const [topics, setTopics] = useState<NewsTopic[]>([])
+  const [liked, setLiked] = useState<{ id: string; opens: number }[]>([]) // topics they keep opening and have not chosen
   const mine = user.settings.news_topics ?? []
   const [levels, setLevels] = useState<string[]>([])
   const [maxMinutes, setMaxMinutes] = useState<(typeof MINUTES)[number]>(0)
@@ -22,6 +23,8 @@ export default function News({ backend, user, onSetting }: { backend: Backend; u
   const [open, setOpen] = useState<number | null>(null)
 
   useEffect(() => { backend.newsTopics().then(setTopics, () => undefined) }, [backend])
+  const chosen = mine.join(',')
+  useEffect(() => { backend.newsLiked().then(setLiked, () => undefined) }, [backend, chosen, open])
 
   const load = useCallback(
     (offset = 0) =>
@@ -49,7 +52,7 @@ export default function News({ backend, user, onSetting }: { backend: Backend; u
   const toggleLevel = (l: string) => setLevels((cur) => (cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l]))
   const topicName = (id: string) => { const x = topics.find((y) => y.id === id); return x ? (lang === 'vi' ? x.vi : x.en) : id }
 
-  if (open !== null) return <NewsReader backend={backend} id={open} onBack={() => (setOpen(null), load())} />
+  if (open !== null) return <NewsReader backend={backend} id={open} onAddOwn={onAddOwn} onBack={() => (setOpen(null), load())} />
 
   const chip = (on: boolean) => ({ cursor: 'pointer', padding: '6px 12px', borderRadius: 999, border: 0, font: '500 13px var(--font-body)', color: on ? 'var(--color-accent)' : 'inherit', background: 'transparent', boxShadow: on ? 'inset 0 0 0 1.5px var(--color-accent)' : 'inset 0 0 0 1px var(--color-divider)' }) as const
 
@@ -69,6 +72,12 @@ export default function News({ backend, user, onSetting }: { backend: Backend; u
             {mine.length > 0 && <button type="button" className="btn btn-ghost" data-topics-clear onClick={() => onSetting({ news_topics: [] })} style={{ padding: '4px 10px' }}>{t('news.clearTopics')}</button>}
           </div>
         </div>
+        {liked.length > 0 && (
+          <div data-liked style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="card-meta">{t('news.liked')}</span>
+            {liked.map((x) => <button key={x.id} type="button" className="btn btn-secondary" data-liked-add={x.id} onClick={() => toggleTopic(x.id)} title={t('news.likedOpens', { n: x.opens })} style={{ padding: '4px 12px' }}><i className="ph ph-plus" />{topicName(x.id)}</button>)}
+          </div>
+        )}
         <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ fontSize: 13, fontWeight: 500 }}>{t('news.level')}</div>

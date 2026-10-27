@@ -7,12 +7,14 @@ from sqlalchemy import or_, select
 
 from ..config import get_settings
 from ..deps import CurrentUser, DbDep
-from ..models import KnownWord, NewsArticle, UserVocab, VocabWord
+from ..models import KnownWord, NewsArticle, NewsInterest, UserVocab, VocabWord, now
 from ..schemas import dictionary_out
 from ..services import news, news_feeds, news_text
 
 router = APIRouter(prefix="/news", tags=["news"])
 
+LIKED_MIN_OPENS = 2  # a topic is "liked" after the learner opened this many of its articles
+LIKED_MAX = 3  # and at most this many are suggested at once
 TRANSLATE_LIMIT = (30, 3600)  # translations a learner may start per hour (each is a few calls to the language model)
 _hits: dict = defaultdict(deque)
 
@@ -48,10 +50,30 @@ def _card(a: NewsArticle, new_words: int) -> dict:
     }
 
 
+def liked_topics(db, user, mine: list[str]) -> list[dict]:
+    """The topics the learner keeps opening and has not chosen yet (most opened first, the latest read breaking a tie): [{id, opens}]."""
+    rows = db.scalars(select(NewsInterest).where(NewsInterest.user_id == user.id, NewsInterest.opens >= LIKED_MIN_OPENS).order_by(NewsInterest.opens.desc(), NewsInterest.last_at.desc())).all()
+    return [{"id": r.topic, "opens": r.opens} for r in rows if r.topic in news_feeds.TOPIC_IDS and r.topic not in mine][:LIKED_MAX]
+
+
+def remember_open(db, user, topic: str) -> None:
+    """Count an opening of an article of `topic` for this learner."""
+    if topic not in news_feeds.TOPIC_IDS:
+        return
+    row = db.get(NewsInterest, (user.id, topic))
+    if row is None:
+        db.add(NewsInterest(user_id=user.id, topic=topic, opens=1, last_at=now()))
+    else:
+        row.opens += 1
+        row.last_at = now()
+    db.commit()
+
+
 @router.get("/topics")
-def topics(user: CurrentUser):
-    """The topics to choose from, and the ones this learner chose."""
-    return {"topics": [{"id": i, "en": en, "vi": vi} for i, en, vi in news_feeds.TOPICS], "mine": [t for t in (user.settings or {}).get("news_topics", []) if t in news_feeds.TOPIC_IDS]}
+def topics(user: CurrentUser, db: DbDep):
+    """The topics to choose from, the ones this learner chose, and the ones they seem to like (they open them often) but have not chosen."""
+    mine = [t for t in (user.settings or {}).get("news_topics", []) if t in news_feeds.TOPIC_IDS]
+    return {"topics": [{"id": i, "en": en, "vi": vi} for i, en, vi in news_feeds.TOPICS], "mine": mine, "liked": liked_topics(db, user, mine)}
 
 
 @router.get("")
@@ -108,6 +130,7 @@ def article(article_id: int, user: CurrentUser, db: DbDep):
     a = db.get(NewsArticle, article_id)
     if a is None:
         raise HTTPException(404, "Article not found")
+    remember_open(db, user, a.topic)
     news.ensure_body(db, a)  # a big paper's article: read its page now when the owner has allowed it
     lex, levels_by_id = news.lexicon(db)
     picks = news_text.suggest(a.vocab, levels_by_id, _have(db, user), _rank(user), 12)

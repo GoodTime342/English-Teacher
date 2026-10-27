@@ -282,3 +282,14 @@ class VocabTest(Base):
     false_alarms: Mapped[float] = mapped_column(Float, default=0.0)  # the share of made-up words they ticked
     reliable: Mapped[bool] = mapped_column(Boolean, default=True)
     taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class NewsInterest(Base):
+    """How often a learner opened an article of a topic, and when last: what the news page uses to suggest topics they seem to like."""
+
+    __tablename__ = "news_interest"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    topic: Mapped[str] = mapped_column(String(20), primary_key=True)
+    opens: Mapped[int] = mapped_column(Integer, default=0)
+    last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
