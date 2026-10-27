@@ -1,7 +1,7 @@
 // The address of each page, so that a reload stays on the page and the browser's back button goes to the page before. Pure, so it is
 // tested on its own (route.test.ts). The pages themselves are chosen in App.tsx; this only maps them to paths and back.
 
-export type Page = 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'news' | 'progress' | 'vtest' | 'settings'
+export type Page = 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'shadow' | 'news' | 'progress' | 'vtest' | 'settings'
 
 const PATH: Record<Page, string> = {
   onboard: '/',
@@ -13,6 +13,7 @@ const PATH: Record<Page, string> = {
   vocab: '/vocabulary',
   vtest: '/vocabulary/test',
   pron: '/pronunciation',
+  shadow: '/shadowing',
   news: '/news',
   progress: '/progress',
   settings: '/settings',
