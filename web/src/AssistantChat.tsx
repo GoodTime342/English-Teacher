@@ -97,10 +97,10 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
         <button type="button" className="btn btn-ghost" data-asst-history-open onClick={openHistory} style={{ padding: '2px 8px', fontSize: 12 }}><i className="ph ph-clock-counter-clockwise" />{t('asst.history')}</button>
         {turns.length > 0 && <button type="button" className="btn btn-ghost" data-asst-new-chat onClick={fresh} style={{ padding: '2px 8px', fontSize: 12 }}><i className="ph ph-plus" />{t('asst.new')}</button>}
       </div>
-      <div ref={box} data-asst-msgs style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 300, minHeight: 120, overflowY: 'auto' }}>
-        <div data-asst-turn="ai" className="bubble" style={{ alignSelf: 'flex-start', background: 'var(--color-neutral-800)', maxWidth: '88%', fontSize: 13 }}>{t('asst.hello')}</div>
+      <div ref={box} data-asst-msgs style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 'min(58vh, 520px)', minHeight: 'min(260px, 40vh)', overflowY: 'auto' }}>
+        <div data-asst-turn="ai" className="bubble" style={{ alignSelf: 'flex-start', background: 'var(--color-neutral-800)', maxWidth: '88%', fontSize: 14 }}>{t('asst.hello')}</div>
         {turns.map((m, i) => (
-          <div key={i} data-asst-turn={m.who} className="bubble" style={{ alignSelf: m.who === 'me' ? 'flex-end' : 'flex-start', background: m.who === 'me' ? 'var(--color-accent-800)' : 'var(--color-neutral-800)', maxWidth: '88%', fontSize: 13, overflowWrap: 'anywhere' }}>{m.text}</div>
+          <div key={i} data-asst-turn={m.who} className="bubble" style={{ alignSelf: m.who === 'me' ? 'flex-end' : 'flex-start', background: m.who === 'me' ? 'var(--color-accent-800)' : 'var(--color-neutral-800)', maxWidth: '88%', fontSize: 14, overflowWrap: 'anywhere' }}>{m.text}</div>
         ))}
         {waiting && <div data-asst-thinking className="bubble" aria-label={t('asst.thinking')} style={{ alignSelf: 'flex-start', background: 'var(--color-neutral-800)' }}>…</div>}
       </div>

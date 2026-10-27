@@ -98,7 +98,7 @@ export type PackCard = { pack: PackSummary; word: DictionaryWord | null }
 export type PictureProgress = { days: number; recent: number; recent_with_picture: number; total: number; with_picture: number; words: { id: number; word: string; pos: string; has_picture: boolean }[] }
 /** One word of a set with where the learner stands: in their list, known, or still to see. */
 export type PackWord = { id: number; word: string; pos: string; level: Level; status: 'added' | 'known' | 'todo' }
-export type DictionaryPage = { total: number; items: DictionaryWord[] }
+export type DictionaryPage = { total: number; /** how the words were found: by the word itself or by their Vietnamese meaning (a Vietnamese search) */ matched?: 'word' | 'meaning'; items: DictionaryWord[] }
 /** A picture found on the web for a word, to choose from. */
 export type PictureCandidate = { url: string; thumb: string; title: string; page: string; credit: string; width: number | null; height: number | null }
 /** Today's word reviews against the daily goal, and the streak of days that reached it. */

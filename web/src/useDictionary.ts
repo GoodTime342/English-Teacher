@@ -4,8 +4,8 @@ import { normalizeQuery } from './dictionary'
 import type { DictionaryWord } from './types'
 
 type Options = { limit: number; minChars?: number; debounceMs?: number; byWord?: boolean }
-type State = { items: DictionaryWord[]; total: number; loading: boolean; failed: boolean }
-const EMPTY: State = { items: [], total: 0, loading: false, failed: false }
+type State = { items: DictionaryWord[]; total: number; matched: 'word' | 'meaning'; loading: boolean; failed: boolean }
+const EMPTY: State = { items: [], total: 0, matched: 'word', loading: false, failed: false }
 
 /** Search the app dictionary as the learner types: waits a moment after the last key, ignores answers that arrive late,
  *  and can load the next page of the same search. `refresh` asks again (after a word was added, to update "in my list"). */
@@ -24,7 +24,7 @@ export function useDictionarySearch(backend: Backend, query: string, { limit, mi
     setState((s) => ({ ...s, loading: true }))
     const timer = setTimeout(() => {
       backend.searchDictionary(q, limit, 0, byWord).then(
-        (page) => latest.current === q && setState({ items: page.items, total: page.total, loading: false, failed: false }),
+        (page) => latest.current === q && setState({ items: page.items, total: page.total, matched: page.matched ?? 'word', loading: false, failed: false }),
         () => latest.current === q && setState({ ...EMPTY, failed: true }),
       )
     }, debounceMs)

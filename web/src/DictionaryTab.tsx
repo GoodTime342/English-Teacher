@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Backend } from './backend'
 import AddMeaning, { addProblem } from './AddMeaning'
 import type { AddChoice } from './addChoice'
-import { groupByWord, senses, splitMatch } from './dictionary'
+import { groupByWord, highlight, isVietnamese, senses, splitMatch } from './dictionary'
 import { useI18n, type Key } from './i18n'
 import type { DictionaryWord, VocabWord } from './types'
 import PronounceButtons from './PronounceButtons'
@@ -55,17 +55,17 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
       <input data-dict-search className="input" type="search" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-label={t('dict.search')} placeholder={t('dict.search')} value={query} onChange={(e) => (setQuery(e.target.value), setNote(null))} style={{ maxWidth: 360 }} />
       {note && <div role={note.kind === 'error' ? 'alert' : 'status'} data-dict-note={note.kind} style={{ fontSize: 13, color: note.kind === 'error' ? 'var(--color-danger)' : 'var(--color-accent-300)' }}>{note.text}</div>}
       {dict.query && !dict.loading && dict.failed && <div role="alert" style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t('vocab.errGeneric')}</div>}
-      {dict.query && !dict.loading && !dict.failed && dict.total > 0 && <div data-dict-count style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{t('dict.matches', { n: dict.total, q: dict.query })}</div>}
+      {dict.query && !dict.loading && !dict.failed && dict.total > 0 && <div data-dict-count data-matched={dict.matched} style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{t(dict.matched === 'meaning' ? 'dict.matchesMeaning' : 'dict.matches', { n: dict.total, q: dict.query })}</div>}
       {dict.query && !dict.loading && !dict.failed && dict.total === 0 && (
         <div data-dict-none style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ color: 'var(--color-neutral-400)' }}>{t('dict.none', { q: dict.query })}</span>
-          <button className="btn btn-secondary" data-dict-add-own onClick={() => onAddOwn(dict.query)}><i className="ph ph-plus" />{t('dict.addOwn', { q: dict.query })}</button>
+          {!isVietnamese(dict.query) && <button className="btn btn-secondary" data-dict-add-own onClick={() => onAddOwn(dict.query)}><i className="ph ph-plus" />{t('dict.addOwn', { q: dict.query })}</button>}
         </div>
       )}
       {dict.items.length > 0 && (
         <div className="card elev-sm" style={{ padding: '4px 16px', gap: 0 }}>
           {groupByWord(dict.items).map((g) => {
-            const [typed, rest] = splitMatch(g.word, dict.query)
+            const [typed, rest] = dict.matched === 'meaning' ? ['', g.word] : splitMatch(g.word, dict.query)
             return (
               <div key={g.word} data-dict-word={g.word} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '14px 0', borderBottom: '1px solid var(--color-divider)' }}>
                 {g.image && <img src={g.image} alt="" loading="lazy" referrerPolicy="no-referrer" width={56} height={56} style={{ width: 56, height: 56, objectFit: 'contain', background: '#fff', padding: 3, borderRadius: 12, flexShrink: 0 }} />}
@@ -90,7 +90,7 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
                                 const kept = w.in_my_list && (w.my_senses == null || w.my_senses.includes(i))
                                 return (
                                   <li key={i} data-dict-sense={i} data-kept={kept} style={{ overflowWrap: 'anywhere' }}>
-                                    {m}
+                                    {dict.matched === 'meaning' ? highlight(m, dict.query).map((x, j) => (x.hit ? <mark key={j} data-dict-hit style={{ background: 'color-mix(in srgb, var(--color-accent) 28%, transparent)', color: 'inherit', borderRadius: 4 }}>{x.text}</mark> : x.text)) : m}
                                     <button type="button" className="btn btn-ghost" data-dict-add-sense={i} aria-label={t(kept ? 'addm.edit' : 'addm.addMeaning')} title={t(kept ? 'addm.edit' : 'addm.addMeaning')} onClick={() => (setSaveError(null), setDialog({ entry: w, only: kept ? undefined : i }))} style={{ padding: '0 6px', marginLeft: 6, minHeight: 24, color: kept ? 'var(--color-accent)' : undefined }}><i className={`ph ${kept ? 'ph-check-circle' : 'ph-plus-circle'}`} /></button>
                                   </li>
                                 )

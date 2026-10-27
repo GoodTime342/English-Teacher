@@ -15,7 +15,7 @@ from ..config import get_settings
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
 from ..schemas import CEFR_LEVELS, my_image, word_image, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
-from ..services import activity, image_fetch, picture_job, senses, srs, translate, word_level
+from ..services import activity, image_fetch, meaning_search, picture_job, senses, srs, translate, word_level
 from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
 
@@ -185,16 +185,37 @@ def _dictionary_by_word(db, q: str, limit: int, offset: int):
     return total, sorted(rows, key=lambda r: order[r.word])  # a stable sort: each word's entries keep their order
 
 
+def _dictionary_by_meaning(db, q: str, limit: int, offset: int):
+    """The search by Vietnamese meaning, one entry per English word like `_dictionary_by_word`: the words whose meanings have `q` in them,
+    ranked by meaning_search.order. `limit` and `offset` count words."""
+    shared = VocabWord.user_id.is_(None)
+    found = db.execute(select(VocabWord.word, VocabWord.level, VocabWord.definition_vi).where(shared, func.lower(VocabWord.definition_vi).contains(q, autoescape=True)).limit(meaning_search.CANDIDATES)).all()
+    ranked = meaning_search.order([(w, lv, vi) for w, lv, vi in found], q)
+    page = ranked[offset : offset + limit]
+    rows = db.scalars(select(VocabWord).where(shared, VocabWord.word.in_(page)).order_by((VocabWord.level == "").asc(), VocabWord.level, VocabWord.pos, VocabWord.id)).all()
+    place = {w: i for i, w in enumerate(page)}
+    return len(ranked), sorted(rows, key=lambda r: place[r.word])
+
+
 @router.get("/dictionary")
 def search_dictionary(user: CurrentUser, db: DbDep, q: str = Query("", max_length=80), limit: int = Query(8, ge=1, le=50), offset: int = Query(0, ge=0, le=10_000), by_word: bool = Query(False)):
     """Search the app dictionary: the shared word list, which every learner sees and none can change. Words that start with
     `q`, the exact word first, then the more common (lower level) ones, and last the words with no level. Each says whether it is already in the learner's own
     list. A learner's own words are never part of it. With no `q` only the size of the dictionary is returned.
     With `by_word` the search is by word, not by entry: `total`, `limit` and `offset` count words, and `items` holds all the entries
-    (parts of speech) of those words, together."""
+    (parts of speech) of those words, together. With `by_word`, a Vietnamese `q` (one with an accented letter) is searched in the Vietnamese
+    meanings instead, and so is any `q` that no English word starts with: `matched` says which it was, "word" or "meaning"."""
     q = " ".join(q.split()).lower()
+    matched = "word"
     if by_word:
-        total, rows = _dictionary_by_word(db, q, limit, offset)
+        if q and meaning_search.is_vietnamese(q):  # Vietnamese typed: the English words whose meaning it is
+            total, rows = _dictionary_by_meaning(db, q, limit, offset)
+            matched = "meaning"
+        else:
+            total, rows = _dictionary_by_word(db, q, limit, offset)
+            if q and total == 0:  # no English word starts with it: it may be Vietnamese written without accents or a phrase
+                total, rows = _dictionary_by_meaning(db, q, limit, offset)
+                matched = "meaning" if total else "word"
     else:
         base = select(VocabWord).where(VocabWord.user_id.is_(None))
         if not q:
@@ -212,7 +233,7 @@ def search_dictionary(user: CurrentUser, db: DbDep, q: str = Query("", max_lengt
     for w in rows:
         if w.level and (w.word not in best or word_level.ORDER.index(w.level) < word_level.ORDER.index(best[w.word])):
             best[w.word] = w.level
-    return {"total": total, "items": [dictionary_out(w, w.id in mine, mine.get(w.id), (best[w.word],) if w.word in best else ()) for w in rows]}
+    return {"total": total, "matched": matched, "items": [dictionary_out(w, w.id in mine, mine.get(w.id), (best[w.word],) if w.word in best else ()) for w in rows]}
 
 
 class SuggestIn(BaseModel):

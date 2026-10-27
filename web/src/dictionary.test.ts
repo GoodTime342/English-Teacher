@@ -53,3 +53,15 @@ test('a Vietnamese meaning is split into its senses', () => {
   assert.deepEqual(senses(null), [])
   assert.deepEqual(senses(' ; ;'), [])
 })
+
+test('a Vietnamese search is told by its letters, and what matched is cut out to highlight', async () => {
+  const { isVietnamese, highlight } = await import('./dictionary.ts')
+  assert.equal(isVietnamese('xe hơi'), true)
+  assert.equal(isVietnamese('đi'), true)
+  assert.equal(isVietnamese('car'), false)
+  assert.equal(isVietnamese('xe hoi'), false)
+  assert.equal(isVietnamese('123'), false)
+  assert.deepEqual(highlight('Ô tô; xe hơi cũ', 'xe hơi'), [{ text: 'Ô tô; ', hit: false }, { text: 'xe hơi', hit: true }, { text: ' cũ', hit: false }])
+  assert.deepEqual(highlight('quả táo', 'xe'), [{ text: 'quả táo', hit: false }])
+  assert.deepEqual(highlight('xe xe', 'xe').map((x) => x.hit), [true, false, true])
+})
