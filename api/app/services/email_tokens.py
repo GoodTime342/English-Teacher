@@ -8,7 +8,7 @@ from sqlalchemy import delete, select
 from ..models import EmailToken, User
 from .auth import hash_token
 
-LIFETIME = {"verify": timedelta(days=2), "reset": timedelta(hours=1)}
+LIFETIME = {"verify": timedelta(hours=24), "reset": timedelta(hours=1)}  # long enough to find the mail the next day, short enough that an old link is not lying around; a new one can always be asked for
 PER_HOUR = 5  # messages of one kind to one account in an hour
 
 

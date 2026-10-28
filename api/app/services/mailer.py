@@ -134,24 +134,70 @@ def send(mail: Mail) -> None:
 
 # ---- the messages ----
 
+# per language and kind: subject, title, intro, button, how long the link works ({n} hours: see `_hours`), what to do if it was not the learner
 TEXT = {
     "en": {
-        "verify": ("Confirm your email for Talkwise", "Hi{name},\n\nPlease confirm that this is your email address by opening this link (it works for 2 days):\n\n{link}\n\nIf you did not make a Talkwise account, ignore this email.", "Confirm my email", "Please confirm that this is your email address. The link works for 2 days."),
-        "reset": ("Reset your Talkwise password", "Hi{name},\n\nSomeone asked to reset the password of your Talkwise account. To choose a new one, open this link (it works for 1 hour):\n\n{link}\n\nIf it was not you, ignore this email: your password stays as it is.", "Choose a new password", "Someone asked to reset the password of your Talkwise account. The link works for 1 hour. If it was not you, ignore this email: your password stays as it is."),
+        "verify": ("Confirm your email for Talkwise", "Confirm your email address", "Please confirm that this is your email address, so we can keep your account safe and help you get back in if you forget your password.", "Confirm my email", "This link works for {n}.", "If you did not make a Talkwise account, you can ignore this email."),
+        "reset": ("Reset your Talkwise password", "Choose a new password", "Someone asked to reset the password of your Talkwise account. To choose a new one, use the link below.", "Choose a new password", "This link works for {n} and only once.", "If it was not you, ignore this email: your password stays as it is."),
     },
     "vi": {
-        "verify": ("Xác nhận email của bạn cho Talkwise", "Chào{name},\n\nHãy xác nhận đây là địa chỉ email của bạn bằng cách mở liên kết này (có hiệu lực trong 2 ngày):\n\n{link}\n\nNếu bạn không tạo tài khoản Talkwise, hãy bỏ qua email này.", "Xác nhận email", "Hãy xác nhận đây là địa chỉ email của bạn. Liên kết có hiệu lực trong 2 ngày."),
-        "reset": ("Đặt lại mật khẩu Talkwise", "Chào{name},\n\nCó người yêu cầu đặt lại mật khẩu cho tài khoản Talkwise của bạn. Để chọn mật khẩu mới, hãy mở liên kết này (có hiệu lực trong 1 giờ):\n\n{link}\n\nNếu không phải bạn, hãy bỏ qua email này: mật khẩu của bạn vẫn giữ nguyên.", "Chọn mật khẩu mới", "Có người yêu cầu đặt lại mật khẩu cho tài khoản Talkwise của bạn. Liên kết có hiệu lực trong 1 giờ. Nếu không phải bạn, hãy bỏ qua email này: mật khẩu của bạn vẫn giữ nguyên."),
+        "verify": ("Xác nhận email của bạn cho Talkwise", "Xác nhận địa chỉ email của bạn", "Hãy xác nhận đây là địa chỉ email của bạn, để chúng tôi giữ tài khoản an toàn và giúp bạn vào lại nếu quên mật khẩu.", "Xác nhận email", "Liên kết có hiệu lực trong {n}.", "Nếu bạn không tạo tài khoản Talkwise, hãy bỏ qua email này."),
+        "reset": ("Đặt lại mật khẩu Talkwise", "Chọn mật khẩu mới", "Có người yêu cầu đặt lại mật khẩu cho tài khoản Talkwise của bạn. Để chọn mật khẩu mới, hãy dùng liên kết bên dưới.", "Chọn mật khẩu mới", "Liên kết có hiệu lực trong {n} và chỉ dùng được một lần.", "Nếu không phải bạn, hãy bỏ qua email này: mật khẩu của bạn vẫn giữ nguyên."),
     },
 }
+TAGLINE = {"en": "Speak English with an AI teacher", "vi": "Luyện nói tiếng Anh với giáo viên AI"}
+HELLO = {"en": "Hi{name},", "vi": "Chào{name},"}
+COPY = {"en": "If the button does not work, copy this link into your browser:", "vi": "Nếu nút không bấm được, hãy sao chép liên kết này vào trình duyệt:"}
+SIGNED = {"en": "Emma, your AI English teacher", "vi": "Emma, giáo viên tiếng Anh AI của bạn"}
+WHY = {"en": "You are receiving this email because it was used for a Talkwise account.", "vi": "Bạn nhận email này vì địa chỉ này được dùng cho một tài khoản Talkwise."}
+
+
+def _hours(kind: str, lang: str) -> str:
+    """How long a link works, in words: "24 hours", "1 hour", "24 giờ" (from the lifetime the token is made with, so the two cannot differ)."""
+    from .email_tokens import LIFETIME
+
+    n = max(1, round(LIFETIME[kind].total_seconds() / 3600))
+    return f"{n} giờ" if lang == "vi" else f"{n} hour{'s' if n != 1 else ''}"
 
 
 def compose(kind: str, to: str, link: str, name: str = "", lang: str = "en") -> Mail:
-    """The message for `kind` ('verify' or 'reset') in `lang` ('en' or 'vi'), with the link."""
-    subject, body, button, intro = TEXT.get(lang, TEXT["en"])[kind]
+    """The message for `kind` ('verify' or 'reset') in `lang` ('en' or 'vi'), with the link: a plain text part and an html one (a white card on a soft
+    background: the logo, a coloured banner with the title, the greeting, one big button, the link written out, a sign-off and a footer; laid out with
+    tables and inline styles because mail programs ignore the rest, and with no picture the message depends on besides the logo)."""
+    lang = lang if lang in TEXT else "en"
+    subject, title, intro, button, lasts, ignore = TEXT[lang][kind]
     first = (name or "").strip().split(" ")[0]
-    greeting = f" {first}" if first else ""
-    html = (f'<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#2b2220"><h2 style="color:#c4703a">Talkwise</h2><p>{escape(intro)}</p>'
-            f'<p><a href="{escape(link)}" style="display:inline-block;padding:12px 22px;background:#c4703a;color:#fff;text-decoration:none;border-radius:999px;font-weight:bold">{escape(button)}</a></p>'
-            f'<p style="font-size:13px;color:#6b5d57">{escape(link)}</p></div>')
-    return Mail(to=to, subject=subject, text=body.format(name=greeting, link=link), html=html)
+    hello = HELLO[lang].format(name=f" {first}" if first else "")
+    lasts = lasts.format(n=_hours(kind, lang))
+    base = public_url()
+    text = f"{hello}\n\n{intro}\n\n{link}\n\n{lasts} {ignore}\n\n{SIGNED[lang]}\n\nTalkwise · {TAGLINE[lang]}\n{WHY[lang]}"
+    font = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+    html = (
+        f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(subject)}</title></head>'
+        f'<body style="margin:0;padding:0;background:#f1ece4"><span style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f1ece4">{escape(intro)}</span>'
+        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1ece4"><tr><td align="center" style="padding:32px 12px">'
+        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;{font}">'
+        # the card: a banner with the logo and the title, then the message
+        f'<tr><td style="background:#ffffff;border-radius:24px;overflow:hidden">'
+        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
+        f'<tr><td style="background:#c4703a;padding:30px 32px 32px;border-radius:24px 24px 0 0">'
+        f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+        f'<td style="padding-right:12px"><img src="{escape(base)}/apple-touch-icon.png" width="44" height="44" alt="" style="display:block;border-radius:12px;border:0"></td>'
+        f'<td style="color:#ffffff;font-size:22px;font-weight:700">Talkwise</td></tr></table>'
+        f'<h1 style="margin:22px 0 6px;font-size:28px;line-height:1.2;color:#ffffff">{escape(title)}</h1>'
+        f'<p style="margin:0;font-size:14px;line-height:1.5;color:#fbe6d4">{escape(TAGLINE[lang])}</p></td></tr>'
+        f'<tr><td style="padding:32px 32px 8px;color:#2b2220">'
+        f'<p style="margin:0 0 12px;font-size:16px;line-height:1.6">{escape(hello)}</p>'
+        f'<p style="margin:0 0 28px;font-size:16px;line-height:1.6">{escape(intro)}</p>'
+        f'<p style="margin:0 0 28px" align="center"><a href="{escape(link)}" style="display:inline-block;padding:16px 36px;background:#2b2220;color:#ffffff;text-decoration:none;border-radius:999px;font-size:16px;font-weight:700">{escape(button)}</a></p>'
+        f'<p style="margin:0 0 6px;font-size:13px;line-height:1.5;color:#6b5d57">{escape(COPY[lang])}</p>'
+        f'<p style="margin:0 0 24px;font-size:12px;line-height:1.5;word-break:break-all"><a href="{escape(link)}" style="color:#8c491a">{escape(link)}</a></p>'
+        f'<p style="margin:0 0 4px;font-size:14px;line-height:1.55;color:#6b5d57">{escape(lasts)} {escape(ignore)}</p></td></tr>'
+        f'<tr><td style="padding:16px 32px 32px;color:#2b2220"><p style="margin:0 0 2px;font-size:15px;line-height:1.5">{escape(SIGNED[lang])}</p>'
+        f'<p style="margin:0;font-size:15px;font-weight:700">Talkwise</p></td></tr>'
+        f'</table></td></tr>'
+        # the footer, outside the card
+        f'<tr><td align="center" style="padding:22px 12px 0;font-size:12px;line-height:1.6;color:#8a7d73">{escape(WHY[lang])}<br>© 2026 Talkwise</td></tr>'
+        f'</table></td></tr></table></body></html>'
+    )
+    return Mail(to=to, subject=subject, text=text, html=html)
