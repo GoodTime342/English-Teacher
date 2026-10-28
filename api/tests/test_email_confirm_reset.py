@@ -274,7 +274,7 @@ def test_brevo_gets_the_request_its_documentation_asks_for_and_a_refusal_says_wh
         return sent["answer"]
 
     real = mailer.get_settings
-    monkeypatch.setattr(mailer, "get_settings", lambda: SimpleNamespace(**{**real().__dict__, "brevo_api_key": "key-for-test", "email_from": "from@example.com", "email_from_name": "Talkwise"}))
+    monkeypatch.setattr(mailer, "get_settings", lambda: SimpleNamespace(**{**real().__dict__, "brevo_api_key": "key-for-test", "email_from": "from@example.com", "email_from_name": "Talkwise", "public_url": "https://talkwise.example"}))
     monkeypatch.setattr(mailer.httpx, "post", post)
     mail = mailer.compose("verify", "to@example.com", "https://x.example/verify?token=abc", "Lan", "en")
     sent["answer"] = httpx.Response(201, json={"messageId": "m"})
@@ -290,3 +290,25 @@ def test_brevo_gets_the_request_its_documentation_asks_for_and_a_refusal_says_wh
     with pytest.raises(mailer.MailError) as e:
         mailer._brevo(mail)
     assert str(e.value) == "brevo 502: "
+
+
+def test_the_confirmation_link_lasts_a_day_and_the_mail_says_so(client, outbox):
+    register(client, lang="vi")
+    assert email_tokens.LIFETIME["verify"].total_seconds() == 24 * 3600 and email_tokens.LIFETIME["reset"].total_seconds() == 3600
+    assert "24 giờ" in outbox.sent[0].text and "24 giờ" in outbox.sent[0].html
+    with SessionLocal() as db:
+        row = db.scalar(select(EmailToken))
+        assert 23.9 * 3600 < (row.expires_at.replace(tzinfo=row.created_at.tzinfo) - row.created_at).total_seconds() <= 24 * 3600 + 1
+    assert "1 hour" in mailer.compose("reset", "a@b.co", "https://x.example/reset?token=abc").html and "24 hours" in mailer.compose("verify", "a@b.co", "https://x.example/verify?token=abc").html
+
+
+def test_the_html_mail_has_a_logo_one_button_and_the_link_as_text(monkeypatch):
+    from types import SimpleNamespace
+
+    real = mailer.get_settings
+    monkeypatch.setattr(mailer, "get_settings", lambda: SimpleNamespace(**{**real().__dict__, "public_url": "https://talkwise.example"}))
+    m = mailer.compose("verify", "a@b.co", "https://talkwise.example/verify?token=abc", "Lan Anh", "en")
+    assert 'src="https://talkwise.example/apple-touch-icon.png"' in m.html
+    assert m.html.count('href="https://talkwise.example/verify?token=abc"') == 2  # the button, and the link written out for a mail program that hides buttons
+    assert "Confirm my email" in m.html and "Hi Lan," in m.html and "<script" not in m.html.lower()
+    assert m.text.count("https://talkwise.example/verify?token=abc") == 1
