@@ -1,11 +1,12 @@
 // The address of each page, so that a reload stays on the page and the browser's back button goes to the page before. Pure, so it is
 // tested on its own (route.test.ts). The pages themselves are chosen in App.tsx; this only maps them to paths and back.
 
-export type Page = 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'shadow' | 'news' | 'progress' | 'vtest' | 'settings' | 'admin'
+export type Page = 'landing' | 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'shadow' | 'news' | 'progress' | 'vtest' | 'settings' | 'admin'
 
 const PATH: Record<Page, string> = {
-  onboard: '/',
-  home: '/',
+  landing: '/', // the page about Talkwise, for everybody (a signed-in learner gets a button into the app)
+  onboard: '/home',
+  home: '/home',
   path: '/path',
   scen: '/scenarios',
   chat: '/scenarios/talk',
@@ -51,7 +52,7 @@ export function parsePath(pathname: string): Where {
     const sub = SUB[p] && clean.startsWith(`${PATH[p]}/`) ? clean.slice(PATH[p].length + 1) : ''
     if (sub && SUB[p]!(sub)) return { page: p, article: null, sub }
   }
-  return { page: 'home', article: null, sub: null }
+  return { page: 'home', article: null, sub: null } // anything unknown goes to the learner's home page
 }
 
 /** The sign-in pop-up on the landing page has its own addresses: /login and /signup (a visitor's link, and the back button closes it). */

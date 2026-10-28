@@ -34,10 +34,10 @@ const pill: CSSProperties = { borderRadius: 999, whiteSpace: 'nowrap' }
 
 /** The landing page for people who are not signed in: what Talkwise is, and a small "Log in" in the corner that opens the sign-in card in a
  *  pop-up (every button that starts the app opens it too). `notice` (the session ended) opens it straight away. */
-export default function Landing({ onLogin, notice }: { onLogin: (s: MockSession) => void; notice?: Key | null }) {
+export default function Landing({ onLogin, notice, signedIn = false, onOpen }: { onLogin?: (s: MockSession) => void; notice?: Key | null; signedIn?: boolean; onOpen?: () => void }) {
   const { t, lang, setLang } = useI18n()
   const { theme, setPref } = useTheme()
-  const [dialog, setDialog] = useState<null | 'login' | 'signup'>(authDialogOf(window.location.pathname) ?? (notice ? 'login' : null))
+  const [dialog, setDialog] = useState<null | 'login' | 'signup'>(signedIn ? null : (authDialogOf(window.location.pathname) ?? (notice ? 'login' : null)))
   const pushed = useRef(false) // the pop-up added an entry to the browser's history (so closing it can go back)
   const [step, setStep] = useState(0)
   const [look, setLook] = useState({ x: 0, y: 0 })
@@ -91,6 +91,7 @@ export default function Landing({ onLogin, notice }: { onLogin: (s: MockSession)
   const dark = theme === 'dark'
   // the pop-up has an address (/login, /signup) when the visitor is on the landing page itself; the back button closes it
   const open = (m: 'login' | 'signup') => () => {
+    if (signedIn) return onOpen?.() // a learner who is signed in goes into the app
     setDialog(m)
     if (window.location.pathname === '/') (window.history.pushState(null, '', `/${m}`), (pushed.current = true))
   }
@@ -132,8 +133,14 @@ export default function Landing({ onLogin, notice }: { onLogin: (s: MockSession)
           <div className="lp-corner" data-landing-corner>
             <button type="button" className="topbar-btn" data-landing-lang={lang} aria-label={t('top.lang')} title={t('top.lang')} onClick={() => setLang(lang === 'en' ? 'vi' : 'en')}><i className="ph ph-translate" /><span className="topbar-code">{lang.toUpperCase()}</span></button>
             <button type="button" className="topbar-btn" data-landing-theme aria-label={t(dark ? 'top.toLight' : 'top.toDark')} title={t(dark ? 'top.toLight' : 'top.toDark')} onClick={() => setPref(dark ? 'light' : 'dark')}><i className={`ph ${dark ? 'ph-sun' : 'ph-moon'}`} /></button>
-            <button type="button" className="btn btn-ghost" data-landing-login onClick={open('login')} style={{ ...pill, fontWeight: 600 }}><i className="ph ph-sign-in" />{t('lp.login')}</button>
-            <button type="button" className="btn btn-primary lp-start" data-landing-start onClick={open('signup')} style={pill}>{t('lp.start')}</button>
+            {signedIn ? (
+              <button type="button" className="btn btn-primary" data-landing-open onClick={onOpen} style={pill}>{t('lp.open')}<i className="ph ph-arrow-right" /></button>
+            ) : (
+              <>
+                <button type="button" className="btn btn-ghost" data-landing-login onClick={open('login')} style={{ ...pill, fontWeight: 600 }}><i className="ph ph-sign-in" />{t('lp.login')}</button>
+                <button type="button" className="btn btn-primary lp-start" data-landing-start onClick={open('signup')} style={pill}>{t('lp.start')}</button>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -309,7 +316,7 @@ export default function Landing({ onLogin, notice }: { onLogin: (s: MockSession)
         <div style={{ display: 'flex', gap: 20 }}><a href="#">{t('lp.privacy')}</a><a href="#">{t('lp.terms')}</a><a href="#">{t('lp.contact')}</a></div>
       </footer>
 
-      {dialog && (
+      {dialog && onLogin && (
         <div className="lp-modal" data-landing-dialog>
           <Modal title={t('lp.loginTitle')} onClose={close} width={440}>
             <Login framed={false} initialMode={dialog} onLogin={onLogin} notice={notice} />
