@@ -74,18 +74,28 @@ def _from() -> str:
 
 
 def _brevo(mail: Mail) -> None:
+    """Brevo's transactional API (https://developers.brevo.com/docs/send-a-transactional-email): the key in the `api-key` header, and one kind of
+    content per request (html, text or a template), so the html it is; the link is in it as text as well."""
     s = get_settings()
     r = httpx.post("https://api.brevo.com/v3/smtp/email", timeout=15, headers={"api-key": s.brevo_api_key or "", "accept": "application/json"}, json={
-        "sender": {"name": s.email_from_name or "Talkwise", "email": s.email_from}, "to": [{"email": mail.to}], "subject": mail.subject, "htmlContent": mail.html, "textContent": mail.text})
+        "sender": {"name": s.email_from_name or "Talkwise", "email": s.email_from}, "to": [{"email": mail.to}], "subject": mail.subject, "htmlContent": mail.html})
     if r.status_code >= 300:
-        raise MailError(f"brevo {r.status_code}")
+        raise MailError(f"brevo {r.status_code}: {_why(r)}")
+
+
+def _why(r: httpx.Response) -> str:
+    """What the provider says went wrong (its `message`, short): "Key not found", "Sender not valid"... It never holds the key or a token."""
+    try:
+        return str(r.json().get("message", ""))[:120]
+    except ValueError:
+        return ""
 
 
 def _resend(mail: Mail) -> None:
     s = get_settings()
     r = httpx.post("https://api.resend.com/emails", timeout=15, headers={"Authorization": f"Bearer {s.resend_api_key}"}, json={"from": _from(), "to": [mail.to], "subject": mail.subject, "html": mail.html, "text": mail.text})
     if r.status_code >= 300:
-        raise MailError(f"resend {r.status_code}")
+        raise MailError(f"resend {r.status_code}: {_why(r)}")
 
 
 def _smtp(mail: Mail) -> None:

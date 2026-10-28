@@ -260,3 +260,33 @@ def test_compose_has_both_languages_and_escapes_the_link():
     vi = mailer.compose("verify", "a@b.co", "https://x.example/verify?token=abc", "", "vi")
     assert "Hi Lan," in en.text and "reset" in en.subject.lower() and "&lt;1&gt;" in en.html and "<1>" not in en.html
     assert vi.text.startswith("Chào,") and "Xác nhận" in vi.subject
+
+
+def test_brevo_gets_the_request_its_documentation_asks_for_and_a_refusal_says_why(monkeypatch):
+    from types import SimpleNamespace
+
+    import httpx
+
+    sent = {}
+
+    def post(url, **kw):
+        sent.update(url=url, **kw)
+        return sent["answer"]
+
+    real = mailer.get_settings
+    monkeypatch.setattr(mailer, "get_settings", lambda: SimpleNamespace(**{**real().__dict__, "brevo_api_key": "key-for-test", "email_from": "from@example.com", "email_from_name": "Talkwise"}))
+    monkeypatch.setattr(mailer.httpx, "post", post)
+    mail = mailer.compose("verify", "to@example.com", "https://x.example/verify?token=abc", "Lan", "en")
+    sent["answer"] = httpx.Response(201, json={"messageId": "m"})
+    mailer._brevo(mail)
+    assert sent["url"] == "https://api.brevo.com/v3/smtp/email" and sent["headers"]["api-key"] == "key-for-test"
+    assert sent["json"]["sender"] == {"name": "Talkwise", "email": "from@example.com"} and sent["json"]["to"] == [{"email": "to@example.com"}]
+    assert "htmlContent" in sent["json"] and "textContent" not in sent["json"]  # one kind of content per request
+    sent["answer"] = httpx.Response(401, json={"code": "unauthorized", "message": "Key not found"})
+    with pytest.raises(mailer.MailError) as e:
+        mailer._brevo(mail)
+    assert str(e.value) == "brevo 401: Key not found" and "key-for-test" not in str(e.value)
+    sent["answer"] = httpx.Response(502, text="<html>bad gateway</html>")
+    with pytest.raises(mailer.MailError) as e:
+        mailer._brevo(mail)
+    assert str(e.value) == "brevo 502: "
