@@ -3,11 +3,12 @@
 // a session, kept in an HttpOnly cookie the page cannot read (so it is not in this file). See api/app/services/auth.py.
 import { BASE, deviceId } from './backend'
 import { AuthApiError } from './authProblems'
+import type { Lang } from './i18n'
 import type { User } from './types'
 
 export { AuthApiError, signInProblem } from './authProblems'
 
-export type AuthConfig = { google_client_id: string | null; password_login: boolean } // password_login: accounts with an email and password are on
+export type AuthConfig = { google_client_id: string | null; password_login: boolean; email_confirmation: boolean } // password_login: accounts with an email and password are on; email_confirmation: the server can send email (an address is confirmed, a password can be reset)
 export type SignIn = { user: User; how: 'login' | 'claimed' | 'created' }
 
 async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -39,12 +40,20 @@ export async function authConfig(): Promise<AuthConfig> {
   try {
     return (config = await call<AuthConfig>('/auth/config'))
   } catch {
-    return { google_client_id: null, password_login: false }
+    return { google_client_id: null, password_login: false, email_confirmation: false }
   }
 }
 
 export const fetchNonce = async () => (await call<{ nonce: string }>('/auth/nonce')).nonce
 export const signInWithGoogle = (credential: string) => call<SignIn>('/auth/google', { method: 'POST', body: { credential } })
-export const registerWithEmail = (email: string, password: string, name = '') => call<SignIn>('/auth/register', { method: 'POST', body: { email, password, name } })
+export const registerWithEmail = (email: string, password: string, name = '', lang: Lang = 'en') => call<SignIn>('/auth/register', { method: 'POST', body: { email, password, name, lang } })
 export const loginWithEmail = (email: string, password: string) => call<SignIn>('/auth/login', { method: 'POST', body: { email, password } })
 export const signOut = () => call<void>('/auth/logout', { method: 'POST' })
+
+// confirming an address and choosing a new password (the links in the emails open /verify and /reset, see EmailLinkPage.tsx)
+export const verifyEmail = (token: string) => call<{ ok: true }>('/auth/verify', { method: 'POST', body: { token } })
+export const resendConfirmation = (lang: Lang, email = '', password = '') => call<{ ok: true; already?: true }>('/auth/resend', { method: 'POST', body: { email, password, lang } })
+export const changeEmail = (email: string, lang: Lang) => call<{ user: User }>('/auth/change-email', { method: 'POST', body: { email, lang } })
+export const forgotPassword = (email: string, lang: Lang) => call<{ ok: true }>('/auth/forgot', { method: 'POST', body: { email, lang } })
+export const checkResetLink = async (token: string) => (await call<{ valid: boolean }>('/auth/reset/check', { method: 'POST', body: { token } })).valid
+export const resetPassword = (token: string, password: string) => call<{ ok: true }>('/auth/reset', { method: 'POST', body: { token, password } })

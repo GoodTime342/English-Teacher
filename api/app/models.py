@@ -32,6 +32,7 @@ class User(Base):
     # An account made with an email and password (not verified: there is no way to send email yet, and no password reset)
     email_key: Mapped[str | None] = mapped_column(String(200), unique=True, index=True, nullable=True)  # the email, lower case: one account per address
     password_hash: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when the owner of the address of a password account opened the link we sent
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -310,3 +311,19 @@ class Feedback(Base):
     app_version: Mapped[str] = mapped_column(String(20), default="")
     status: Mapped[str] = mapped_column(String(10), default="new", index=True)  # new, read or done
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+
+
+class EmailToken(Base):
+    """A link sent by email: to confirm an address ('verify') or to choose a new password ('reset'). Only the hash of the token is kept, it
+    works once, and it is for the address it was sent to (a changed address makes it useless)."""
+
+    __tablename__ = "email_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(10))  # verify or reset
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    email: Mapped[str] = mapped_column(String(200))  # the address it was sent to
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

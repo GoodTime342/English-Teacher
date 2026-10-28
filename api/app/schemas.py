@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .models import Scenario, Session, User, UserVocab
-from .services import admin as admin_service, senses, srs, word_level
+from .services import admin as admin_service, mailer, senses, srs, word_level
 from .services.levels import LEVEL_NAMES, next_level
 from .services.storage import get_storage
 
@@ -153,7 +153,7 @@ def user_out(u: User) -> dict:
         "level_progress": u.level_points,  # percent toward the next level
         "onboarded": u.onboarded,
         "avatar": avatar_url(u),
-        "account": {"provider": "google", "email": u.email} if u.google_sub else {"provider": "password", "email": u.email} if u.password_hash else None,
+        "account": {"provider": "google", "email": u.email, "verified": True} if u.google_sub else {"provider": "password", "email": u.email, "verified": u.email_verified_at is not None or not mailer.enabled()} if u.password_hash else None,
         "avatars_enabled": get_storage() is not None,
         "admin": admin_service.is_admin(u),
         "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": "", "mascot_on": True, "frame": "", "news_topics": [], **REVIEW_DEFAULTS, **{k: v for k, v in (u.settings or {}).items() if not k.startswith("_")}},

@@ -1,13 +1,13 @@
 import { useId, useState, type FormEvent } from 'react'
-import { loginWithEmail, registerWithEmail, signInProblem, type SignIn } from './auth'
+import { AuthApiError, forgotPassword, loginWithEmail, registerWithEmail, resendConfirmation, signInProblem, type SignIn } from './auth'
 import { useI18n, type Key } from './i18n'
 import { isEmail } from './session'
 
 type Errors = Partial<Record<'name' | 'email' | 'password', Key>>
 
 /** Sign in with an email and password, or make an account. A guest who signs up keeps their progress. `onDone` gets the API's answer. */
-export default function EmailForm({ mode, askName = false, onDone }: { mode: 'login' | 'signup'; askName?: boolean; onDone: (r: SignIn) => void }) {
-  const { t } = useI18n()
+export default function EmailForm({ mode, askName = false, canReset = false, onDone }: { mode: 'login' | 'signup'; askName?: boolean; canReset?: boolean; onDone: (r: SignIn) => void }) {
+  const { t, lang } = useI18n()
   const id = useId()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -16,6 +16,10 @@ export default function EmailForm({ mode, askName = false, onDone }: { mode: 'lo
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   const [problem, setProblem] = useState<Key | null>(null)
+  const [unconfirmed, setUnconfirmed] = useState(false) // the right password, but the address was never confirmed: it can be sent again
+  const [resent, setResent] = useState(false)
+  const [view, setView] = useState<'form' | 'forgot'>('form') // 'forgot': ask for the link that chooses a new password
+  const [sent, setSent] = useState(false)
   const signup = mode === 'signup'
 
   async function submit(e: FormEvent) {
@@ -26,12 +30,44 @@ export default function EmailForm({ mode, askName = false, onDone }: { mode: 'lo
     if (signup ? password.length < 8 : password.length === 0) next.password = 'login.errWeak'
     setErrors(next)
     setProblem(null)
+    setUnconfirmed(false)
+    setResent(false)
     if (Object.keys(next).length) return
     setBusy(true)
     try {
-      onDone(await (signup ? registerWithEmail(email.trim(), password, name.trim()) : loginWithEmail(email.trim(), password)))
+      onDone(await (signup ? registerWithEmail(email.trim(), password, name.trim(), lang) : loginWithEmail(email.trim(), password)))
+    } catch (err) {
+      setUnconfirmed(err instanceof AuthApiError && err.code === 'email_unconfirmed')
+      setProblem(signInProblem(err))
+      setBusy(false)
+    }
+  }
+
+  async function sendAgain() {
+    setBusy(true)
+    try {
+      await resendConfirmation(lang, email.trim(), password)
+      setResent(true)
+      setProblem(null)
     } catch (err) {
       setProblem(signInProblem(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function forgot(e: FormEvent) {
+    e.preventDefault()
+    if (!isEmail(email)) return setErrors({ email: 'login.errEmail' })
+    setErrors({})
+    setBusy(true)
+    setProblem(null)
+    try {
+      await forgotPassword(email.trim(), lang)
+      setSent(true)
+    } catch (err) {
+      setProblem(err instanceof AuthApiError && err.code === 'email_off' ? 'em.errOff' : err instanceof AuthApiError && err.code === 'rate_limited' ? 'login.googleRate' : 'em.errGeneric')
+    } finally {
       setBusy(false)
     }
   }
@@ -43,6 +79,23 @@ export default function EmailForm({ mode, askName = false, onDone }: { mode: 'lo
       {errors[key] && <div role="alert" data-ef-error={key} style={{ color: 'var(--color-danger)', fontSize: 12, marginTop: 4 }}>{t(errors[key]!)}</div>}
     </div>
   )
+
+  if (view === 'forgot') {
+    return (
+      <form data-email-form="forgot" onSubmit={forgot} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ fontSize: 16, fontWeight: 500 }}>{t('em.forgotTitle')}</div>
+        {sent ? <div role="status" data-ef-forgot-sent style={{ fontSize: 14, lineHeight: 1.5 }}>{t('em.forgotSent')}</div> : (
+          <>
+            <div className="card-meta">{t('em.forgotSub')}</div>
+            {field('email', 'login.email', <input id={`${id}-email`} data-ef="email" className="input" type="email" autoComplete="email" inputMode="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />)}
+            {problem && <div role="alert" data-ef-problem style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t(problem)}</div>}
+            <button className="btn btn-primary" type="submit" data-ef-forgot-send disabled={busy} style={{ minHeight: 42 }}>{t(busy ? 'em.sending' : 'em.send')}</button>
+          </>
+        )}
+        <button type="button" className="btn btn-ghost" data-ef-forgot-back onClick={() => (setView('form'), setSent(false), setProblem(null))} style={{ alignSelf: 'flex-start', padding: '2px 6px', fontSize: 13 }}>{t('em.backToLogin')}</button>
+      </form>
+    )
+  }
 
   return (
     <form data-email-form={mode} onSubmit={submit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -60,7 +113,10 @@ export default function EmailForm({ mode, askName = false, onDone }: { mode: 'lo
       )}
       {signup && <div className="card-meta" data-ef-hint>{t('login.pwHint')}</div>}
       {problem && <div role="alert" data-ef-problem style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t(problem)}</div>}
+      {unconfirmed && !resent && <button type="button" className="btn btn-secondary" data-ef-resend disabled={busy} onClick={sendAgain}>{t('em.resend')}</button>}
+      {resent && <div role="status" data-ef-resent style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>{t('em.resent')}</div>}
       <button className="btn btn-primary" type="submit" data-ef-submit disabled={busy} style={{ minHeight: 42 }}>{t(signup ? 'login.submitSignup' : 'login.submitLogin')}</button>
+      {!signup && canReset && <button type="button" className="btn btn-ghost" data-ef-forgot onClick={() => (setView('forgot'), setProblem(null), setErrors({}))} style={{ alignSelf: 'flex-start', padding: '2px 6px', fontSize: 13 }}>{t('em.forgotLink')}</button>}
       <p className="card-meta" data-ef-note style={{ margin: 0, lineHeight: 1.5 }}>{t(signup ? 'login.signupNote' : 'login.loginNote')}</p>
     </form>
   )

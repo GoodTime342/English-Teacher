@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { authDialogOf, parsePath, pathFor, type Page } from './route.ts'
+import { authDialogOf, emailLinkOf, parsePath, pathFor, type Page } from './route.ts'
 
 test('every page that can be opened from an address round-trips', () => {
   for (const p of ['landing', 'home', 'path', 'scen', 'vocab', 'vtest', 'pron', 'shadow', 'news', 'progress', 'settings'] as Page[]) assert.deepEqual(parsePath(pathFor(p)), { page: p, article: null, sub: null }, p)
@@ -63,4 +63,10 @@ test('the root address is the landing page and the home page is /home', () => {
   for (const p of ['/', '', '//']) assert.deepEqual(parsePath(p), { page: 'landing', article: null, sub: null }, p)
   assert.deepEqual(parsePath('/home'), { page: 'home', article: null, sub: null })
   assert.deepEqual(parsePath('/home/'), { page: 'home', article: null, sub: null })
+})
+
+test('the links in emails carry a token', () => {
+  assert.deepEqual(emailLinkOf('/verify', '?token=abcDEF_123-xyz'), { kind: 'verify', token: 'abcDEF_123-xyz' })
+  assert.deepEqual(emailLinkOf('/reset/', '?token=abcDEF_123-xyz&x=1'), { kind: 'reset', token: 'abcDEF_123-xyz' })
+  for (const [p, q] of [['/verify', ''], ['/verify', '?token=short'], ['/verify', '?token=has space in it!'], ['/reset', '?t=abcDEF_123-xyz'], ['/home', '?token=abcDEF_123-xyz'], ['/verify/x', '?token=abcDEF_123-xyz']]) assert.equal(emailLinkOf(p, q), null, p + q)
 })
