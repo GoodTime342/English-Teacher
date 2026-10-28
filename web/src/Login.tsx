@@ -11,13 +11,13 @@ import type { SignIn } from './auth'
 type Mode = 'login' | 'signup'
 
 /** Mock login screen: validates the form shape only and never contacts a server. */
-export default function Login({ onLogin, notice }: { onLogin: (s: MockSession) => void; notice?: Key | null }) {
+export default function Login({ onLogin, notice, framed = true, initialMode = 'login' }: { onLogin: (s: MockSession) => void; notice?: Key | null; framed?: boolean; initialMode?: Mode }) {
   const { t } = useI18n()
   const [cfg, setCfg] = useState<AuthConfig | null>(null) // null until the API has said whether Google sign-in is set up
   useEffect(() => {
     authConfig().then(setCfg)
   }, [])
-  const [mode, setMode] = useState<Mode>('login')
+  const [mode, setMode] = useState<Mode>(initialMode)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -44,14 +44,15 @@ export default function Login({ onLogin, notice }: { onLogin: (s: MockSession) =
     </div>
   )
 
-  const frame = (card: React.ReactNode) => (
+  // framed: a page of its own; not framed: just the card, to sit in a pop-up over the landing page
+  const frame = (card: React.ReactNode) => framed ? (
     <div className="theme-root">
       <div className="shell" style={{ flexDirection: 'column', alignItems: 'center', padding: '24px 16px' }}>
         <div style={{ alignSelf: 'flex-end' }}><LangSwitch /></div>
         {card}
       </div>
     </div>
-  )
+  ) : card
 
   if (cfg === null) {
     return frame(<div className="card elev-md login-card" data-login-loading><Brand large style={{ padding: 0 }} /><p role="status" style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.loading')}</p></div>)
@@ -104,10 +105,7 @@ export default function Login({ onLogin, notice }: { onLogin: (s: MockSession) =
     )
   }
 
-  return (
-    <div className="theme-root">
-      <div className="shell" style={{ flexDirection: 'column', alignItems: 'center', padding: '24px 16px' }}>
-        <div style={{ alignSelf: 'flex-end' }}><LangSwitch /></div>
+  return frame(
         <form className="card elev-md login-card" onSubmit={submit} noValidate>
           <Brand large style={{ padding: 0 }} />
           <div>
@@ -138,8 +136,6 @@ export default function Login({ onLogin, notice }: { onLogin: (s: MockSession) =
             <button type="button" className="btn btn-ghost" onClick={switchMode} style={{ padding: '2px 6px', fontSize: 13 }}>{t(mode === 'login' ? 'login.signupLink' : 'login.loginLink')}</button>
           </div>
           <p className="card-meta" style={{ margin: 0, lineHeight: 1.5 }}>{t('login.demoNote')}</p>
-        </form>
-      </div>
-    </div>
+        </form>,
   )
 }
