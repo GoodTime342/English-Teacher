@@ -11,9 +11,10 @@ const SHOWN = 30
 
 /** Shadowing practice: pick a sentence (an example of one of your words, one for your level, or your own), listen, and say it along with
  *  the voice. */
-export default function Shadowing({ backend }: { backend: Backend }) {
+export default function Shadowing({ backend, sub, onSub }: { backend: Backend; sub: string | null; onSub: (s: string | null) => void }) {
   const { t } = useI18n()
-  const [tab, setTab] = useState<Tab>('mine')
+  const tab: Tab = sub === 'levels' || sub === 'text' ? sub : 'mine' // the tab is in the address (/shadowing/levels)
+  const setTab = (v: Tab) => onSub(v === 'mine' ? null : v)
   const [sentence, setSentence] = useState<string | null>(null)
   const go = (s: string) => (
     <button type="button" className="btn btn-secondary" data-shadow-practise={s} aria-label={`${t('shadow.practise')}: ${s}`} onClick={() => setSentence(s)} style={{ padding: '6px 12px', marginLeft: 'auto' }}><i className="ph ph-waveform" />{t('shadow.practise')}</button>
