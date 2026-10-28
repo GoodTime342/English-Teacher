@@ -8,7 +8,7 @@ from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from ..config import get_settings
@@ -306,8 +306,9 @@ def change_email(body: ChangeEmail, request: Request, db: DbDep, background: Bac
 
 @router.post("/forgot")
 def forgot_password(body: Forgot, request: Request, db: DbDep, background: BackgroundTasks):
-    """Send a link to choose a new password, if the address belongs to an account with a password whose address was confirmed. The answer is the
-    same whatever the address, so nobody can find out who has an account here."""
+    """Send a link to choose a new password, if the address belongs to an account with a password whose address was confirmed; to an address whose
+    account signs in with Google, a note saying so (there is no password to reset). The answer is the same whatever the address, so nobody can
+    find out who has an account here: the mail goes only to the owner of the address."""
     _limit(request)
     if not mailer.enabled():
         raise HTTPException(404, "email_off")
@@ -331,6 +332,10 @@ def forgot_password(body: Forgot, request: Request, db: DbDep, background: Backg
             background.add_task(_deliver, mailer.compose("reset", email, f"{mailer.public_url()}/reset?token={token}", user.name, body.lang))
         except email_tokens.TooMany:
             pass
+    elif user is None:
+        google = db.scalar(select(User).where(User.google_sub.is_not(None), func.lower(User.email) == email))
+        if google is not None:
+            background.add_task(_deliver, mailer.compose("google", email, f"{mailer.public_url()}/login", google.name, body.lang))
     return {"ok": True}
 
 
