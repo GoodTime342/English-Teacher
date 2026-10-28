@@ -47,6 +47,7 @@ export default function App() {
   const [sub, setSub] = useState<string | null>(null) // the part of the page that is in the address too (/vocabulary/words); a new page starts without one
   const setScreen = useCallback((s: Screen | ((cur: Screen) => Screen)) => (setSub(null), setScreenState(s)), [])
   const [newsId, setNewsId] = useState<number | null>(null) // the news article being read: part of the address (/news/42)
+  const justSignedIn = useRef(false) // the learner has just signed in on the landing page: the app opens on the home page, not on the landing page again
   const firstUrl = useRef(true) // the first address written after loading replaces the entry the browser opened with
   const popped = useRef(false) // the page was changed by the back or forward button, so the address is already right
   const lastIn = useRef<Record<string, Screen>>({}) // the page each menu entry was last left on (an entry can hold several)
@@ -78,7 +79,9 @@ export default function App() {
         setBackend(b)
         setUser(u)
         const where = parsePath(window.location.pathname) // a reload (or a link) opens the page in the address
-        setScreen(!u.onboarded ? 'onboard' : where.page === 'admin' && !u.admin ? 'home' : where.page)
+        const page = where.page === 'landing' && justSignedIn.current ? 'home' : where.page
+        justSignedIn.current = false
+        setScreen(!u.onboarded ? 'onboard' : page === 'admin' && !u.admin ? 'home' : page)
         setNewsId(u.onboarded ? where.article : null)
         setSub(u.onboarded && !(where.page === 'admin' && !u.admin) ? where.sub : null)
       })
@@ -121,7 +124,7 @@ export default function App() {
     if (savedPace) setPace(savedPace)
   }, [savedPace])
 
-  const login = (s: MockSession) => (saveSession(s), setSession(s))
+  const login = (s: MockSession) => (saveSession(s), (justSignedIn.current = true), setSession(s))
   const logout = () => {
     if (session?.account || user?.account) signOut().catch(() => undefined) // ends the session on the server and clears its cookie
     clearSession()
@@ -131,6 +134,7 @@ export default function App() {
     setScenario(null)
     setResult(null)
     firstUrl.current = true
+    window.history.replaceState(null, '', '/') // signed out: back to the landing page
   }
 
   if (!session) return <Landing onLogin={(s) => (setNotice(null), login(s))} notice={notice} />
@@ -140,6 +144,9 @@ export default function App() {
       <div className="theme-root"><div className="shell"><main><Pending error={bootError} reload={() => setBoot(boot + 1)} /></main></div></div>
     )
   }
+
+  // the root address is the landing page for everybody; a learner who is signed in gets a button into the app
+  if (screen === 'landing') return <Landing signedIn onOpen={() => setScreen('home')} />
 
   const start = (s: Scenario) => (setScenario(s), setScreen('chat'))
   const tabs = tabsFor(screen)

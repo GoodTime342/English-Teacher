@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { authDialogOf, parsePath, pathFor, type Page } from './route.ts'
 
 test('every page that can be opened from an address round-trips', () => {
-  for (const p of ['home', 'path', 'scen', 'vocab', 'vtest', 'pron', 'shadow', 'news', 'progress', 'settings'] as Page[]) assert.deepEqual(parsePath(pathFor(p)), { page: p, article: null, sub: null }, p)
+  for (const p of ['landing', 'home', 'path', 'scen', 'vocab', 'vtest', 'pron', 'shadow', 'news', 'progress', 'settings'] as Page[]) assert.deepEqual(parsePath(pathFor(p)), { page: p, article: null, sub: null }, p)
 })
 
 test('a news article has its own address', () => {
@@ -14,11 +14,11 @@ test('a news article has its own address', () => {
   assert.deepEqual(parsePath('/news/42/'), { page: 'news', article: 42, sub: null })
 })
 
-test('a conversation and its summary open the scenario list again; anything unknown goes home', () => {
+test('a conversation and its summary open the scenario list again; anything unknown goes to the home page', () => {
   assert.equal(pathFor('chat'), '/scenarios/talk')
   assert.deepEqual(parsePath('/scenarios/talk'), { page: 'scen', article: null, sub: null })
   assert.deepEqual(parsePath('/scenarios/summary'), { page: 'scen', article: null, sub: null })
-  for (const p of ['/', '', '/nope', '/news/abc', '/news/1/2', '/api/health']) assert.deepEqual(parsePath(p), { page: 'home', article: null, sub: null }, p)
+  for (const p of ['/nope', '/news/abc', '/news/1/2', '/api/health']) assert.deepEqual(parsePath(p), { page: 'home', article: null, sub: null }, p)
 })
 
 test('trailing slashes do not matter', () => {
@@ -42,7 +42,7 @@ test('the parts of a page that have an address of their own', () => {
 test('a part that is not an address is not used: the page opens on its first part', () => {
   assert.equal(pathFor('vocab', null, 'nope'), '/vocabulary')
   assert.equal(pathFor('vocab', null, 'sets/bad id!'), '/vocabulary')
-  assert.equal(pathFor('home', null, 'words'), '/')
+  assert.equal(pathFor('home', null, 'words'), '/home')
   assert.equal(pathFor('admin', null, 'feedback'), '/admin') // the first tab is the page itself
   assert.deepEqual(parsePath('/vocabulary/nope'), { page: 'home', article: null, sub: null })
   assert.deepEqual(parsePath('/pronunciation/words'), { page: 'home', article: null, sub: null })
@@ -54,4 +54,13 @@ test('the sign-in pop-up has addresses of its own', () => {
   assert.equal(authDialogOf('/signup/'), 'signup')
   for (const p of ['/', '', '/vocabulary', '/login/x', '/loginx']) assert.equal(authDialogOf(p), null, p)
   assert.deepEqual(parsePath('/login'), { page: 'home', article: null, sub: null }) // a signed-in learner who opens it goes home
+})
+
+test('the root address is the landing page and the home page is /home', () => {
+  assert.equal(pathFor('landing'), '/')
+  assert.equal(pathFor('home'), '/home')
+  assert.equal(pathFor('onboard'), '/home')
+  for (const p of ['/', '', '//']) assert.deepEqual(parsePath(p), { page: 'landing', article: null, sub: null }, p)
+  assert.deepEqual(parsePath('/home'), { page: 'home', article: null, sub: null })
+  assert.deepEqual(parsePath('/home/'), { page: 'home', article: null, sub: null })
 })
