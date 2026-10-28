@@ -99,9 +99,9 @@ def me(c):
 # ---- config and nonces ----
 
 def test_the_sign_in_screen_is_told_the_client_id_only_when_google_is_set_up(client, monkeypatch):
-    assert client.get("/api/auth/config").json() == {"google_client_id": None, "password_login": True}
+    assert client.get("/api/auth/config").json() == {"google_client_id": None, "password_login": True, "email_confirmation": False}
     monkeypatch.setattr(get_settings(), "google_client_id", CLIENT_ID)
-    assert client.get("/api/auth/config").json() == {"google_client_id": CLIENT_ID, "password_login": True}
+    assert client.get("/api/auth/config").json() == {"google_client_id": CLIENT_ID, "password_login": True, "email_confirmation": False}
 
 
 def test_nonces_are_random_and_kept_briefly(client):
@@ -127,7 +127,7 @@ def test_a_good_credential_signs_in(client, google):
     r = sign_in(client)
     assert r.status_code == 200
     body = r.json()
-    assert body["how"] == "created" and body["user"]["account"] == {"provider": "google", "email": "lan@example.com"} and body["user"]["name"] == "Lan Anh"
+    assert body["how"] == "created" and body["user"]["account"] == {"provider": "google", "email": "lan@example.com", "verified": True} and body["user"]["name"] == "Lan Anh"
     assert google.calls == 1
 
 

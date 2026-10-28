@@ -58,7 +58,7 @@ def test_a_guest_keeps_everything_when_they_register(client):
     assert r.status_code == 200 and r.json()["how"] == "claimed"
     user = r.json()["user"]
     assert user["id"] == guest["id"] and user["name"] == "Minh" and user["goal"] == "Travel"  # the same profile, not a new one
-    assert user["account"] == {"provider": "password", "email": "lan@example.com"}  # the email is kept trimmed and lower case
+    assert user["account"] == {"provider": "password", "email": "lan@example.com", "verified": True}  # the email is kept trimmed and lower case
     assert words(client) == before and "keepme" in before
 
 

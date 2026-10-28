@@ -273,3 +273,7 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 @keyframes emma-ear { 0% { opacity: 0; transform: scale(.7) } 50% { opacity: 1 } 100% { opacity: 0; transform: scale(1.25) } }
 @keyframes emma-sway { 0%, 100% { transform: rotate(-6deg) } 50% { transform: rotate(8deg) } }
 @media (prefers-reduced-motion: reduce) { [data-emma] *, [data-emma] { animation: none !important; transition: none !important; } [data-emma-face] { transition: none !important; } }
+
+/* the line asking to confirm an email address: below the round buttons that are fixed at the top right (on a phone they are in the flow) */
+.verify-banner { margin-top: 48px; }
+@media (max-width: 860px) { .verify-banner { margin-top: 0; } }

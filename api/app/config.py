@@ -39,6 +39,21 @@ class Settings(BaseSettings):
     # an email and password never counts, since that email is not verified.
     admin_emails: str = ""
     google_fake_tokens: bool = False  # testing only: accept "fake:{json}" as a Google credential (refused when RENDER is set)
+    # Sending email (services/mailer.py): a link to confirm an address, and one to reset a password. Render's free plan blocks the usual mail ports,
+    # so the default way is an HTTP service: Brevo (free, 300 a day, only needs a verified sender address) or Resend (needs a verified domain). EMAIL_PROVIDER
+    # picks one (brevo, resend, smtp, log); empty picks the first whose key is set. EMAIL_FROM is the sender address (verified at the service).
+    email_provider: str = ""
+    email_from: str = ""
+    email_from_name: str = "Talkwise"
+    brevo_api_key: str | None = None
+    resend_api_key: str | None = None
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str | None = None
+    # The public address of the site, for the links in those emails (never taken from the request, which a visitor could forge). On Render it
+    # defaults to the service's own address.
+    public_url: str = ""
     email_signup: bool = True  # accounts with an email and password (off: the old demo login form shows when Google is not set up)
     session_days: int = 30  # how long a sign-in lasts
     cookie_secure: str = "auto"  # the session cookie's Secure flag: auto (when the request came over https), true or false

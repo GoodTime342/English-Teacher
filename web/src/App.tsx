@@ -29,7 +29,9 @@ import Pronunciation from './Pronunciation'
 import Shadowing from './Shadowing'
 import { setPace } from './speech'
 import type { Scenario, SessionResult, Settings as UserSettings, User } from './types'
-import { parsePath, pathFor, type Page } from './route'
+import EmailLinkPage from './EmailLinkPage'
+import VerifyBanner from './VerifyBanner'
+import { emailLinkOf, parsePath, pathFor, type Page } from './route'
 import './App.css'
 
 type Screen = Page
@@ -43,6 +45,7 @@ export default function App() {
   const [bootError, setBootError] = useState('')
   const [notice, setNotice] = useState<Key | null>(null) // shown on the sign-in screen (the session ended)
   const [boot, setBoot] = useState(0)
+  const [link, setLink] = useState(() => emailLinkOf(window.location.pathname, window.location.search)) // opened from a link in an email (see EmailLinkPage.tsx)
   const [screen, setScreenState] = useState<Screen>('onboard')
   const [sub, setSub] = useState<string | null>(null) // the part of the page that is in the address too (/vocabulary/words); a new page starts without one
   const setScreen = useCallback((s: Screen | ((cur: Screen) => Screen)) => (setSub(null), setScreenState(s)), [])
@@ -137,6 +140,15 @@ export default function App() {
     window.history.replaceState(null, '', '/') // signed out: back to the landing page
   }
 
+  if (link) {
+    // after the link: sign in (a new password), or on to the app / the landing page
+    const done = (toLogin: boolean) => {
+      window.history.replaceState(null, '', toLogin && !session ? '/login' : session ? '/home' : '/')
+      setLink(null)
+    }
+    return <EmailLinkPage link={link} onDone={done} />
+  }
+
   if (!session) return <Landing onLogin={(s) => (setNotice(null), login(s))} notice={notice} />
 
   if (!backend || !user) {
@@ -188,6 +200,7 @@ export default function App() {
       )}
       <main>
         {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
+        <VerifyBanner user={user} onUser={setUser} />
         {tabs.length > 0 && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}
         {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} onDone={(u) => (setUser(u), setScreen('home'))} />}
         {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}

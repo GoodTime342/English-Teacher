@@ -76,7 +76,7 @@ export default function Login({ onLogin, notice, framed = true, initialMode = 'l
             <div className="divider"><span>{t('login.orEmail')}</span></div>
           </>
         )}
-        <EmailForm key={mode} mode={mode} askName={mode === 'signup'} onDone={finish} />
+        <EmailForm key={mode} mode={mode} askName={mode === 'signup'} canReset={cfg.email_confirmation} onDone={finish} />
         <div style={{ textAlign: 'center', fontSize: 13 }}>
           <span style={{ color: 'var(--color-neutral-400)' }}>{t(mode === 'login' ? 'login.noAccount' : 'login.haveAccount')} </span>
           <button type="button" className="btn btn-ghost" data-ef-switch onClick={() => setMode(mode === 'login' ? 'signup' : 'login')} style={{ padding: '2px 6px', fontSize: 13 }}>{t(mode === 'login' ? 'login.signupLink' : 'login.loginLink')}</button>

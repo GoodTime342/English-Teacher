@@ -60,3 +60,11 @@ export const authDialogOf = (pathname: string): 'login' | 'signup' | null => {
   const clean = pathname.replace(/\/+$/, '')
   return clean === '/login' ? 'login' : clean === '/signup' ? 'signup' : null
 }
+
+/** A link from an email: /verify?token=... confirms an address, /reset?token=... chooses a new password. Not a page of the app (it works signed in or not). */
+export type EmailLink = { kind: 'verify' | 'reset'; token: string }
+export function emailLinkOf(pathname: string, search: string): EmailLink | null {
+  const kind = pathname.replace(/\/+$/, '') === '/verify' ? 'verify' : pathname.replace(/\/+$/, '') === '/reset' ? 'reset' : null
+  const token = new URLSearchParams(search).get('token') ?? ''
+  return kind && /^[\w-]{10,200}$/.test(token) ? { kind, token } : null
+}
