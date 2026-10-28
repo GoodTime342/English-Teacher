@@ -13,7 +13,7 @@ import Chat from './Chat'
 import { config } from './config'
 import { Pending } from './hooks'
 import { toApiLang, useI18n, type Key } from './i18n'
-import Login from './Login'
+import Landing from './Landing'
 import Onboarding from './Onboarding'
 import QuickActions from './QuickActions'
 import { Home, Progress, Scenarios, Settings, Summary, Vocab } from './Screens'
@@ -129,7 +129,7 @@ export default function App() {
     firstUrl.current = true
   }
 
-  if (!session) return <Login onLogin={(s) => (setNotice(null), login(s))} notice={notice} />
+  if (!session) return <Landing onLogin={(s) => (setNotice(null), login(s))} notice={notice} />
 
   if (!backend || !user) {
     return (
