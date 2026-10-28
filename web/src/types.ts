@@ -197,8 +197,9 @@ export type VocabTestDone = { result: VocabTestResult; capped: boolean; learn: D
 /** What the flag button sends, and what the admin pages show of it (a learner is a first name, a level and a kind of account only). */
 export type FeedbackCategory = 'bug' | 'idea' | 'other'
 export type FeedbackStatus = 'new' | 'read' | 'done'
-export type AdminPerson = { ref: string; name: string; level: string; kind: 'google' | 'password' | 'guest' | 'deleted' }
+export type AdminPerson = { ref: string; name: string; email: string; level: string; kind: 'google' | 'password' | 'guest' | 'deleted' }
 export type AdminFeedback = { id: number; person: AdminPerson; category: FeedbackCategory; message: string; page: string; version: string; status: FeedbackStatus; created_at: string; images: string[] }
 export type AdminFeedbackPage = { total: number; counts: Record<FeedbackStatus, number>; items: AdminFeedback[] }
-export type AdminUserRow = AdminPerson & { joined: string; last_active: string; words: number }
+export type AdminUserRow = AdminPerson & { id: string; joined: string; last_active: string; words: number; disabled: boolean; protected: boolean } // protected: an admin, whom no admin can change here
+export type AdminLogItem = { admin: string; action: 'rename' | 'level' | 'suspend' | 'restore' | 'delete'; target: string; detail: string; at: string }
 export type AdminOverview = { users: number; kinds: { google: number; password: number; guest: number }; new_7d: number; active_7d: number; feedback_new: number; feedback_total: number }

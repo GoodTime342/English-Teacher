@@ -1,18 +1,23 @@
-"""The admin pages: what learners sent, and a count of who is using the app. Admin only (ADMIN_EMAILS, see services/admin.py).
+"""The admin pages: what learners sent, who is using the app, and looking after accounts (rename, change the level, suspend, delete). Admin only
+(ADMIN_EMAILS, see services/admin.py).
 
-A learner appears as a first name, a level, a kind of account and counts. Never an email, a device id, a password, their settings, the words
-they added or anything they wrote to the teacher.
+A learner appears as a first name, the account's email, a level, a kind of account and counts. Never a password, a device id, a session, their
+settings, the words they added or anything they wrote to the teacher. An admin cannot act on an admin or on themselves, and every action is
+written to a log (without emails).
 """
+import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
-from sqlalchemy import func, select
+from fastapi import APIRouter, HTTPException, Query, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, or_, select
 
 from ..deps import AdminUser, DbDep
-from ..models import DailyActivity, Feedback, User, UserVocab
-from ..services.admin import account_kind, person
+from ..models import AdminAction, AuthSession, DailyActivity, Feedback, User, UserVocab
+from ..schemas import CEFR_LEVELS
+from ..services import accounts
+from ..services.admin import account_kind, is_admin, person
 from ..services.storage import get_storage
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -39,15 +44,96 @@ def overview(_: AdminUser, db: DbDep):
     }
 
 
+def _user_row(u: User, words: int = 0, seen: date | None = None) -> dict:
+    return {**person(u), "id": str(u.id), "joined": u.created_at.date().isoformat() if u.created_at else "", "last_active": seen.isoformat() if seen else "", "words": words,
+            "disabled": u.disabled_at is not None, "protected": is_admin(u)}  # protected: an admin, whom no admin can change here
+
+
 @router.get("/users")
-def users(_: AdminUser, db: DbDep, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
-    total = db.scalar(select(func.count()).select_from(User)) or 0
-    rows = db.scalars(select(User).order_by(User.created_at.desc(), User.id).limit(limit).offset(offset)).all()
+def users(_: AdminUser, db: DbDep, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), q: str = Query("", max_length=100)):
+    """The learners, newest first; `q` finds by part of the email or of the name."""
+    where = []
+    needle = q.strip().lower()
+    if needle:
+        like = f"%{needle.replace('%', '').replace('_', '')}%"
+        where.append(or_(func.lower(User.email).like(like), func.lower(User.name).like(like)))
+    total = db.scalar(select(func.count()).select_from(User).where(*where)) or 0
+    rows = db.scalars(select(User).where(*where).order_by(User.created_at.desc(), User.id).limit(limit).offset(offset)).all()
     ids = [u.id for u in rows]
     words = dict(db.execute(select(UserVocab.user_id, func.count()).where(UserVocab.user_id.in_(ids)).group_by(UserVocab.user_id)).all()) if ids else {}
     seen = dict(db.execute(select(DailyActivity.user_id, func.max(DailyActivity.day)).where(DailyActivity.user_id.in_(ids)).group_by(DailyActivity.user_id)).all()) if ids else {}
-    items = [{**person(u), "joined": u.created_at.date().isoformat() if u.created_at else "", "last_active": seen[u.id].isoformat() if u.id in seen else "", "words": words.get(u.id, 0)} for u in rows]
-    return {"total": total, "items": items}
+    return {"total": total, "items": [_user_row(u, words.get(u.id, 0), seen.get(u.id)) for u in rows]}
+
+
+def _target(db, admin: User, user_id: str) -> User:
+    """The learner to act on: not an admin, and not the admin themselves."""
+    try:
+        target = db.get(User, uuid.UUID(user_id))
+    except ValueError:
+        target = None
+    if target is None:
+        raise HTTPException(404, "not_found")
+    if target.id == admin.id or is_admin(target):
+        raise HTTPException(409, "cannot_target_admin")
+    return target
+
+
+def _log(db, admin: User, action: str, target: User, detail: str = "") -> None:
+    db.add(AdminAction(admin_ref=str(admin.id)[:8], action=action, target_ref=str(target.id)[:8], detail=detail[:200]))
+
+
+class UserPatch(BaseModel):
+    name: str | None = Field(default=None, max_length=80)
+    level: str | None = None
+    disabled: bool | None = None
+
+
+@router.patch("/users/{user_id}")
+def edit_user(user_id: str, body: UserPatch, admin: AdminUser, db: DbDep):
+    """Rename a learner, change their level, or suspend or restore the account. A suspended account is refused on every request and cannot sign in."""
+    target = _target(db, admin, user_id)
+    if body.name is not None:
+        name = " ".join(body.name.split())
+        if not name:
+            raise HTTPException(422, "name_empty")
+        target.name = name
+        _log(db, admin, "rename", target, name)
+    if body.level is not None:
+        if body.level not in CEFR_LEVELS:
+            raise HTTPException(422, "level_invalid")
+        target.level, target.level_points = body.level, 0
+        _log(db, admin, "level", target, body.level)
+    if body.disabled is not None and body.disabled != (target.disabled_at is not None):
+        if body.disabled:
+            target.disabled_at = datetime.now(timezone.utc)
+            db.execute(delete(AuthSession).where(AuthSession.user_id == target.id))  # signed out everywhere
+        else:
+            target.disabled_at = None
+        _log(db, admin, "suspend" if body.disabled else "restore", target)
+    db.commit()
+    return _user_row(target)
+
+
+@router.delete("/users/{user_id}", status_code=204)
+def delete_user(user_id: str, admin: AdminUser, db: DbDep, confirm: str = Query("", max_length=40)):
+    """Delete a learner's account and everything it holds, for good. `confirm` must be the learner's ref (the first 8 characters of the id): the
+    page asks for it to be typed, so a click cannot do this by mistake. Notes the learner sent from the feedback button stay."""
+    target = _target(db, admin, user_id)
+    if confirm != str(target.id)[:8]:
+        raise HTTPException(400, "confirm_mismatch")
+    _log(db, admin, "delete", target, account_kind(target))
+    keys = accounts.delete_user(db, target)
+    storage = get_storage()
+    for key in keys if storage is not None else []:
+        storage.delete(key)
+    return Response(status_code=204)
+
+
+@router.get("/log")
+def action_log(_: AdminUser, db: DbDep, limit: int = Query(50, ge=1, le=200)):
+    """What admins did lately, newest first (no emails: a learner is its ref)."""
+    rows = db.scalars(select(AdminAction).order_by(AdminAction.created_at.desc(), AdminAction.id.desc()).limit(limit)).all()
+    return {"items": [{"admin": r.admin_ref, "action": r.action, "target": r.target_ref, "detail": r.detail, "at": r.created_at.isoformat()} for r in rows]}
 
 
 def _feedback_out(db, row: Feedback, users_by_id: dict) -> dict:

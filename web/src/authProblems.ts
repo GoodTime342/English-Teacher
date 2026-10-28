@@ -11,7 +11,7 @@ export class AuthApiError extends Error {
   }
 }
 
-export type SignInProblem = 'login.googleRetry' | 'login.googleUnverified' | 'login.googleDown' | 'login.googleRate' | 'login.googleFailed' | 'login.errCreds' | 'login.errTaken' | 'login.errWeak' | 'login.errEmail' | 'login.errSignedIn' | 'login.errUnconfirmed' | 'em.errLink' | 'em.errOff'
+export type SignInProblem = 'login.googleRetry' | 'login.googleUnverified' | 'login.googleDown' | 'login.googleRate' | 'login.googleFailed' | 'login.errCreds' | 'login.errTaken' | 'login.errWeak' | 'login.errEmail' | 'login.errSignedIn' | 'login.errUnconfirmed' | 'em.errLink' | 'em.errOff' | 'login.errDisabled'
 
 /** What to tell the learner for a failed sign-in (a key of the translations). */
 export function signInProblem(err: unknown): SignInProblem {
@@ -28,5 +28,6 @@ export function signInProblem(err: unknown): SignInProblem {
   if (code === 'email_unconfirmed') return 'login.errUnconfirmed'
   if (code === 'invalid_token') return 'em.errLink'
   if (code === 'email_off') return 'em.errOff'
+  if (code === 'account_disabled') return 'login.errDisabled'
   return 'login.googleFailed'
 }

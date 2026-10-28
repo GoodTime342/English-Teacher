@@ -32,6 +32,7 @@ class User(Base):
     # An account made with an email and password (not verified: there is no way to send email yet, and no password reset)
     email_key: Mapped[str | None] = mapped_column(String(200), unique=True, index=True, nullable=True)  # the email, lower case: one account per address
     password_hash: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # an admin suspended the account: it cannot sign in or be used (see routers/admin.py)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when the owner of the address of a password account opened the link we sent
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -327,3 +328,16 @@ class EmailToken(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AdminAction(Base):
+    """What an admin did to a learner's account (renamed, changed the level, suspended, deleted): kept so nothing is done unseen. Holds no email."""
+
+    __tablename__ = "admin_actions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    admin_ref: Mapped[str] = mapped_column(String(8))  # the first 8 characters of the admin's id
+    action: Mapped[str] = mapped_column(String(20))  # rename, level, suspend, restore, delete
+    target_ref: Mapped[str] = mapped_column(String(8))
+    detail: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)

@@ -84,7 +84,7 @@ def test_only_an_admin_gets_in_and_a_password_account_never_counts(client, monke
     assert client.get("/api/admin/overview").status_code == 403  # nobody is an admin when the list is empty
 
 
-def test_the_admin_reads_feedback_with_a_first_name_and_no_contact_details(client, boss):
+def test_the_admin_reads_feedback_with_a_first_name_and_no_device_id(client, boss):
     h = other_learner(client)
     send(client, headers=h, message="Please add dark mode", category="idea")
     r = client.get("/api/admin/feedback")
@@ -95,7 +95,7 @@ def test_the_admin_reads_feedback_with_a_first_name_and_no_contact_details(clien
     assert item["message"] == "Please add dark mode" and item["category"] == "idea" and item["page"] == "/vocabulary" and item["version"] == "0.90"
     assert item["person"]["name"] == "An" and item["person"]["kind"] == "guest" and len(item["person"]["ref"]) == 8
     text = r.text.lower()
-    assert "nguyen" not in text and "other-device" not in text and "@" not in text
+    assert "nguyen" not in text and "other-device" not in text  # a first name only, and no device id
 
 
 def test_the_admin_sees_the_screenshots_and_sorts_notes(client, boss):
@@ -116,7 +116,7 @@ def test_the_admin_sees_the_screenshots_and_sorts_notes(client, boss):
     assert storage.head(up["image_key"]) is None and client.get("/api/admin/feedback").json()["total"] == 0
 
 
-def test_the_user_list_and_overview_hold_counts_only(client, boss):
+def test_the_user_list_shows_emails_and_counts_but_no_device_ids(client, boss):
     other_learner(client, "other-device-0003", "Bao Le")
     ov = client.get("/api/admin/overview").json()
     assert ov["users"] == 2 and ov["kinds"] == {"google": 1, "password": 0, "guest": 1} and ov["feedback_new"] == 0
@@ -124,9 +124,11 @@ def test_the_user_list_and_overview_hold_counts_only(client, boss):
     body = r.json()
     assert body["total"] == 2
     assert {u["name"] for u in body["items"]} == {"Linh", "Bao"}
-    assert set(body["items"][0]) == {"ref", "name", "level", "kind", "joined", "last_active", "words"}
+    assert set(body["items"][0]) == {"id", "ref", "name", "email", "level", "kind", "joined", "last_active", "words", "disabled", "protected"}
+    mine = next(u for u in body["items"] if u["name"] == "Linh")
+    assert mine["email"] == "boss@example.com" and mine["protected"] is True and mine["kind"] == "google"  # the email of the account is shown; an admin is protected
     text = r.text.lower()
-    assert "boss@example.com" not in text and "other-device" not in text and "test-device" not in text and "tran" not in text and "sub-boss" not in text
+    assert "other-device" not in text and "test-device" not in text and "tran" not in text and "sub-boss" not in text  # no device id, surname or Google id
 
 
 def test_a_note_outlives_its_sender(client, boss):

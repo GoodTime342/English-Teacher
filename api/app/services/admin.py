@@ -1,7 +1,8 @@
 """Who is an admin, and what an admin may see of a learner.
 
-An admin is a user signed in with Google whose verified email is in ADMIN_EMAILS. Admin pages show a learner as a first name, a level, a
-kind of account and some counts, so running the app never needs anybody's email, password, device id or what they wrote and learned.
+An admin is a user signed in with Google whose verified email is in ADMIN_EMAILS. Admin pages show a learner as a first name, the email of the
+account, a level, a kind of account and some counts, so that accounts can be found and looked after. They never show a password, a device id, a
+session, the learner's settings, the words they added or anything they wrote to the teacher.
 """
 from ..config import get_settings
 from ..models import User
@@ -27,5 +28,5 @@ def first_name(user: User) -> str:
 def person(user: User | None) -> dict:
     """The learner as an admin sees them."""
     if user is None:
-        return {"ref": "", "name": "", "level": "", "kind": "deleted"}
-    return {"ref": str(user.id)[:8], "name": first_name(user), "level": user.level, "kind": account_kind(user)}
+        return {"ref": "", "name": "", "email": "", "level": "", "kind": "deleted"}
+    return {"ref": str(user.id)[:8], "name": first_name(user), "email": user.email or "", "level": user.level, "kind": account_kind(user)}
