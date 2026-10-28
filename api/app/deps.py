@@ -27,7 +27,7 @@ def current_user(
         if signed_in is not None:
             if not x_device_id or not DEVICE_ID.match(x_device_id):
                 raise HTTPException(401, "Missing or invalid X-Device-Id header (8-64 chars: letters, digits, _ or -)")
-            return signed_in
+            return _active(signed_in)
         # an unknown or expired session: carry on as a guest
     if not x_device_id or not DEVICE_ID.match(x_device_id):
         raise HTTPException(401, "Missing or invalid X-Device-Id header (8-64 chars: letters, digits, _ or -)")
@@ -40,6 +40,13 @@ def current_user(
         except IntegrityError:  # two first requests raced
             db.rollback()
             user = db.scalar(select(User).where(User.device_id == x_device_id))
+    return _active(user)
+
+
+def _active(user: User) -> User:
+    """A suspended account (an admin did it) cannot be used: every request is refused, whichever way the learner signed in."""
+    if user.disabled_at is not None:
+        raise HTTPException(403, "account_disabled")
     return user
 
 

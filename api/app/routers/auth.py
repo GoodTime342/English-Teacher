@@ -147,6 +147,9 @@ def google(body: GoogleLogin, request: Request, response: Response, db: DbDep):
         db.rollback()
         user, how = auth.user_for_identity(db, ident, None)
         db.commit()
+    if user.disabled_at is not None:
+        db.rollback()
+        raise HTTPException(403, "account_disabled")  # an admin suspended it
     _set_cookie(response, request, auth.start_session(db, user, request.headers.get("user-agent", "")))
     return {"user": user_out(user), "how": how}
 
@@ -207,6 +210,8 @@ def login(body: PasswordLogin, request: Request, response: Response, db: DbDep):
         wrong.append(now)
         raise HTTPException(401, "invalid_credentials")
     wrong.clear()
+    if user.disabled_at is not None:
+        raise HTTPException(403, "account_disabled")  # an admin suspended it
     if mailer.enabled() and user.email_verified_at is None:
         raise HTTPException(403, "email_unconfirmed")  # the right password, but the address was never confirmed: it can be sent again (POST /auth/resend)
     cookie = request.cookies.get(auth.SESSION_COOKIE)

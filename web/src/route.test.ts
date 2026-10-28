@@ -32,6 +32,7 @@ test('the parts of a page that have an address of their own', () => {
   assert.equal(pathFor('pron', null, 'sounds'), '/pronunciation/sounds')
   assert.equal(pathFor('shadow', null, 'levels'), '/shadowing/levels')
   assert.equal(pathFor('admin', null, 'users'), '/admin/users')
+  assert.equal(pathFor('admin', null, 'log'), '/admin/log')
   assert.deepEqual(parsePath('/vocabulary/review'), { page: 'vocab', article: null, sub: 'review' })
   assert.deepEqual(parsePath('/vocabulary/sets/demo-1/'), { page: 'vocab', article: null, sub: 'sets/demo-1' })
   assert.deepEqual(parsePath('/admin/overview'), { page: 'admin', article: null, sub: 'overview' })

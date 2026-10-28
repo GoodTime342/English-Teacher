@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Backend } from './backend'
 import { useI18n, type Key } from './i18n'
+import Modal from './Modal'
 import Segmented from './Segmented'
-import type { AdminFeedback, AdminFeedbackPage, AdminOverview, AdminPerson, AdminUserRow, FeedbackStatus } from './types'
+import type { AdminFeedback, AdminFeedbackPage, AdminLogItem, AdminOverview, AdminPerson, AdminUserRow, FeedbackStatus } from './types'
 
-type Tab = 'overview' | 'feedback' | 'users'
+type Tab = 'overview' | 'feedback' | 'users' | 'log'
+const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
 const KIND: Record<AdminPerson['kind'], Key> = { google: 'adm.kindGoogle', password: 'adm.kindPassword', guest: 'adm.kindGuest', deleted: 'adm.kindDeleted' }
 
@@ -14,16 +16,17 @@ const who = (p: AdminPerson, anon: string) => `${p.name || anon} · ${p.ref || '
  *  the kind of account: the server sends nothing more, so there is no email, device id or anything they wrote or learned to see here. */
 export default function Admin({ backend, sub, onSub }: { backend: Backend; sub: string | null; onSub: (s: string | null) => void }) {
   const { t } = useI18n()
-  const tab: Tab = sub === 'overview' || sub === 'users' ? sub : 'feedback' // the tab is in the address (/admin/users)
+  const tab: Tab = sub === 'overview' || sub === 'users' || sub === 'log' ? sub : 'feedback' // the tab is in the address (/admin/users)
   const setTab = (v: Tab) => onSub(v === 'feedback' ? null : v)
   return (
     <div data-admin style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 860 }}>
       <h1 style={{ margin: 0 }}>{t('adm.title')}</h1>
       <div className="card-meta">{t('adm.privacy')}</div>
-      <Segmented label={t('adm.title')} value={tab} onChange={setTab} options={[{ value: 'feedback', label: t('adm.feedback') }, { value: 'overview', label: t('adm.overview') }, { value: 'users', label: t('adm.users') }]} />
+      <Segmented label={t('adm.title')} value={tab} onChange={setTab} options={[{ value: 'feedback', label: t('adm.feedback') }, { value: 'overview', label: t('adm.overview') }, { value: 'users', label: t('adm.users') }, { value: 'log', label: t('adm.tabLog') }]} />
       {tab === 'overview' && <Overview backend={backend} />}
       {tab === 'feedback' && <Feedbacks backend={backend} />}
       {tab === 'users' && <Users backend={backend} />}
+      {tab === 'log' && <ActionLog backend={backend} />}
     </div>
   )
 }
@@ -97,6 +100,7 @@ function Feedbacks({ backend }: { backend: Backend }) {
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span className="tag tag-neutral">{t(`fb.${f.category}` as Key)}</span>
             <strong style={{ fontSize: 14 }}>{who(f.person, t('adm.anon'))}</strong>
+            {f.person.email && <span className="card-meta" data-person-email style={{ overflowWrap: 'anywhere' }}>{f.person.email}</span>}
             <span className="card-meta">{f.person.level} · {t(KIND[f.person.kind])}</span>
             <span className="card-meta" style={{ marginLeft: 'auto' }}>{new Date(f.created_at).toLocaleString(locale)}</span>
           </div>
@@ -125,35 +129,150 @@ function Users({ backend }: { backend: Backend }) {
   const [rows, setRows] = useState<AdminUserRow[]>([])
   const [total, setTotal] = useState<number | null>(null)
   const [failed, setFailed] = useState(false)
-  const load = useCallback((offset: number) => backend.adminUsers(offset).then((p) => (setTotal(p.total), setRows((r) => (offset ? [...r, ...p.items] : p.items))), () => setFailed(true)), [backend])
+  const [query, setQuery] = useState('')
+  const [q, setQ] = useState('') // what is searched for: the query after the typing stops
+  const [editing, setEditing] = useState<AdminUserRow | null>(null)
+  useEffect(() => {
+    const id = window.setTimeout(() => setQ(query.trim()), 300)
+    return () => window.clearTimeout(id)
+  }, [query])
+  const load = useCallback((offset: number) => backend.adminUsers(offset, q).then((p) => (setTotal(p.total), setRows((r) => (offset ? [...r, ...p.items] : p.items)), setFailed(false)), () => setFailed(true)), [backend, q])
   useEffect(() => { void load(0) }, [load])
   if (failed) return <p role="alert" style={{ color: 'var(--color-danger)' }}>{t('adm.failed')}</p>
-  if (total === null) return <p className="card-meta">{t('common.loading')}</p>
   return (
     <div data-admin-users style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div className="card-meta">{t('adm.usersTotal', { n: total })}</div>
+      <input data-user-search className="input" type="search" value={query} placeholder={t('adm.search')} aria-label={t('adm.search')} onChange={(e) => setQuery(e.target.value)} style={{ maxWidth: 360 }} />
+      {total === null ? <p className="card-meta">{t('common.loading')}</p> : <div className="card-meta">{t('adm.usersTotal', { n: total })}</div>}
+      {total === 0 && <p className="card-meta" data-admin-empty>{t('adm.noUsers')}</p>}
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
             <tr style={{ textAlign: 'left', color: 'var(--color-neutral-400)' }}>
-              {(['adm.cName', 'adm.cLevel', 'adm.cKind', 'adm.cJoined', 'adm.cActive', 'adm.cWords'] as Key[]).map((k) => <th key={k} style={{ padding: '6px 8px', fontWeight: 500 }}>{t(k)}</th>)}
+              {(['adm.cName', 'adm.cEmail', 'adm.cLevel', 'adm.cKind', 'adm.cJoined', 'adm.cActive', 'adm.cWords'] as Key[]).map((k) => <th key={k} style={{ padding: '6px 8px', fontWeight: 500 }}>{t(k)}</th>)}
+              <th />
             </tr>
           </thead>
           <tbody>
             {rows.map((u) => (
-              <tr key={u.ref} data-user-row style={{ borderTop: '1px solid var(--color-divider)' }}>
-                <td style={{ padding: '8px' }}>{who(u, t('adm.anon'))}</td>
+              <tr key={u.id} data-user-row={u.ref} data-disabled={u.disabled} style={{ borderTop: '1px solid var(--color-divider)', opacity: u.disabled ? 0.6 : 1 }}>
+                <td style={{ padding: '8px' }}>{who(u, t('adm.anon'))}{u.disabled && <span className="tag tag-neutral" style={{ marginLeft: 6 }}>{t('adm.suspendedTag')}</span>}{u.protected && <span className="tag tag-accent" style={{ marginLeft: 6 }}>{t('adm.adminTag')}</span>}</td>
+                <td data-user-email style={{ padding: '8px', overflowWrap: 'anywhere' }}>{u.email || '—'}</td>
                 <td style={{ padding: '8px' }}>{u.level}</td>
                 <td style={{ padding: '8px' }}>{t(KIND[u.kind])}</td>
                 <td style={{ padding: '8px' }}>{u.joined}</td>
                 <td style={{ padding: '8px' }}>{u.last_active || '—'}</td>
                 <td style={{ padding: '8px' }}>{u.words}</td>
+                <td style={{ padding: '8px', textAlign: 'right' }}>{!u.protected && <button type="button" className="btn btn-secondary" data-user-edit onClick={() => setEditing(u)}>{t('adm.edit')}</button>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {rows.length < total && <button type="button" className="btn btn-secondary" onClick={() => load(rows.length)} style={{ alignSelf: 'flex-start' }}>{t('adm.more')}</button>}
+      {total !== null && rows.length < total && <button type="button" className="btn btn-secondary" onClick={() => load(rows.length)} style={{ alignSelf: 'flex-start' }}>{t('adm.more')}</button>}
+      {editing && <UserEditor backend={backend} user={editing} onClose={() => setEditing(null)} onChanged={(u) => setRows((r) => r.map((x) => (x.id === u.id ? u : x)))} onDeleted={(id) => (setRows((r) => r.filter((x) => x.id !== id)), setTotal((n) => (n === null ? n : n - 1)), setEditing(null))} />}
     </div>
+  )
+}
+
+const PROBLEM: Record<string, Key> = { cannot_target_admin: 'adm.errAdmin', confirm_mismatch: 'adm.errConfirm', name_empty: 'adm.errName' }
+const problemOf = (err: unknown): Key => {
+  const m = String((err as Error).message ?? '')
+  return (Object.keys(PROBLEM).find((k) => m.includes(k)) ? PROBLEM[Object.keys(PROBLEM).find((k) => m.includes(k))!] : 'adm.failed') as Key
+}
+
+/** One learner: rename, change the level, suspend or restore, or delete (which asks for the learner's code to be typed). */
+function UserEditor({ backend, user, onClose, onChanged, onDeleted }: { backend: Backend; user: AdminUserRow; onClose: () => void; onChanged: (u: AdminUserRow) => void; onDeleted: (id: string) => void }) {
+  const { t } = useI18n()
+  const [current, setCurrent] = useState(user)
+  const [name, setName] = useState(user.name)
+  const [level, setLevel] = useState(user.level)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<{ ok: boolean; text: Key } | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [typed, setTyped] = useState('')
+
+  async function patch(change: { name?: string; level?: string; disabled?: boolean }) {
+    setBusy(true)
+    setNote(null)
+    try {
+      const u = await backend.adminEditUser(current.id, change)
+      setCurrent(u)
+      onChanged(u)
+      setNote({ ok: true, text: 'adm.saved' })
+    } catch (err) {
+      setNote({ ok: false, text: problemOf(err) })
+    } finally {
+      setBusy(false)
+    }
+  }
+  const save = () => patch({ ...(name.trim() && name.trim() !== current.name ? { name: name.trim() } : {}), ...(level !== current.level ? { level } : {}) })
+  async function remove() {
+    setBusy(true)
+    setNote(null)
+    try {
+      await backend.adminDeleteUser(current.id, typed.trim())
+      onDeleted(current.id)
+    } catch (err) {
+      setNote({ ok: false, text: problemOf(err) })
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title={deleting ? t('adm.deleteTitle') : t('adm.editTitle')} onClose={onClose} width={480}>
+      <div data-user-editor={current.ref} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ fontSize: 14, overflowWrap: 'anywhere' }}><strong>{current.email || '—'}</strong> <span className="card-meta">· {current.ref} · {t(KIND[current.kind])}</span></div>
+        {deleting ? (
+          <>
+            <div role="alert" style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--color-danger)' }}>{t('adm.deleteWarn')}</div>
+            <label htmlFor="del-ref" style={{ fontSize: 14 }}>{t('adm.typeRef', { ref: current.ref })}</label>
+            <input id="del-ref" data-delete-ref className="input" autoComplete="off" autoCapitalize="none" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="btn btn-primary" data-delete-go disabled={busy || typed.trim() !== current.ref} onClick={remove} style={{ background: 'var(--color-danger)' }}><i className="ph ph-trash" />{t('adm.deleteGo')}</button>
+              <button type="button" className="btn btn-ghost" onClick={() => (setDeleting(false), setTyped(''), setNote(null))}>{t('adm.cancel')}</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="field">
+              <label htmlFor="ed-name">{t('adm.fName')}</label>
+              <input id="ed-name" data-edit-name className="input" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
+              <div className="card-meta" style={{ marginTop: 4 }}>{t('adm.fNameHint')}</div>
+            </div>
+            <div className="field">
+              <label htmlFor="ed-level">{t('adm.fLevel')}</label>
+              <select id="ed-level" data-edit-level className="input" value={level} onChange={(e) => setLevel(e.target.value)}>{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select>
+              <div className="card-meta" style={{ marginTop: 4 }}>{t('adm.fLevelHint')}</div>
+            </div>
+            <button type="button" className="btn btn-primary" data-edit-save disabled={busy} onClick={save} style={{ alignSelf: 'flex-start' }}>{t('adm.save')}</button>
+            <hr style={{ border: 0, borderTop: '1px solid var(--color-divider)', width: '100%' }} />
+            <div className="card-meta">{t('adm.suspendHint')}</div>
+            <button type="button" className="btn btn-secondary" data-edit-suspend disabled={busy} onClick={() => patch({ disabled: !current.disabled })} style={{ alignSelf: 'flex-start' }}><i className={`ph ${current.disabled ? 'ph-lock-open' : 'ph-lock'}`} />{t(current.disabled ? 'adm.restore' : 'adm.suspend')}</button>
+            <button type="button" className="btn btn-ghost" data-edit-delete disabled={busy} onClick={() => (setDeleting(true), setNote(null))} style={{ alignSelf: 'flex-start', color: 'var(--color-danger)' }}><i className="ph ph-trash" />{t('adm.deleteUser')}</button>
+          </>
+        )}
+        {note && <div role={note.ok ? 'status' : 'alert'} data-edit-note={note.ok ? 'ok' : 'error'} style={{ fontSize: 13, color: note.ok ? 'var(--color-accent-300)' : 'var(--color-danger)' }}>{t(note.text)}</div>}
+      </div>
+    </Modal>
+  )
+}
+
+function ActionLog({ backend }: { backend: Backend }) {
+  const { t, locale } = useI18n()
+  const [items, setItems] = useState<AdminLogItem[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => { backend.adminLog().then(setItems, () => setFailed(true)) }, [backend])
+  if (failed) return <p role="alert" style={{ color: 'var(--color-danger)' }}>{t('adm.failed')}</p>
+  if (!items) return <p className="card-meta">{t('common.loading')}</p>
+  if (items.length === 0) return <p className="card-meta" data-admin-empty>{t('adm.logEmpty')}</p>
+  return (
+    <ul data-admin-log style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {items.map((i, n) => (
+        <li key={n} className="card" style={{ padding: '10px 14px', gap: 2, fontSize: 14 }}>
+          <span>{t('adm.logLine', { admin: i.admin, action: t(`adm.act.${i.action}` as Key), target: i.target })}{i.detail && i.action !== 'delete' && i.action !== 'suspend' && i.action !== 'restore' ? ` → ${i.detail}` : ''}</span>
+          <span className="card-meta">{new Date(i.at).toLocaleString(locale)}</span>
+        </li>
+      ))}
+    </ul>
   )
 }

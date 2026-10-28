@@ -151,6 +151,20 @@ export default function App() {
 
   if (!session) return <Landing onLogin={(s) => (setNotice(null), login(s))} notice={notice} />
 
+  if (bootError.includes('account_disabled')) {
+    // an administrator suspended the account: nothing else can be shown
+    return (
+      <div className="theme-root"><div className="shell" style={{ flexDirection: 'column', alignItems: 'center', padding: '24px 16px' }}>
+        <div className="card elev-md login-card" data-account-suspended>
+          <Brand large style={{ padding: 0 }} />
+          <h2 style={{ margin: 0 }}>{t('acct.suspendedTitle')}</h2>
+          <p style={{ margin: 0 }}>{t('acct.suspendedText')}</p>
+          <button type="button" className="btn btn-secondary" onClick={logout}>{t('common.logout')}</button>
+        </div>
+      </div></div>
+    )
+  }
+
   if (!backend || !user) {
     return (
       <div className="theme-root"><div className="shell"><main><Pending error={bootError} reload={() => setBoot(boot + 1)} /></main></div></div>

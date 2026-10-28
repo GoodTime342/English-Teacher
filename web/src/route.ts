@@ -29,7 +29,7 @@ const SUB: Partial<Record<Page, (s: string) => boolean>> = {
   vocab: (s) => ['learn', 'review', 'words', 'sets', 'quiz', 'plan', 'settings'].includes(s) || /^sets\/[A-Za-z0-9_-]{1,60}$/.test(s),
   pron: (s) => ['sounds', 'basic', 'text'].includes(s),
   shadow: (s) => ['levels', 'text'].includes(s),
-  admin: (s) => ['overview', 'users'].includes(s), // the feedback tab is the page itself
+  admin: (s) => ['overview', 'users', 'log'].includes(s), // the feedback tab is the page itself
 }
 
 /** The path of a page; a news article has its own (/news/42), and so do the parts listed in SUB (/vocabulary/words, /vocabulary/sets/toeic-1). */
