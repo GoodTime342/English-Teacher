@@ -159,12 +159,35 @@ def test_forgot_password_sends_a_link_only_for_a_confirmed_address_and_says_the_
     assert len(outbox.sent) == before + 1 and "Đặt lại" in outbox.sent[-1].subject and "/reset?token=" in outbox.sent[-1].text
 
 
-def test_forgot_password_does_nothing_for_a_google_account(client, outbox):
+def test_forgot_password_for_a_google_account_says_to_sign_in_with_google(client, outbox):
     with SessionLocal() as db:
-        db.add(User(device_id="acct-g", google_sub="s", email="g@example.com", email_key=None, name="G"))
+        db.add(User(device_id="acct-g", google_sub="s", email="G@Example.com", email_key=None, name="Gia Han"))
         db.commit()
-    assert post(client, "forgot", email="g@example.com").json() == {"ok": True}
+    r = post(client, "forgot", email="g@example.com", lang="vi")
+    assert r.json() == {"ok": True}  # the same answer as for any address
+    assert len(outbox.sent) == 1
+    mail = outbox.sent[0]
+    assert mail.to == "g@example.com" and "Google" in mail.subject and "Chào Gia," in mail.text
+    assert "token=" not in mail.text and mail.text.count("/login") == 1  # no password to reset: a link to the sign-in page, nothing that works as a key
+    assert "Liên kết có hiệu lực" not in mail.text and "giờ" not in mail.text
+    assert db_count(EmailToken) == 0
+    for _ in range(auth_router.FORGOT[0] + 2):
+        post(client, "forgot", email="g@example.com")
+    assert len(outbox.sent) == auth_router.FORGOT[0]  # the same hourly limit as for a reset link
+
+
+def test_forgot_password_for_a_guest_or_an_unknown_address_sends_nothing(client, outbox):
+    assert post(client, "forgot", email="nobody@example.com").json() == {"ok": True}
+    with SessionLocal() as db:
+        db.add(User(device_id="plain-guest-1", email="guest@example.com", name="No account"))  # an address with no sign-in at all
+        db.commit()
+    assert post(client, "forgot", email="guest@example.com").json() == {"ok": True}
     assert outbox.sent == []
+
+
+def db_count(model):
+    with SessionLocal() as db:
+        return len(db.scalars(select(model)).all())
 
 
 def test_only_a_few_reset_emails_an_hour_and_the_answer_does_not_change(client, outbox):
