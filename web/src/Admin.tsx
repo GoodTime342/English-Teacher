@@ -12,9 +12,10 @@ const who = (p: AdminPerson, anon: string) => `${p.name || anon} · ${p.ref || '
 
 /** The admin pages: counts, the notes learners sent from the flag button, and the people using the app. A learner is only a first name, a level and
  *  the kind of account: the server sends nothing more, so there is no email, device id or anything they wrote or learned to see here. */
-export default function Admin({ backend }: { backend: Backend }) {
+export default function Admin({ backend, sub, onSub }: { backend: Backend; sub: string | null; onSub: (s: string | null) => void }) {
   const { t } = useI18n()
-  const [tab, setTab] = useState<Tab>('feedback')
+  const tab: Tab = sub === 'overview' || sub === 'users' ? sub : 'feedback' // the tab is in the address (/admin/users)
+  const setTab = (v: Tab) => onSub(v === 'feedback' ? null : v)
   return (
     <div data-admin style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 860 }}>
       <h1 style={{ margin: 0 }}>{t('adm.title')}</h1>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Backend } from './backend'
 import { useLoad, Pending } from './hooks'
 import { useI18n, type Key } from './i18n'
@@ -13,7 +13,7 @@ const pct = (p: PackSummary) => (p.total ? Math.round(((p.added + p.known) / p.t
 
 /** Word sets: ready-made lists (TOEIC, business, everyday English, CEFR levels). Open one, and for each word either put it in your
  *  own list or say you already know it; the next word of the set comes up. */
-export default function WordPacks({ backend, onAdded }: { backend: Backend; onAdded: () => void }) {
+export default function WordPacks({ backend, packId, onPack, onAdded }: { backend: Backend; packId: string | null; onPack: (id: string | null) => void; onAdded: () => void }) {
   const { t, lang } = useI18n()
   const list = useLoad(() => backend.packs())
   const [card, setCard] = useState<PackCard | null>(null)
@@ -37,8 +37,15 @@ export default function WordPacks({ backend, onAdded }: { backend: Backend; onAd
       setBusy(false)
     }
   }
-  const open = (id: string) => (setUndo(null), run(() => backend.pack(id)))
-  const close = () => (setCard(null), setUndo(null), list.reload())
+  // the set that is open is in the address (/vocabulary/sets/<id>): opening or closing one changes the address, and the address decides what shows
+  const open = (id: string) => (setUndo(null), onPack(id))
+  const close = () => (setUndo(null), onPack(null))
+  const shown = card?.pack.id
+  useEffect(() => {
+    if (packId && shown !== packId) void run(() => backend.pack(packId))
+    if (!packId && shown) (setCard(null), setUndo(null), list.reload())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packId])
   const add = (c: PackCard) => run(() => backend.packAdd(c.pack.id, c.word!.id), () => (setUndo(null), onAdded()))
   const know = (c: PackCard) => run(() => backend.packKnown(c.pack.id, c.word!.id), () => setUndo({ pack: c.pack.id, id: c.word!.id, word: c.word!.word }))
   const back = () => undo && run(() => backend.packUnknown(undo.pack, undo.id), () => setUndo(null))

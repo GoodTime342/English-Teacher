@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { signOut } from './auth'
 import { detectBackend, type Backend } from './backend'
 import Avatar from './Avatar'
@@ -43,7 +43,9 @@ export default function App() {
   const [bootError, setBootError] = useState('')
   const [notice, setNotice] = useState<Key | null>(null) // shown on the sign-in screen (the session ended)
   const [boot, setBoot] = useState(0)
-  const [screen, setScreen] = useState<Screen>('onboard')
+  const [screen, setScreenState] = useState<Screen>('onboard')
+  const [sub, setSub] = useState<string | null>(null) // the part of the page that is in the address too (/vocabulary/words); a new page starts without one
+  const setScreen = useCallback((s: Screen | ((cur: Screen) => Screen)) => (setSub(null), setScreenState(s)), [])
   const [newsId, setNewsId] = useState<number | null>(null) // the news article being read: part of the address (/news/42)
   const firstUrl = useRef(true) // the first address written after loading replaces the entry the browser opened with
   const popped = useRef(false) // the page was changed by the back or forward button, so the address is already right
@@ -78,6 +80,7 @@ export default function App() {
         const where = parsePath(window.location.pathname) // a reload (or a link) opens the page in the address
         setScreen(!u.onboarded ? 'onboard' : where.page === 'admin' && !u.admin ? 'home' : where.page)
         setNewsId(u.onboarded ? where.article : null)
+        setSub(u.onboarded && !(where.page === 'admin' && !u.admin) ? where.sub : null)
       })
       .catch((e) => setBootError(String(e.message ?? e)))
   }, [boot, session])
@@ -85,20 +88,21 @@ export default function App() {
   // The address follows the page (each page is a step in the browser's history), and the back and forward buttons change the page.
   useEffect(() => {
     if (!user) return
-    const want = pathFor(screen, newsId)
+    const want = pathFor(screen, newsId, sub)
     if (window.location.pathname !== want) {
       if (firstUrl.current || popped.current) window.history.replaceState(null, '', want)
       else window.history.pushState(null, '', want)
     }
     firstUrl.current = false
     popped.current = false
-  }, [screen, newsId, user])
+  }, [screen, newsId, sub, user])
   useEffect(() => {
     const back = () => {
       const where = parsePath(window.location.pathname)
       popped.current = true
       setScreen((cur) => (cur === 'onboard' ? cur : where.page))
       setNewsId(where.article)
+      setSub(where.sub)
     }
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
@@ -196,13 +200,13 @@ export default function App() {
           />
         )}
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
-        {screen === 'vocab' && <Vocab backend={backend} addWord={addReq} settings={user.settings} onSetting={patchSettings} />}
-        {screen === 'pron' && <Pronunciation backend={backend} />}
-        {screen === 'shadow' && <Shadowing backend={backend} />}
+        {screen === 'vocab' && <Vocab backend={backend} addWord={addReq} settings={user.settings} onSetting={patchSettings} sub={sub} onSub={setSub} />}
+        {screen === 'pron' && <Pronunciation backend={backend} sub={sub} onSub={setSub} />}
+        {screen === 'shadow' && <Shadowing backend={backend} sub={sub} onSub={setSub} />}
         {screen === 'news' && <News backend={backend} user={user} open={newsId} setOpen={setNewsId} onSetting={patchSettings} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
         {screen === 'progress' && <Progress backend={backend} />}
         {screen === 'vtest' && <VocabSizeTest backend={backend} go={setScreen} />}
-        {screen === 'admin' && user.admin && <Admin backend={backend} />}
+        {screen === 'admin' && user.admin && <Admin backend={backend} sub={sub} onSub={setSub} />}
         {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
       </main>
       {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}><ProfileCard user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}

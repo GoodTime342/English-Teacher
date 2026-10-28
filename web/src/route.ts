@@ -20,11 +20,21 @@ const PATH: Record<Page, string> = {
   admin: '/admin',
 }
 
-export type Where = { page: Page; article: number | null }
+export type Where = { page: Page; article: number | null; sub: string | null }
 
-/** The path of a page; a news article has its own (/news/42). */
-export function pathFor(page: Page, article: number | null = null): string {
-  return page === 'news' && article !== null ? `${PATH.news}/${article}` : PATH[page]
+/** The parts of a page that have an address of their own (the segment after the page's path): the Vocabulary views and a word set, the
+ *  tabs of Pronunciation, Shadowing and Admin. A segment that is not here is not an address, and the page opens on its first part. */
+const SUB: Partial<Record<Page, (s: string) => boolean>> = {
+  vocab: (s) => ['learn', 'review', 'words', 'sets', 'quiz', 'plan', 'settings'].includes(s) || /^sets\/[A-Za-z0-9_-]{1,60}$/.test(s),
+  pron: (s) => ['sounds', 'basic', 'text'].includes(s),
+  shadow: (s) => ['levels', 'text'].includes(s),
+  admin: (s) => ['overview', 'users'].includes(s), // the feedback tab is the page itself
+}
+
+/** The path of a page; a news article has its own (/news/42), and so do the parts listed in SUB (/vocabulary/words, /vocabulary/sets/toeic-1). */
+export function pathFor(page: Page, article: number | null = null, sub: string | null = null): string {
+  if (page === 'news' && article !== null) return `${PATH.news}/${article}`
+  return sub && SUB[page]?.(sub) ? `${PATH[page]}/${sub}` : PATH[page]
 }
 
 /** The page a path stands for. A conversation and its summary cannot be opened again from an address (they need what happened in the
@@ -32,8 +42,20 @@ export function pathFor(page: Page, article: number | null = null): string {
 export function parsePath(pathname: string): Where {
   const clean = pathname.replace(/\/+$/, '') || '/'
   const article = /^\/news\/(\d{1,9})$/.exec(clean)
-  if (article) return { page: 'news', article: Number(article[1]) }
-  if (clean === '/scenarios/talk' || clean === '/scenarios/summary') return { page: 'scen', article: null }
-  const hit = (Object.keys(PATH) as Page[]).find((p) => p !== 'onboard' && p !== 'chat' && p !== 'summary' && PATH[p] === clean)
-  return { page: hit ?? 'home', article: null }
+  if (article) return { page: 'news', article: Number(article[1]), sub: null }
+  if (clean === '/scenarios/talk' || clean === '/scenarios/summary') return { page: 'scen', article: null, sub: null }
+  const pages = (Object.keys(PATH) as Page[]).filter((p) => p !== 'onboard' && p !== 'chat' && p !== 'summary')
+  const hit = pages.find((p) => PATH[p] === clean)
+  if (hit) return { page: hit, article: null, sub: null }
+  for (const p of pages) {
+    const sub = SUB[p] && clean.startsWith(`${PATH[p]}/`) ? clean.slice(PATH[p].length + 1) : ''
+    if (sub && SUB[p]!(sub)) return { page: p, article: null, sub }
+  }
+  return { page: 'home', article: null, sub: null }
+}
+
+/** The sign-in pop-up on the landing page has its own addresses: /login and /signup (a visitor's link, and the back button closes it). */
+export const authDialogOf = (pathname: string): 'login' | 'signup' | null => {
+  const clean = pathname.replace(/\/+$/, '')
+  return clean === '/login' ? 'login' : clean === '/signup' ? 'signup' : null
 }

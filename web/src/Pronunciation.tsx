@@ -13,9 +13,10 @@ const SHOWN = 40
 
 /** The AI Pronunciation Coach: pick something to say (a word of your list, a sound of English, a hard word, or your own sentence),
  *  say it, and get it scored in detail. */
-export default function Pronunciation({ backend }: { backend: Backend }) {
+export default function Pronunciation({ backend, sub, onSub }: { backend: Backend; sub: string | null; onSub: (s: string | null) => void }) {
   const { t, lang } = useI18n()
-  const [tab, setTab] = useState<Tab>('mine')
+  const tab: Tab = sub === 'sounds' || sub === 'basic' || sub === 'text' ? sub : 'mine' // the tab is in the address (/pronunciation/sounds)
+  const setTab = (v: Tab) => onSub(v === 'mine' ? null : v)
   const [practising, setPractising] = useState<string | null>(null)
   const progress = useLoad(() => backend.pronProgress())
   const best = useMemo(() => new Map((progress.data?.items ?? []).map((i) => [i.target.toLowerCase(), i])), [progress.data])

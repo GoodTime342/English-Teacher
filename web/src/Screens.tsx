@@ -27,6 +27,7 @@ import SrsPlan, { useWait } from './SrsPlan'
 import ReviewCard from './ReviewCard'
 import ReviewSettings from './ReviewSettings'
 import Learn from './Learn'
+import { packOf, subForPack, subOf, viewOf } from './vocabRoute'
 import VocabHome, { type VocabView } from './VocabHome'
 import { prefsOf, sessionQueue } from './reviewQueue'
 import type { Mode } from './reviewQuestion'
@@ -261,13 +262,14 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
   )
 }
 
-export function Vocab({ backend, addWord, settings, onSetting }: Common & { addWord?: { word: string; n: number } | null; settings: UserSettings; onSetting: (patch: Partial<UserSettings>) => void }) {
+export function Vocab({ backend, addWord, settings, onSetting, sub, onSub }: Common & { addWord?: { word: string; n: number } | null; settings: UserSettings; onSetting: (patch: Partial<UserSettings>) => void; sub: string | null; onSub: (s: string | null) => void }) {
   const { t } = useI18n()
   const { data, error, reload } = useLoad(() => backend.vocab())
   const [queue, setQueue] = useState<number[] | null>(null)
   const [updates, setUpdates] = useState<Record<number, VocabWord>>({})
   const [busy, setBusy] = useState(false)
-  const [view, setView] = useState<VocabView>('home')
+  const view = viewOf(sub) // the part of the page is in the address (/vocabulary/words), so a reload or a link opens it
+  const setView = (v: VocabView) => onSub(subOf(v))
   const prefs = prefsOf(settings as unknown as Record<string, unknown>)
   const [adding, setAdding] = useState(!!addWord) // opened from the search on the main page for a word that is not in the dictionary
   const [reviewN, setReviewN] = useState(0) // changes for each card shown, so a word asked again is asked afresh
@@ -354,7 +356,7 @@ export function Vocab({ backend, addWord, settings, onSetting }: Common & { addW
         <Quiz backend={backend} words={words.filter((w) => w.status !== 'new')} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('home'), setQueue(null))} />
       )}
       {view === 'plan' && <SrsPlan backend={backend} onReview={() => (setView('cards'), setQueue(null), reload())} />}
-      {view === 'sets' && <WordPacks backend={backend} onAdded={() => (setQueue(null), reload())} />}
+      {view === 'sets' && <WordPacks backend={backend} packId={packOf(sub)} onPack={(id) => onSub(subForPack(id))} onAdded={() => (setQueue(null), reload())} />}
       {view === 'list' && <FindPictures backend={backend} />}
       {view === 'list' && <WordList words={words} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} onFind={(w) => setFinding(w)} onRemove={removeWord} onRemoveMany={removeWords} onPicture={changePicture} />}
       {view === 'learn' && <Learn backend={backend} prefs={prefs} onExit={() => (setView('home'), setQueue(null), reload())} />}

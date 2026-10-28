@@ -5,6 +5,7 @@ import Login from './Login'
 import Mascot from './Mascot'
 import { MASCOTS, type MascotId } from './mascots'
 import Modal from './Modal'
+import { authDialogOf } from './route'
 import type { MockSession } from './session'
 import { useTheme } from './ThemeProvider'
 import './landing.css'
@@ -36,7 +37,8 @@ const pill: CSSProperties = { borderRadius: 999, whiteSpace: 'nowrap' }
 export default function Landing({ onLogin, notice }: { onLogin: (s: MockSession) => void; notice?: Key | null }) {
   const { t, lang, setLang } = useI18n()
   const { theme, setPref } = useTheme()
-  const [dialog, setDialog] = useState<null | 'login' | 'signup'>(notice ? 'login' : null)
+  const [dialog, setDialog] = useState<null | 'login' | 'signup'>(authDialogOf(window.location.pathname) ?? (notice ? 'login' : null))
+  const pushed = useRef(false) // the pop-up added an entry to the browser's history (so closing it can go back)
   const [step, setStep] = useState(0)
   const [look, setLook] = useState({ x: 0, y: 0 })
   const emma = useRef<HTMLDivElement>(null)
@@ -87,7 +89,23 @@ export default function Landing({ onLogin, notice }: { onLogin: (s: MockSession)
   const px = listening ? 5 : look.x, py = listening ? 2 : look.y
   const mouthD = talking ? 'M86 114 Q100 138 114 114 Z' : listening ? 'M92 120 Q100 112 108 120 Q100 130 92 120 Z' : 'M84 116 Q100 132 116 116'
   const dark = theme === 'dark'
-  const open = (m: 'login' | 'signup') => () => setDialog(m)
+  // the pop-up has an address (/login, /signup) when the visitor is on the landing page itself; the back button closes it
+  const open = (m: 'login' | 'signup') => () => {
+    setDialog(m)
+    if (window.location.pathname === '/') (window.history.pushState(null, '', `/${m}`), (pushed.current = true))
+  }
+  const close = () => {
+    setDialog(null)
+    if (!authDialogOf(window.location.pathname)) return
+    if (pushed.current) window.history.back()
+    else window.history.replaceState(null, '', '/')
+    pushed.current = false
+  }
+  useEffect(() => {
+    const onPop = () => setDialog(authDialogOf(window.location.pathname))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
 
   const steps = [
     { n: '1', t: t('lp.step1'), d: t('lp.step1d'), bg: 'var(--color-accent-200)', fg: 'var(--color-accent-800)', rot: -1.5 },
@@ -293,7 +311,7 @@ export default function Landing({ onLogin, notice }: { onLogin: (s: MockSession)
 
       {dialog && (
         <div className="lp-modal" data-landing-dialog>
-          <Modal title={t('lp.loginTitle')} onClose={() => setDialog(null)} width={440}>
+          <Modal title={t('lp.loginTitle')} onClose={close} width={440}>
             <Login framed={false} initialMode={dialog} onLogin={onLogin} notice={notice} />
           </Modal>
         </div>
