@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { AuthApiError, changeEmail, resendConfirmation } from './auth'
 import { useI18n, type Key } from './i18n'
+import { expandEmail } from './gmailHint'
 import { isEmail } from './session'
 import type { User } from './types'
 
@@ -30,11 +31,12 @@ export default function VerifyBanner({ user, onUser }: { user: User; onUser: (u:
   }
   async function change(e: FormEvent) {
     e.preventDefault()
-    if (!isEmail(email)) return setProblem('login.errEmail')
+    const address = expandEmail(email) // a bare name means @gmail.com
+    if (!isEmail(address)) return setProblem('login.errEmail')
     setBusy(true)
     setProblem(null)
     try {
-      const r = await changeEmail(email.trim(), lang)
+      const r = await changeEmail(address, lang)
       onUser(r.user)
       setChanging(false)
       setSent(true)
