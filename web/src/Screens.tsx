@@ -450,11 +450,11 @@ export function Progress({ backend }: Common) {
   )
 }
 
-type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onOpenProfile: () => void; onSignedIn: (r: SignIn) => void; replay: () => void; onLogout: () => void }
+type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onOpenProfile: () => void; onSignedIn: (r: SignIn) => void; replay: () => void; replayTour: () => void; onLogout: () => void }
 
 const GOAL_PRESETS = [5, 10, 15, 20, 30]
 
-export function Settings({ user, session, demo, setDemo, offline, onSetting, onOpenProfile, onSignedIn, replay, onLogout }: SettingsProps) {
+export function Settings({ user, session, demo, setDemo, offline, onSetting, onOpenProfile, onSignedIn, replay, replayTour, onLogout }: SettingsProps) {
   const { t } = useI18n()
   const buddy = useBuddyWalk(user.settings, onSetting)
   const lookupFab = useLookupFab()
@@ -540,7 +540,10 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onO
         {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
       </div>
       {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('set.offline')}</p>}
-      <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" onClick={replay}>{t('set.retake')}</button></div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button className="btn btn-secondary" data-replay-tour onClick={replayTour}><i className="ph ph-compass" />{t('set.tour')}</button>
+        <button className="btn btn-secondary" onClick={replay}>{t('set.retake')}</button>
+      </div>
       <SourcesCredits />
       <p className="card-meta" data-version-note style={{ margin: 0 }}>{t('set.version', { v: VERSION })}</p>
     </div>

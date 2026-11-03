@@ -80,9 +80,10 @@ export interface Backend {
   removePath(): Promise<void>
   /** The vocabulary-size test: earlier results, the first list of words, the second list (around the rough size from the first), and the result. */
   vocabTestInfo(): Promise<VocabTestInfo>
-  vocabTestStart(): Promise<{ words: TestWord[] }>
-  vocabTestNext(answers: TestAnswer[]): Promise<{ rough: number; words: TestWord[] }>
-  vocabTestFinish(answers: TestAnswer[]): Promise<VocabTestDone>
+  /** `quick`: the short test, fewer words in each step and a rougher result. */
+  vocabTestStart(quick: boolean): Promise<{ words: TestWord[] }>
+  vocabTestNext(answers: TestAnswer[], quick: boolean): Promise<{ rough: number; words: TestWord[] }>
+  vocabTestFinish(answers: TestAnswer[], quick: boolean): Promise<VocabTestDone>
   /** Today's word reviews against the daily goal, and the vocabulary streak. */
   vocabProgress(): Promise<VocabProgress>
   addWords(words: string[]): Promise<void>
@@ -230,9 +231,9 @@ export const apiBackend: Backend = {
   makePath: (target_level, minutes) => call('/path', { method: 'PUT', body: { target_level, minutes } }),
   removePath: () => call('/path', { method: 'DELETE' }),
   vocabTestInfo: () => call('/vocab-test'),
-  vocabTestStart: () => call('/vocab-test/start', { method: 'POST' }),
-  vocabTestNext: (answers) => call('/vocab-test/next', { method: 'POST', body: { answers } }),
-  vocabTestFinish: (answers) => call('/vocab-test/finish', { method: 'POST', body: { answers } }),
+  vocabTestStart: (quick) => call('/vocab-test/start', { method: 'POST', body: { quick } }),
+  vocabTestNext: (answers, quick) => call('/vocab-test/next', { method: 'POST', body: { answers, quick } }),
+  vocabTestFinish: (answers, quick) => call('/vocab-test/finish', { method: 'POST', body: { answers, quick } }),
   vocabProgress: () => call('/vocab/progress'),
   addWords: async (words) => void (await call('/vocab', { method: 'POST', body: { words } })),
   createWord: (input) => call('/vocab/words', { method: 'POST', body: input }),
@@ -351,10 +352,11 @@ export function createOfflineBackend(): Backend {
     placementQuestions: async () => OFFLINE_QUESTIONS.map(({ id, prompt, options }) => ({ id, prompt, options })),
     submitPlacement: async (answers) => {
       const score = answers.filter((a) => OFFLINE_QUESTIONS.find((q) => q.id === a.question_id)?.answer === a.choice).length
-      const share = score / OFFLINE_QUESTIONS.length
+      const answered = answers.length // stopped early: scored on what was answered, like the server
+      const share = answered ? score / answered : 0
       setLevel(share >= 0.9 ? 'B2' : share >= 0.5 ? 'B1' : 'A2')
       user = { ...user, onboarded: true, level_progress: 0 }
-      return { score, total: OFFLINE_QUESTIONS.length, level: user.level, level_name: user.level_name, user }
+      return { score, total: OFFLINE_QUESTIONS.length, answered, level: user.level, level_name: user.level_name, user }
     },
     scenarios: async () => OFFLINE_SCENARIOS,
     dashboard: async () => {

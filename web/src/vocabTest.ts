@@ -1,7 +1,7 @@
 // The vocabulary-size test: the words come from the API in two phases; this is the part that needs no server (layout and reading the result).
 import type { Level } from './types'
 
-export type TestWord = { word: string; fake: boolean }
+export type TestWord = { word: string }
 export type TestAnswer = TestWord & { ticked: boolean }
 export type TestLevel = { level: Level; from: number }
 
@@ -30,6 +30,3 @@ export function sizeText(size: number, capped: boolean, locale: string): string 
   const rounded = size < 100 ? size : Math.round(size / 50) * 50
   return rounded.toLocaleString(locale) + (capped ? '+' : '')
 }
-
-/** How many made-up words were ticked (for the note under the result). */
-export const fakesTicked = (answers: TestAnswer[]): number => answers.filter((a) => a.fake && a.ticked).length

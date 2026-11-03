@@ -19,15 +19,20 @@ def questions(db: DbDep):
 
 @router.post("")
 def submit(body: PlacementSubmit, user: CurrentUser, db: DbDep):
-    rows = {q.id: q for q in db.scalars(select(PlacementQuestion)).all()}
+    ordered = db.scalars(select(PlacementQuestion).order_by(PlacementQuestion.position)).all()
+    rows = {q.id: q for q in ordered}
     if not rows:
         raise HTTPException(409, "No placement questions are configured")
     chosen = {a.question_id: a.choice for a in body.answers}
     if set(chosen) - set(rows):
         raise HTTPException(422, "Unknown question id")
+    # The learner may stop at any point (the questions go from A1 to C2): what comes after the last answer is left out of the
+    # result, so stopping early places them by what they did answer; a question skipped before it counts as wrong.
+    last = max((i for i, q in enumerate(ordered) if q.id in chosen), default=-1)
+    counted = ordered[: last + 1]
     right = {level: 0 for level in LEVELS}
     asked = {level: 0 for level in LEVELS}
-    for q in rows.values():  # unanswered questions count as wrong
+    for q in counted:
         asked[q.level] += 1
         right[q.level] += 1 if chosen.get(q.id) == q.answer else 0
     by_level = {level: (right[level], asked[level]) for level in LEVELS if asked[level]}
@@ -42,6 +47,7 @@ def submit(body: PlacementSubmit, user: CurrentUser, db: DbDep):
     return {
         "score": correct,
         "total": total,
+        "answered": len(counted),  # fewer than total when the learner stopped early
         "by_level": {level: {"right": r, "asked": a} for level, (r, a) in by_level.items()},
         "level": user.level,
         "level_name": LEVEL_NAMES[user.level],

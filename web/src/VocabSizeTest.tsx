@@ -4,12 +4,12 @@ import { useLoad, Pending } from './hooks'
 import { useI18n, type Key } from './i18n'
 import { meaningOf } from './meaning'
 import type { DictionaryWord, VocabTestDone, VocabTestInfo, VocabTestResult } from './types'
-import { columnsOf, fakesTicked, markerAt, sizeText, toAnswers, type TestWord } from './vocabTest'
+import { columnsOf, markerAt, sizeText, toAnswers, type TestWord } from './vocabTest'
 import { levelText } from './levelText'
 
 const A = 'var(--color-accent)'
 const TOP = 20000 // the end of the word list the test draws from
-type Step = { kind: 'intro' } | { kind: 'one'; words: TestWord[] } | { kind: 'two'; first: TestWord[]; words: TestWord[] } | { kind: 'done'; done: VocabTestDone; fakes: number }
+type Step = { kind: 'intro' } | { kind: 'one'; words: TestWord[] } | { kind: 'two'; first: TestWord[]; words: TestWord[] } | { kind: 'done'; done: VocabTestDone }
 
 /** A word to tick: a button that shows a check when it is ticked. */
 function Chip({ word, on, onToggle }: { word: string; on: boolean; onToggle: () => void }) {
@@ -38,7 +38,7 @@ function Scale({ info, size, level }: { info: VocabTestInfo; size: number; level
   )
 }
 
-function Result({ info, done, fakes, onAgain, go, backend }: { info: VocabTestInfo; done: VocabTestDone; fakes: number; onAgain: () => void; go: (to: 'path') => void; backend: Backend }) {
+function Result({ info, done, onAgain, go, backend }: { info: VocabTestInfo; done: VocabTestDone; onAgain: () => void; go: (to: 'path') => void; backend: Backend }) {
   const { t, locale } = useI18n()
   const r = done.result
   const [added, setAdded] = useState<ReadonlySet<number>>(new Set())
@@ -57,7 +57,7 @@ function Result({ info, done, fakes, onAgain, go, backend }: { info: VocabTestIn
         <div data-vt-level style={{ fontSize: 17, fontWeight: 500, color: A }}>{t('vtest.level', { level: r.level, name: t(`level.${r.level}` as Key) })}</div>
         <div style={{ width: '100%', maxWidth: 520 }}><Scale info={info} size={r.size} level={r.level} /></div>
         {done.capped && <p className="card-meta" style={{ margin: 0 }}>{t('vtest.capped')}</p>}
-        {!r.reliable && <p role="status" data-vt-rough style={{ margin: 0, fontSize: 13, color: 'var(--color-danger)' }}>{t('vtest.rough', { n: fakes })}</p>}
+        {r.quick && <p role="status" data-vt-quick-note style={{ margin: 0, fontSize: 13, color: A }}>{t('vtest.quickNote')}</p>}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
           <button type="button" className="btn btn-primary" data-vt-path onClick={() => go('path')}><i className="ph ph-path" />{t('vtest.path')}</button>
           <button type="button" className="btn btn-secondary" data-vt-again onClick={onAgain}>{t('vtest.again')}</button>
@@ -93,6 +93,7 @@ function Past({ results, locale, t }: { results: VocabTestResult[]; locale: stri
       {results.map((r) => (
         <div key={r.id} style={{ display: 'flex', gap: 12, padding: '6px 0', borderTop: '1px solid var(--color-divider)', fontSize: 14 }}>
           <span className="card-meta" style={{ flex: 1 }}>{new Date(r.taken_at).toLocaleDateString(locale)}</span>
+          {r.quick && <span className="card-meta" data-vt-quick-tag>{t('vtest.quickTag')}</span>}
           <span>{t('vtest.words', { n: sizeText(r.size, false, locale) })}</span>
           <span style={{ fontWeight: 600, width: 28, textAlign: 'right' }}>{r.level}</span>
         </div>
@@ -109,6 +110,7 @@ export default function VocabTest({ backend, go }: { backend: Backend; go: (to: 
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
+  const [quick, setQuick] = useState(false) // the short test, chosen on the intro
 
   const toggle = (w: string) => setTicked((s) => { const n = new Set(s); n.has(w) ? n.delete(w) : n.add(w); return n })
   const run = async (job: () => Promise<void>) => {
@@ -122,22 +124,23 @@ export default function VocabTest({ backend, go }: { backend: Backend; go: (to: 
       setBusy(false)
     }
   }
-  const start = () => run(async () => {
-    const { words } = await backend.vocabTestStart()
+  const start = (short: boolean) => run(async () => {
+    const { words } = await backend.vocabTestStart(short)
+    setQuick(short)
     setTicked(new Set())
     setStep({ kind: 'one', words })
     window.scrollTo?.({ top: 0 })
   })
   const next = (first: TestWord[]) => run(async () => {
-    const { words } = await backend.vocabTestNext(toAnswers(first, ticked))
+    const { words } = await backend.vocabTestNext(toAnswers(first, ticked), quick)
     setStep({ kind: 'two', first, words })
     window.scrollTo?.({ top: 0 })
   })
   const finish = (first: TestWord[], second: TestWord[]) => run(async () => {
     const answers = toAnswers([...first, ...second], ticked)
-    const done = await backend.vocabTestFinish(answers)
+    const done = await backend.vocabTestFinish(answers, quick)
     info.reload()
-    setStep({ kind: 'done', done, fakes: fakesTicked(answers) })
+    setStep({ kind: 'done', done })
     window.scrollTo?.({ top: 0 })
   })
 
@@ -145,16 +148,16 @@ export default function VocabTest({ backend, go }: { backend: Backend; go: (to: 
   const data = info.data
   const last = data.results[0]
 
-  if (step.kind === 'done') return <Result info={data} done={step.done} fakes={step.fakes} onAgain={() => setStep({ kind: 'intro' })} go={go} backend={backend} />
+  if (step.kind === 'done') return <Result info={data} done={step.done} onAgain={() => setStep({ kind: 'intro' })} go={go} backend={backend} />
 
   if (step.kind === 'one' || step.kind === 'two') {
     const first = step.kind === 'one' ? step.words : step.first
     const words = step.words
-    const cols = columnsOf(words, step.kind === 'one' ? 2 : 4)
+    const cols = columnsOf(words, step.kind === 'one' || quick ? 2 : 4)
     return (
       <div data-vt-step={step.kind === 'one' ? 1 : 2} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div>
-          <div className="card-meta" style={{ fontWeight: 600 }}>{t(step.kind === 'one' ? 'vtest.step1' : 'vtest.step2')}</div>
+          <div className="card-meta" style={{ fontWeight: 600 }}>{t(step.kind === 'one' ? 'vtest.step1' : 'vtest.step2')}{quick ? ` · ${t('vtest.quickTag')}` : ''}</div>
           <p style={{ margin: '4px 0 0', maxWidth: 560 }}>{t(step.kind === 'one' ? 'vtest.help1' : 'vtest.help2')}</p>
         </div>
         <div className="card elev-sm" style={{ padding: 16 }}>
@@ -186,7 +189,13 @@ export default function VocabTest({ backend, go }: { backend: Backend; go: (to: 
           {(['vtest.how1', 'vtest.how2', 'vtest.how3'] as const).map((k) => <li key={k}>{t(k)}</li>)}
         </ul>
         {!data.available ? <p className="card-meta" data-vt-unavailable style={{ margin: 0 }}>{t('vtest.unavailable')}</p> : (
-          <div><button type="button" className="btn btn-primary" data-vt-start disabled={busy} onClick={start}><i className="ph ph-play" />{busy ? t('vtest.wait') : t(last ? 'vtest.again' : 'vtest.start')}</button></div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-primary" data-vt-start disabled={busy} onClick={() => start(false)}><i className="ph ph-play" />{busy ? t('vtest.wait') : t(last ? 'vtest.again' : 'vtest.start')}</button>
+              <button type="button" className="btn btn-secondary" data-vt-quick disabled={busy} onClick={() => start(true)}><i className="ph ph-lightning" />{t('vtest.quick')}</button>
+            </div>
+            <p className="card-meta" style={{ margin: 0, maxWidth: 560 }}>{t('vtest.quickHelp')}</p>
+          </div>
         )}
         {error && <div role="alert" data-vt-error style={{ color: 'var(--color-danger)', fontSize: 13 }}>{t('vtest.err')}</div>}
       </div>

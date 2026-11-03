@@ -64,7 +64,7 @@ export type SessionResult = {
 }
 
 export type Question = { id: number; prompt: string; options: string[] }
-export type PlacementResult = { score: number; total: number; by_level?: Record<string, { right: number; asked: number }>; level: Level; level_name: string; user: User }
+export type PlacementResult = { score: number; total: number; answered?: number; by_level?: Record<string, { right: number; asked: number }>; level: Level; level_name: string; user: User }
 
 export type VocabWord = {
   id: number
@@ -190,7 +190,7 @@ export type LearningPath = {
 }
 
 /** One time the learner took the vocabulary-size test. */
-export type VocabTestResult = { id: number; size: number; low: number; high: number; level: Level; false_alarms: number; reliable: boolean; taken_at: string }
+export type VocabTestResult = { id: number; size: number; low: number; high: number; level: Level; reliable: boolean; quick: boolean; taken_at: string }
 export type VocabTestInfo = { results: VocabTestResult[]; levels: { level: Level; from: number }[]; available: boolean }
 export type VocabTestDone = { result: VocabTestResult; capped: boolean; learn: DictionaryWord[] }
 

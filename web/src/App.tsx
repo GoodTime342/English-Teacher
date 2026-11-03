@@ -15,6 +15,7 @@ import { Pending } from './hooks'
 import { toApiLang, useI18n, type Key } from './i18n'
 import Landing from './Landing'
 import Onboarding from './Onboarding'
+import GuideTour from './GuideTour'
 import QuickActions from './QuickActions'
 import { Home, Progress, Scenarios, Settings, Summary, Vocab } from './Screens'
 import { clearSession, getSession, saveSession, type MockSession } from './session'
@@ -63,6 +64,7 @@ export default function App() {
   // Demo mode fakes the voice bot; it starts on until VITE_BOT_URL is configured.
   const [demo, setDemo] = useState(!config.botUrl)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [tour, setTour] = useState(false) // the guided tour: right after onboarding, and from Settings
   const [addReq, setAddReq] = useState<{ word: string; n: number } | null>(null) // a word to put in the add form on the Vocabulary page
 
   // Load the learner once someone is signed in (no server call happens on the login screen).
@@ -216,7 +218,7 @@ export default function App() {
         {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
         <VerifyBanner user={user} onUser={setUser} />
         {tabs.length > 0 && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}
-        {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} onDone={(u) => (setUser(u), setScreen('home'))} />}
+        {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} onDone={(u) => (setUser(u), setScreen('home'), setTour(true))} />}
         {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
         {screen === 'path' && <LearningPath backend={backend} user={user} onStart={start} go={setScreen} />}
         {screen === 'scen' && <Scenarios backend={backend} onStart={start} />}
@@ -241,8 +243,9 @@ export default function App() {
         {screen === 'progress' && <Progress backend={backend} />}
         {screen === 'vtest' && <VocabSizeTest backend={backend} go={setScreen} />}
         {screen === 'admin' && user.admin && <Admin backend={backend} sub={sub} onSub={setSub} />}
-        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} onLogout={logout} />}
+        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={logout} />}
       </main>
+      {tour && screen !== 'onboard' && <GuideTour go={setScreen} onClose={() => setTour(false)} />}
       {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}><ProfileCard user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}
       {screen !== 'onboard' && screen !== 'chat' && isMascot(user.settings.mascot) && <Buddy id={user.settings.mascot} settings={user.settings} />}
       {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} onReview={() => setScreen('vocab')} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}

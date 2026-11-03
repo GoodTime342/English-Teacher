@@ -29,6 +29,12 @@ def test_patch_settings_validated(client):
     assert client.patch("/api/users/me", json={"settings": {"daily_goal_min": 0}}).status_code == 422
 
 
+def test_several_goals_fit_in_the_goal(client):
+    goal = "Work and career; Travel; Study or exams; Everyday conversation; Films, music and books; " + "x" * 60
+    assert client.patch("/api/users/me", json={"goal": goal}).json()["goal"] == goal
+    assert client.patch("/api/users/me", json={"goal": "x" * 201}).status_code == 422
+
+
 def test_placement_hides_answers_and_scores(client):
     qs = client.get("/api/placement/questions").json()
     assert len(qs) == 25 and all(set(q) == {"id", "prompt", "options"} for q in qs)  # no answer and no level leak out
@@ -39,8 +45,24 @@ def test_placement_hides_answers_and_scores(client):
     wrong = [{"question_id": q["id"], "choice": (k["answer"] + 1) % 4} for q, k in zip(qs, PLACEMENT_QUESTIONS)]
     r = client.post("/api/placement", json={"answers": wrong}).json()
     assert r["score"] == 0 and r["level"] == "A1"
-    assert client.post("/api/placement", json={"answers": []}).json()["level"] == "A1"  # unanswered counts as wrong
+    assert client.post("/api/placement", json={"answers": []}).json()["level"] == "A1"  # nothing answered: the lowest level
     assert client.post("/api/placement", json={"answers": [{"question_id": 9999, "choice": 0}]}).status_code == 422
+
+
+def test_placement_stopped_early_counts_only_what_was_answered(client):
+    qs = client.get("/api/placement/questions").json()
+    keys = PLACEMENT_QUESTIONS
+    levels = [k["level"] for k in keys]
+    upto = levels.index("B1")  # every A1 and A2 question right, then the learner skips
+    right = [{"question_id": q["id"], "choice": k["answer"]} for q, k in zip(qs[:upto], keys[:upto])]
+    r = client.post("/api/placement", json={"answers": right}).json()
+    assert r["level"] == "A2" and r["answered"] == upto and r["score"] == upto and r["total"] == 25
+    assert set(r["by_level"]) == {"A1", "A2"}
+    # a question passed over before the last answer counts as wrong
+    gap = right[:2] + right[3:]
+    assert client.post("/api/placement", json={"answers": gap}).json()["answered"] == upto
+    full = [{"question_id": q["id"], "choice": k["answer"]} for q, k in zip(qs, keys)]
+    assert client.post("/api/placement", json={"answers": full}).json()["answered"] == 25
 
 
 def test_scenarios(client):

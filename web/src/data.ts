@@ -7,6 +7,7 @@ export const GOALS = [
   { key: 'travel', icon: 'ph-airplane-tilt', t: 'Travel' },
   { key: 'study', icon: 'ph-graduation-cap', t: 'Study or exams' },
   { key: 'daily', icon: 'ph-users-three', t: 'Everyday conversation' },
+  { key: 'media', icon: 'ph-film-strip', t: 'Films, music and books' },
 ] as const
 
 

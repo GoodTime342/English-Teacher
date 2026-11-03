@@ -20,7 +20,7 @@ class User(Base):
     # Anonymous identity until real auth exists: the browser's device id.
     device_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(80), default="")
-    goal: Mapped[str] = mapped_column(String(40), default="")
+    goal: Mapped[str] = mapped_column(String(200), default="")  # the reasons for learning, "; " between them (see GOALS in web/src/data.ts)
     level: Mapped[str] = mapped_column(String(2), default="B1")
     level_points: Mapped[int] = mapped_column(Integer, default=0)
     placement_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -282,8 +282,9 @@ class VocabTest(Base):
     low: Mapped[int] = mapped_column(Integer)
     high: Mapped[int] = mapped_column(Integer)
     level: Mapped[str] = mapped_column(String(2))  # the CEFR level the size stands for
-    false_alarms: Mapped[float] = mapped_column(Float, default=0.0)  # the share of made-up words they ticked
+    false_alarms: Mapped[float] = mapped_column(Float, default=0.0)  # the share of made-up words ticked, from when the test had them (now always 0)
     reliable: Mapped[bool] = mapped_column(Boolean, default=True)
+    quick: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # the short test
     taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

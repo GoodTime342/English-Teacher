@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Avatar from './Avatar'
 import AvatarCrop from './AvatarCrop'
 import { IMAGE_ERRORS } from './AddWord'
-import { GOALS } from './data'
-import { useI18n, type Key } from './i18n'
+import GoalPicker from './GoalPicker'
+import { goalText, parseGoal } from './goals'
+import { useI18n } from './i18n'
 import { imageProblem, type Crop } from './image'
 import Modal from './Modal'
 import ProfileLook from './ProfileLook'
@@ -17,7 +18,7 @@ type Props = { user: User; onSave: (patch: { name: string; goal: string }) => Pr
 export default function ProfileCard({ user, onSave, onAvatar, onSetting }: Props) {
   const { t } = useI18n()
   const [name, setName] = useState(user.name)
-  const [goal, setGoal] = useState(user.goal)
+  const [goals, setGoals] = useState(() => parseGoal(user.goal))
   const [busy, setBusy] = useState(false)
   const [photoBusy, setPhotoBusy] = useState(false)
   const [note, setNote] = useState<Note | null>(null)
@@ -26,8 +27,7 @@ export default function ProfileCard({ user, onSave, onAvatar, onSetting }: Props
   const [picked, setPicked] = useState<File | null>(null) // a chosen photo being placed before it is saved
   const file = useRef<HTMLInputElement>(null)
   const menuBox = useRef<HTMLDivElement>(null)
-  const goals: { value: string; label: string }[] = GOALS.map((g) => ({ value: g.t, label: t(`goal.${g.key}.t` as Key) }))
-  if (goal && !goals.some((g) => g.value === goal)) goals.unshift({ value: goal, label: goal }) // a goal saved some other way stays selectable
+  const goal = goalText(goals)
   const tidy = name.split(/\s+/).filter(Boolean).join(' ')
   const changed = tidy !== user.name || goal !== user.goal
 
@@ -105,11 +105,8 @@ export default function ProfileCard({ user, onSave, onAvatar, onSetting }: Props
         <input id="pf-name" className="input" value={name} maxLength={80} autoComplete="name" onChange={(e) => (setName(e.target.value), setNote(null))} />
       </div>
       <div className="field">
-        <label htmlFor="pf-goal">{t('prof.goal')}</label>
-        <select id="pf-goal" className="input" value={goal} onChange={(e) => (setGoal(e.target.value), setNote(null))}>
-          {!goal && <option value="">{t('vocab.posPick')}</option>}
-          {goals.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
-        </select>
+        <label>{t('prof.goal')}</label>
+        <GoalPicker value={goals} onChange={(v) => (setGoals(v), setNote(null))} compact />
       </div>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <button type="submit" className="btn btn-primary" disabled={busy || !changed}>{t('prof.save')}</button>
