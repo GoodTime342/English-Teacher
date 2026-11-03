@@ -16,6 +16,8 @@ import { toApiLang, useI18n, type Key } from './i18n'
 import Landing from './Landing'
 import Onboarding from './Onboarding'
 import GuideTour from './GuideTour'
+import ArenaPage, { Board, Friends } from './Arena'
+import LevelUp from './LevelUp'
 import QuickActions from './QuickActions'
 import { Home, Progress, Scenarios, Settings, Summary, Vocab } from './Screens'
 import { clearSession, getSession, saveSession, type MockSession } from './session'
@@ -242,9 +244,13 @@ export default function App() {
         {screen === 'news' && <News backend={backend} user={user} open={newsId} setOpen={setNewsId} onSetting={patchSettings} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
         {screen === 'progress' && <Progress backend={backend} />}
         {screen === 'vtest' && <VocabSizeTest backend={backend} go={setScreen} />}
+        {screen === 'arena' && <ArenaPage backend={backend} sub={sub} onSub={setSub} go={setScreen} />}
+        {screen === 'board' && <Board backend={backend} go={setScreen} />}
+        {screen === 'friends' && <Friends backend={backend} sub={sub} onSub={setSub} openDuel={(id) => (setScreen('arena'), setSub(`duel/${id}`))} />}
         {screen === 'admin' && user.admin && <Admin backend={backend} sub={sub} onSub={setSub} />}
         {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={logout} />}
       </main>
+      {screen !== 'onboard' && <LevelUp backend={backend} screen={screen} />}
       {tour && screen !== 'onboard' && <GuideTour go={setScreen} onClose={() => setTour(false)} />}
       {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}><ProfileCard user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}
       {screen !== 'onboard' && screen !== 'chat' && isMascot(user.settings.mascot) && <Buddy id={user.settings.mascot} settings={user.settings} />}

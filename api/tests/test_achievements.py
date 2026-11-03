@@ -143,5 +143,5 @@ def test_every_badge_has_a_positive_target_and_a_known_metric(client):
     assert len({b.id for b in BADGES}) == len(BADGES)
     for b in BADGES:
         assert b.target > 0
-        assert b.metric in {"sessions", "best_score", "minutes", "longest_streak", "current_streak", "words_learned", "xp"}
+        assert b.metric in {"sessions", "best_score", "minutes", "longest_streak", "current_streak", "words_learned", "xp", "duel_wins", "duel_win_streak", "duel_best_right", "friends"}
     assert set(stats) == {"sessions", "minutes", "words_learned", "best_score"}

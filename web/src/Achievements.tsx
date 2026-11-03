@@ -1,5 +1,6 @@
 import { dayLevel, layoutCalendar } from './calendarLayout'
 import { useI18n, type Key } from './i18n'
+import { XpBar } from './Arena'
 import type { Achievements } from './types'
 
 const ICONS: Record<string, string> = {
@@ -14,6 +15,10 @@ const ICONS: Record<string, string> = {
   words_10: 'ph-cards',
   words_50: 'ph-books',
   high_score: 'ph-target',
+  duel_first_win: 'ph-sword',
+  duel_streak_5: 'ph-flame',
+  friends_5: 'ph-users-three',
+  duel_perfect: 'ph-crosshair',
 }
 
 /** Translated badge text. A badge the app has no text for yet shows its id rather than a raw key. */
@@ -50,6 +55,7 @@ export function StreakCard({ a }: { a: Achievements }) {
         {stat(t('ach.streakNow'), days(a.streak.current), 'ph-fire')}
         {stat(t('ach.streakBest'), days(a.streak.longest))}
         {stat('XP', a.xp.toLocaleString(locale), 'ph-lightning', t('ach.xpHelp'))}
+        {a.xp_level && <div style={{ flex: 1, minWidth: 200, alignSelf: 'center' }} title={t('ach.xpHelp')}><XpBar xp={a.xp_level} /></div>}
       </div>
       <div className="card-kicker">{t('ach.calendar')}</div>
       <div className="cal" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 24px))` }}>

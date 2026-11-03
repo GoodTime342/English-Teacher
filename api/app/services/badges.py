@@ -7,14 +7,14 @@ in sync. Only the moment a badge was earned is stored, so earned badges stay ear
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session as Db
 
-from ..models import Session, User, UserBadge, UserVocab
-from . import activity, srs
+from ..models import Duel, DuelPlay, Friendship, Session, User, UserBadge, UserVocab
+from . import activity, srs, xp
 
-XP_PER_MINUTE = 2
-XP_PER_SESSION = 20
+XP_PER_MINUTE = xp.XP_PER_MINUTE
+XP_PER_SESSION = xp.XP_PER_SESSION
 
 
 @dataclass(frozen=True)
@@ -36,7 +36,26 @@ BADGES = [
     Badge("words_10", "words_learned", 10),
     Badge("words_50", "words_learned", 50),
     Badge("high_score", "best_score", 90),
+    # the arena
+    Badge("duel_first_win", "duel_wins", 1),
+    Badge("duel_streak_5", "duel_win_streak", 5),
+    Badge("friends_5", "friends", 5),
+    Badge("duel_perfect", "duel_best_right", 10),
 ]
+
+
+def duel_stats(db: Db, user: User) -> dict:
+    """Duels won, the longest run of wins in a row, and the most right answers in one duel; friends."""
+    rows = db.scalars(select(Duel).where(Duel.status == "done", or_(Duel.challenger_id == user.id, Duel.opponent_id == user.id)).order_by(Duel.finished_at)).all()
+    run = best_run = 0
+    for d in rows:
+        run = run + 1 if d.winner_id == user.id else 0
+        best_run = max(best_run, run)
+    right = 0
+    for p in db.scalars(select(DuelPlay).where(DuelPlay.user_id == user.id, DuelPlay.finished_at.is_not(None))):
+        right = max(right, sum(1 for a in p.answers if a.get("correct")))
+    friends = db.scalar(select(func.count()).select_from(Friendship).where(Friendship.accepted_at.is_not(None), or_(Friendship.user_id == user.id, Friendship.friend_id == user.id))) or 0
+    return {"duel_wins": sum(1 for d in rows if d.winner_id == user.id), "duel_win_streak": best_run, "duel_best_right": right, "friends": friends}
 
 
 def stats(db: Db, user: User, today: date) -> dict:
@@ -53,7 +72,8 @@ def stats(db: Db, user: User, today: date) -> dict:
         "longest_streak": activity.longest_streak(days),
         "current_streak": activity.current_streak(days, today),
         "words_learned": learned,
-        "xp": minutes * XP_PER_MINUTE + sessions * XP_PER_SESSION,
+        "xp": xp.total(db, user),
+        **duel_stats(db, user),
     }
 
 
@@ -76,6 +96,7 @@ def snapshot(db: Db, user: User, today: date | None = None) -> dict:
     earned = {b.badge_id: b.earned_at for b in db.scalars(select(UserBadge).where(UserBadge.user_id == user.id))}
     return {
         "xp": s["xp"],
+        "xp_level": xp.level_of(s["xp"]),
         "streak": {"current": s["current_streak"], "longest": s["longest_streak"]},
         "totals": {"sessions": s["sessions"], "minutes": s["minutes"], "words_learned": s["words_learned"], "best_score": s["best_score"]},
         "calendar": activity.calendar(db, user, today),

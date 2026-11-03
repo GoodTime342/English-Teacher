@@ -34,6 +34,7 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(200), nullable=True)
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # an admin suspended the account: it cannot sign in or be used (see routers/admin.py)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when the owner of the address of a password account opened the link we sent
+    invite_code: Mapped[str | None] = mapped_column(String(12), unique=True, index=True, nullable=True)  # what a friend types (or opens as a link) to send a friend request; made the first time it is asked for
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -342,3 +343,62 @@ class AdminAction(Base):
     target_ref: Mapped[str] = mapped_column(String(8))
     detail: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+
+
+class XpEvent(Base):
+    """XP earned by one thing the learner did (a review, a word learned, a pronunciation try, a duel). Speaking and finished conversations
+    are not here: their XP is worked out from the sessions and the daily speaking time, as before (services/xp.py adds the two)."""
+
+    __tablename__ = "xp_events"
+    __table_args__ = (Index("ix_xp_events_user_day", "user_id", "day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(12))  # review | learn | pron | duel | win
+    amount: Mapped[int] = mapped_column(Integer)
+    day: Mapped[date] = mapped_column(Date)  # UTC, like daily_activity
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Friendship(Base):
+    """A friend request (`accepted_at` empty) or a friendship, from the one who sent it to the one who received it. One row per pair."""
+
+    __tablename__ = "friendships"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)  # who sent the request
+    friend_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Duel(Base):
+    """A vocabulary duel between two friends: the same ten questions (with their answers, never sent before they are answered), played
+    one after the other. `status`: draft (the challenger is playing), waiting (for the opponent), done, declined or expired."""
+
+    __tablename__ = "duels"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    challenger_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    opponent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(60))  # a CEFR level (B1) or a word set id (toeic-500)
+    questions: Mapped[list] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(10), default="draft")
+    winner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)  # empty on a draw
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # set when the challenger has played
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class DuelPlay(Base):
+    """One player's go at a duel. The server times every question: `shown_at` is when the current one was sent, and the answer is
+    scored from it, so a slow network costs a little but a client cannot claim to have been fast."""
+
+    __tablename__ = "duel_plays"
+
+    duel_id: Mapped[int] = mapped_column(ForeignKey("duels.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    answers: Mapped[list] = mapped_column(JSON, default=list)  # [{"choice": 2 or null, "ms": 4120, "correct": true, "points": 136}]
+    shown_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when the next question was sent
+    score: Mapped[int] = mapped_column(Integer, default=0)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

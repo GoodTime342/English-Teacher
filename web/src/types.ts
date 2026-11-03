@@ -16,7 +16,7 @@ export type Scenario = {
   i18n?: { vi?: { title: string; description: string; goal: string } } | null
 }
 
-export type Settings = { fix_on: boolean; pace: string; daily_goal_min: number; ui_lang: string; mascot: string; mascot_on: boolean; frame: string; news_topics: string[]; rev_new_limit: number; rev_limit: number; rev_random: boolean; rev_auto_speak: boolean; rev_show_image: boolean; rev_show_english: boolean; rev_show_example: boolean } // mascot and frame: an id from mascots.ts, or '' for none
+export type Settings = { fix_on: boolean; pace: string; daily_goal_min: number; ui_lang: string; mascot: string; mascot_on: boolean; frame: string; news_topics: string[]; rev_new_limit: number; rev_limit: number; rev_random: boolean; rev_auto_speak: boolean; rev_show_image: boolean; rev_show_english: boolean; rev_show_example: boolean; board_hidden?: boolean } // mascot and frame: an id from mascots.ts, or '' for none
 
 export type User = {
   id: string
@@ -115,8 +115,11 @@ export type Progress = {
 }
 
 export type BadgeInfo = { id: string; target: number; progress: number; earned: boolean; earned_at: string | null }
+export type XpLevel = { level: number; xp: number; into: number; need: number }
 export type Achievements = {
   xp: number
+  /** the XP level (not the CEFR level); missing in the offline demo */
+  xp_level?: XpLevel
   streak: { current: number; longest: number }
   totals: { sessions: number; minutes: number; words_learned: number; best_score: number }
   /** the last 12 weeks, oldest first */
@@ -203,3 +206,42 @@ export type AdminFeedbackPage = { total: number; counts: Record<FeedbackStatus, 
 export type AdminUserRow = AdminPerson & { id: string; joined: string; last_active: string; words: number; disabled: boolean; protected: boolean } // protected: an admin, whom no admin can change here
 export type AdminLogItem = { admin: string; action: 'rename' | 'level' | 'suspend' | 'restore' | 'delete'; target: string; detail: string; at: string }
 export type AdminOverview = { users: number; kinds: { google: number; password: number; guest: number }; new_7d: number; active_7d: number; feedback_new: number; feedback_total: number }
+
+/** Someone in the arena, as others see them: never an email. */
+export type ArenaPerson = { id: string; name: string; avatar: string | null; frame: string; level: Level | ''; xp_level?: number }
+export type ArenaFriend = ArenaPerson & { friendship: number; at?: string }
+export type DuelQuestionShown = { index: number; kind: 'meaning' | 'word' | 'listen'; prompt?: string; say?: string; options: string[]; seconds: number; ms_left: number }
+export type DuelAnswer = { choice: number | null; ms: number; correct: boolean; points: number }
+export type ArenaDuel = {
+  id: number
+  status: 'draft' | 'waiting' | 'done' | 'declined' | 'expired'
+  /** I sent the challenge */
+  mine: boolean
+  other: ArenaPerson
+  source: string
+  created_at: string
+  expires_at: string | null
+  my_score: number | null
+  played: boolean
+  their_played: boolean
+  their_score: number | null
+  result: 'win' | 'loss' | 'draw' | null
+  questions?: { kind: DuelQuestionShown['kind']; prompt: string; options: string[]; answer: number; word: string }[]
+  my_answers?: DuelAnswer[]
+  their_answers?: DuelAnswer[]
+}
+export type ArenaInfo = {
+  code: string
+  me: ArenaPerson & { xp: XpLevel; week_xp: number; record: { wins: number; losses: number; draws: number }; board_hidden: boolean }
+  friends: ArenaFriend[]
+  requests_in: ArenaFriend[]
+  requests_out: ArenaFriend[]
+  duels: ArenaDuel[]
+  sources: { levels: Level[]; sets: { id: string; title: string; title_vi: string }[] }
+}
+export type BoardBy = 'week' | 'total' | 'streak' | 'wins'
+export type BoardRow = ArenaPerson & { value: number; me: boolean; rank: number }
+export type BoardInfo = { by: BoardBy; rows: BoardRow[]; last_week?: (ArenaPerson & { value: number }) | null }
+export type DuelStep = { done: false; question: DuelQuestionShown; score: number; total: number } | { done: true; duel: ArenaDuel }
+export type DuelAnswerResult = { correct: boolean; answer: number; points: number; score: number; done: boolean; duel?: ArenaDuel }
+export type ArenaInbox = { requests: { friendship: number; name: string }[]; to_play: { id: number; name: string }[]; results: { id: number; name: string; result: 'win' | 'loss' | 'draw' }[] }

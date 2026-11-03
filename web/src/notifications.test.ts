@@ -97,3 +97,14 @@ test('damaged storage is read as nothing read', () => {
   store['talkwise.notifRead'] = '["ok",3,null]'
   assert.deepEqual(readIds(), ['ok'])
 })
+
+test('the arena comes first: a duel to play, a friend request, then this week\'s results', () => {
+  const arena = { to_play: [{ id: 7, name: 'An' }], requests: [{ friendship: 3, name: 'Binh' }], results: [{ id: 5, name: 'Chi', result: 'win' as const }, { id: 4, name: 'Dung', result: 'draw' as const }] }
+  const n = buildNotices({ progress: null, due: 0, hasMascot: true, day: '2026-11-03', arena })
+  assert.deepEqual(n.map((x) => [x.id, x.text, x.name, x.to]), [
+    ['duel-7', 'notif.duelToPlay', 'An', 'arena'],
+    ['friend-3', 'notif.friendReq', 'Binh', 'friends'],
+    ['duel-done-5', 'notif.duelWin', 'Chi', 'arena'],
+    ['duel-done-4', 'notif.duelDraw', 'Dung', 'arena'],
+  ])
+})

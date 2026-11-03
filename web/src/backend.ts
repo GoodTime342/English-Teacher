@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { AdminFeedbackPage, AdminLogItem, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminLogItem, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
@@ -127,6 +127,19 @@ export interface Backend {
   deleteWords(ids: number[]): Promise<number>
   progress(): Promise<Progress>
   achievements(): Promise<Achievements>
+  /** The arena (friends, the leaderboard, duels). Not in the offline demo: it needs other learners. */
+  arena(): Promise<ArenaInfo>
+  arenaInbox(): Promise<ArenaInbox>
+  arenaNewCode(): Promise<{ code: string }>
+  addFriend(code: string): Promise<{ status: 'sent' | 'accepted'; friend: ArenaPerson }>
+  acceptFriend(friendship: number): Promise<unknown>
+  removeFriend(friendship: number): Promise<unknown>
+  board(by: BoardBy): Promise<BoardInfo>
+  challenge(friendId: string, source: string): Promise<ArenaDuel>
+  duel(id: number): Promise<ArenaDuel>
+  duelNext(id: number): Promise<DuelStep>
+  duelAnswer(id: number, index: number, choice: number | null): Promise<DuelAnswerResult>
+  declineDuel(id: number): Promise<unknown>
 }
 
 const toApiMessages = (msgs: ChatMsg[]) => msgs.map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', text: m.text, fix: m.fix ?? null }))
@@ -264,6 +277,18 @@ export const apiBackend: Backend = {
   deleteWords: async (ids) => (await call<{ removed: number }>('/vocab/remove', { method: 'POST', body: { ids } })).removed,
   progress: () => call('/progress'),
   achievements: () => call('/achievements'),
+  arena: () => call('/arena'),
+  arenaInbox: () => call('/arena/inbox'),
+  arenaNewCode: () => call('/arena/code', { method: 'POST' }),
+  addFriend: (code) => call('/arena/friends', { method: 'POST', body: { code } }),
+  acceptFriend: (id) => call(`/arena/friends/${id}/accept`, { method: 'POST' }),
+  removeFriend: (id) => call(`/arena/friends/${id}`, { method: 'DELETE' }),
+  board: (by) => call(`/arena/board?by=${by}`),
+  challenge: (friend_id, source) => call('/arena/duels', { method: 'POST', body: { friend_id, source } }),
+  duel: (id) => call(`/arena/duels/${id}`),
+  duelNext: (id) => call(`/arena/duels/${id}/next`, { method: 'POST' }),
+  duelAnswer: (id, index, choice) => call(`/arena/duels/${id}/answer`, { method: 'POST', body: { index, choice } }),
+  declineDuel: (id) => call(`/arena/duels/${id}/decline`, { method: 'POST' }),
 }
 
 /** The same badges as the API's `BADGES`: [id, metric, target]. */
@@ -462,6 +487,19 @@ export function createOfflineBackend(): Backend {
     vocabTestStart: async () => Promise.reject(new Error('test_unavailable')),
     vocabTestNext: async () => Promise.reject(new Error('test_unavailable')),
     vocabTestFinish: async () => Promise.reject(new Error('test_unavailable')),
+    // the arena needs other learners, so the offline demo has none of it
+    arena: async () => Promise.reject(new Error('arena_offline')),
+    arenaInbox: async () => ({ requests: [], to_play: [], results: [] }),
+    arenaNewCode: async () => Promise.reject(new Error('arena_offline')),
+    addFriend: async () => Promise.reject(new Error('arena_offline')),
+    acceptFriend: async () => Promise.reject(new Error('arena_offline')),
+    removeFriend: async () => Promise.reject(new Error('arena_offline')),
+    board: async () => Promise.reject(new Error('arena_offline')),
+    challenge: async () => Promise.reject(new Error('arena_offline')),
+    duel: async () => Promise.reject(new Error('arena_offline')),
+    duelNext: async () => Promise.reject(new Error('arena_offline')),
+    duelAnswer: async () => Promise.reject(new Error('arena_offline')),
+    declineDuel: async () => Promise.reject(new Error('arena_offline')),
     vocabSchedule: async () => {
       const list = [...words.values()]
       const counts = Array.from({ length: 7 }, (_, i) => list.filter((e) => e.level === i).length)

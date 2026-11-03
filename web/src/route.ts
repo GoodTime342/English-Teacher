@@ -1,7 +1,7 @@
 // The address of each page, so that a reload stays on the page and the browser's back button goes to the page before. Pure, so it is
 // tested on its own (route.test.ts). The pages themselves are chosen in App.tsx; this only maps them to paths and back.
 
-export type Page = 'landing' | 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'shadow' | 'news' | 'progress' | 'vtest' | 'settings' | 'admin'
+export type Page = 'landing' | 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'shadow' | 'news' | 'progress' | 'vtest' | 'arena' | 'board' | 'friends' | 'settings' | 'admin'
 
 const PATH: Record<Page, string> = {
   landing: '/', // the page about Talkwise, for everybody (a signed-in learner gets a button into the app)
@@ -17,6 +17,9 @@ const PATH: Record<Page, string> = {
   shadow: '/shadowing',
   news: '/news',
   progress: '/progress',
+  arena: '/arena',
+  board: '/leaderboard',
+  friends: '/friends',
   settings: '/settings',
   admin: '/admin',
 }
@@ -30,6 +33,8 @@ const SUB: Partial<Record<Page, (s: string) => boolean>> = {
   pron: (s) => ['sounds', 'basic', 'text'].includes(s),
   shadow: (s) => ['levels', 'text'].includes(s),
   admin: (s) => ['overview', 'users', 'log'].includes(s), // the feedback tab is the page itself
+  arena: (s) => /^duel\/\d{1,9}$/.test(s), // a duel being played or its result
+  friends: (s) => /^add\/[A-Za-z0-9]{4,12}$/.test(s), // a friend's invite link: the add box is filled in with their code
 }
 
 /** The path of a page; a news article has its own (/news/42), and so do the parts listed in SUB (/vocabulary/words, /vocabulary/sets/toeic-1). */
