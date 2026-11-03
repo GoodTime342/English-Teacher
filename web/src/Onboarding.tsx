@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { Backend } from './backend'
 import Brand from './Brand'
-import { GOALS } from './data'
+import GoalPicker from './GoalPicker'
+import { goalText, parseGoal } from './goals'
 import { Pending, useLoad } from './hooks'
-import { useI18n, type Key } from './i18n'
+import { useI18n } from './i18n'
 import LangSwitch from './LangSwitch'
 import type { PlacementResult, User } from './types'
 
@@ -12,13 +13,12 @@ type Props = { backend: Backend; user: User; defaultName?: string; onDone: (u: U
 const col = { display: 'flex', flexDirection: 'column', gap: 16 } as const
 const kicker = { color: 'var(--color-accent)', margin: 0 } as const
 const muted = { color: 'var(--color-neutral-400)', maxWidth: 460 } as const
-const pick = (on: boolean) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, border: 0, color: 'inherit', font: '500 14px var(--font-body)', cursor: 'pointer', textAlign: 'left', boxShadow: on ? 'inset 0 0 0 1px var(--color-accent)' : 'none' }) as const
 
 export default function Onboarding({ backend, user, defaultName = '', onDone }: Props) {
   const { t, levelName } = useI18n()
   const [step, setStep] = useState(0)
   const [name, setName] = useState(user.name || defaultName)
-  const [goal, setGoal] = useState(0)
+  const [goals, setGoals] = useState(() => parseGoal(user.goal))
   const [qi, setQi] = useState(0)
   const [answers, setAnswers] = useState<{ question_id: number; choice: number }[]>([])
   const [result, setResult] = useState<PlacementResult | null>(null)
@@ -48,8 +48,16 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
         setStep(3)
       } else setQi(qi + 1)
     })
-  // skipping the test: nothing answered, so it starts at the lowest level (the level can be retaken from Settings)
-  const skipTest = () => guard(async () => onDone((await backend.submitPlacement([])).user))
+  // Stopping the test at any point: what was answered is scored (the server leaves out the questions after the last answer) and the
+  // result is shown with a note that it is rougher. With nothing answered it starts at the lowest level, as before.
+  const skipTest = () =>
+    guard(async () => {
+      const done = answers.slice(0, qi)
+      const r = await backend.submitPlacement(done)
+      if (!done.length) return onDone(r.user)
+      setResult(r)
+      setStep(3)
+    })
   const back = () => (step === 2 && qi > 0 ? setQi(qi - 1) : setStep(step - 1))
   const next = <i className="ph ph-arrow-right" />
 
@@ -86,19 +94,10 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
         <div style={col}>
           <h6 style={kicker}>{t('ob.goalKicker')}</h6>
           <h1 style={{ margin: 0 }}>{t('ob.goalTitle')}</h1>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {GOALS.map((g, i) => (
-              <button key={g.key} className="card" style={pick(goal === i)} onClick={() => setGoal(i)}>
-                <i className={`ph ${g.icon}`} style={{ fontSize: 20, color: 'var(--color-accent)' }} />
-                <span style={{ flex: 1 }}>
-                  {t(`goal.${g.key}.t` as Key)}
-                  <span style={{ display: 'block', fontWeight: 400, fontSize: 12, color: 'var(--color-neutral-400)' }}>{t(`goal.${g.key}.d` as Key)}</span>
-                </span>
-              </button>
-            ))}
-          </div>
+          <p style={{ ...muted, margin: 0 }}>{t('goal.many')}</p>
+          <GoalPicker value={goals} onChange={setGoals} />
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn btn-primary" disabled={busy} onClick={() => guard(async () => (await backend.updateMe({ goal: GOALS[goal].t }), setQi(0), setAnswers([]), setStep(2)))}>
+            <button className="btn btn-primary" disabled={busy || !goalText(goals)} onClick={() => guard(async () => (await backend.updateMe({ goal: goalText(goals) }), setQi(0), setAnswers([]), setStep(2)))}>
               {t('common.continue')} {next}
             </button>
             <button className="btn btn-ghost" onClick={back}>{t('common.back')}</button>
@@ -114,6 +113,7 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
           ) : (
             <>
               <h6 style={kicker}>{t('ob.placement', { n: qi + 1, total: qs.length })}</h6>
+              {qi === 0 && <p style={{ ...muted, margin: 0 }}>{t('ob.skipHint')}</p>}
               <h2 style={{ margin: 0 }}>{qs[qi].prompt}</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {qs[qi].options.map((o, i) => (
@@ -122,7 +122,7 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button className="btn btn-ghost" onClick={back}>{t('common.back')}</button>
-                <button className="btn btn-ghost" data-skip-test disabled={busy} onClick={skipTest}>{t('common.skip')}</button>
+                <button className="btn btn-ghost" data-skip-test disabled={busy} onClick={skipTest}>{t(qi > 0 ? 'ob.skipRest' : 'common.skip')}</button>
               </div>
             </>
           )}
@@ -136,7 +136,8 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
             <span style={{ fontSize: 72, fontWeight: 500, letterSpacing: '-.03em', color: 'var(--color-accent-300)' }}>{result.level}</span>
             <span style={{ fontSize: 16, color: 'var(--color-neutral-400)' }}>{levelName(result.level)}</span>
           </div>
-          <p style={muted}>{t('ob.levelText', { score: result.score, total: result.total, level: result.level })}</p>
+          <p style={muted}>{t('ob.levelText', { score: result.score, total: result.answered ?? result.total, level: result.level })}</p>
+          {(result.answered ?? result.total) < result.total && <p role="status" data-ob-partial style={{ ...muted, margin: 0, fontSize: 13 }}>{t('ob.partial', { n: result.answered ?? 0, total: result.total })}</p>}
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn btn-primary" onClick={() => onDone(result.user)}>{t('ob.toDashboard')} {next}</button>
           </div>

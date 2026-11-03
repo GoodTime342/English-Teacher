@@ -16,29 +16,34 @@ LEARN_WORDS = 12  # words offered at the end: ones below their size that they di
 
 class Answer(BaseModel):
     word: Annotated[str, Field(min_length=1, max_length=40, pattern=r"^[a-z]+$")]
-    fake: bool = False
     ticked: bool = False
 
 
 class Answers(BaseModel):
-    answers: list[Answer] = Field(min_length=vt.PHASE1, max_length=vt.PHASE1 + vt.FAKE1 + vt.PHASE2 + vt.FAKE2)
+    answers: list[Answer] = Field(min_length=vt.QUICK1, max_length=vt.PHASE1 + vt.PHASE2)
+    quick: bool = False  # the short test: fewer words, a rougher result
 
 
-def _check(answers: list[Answer]) -> list[tuple[str, bool, bool]]:
-    """The answers as (word, made up, ticked), refusing words the test never shows (so a made-up request cannot move the estimate)."""
-    made_up = set(vt.made_up())
+class Start(BaseModel):
+    quick: bool = False
+
+
+def _check(body: Answers) -> list[tuple[str, bool]]:
+    """The answers as (word, ticked), refusing words the test never shows and a full test with too few answers."""
+    if not body.quick and len(body.answers) < vt.PHASE1:
+        raise HTTPException(422, "too_few_answers")
     out = []
-    for a in answers:
-        if a.fake != (a.word in made_up) or (not a.fake and vt.rank_of(a.word) is None):
+    for a in body.answers:
+        if vt.rank_of(a.word) is None:
             raise HTTPException(422, "unknown_word")
-        out.append((a.word, a.fake, a.ticked))
-    if len({w for w, _f, _t in out}) != len(out):
+        out.append((a.word, a.ticked))
+    if len({w for w, _t in out}) != len(out):
         raise HTTPException(422, "repeated_word")
     return out
 
 
 def _result_out(t: VocabTest) -> dict:
-    return {"id": t.id, "size": t.size, "low": t.low, "high": t.high, "level": t.level, "false_alarms": t.false_alarms, "reliable": t.reliable, "taken_at": iso(t.taken_at)}
+    return {"id": t.id, "size": t.size, "low": t.low, "high": t.high, "level": t.level, "reliable": t.reliable, "quick": t.quick, "taken_at": iso(t.taken_at)}
 
 
 @router.get("")
@@ -49,32 +54,32 @@ def read(user: CurrentUser, db: DbDep):
 
 
 @router.post("/start")
-def start(user: CurrentUser):
-    """Phase 1: the first list of words."""
+def start(user: CurrentUser, body: Start | None = None):
+    """Phase 1: the first list of words (fewer for the quick test)."""
     if len(vt.ranked()) < 1000:
         raise HTTPException(503, "test_unavailable")
-    return {"words": vt.phase1()}
+    return {"words": vt.phase1(count=vt.QUICK1 if body and body.quick else vt.PHASE1)}
 
 
 @router.post("/next")
 def next_phase(body: Answers, user: CurrentUser):
     """Phase 2: from the ticks of phase 1, a rough size and a list of words around it."""
-    answers = _check(body.answers)
-    rough = vt.estimate(answers)
-    return {"rough": rough["size"], "words": vt.phase2(max(rough["size"], 1), {w for w, _f, _t in answers})}
+    answers = _check(body)
+    rough = vt.estimate(answers, body.quick)
+    return {"rough": rough["size"], "words": vt.phase2(max(rough["size"], 1), {w for w, _t in answers}, count=vt.QUICK2 if body.quick else vt.PHASE2)}
 
 
 @router.post("/finish")
 def finish(body: Answers, user: CurrentUser, db: DbDep):
     """The result from both phases (kept in the learner's history), and words they may want to learn."""
-    answers = _check(body.answers)
-    est = vt.estimate(answers)
-    row = VocabTest(user_id=user.id, size=est["size"], low=est["low"], high=est["high"], level=est["level"], false_alarms=est["false_alarms"], reliable=est["reliable"])
+    answers = _check(body)
+    est = vt.estimate(answers, body.quick)
+    row = VocabTest(user_id=user.id, size=est["size"], low=est["low"], high=est["high"], level=est["level"], reliable=est["reliable"], quick=body.quick)
     db.add(row)
     db.commit()
     db.refresh(row)
     # the words below their size they did not tick: the likeliest gaps
-    gaps = sorted((vt.rank_of(w), w) for w, fake, ok in answers if not fake and not ok and (vt.rank_of(w) or 0) <= max(est["size"], 1500))
+    gaps = sorted((vt.rank_of(w), w) for w, ok in answers if not ok and (vt.rank_of(w) or 0) <= max(est["size"], 1500))
     words = [w for _r, w in gaps[:LEARN_WORDS]]
     learn: list[dict] = []
     if words:

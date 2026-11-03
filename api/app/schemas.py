@@ -48,7 +48,7 @@ class SessionComplete(BaseModel):
 
 class UserPatch(BaseModel):
     name: str | None = Field(None, max_length=80)
-    goal: str | None = Field(None, max_length=40)
+    goal: str | None = Field(None, max_length=200)
     settings: dict | None = None
 
 

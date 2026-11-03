@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { columnsOf, fakesTicked, markerAt, sizeText, toAnswers } from './vocabTest.ts'
+import { columnsOf, markerAt, sizeText, toAnswers } from './vocabTest.ts'
 
 const LEVELS = [{ level: 'A1', from: 0 }, { level: 'A2', from: 1000 }, { level: 'B1', from: 2000 }, { level: 'B2', from: 3500 }, { level: 'C1', from: 5500 }, { level: 'C2', from: 8500 }] as const
 
@@ -28,9 +28,7 @@ test('sizes are rounded to 50 and say when the list ran out', () => {
   assert.equal(sizeText(20000, true, 'en-US'), '20,000+')
 })
 
-test('answers carry the ticks, and made-up ticks are counted', () => {
-  const words = [{ word: 'cat', fake: false }, { word: 'blorish', fake: true }, { word: 'dog', fake: false }]
-  const a = toAnswers(words, new Set(['cat', 'blorish']))
-  assert.deepEqual(a.map((x) => x.ticked), [true, true, false])
-  assert.equal(fakesTicked(a), 1)
+test('answers carry the ticks', () => {
+  const a = toAnswers([{ word: 'cat' }, { word: 'house' }, { word: 'dog' }], new Set(['cat', 'house']))
+  assert.deepEqual(a, [{ word: 'cat', ticked: true }, { word: 'house', ticked: true }, { word: 'dog', ticked: false }])
 })
