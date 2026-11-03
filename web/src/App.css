@@ -277,3 +277,11 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 /* the line asking to confirm an email address: below the round buttons that are fixed at the top right (on a phone they are in the flow) */
 .verify-banner { margin-top: 48px; }
 @media (max-width: 860px) { .verify-banner { margin-top: 0; } }
+
+/* The XP level-up celebration (LevelUp.tsx): a card that pops in at the top, then goes by itself. */
+.level-up { position: fixed; inset: 0; z-index: 90; display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; pointer-events: auto; }
+.level-up-card { padding: 24px 32px; gap: 8px; align-items: center; text-align: center; animation: level-pop .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+.level-up-burst { color: var(--color-accent); letter-spacing: .4em; font-size: 18px; animation: level-burst 1.2s ease-out both; }
+@keyframes level-pop { from { transform: scale(.6) translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes level-burst { from { transform: scale(.4); opacity: 0; } 50% { opacity: 1; } to { transform: scale(1.4); opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .level-up-card, .level-up-burst { animation: none; } }

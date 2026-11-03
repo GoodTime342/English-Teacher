@@ -537,6 +537,7 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onO
         {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => onSetting({ fix_on: !s.fix_on }), t('set.liveCorr')))}
         {row(t('look.walk'), isMascot(s.mascot) ? t(buddy.narrow ? 'look.walkPhone' : 'look.walkSub') : t('set.buddyPick'), <span data-settings-buddy style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && buddy.on, () => buddy.set(!buddy.on), t('look.walk'))}</span>)}
         {row(t('set.lookupFab'), t('set.lookupFabSub'), <span data-settings-lookup>{toggle(lookupFab, () => setLookupFab(!lookupFab), t('set.lookupFab'))}</span>)}
+        {!offline && row(t('set.board'), t('set.boardSub'), <span data-settings-board>{toggle(!s.board_hidden, () => onSetting({ board_hidden: !s.board_hidden }), t('set.board'))}</span>)}
         {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
       </div>
       {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('set.offline')}</p>}

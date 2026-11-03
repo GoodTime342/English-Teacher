@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { authDialogOf, emailLinkOf, parsePath, pathFor, type Page } from './route.ts'
 
 test('every page that can be opened from an address round-trips', () => {
-  for (const p of ['landing', 'home', 'path', 'scen', 'vocab', 'vtest', 'pron', 'shadow', 'news', 'progress', 'settings'] as Page[]) assert.deepEqual(parsePath(pathFor(p)), { page: p, article: null, sub: null }, p)
+  for (const p of ['landing', 'home', 'path', 'scen', 'vocab', 'vtest', 'pron', 'shadow', 'news', 'progress', 'arena', 'board', 'friends', 'settings'] as Page[]) assert.deepEqual(parsePath(pathFor(p)), { page: p, article: null, sub: null }, p)
 })
 
 test('a news article has its own address', () => {
@@ -33,6 +33,10 @@ test('the parts of a page that have an address of their own', () => {
   assert.equal(pathFor('shadow', null, 'levels'), '/shadowing/levels')
   assert.equal(pathFor('admin', null, 'users'), '/admin/users')
   assert.equal(pathFor('admin', null, 'log'), '/admin/log')
+  assert.equal(pathFor('arena', null, 'duel/12'), '/arena/duel/12')
+  assert.deepEqual(parsePath('/arena/duel/12'), { page: 'arena', article: null, sub: 'duel/12' })
+  assert.deepEqual(parsePath('/friends/add/K7Q2MX'), { page: 'friends', article: null, sub: 'add/K7Q2MX' })
+  assert.deepEqual(parsePath('/arena/duel/x'), { page: 'home', article: null, sub: null })
   assert.deepEqual(parsePath('/vocabulary/review'), { page: 'vocab', article: null, sub: 'review' })
   assert.deepEqual(parsePath('/vocabulary/sets/demo-1/'), { page: 'vocab', article: null, sub: 'sets/demo-1' })
   assert.deepEqual(parsePath('/admin/overview'), { page: 'admin', article: null, sub: 'overview' })

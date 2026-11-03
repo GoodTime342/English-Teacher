@@ -120,6 +120,7 @@ ALLOWED_SETTINGS = {
     "mascot_on": bool,
     "frame": str,
     "news_topics": list,
+    "board_hidden": bool,  # not on friends' leaderboards (routers/arena.py)
     # how the learner likes to review words (the Vocabulary > Review settings screen)
     "rev_new_limit": int,  # most new (never reviewed) words in one review session
     "rev_limit": int,  # most words already learned in one session

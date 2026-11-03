@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GROUPS, SCREENS, groupOf, tabsFor } from './navGroups.ts'
 
-test('five menu entries and one more for admins, and every page belongs to exactly one of them', () => {
-  assert.equal(GROUPS.length, 6)
+test('six menu entries and one more for admins, and every page belongs to exactly one of them', () => {
+  assert.equal(GROUPS.length, 7)
   assert.equal(GROUPS[GROUPS.length - 1].id, 'admin') // App.tsx shows it only to an admin
   for (const s of SCREENS) assert.equal(GROUPS.filter((g) => (g.pages as string[]).includes(s)).length, 1, s)
 })
@@ -28,4 +28,5 @@ test('tabs show on the pages that are tabs, not in a conversation or its summary
   assert.deepEqual(tabsFor('vocab').map((t) => t.page), ['vocab', 'vtest'])
   assert.equal(groupOf('vtest')?.id, 'vocab')
   assert.deepEqual(tabsFor('settings'), [])
+  assert.deepEqual(tabsFor('friends').map((t) => t.page), ['arena', 'board', 'friends'])
 })
