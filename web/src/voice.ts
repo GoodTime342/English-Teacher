@@ -19,7 +19,7 @@ export interface VoiceHandlers {
 /** What the UI needs from a realtime voice backend. */
 export interface VoiceSession {
   /** `uiLang` is the learner's interface language, so the bot can give hints and explanations in it. */
-  connect(opts: { level: string; scenario: Scenario; uiLang?: 'en' | 'vi'; pace?: string }): Promise<void>
+  connect(opts: { level: string; scenario?: Scenario; uiLang?: 'en' | 'vi'; pace?: string; /** 'stt' = the bot only listens and sends back what it heard (the assistant answers elsewhere) */ mode?: 'stt' }): Promise<void>
   disconnect(): void
   setMuted(muted: boolean): void
 }
@@ -57,12 +57,15 @@ export function createPipecatSession(h: VoiceHandlers): VoiceSession {
   })
 
   return {
-    async connect({ level, scenario, uiLang = 'en', pace = 'Normal' }) {
+    async connect({ level, scenario, uiLang = 'en', pace = 'Normal', mode }) {
       if (!config.botUrl) throw new Error('VITE_BOT_URL is not set')
       h.onStatus('connecting')
       try {
         // The fields are a contract with Talkwise-Bot: level, scenario (id), ui_lang, pace.
-        const body = { level, scenario: scenario.id, ui_lang: uiLang, pace: pace.toLowerCase() }
+        // mode 'stt' = listen only. Vietnamese learners may speak either language, so let the recogniser detect it.
+        const body = mode === 'stt'
+          ? { mode, level, ui_lang: uiLang, language: uiLang === 'vi' ? 'auto' : 'en' }
+          : { level, scenario: scenario?.id, ui_lang: uiLang, pace: pace.toLowerCase() }
         if (useDaily()) await client.startBotAndConnect({ endpoint: config.botUrl, requestData: { transport: 'daily', createDailyRoom: true, body } } as never)
         else await client.connect({ webrtcRequestParams: { endpoint: config.botUrl, requestData: body } } as never)
       } catch (e) {
@@ -129,12 +132,12 @@ export function createMockSession(h: VoiceHandlers, getReply?: (text: string) =>
   }
 
   return {
-    async connect({ scenario }) {
+    async connect({ scenario }) {  // the mock has no listen-only mode and always plays a scenario
       h.onStatus('connecting')
       await new Promise((r) => setTimeout(r, 500))
       live = true
       h.onStatus('live')
-      say(scenario.opener)
+      if (scenario) say(scenario.opener)
     },
     disconnect() {
       live = false
