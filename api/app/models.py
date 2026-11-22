@@ -35,6 +35,10 @@ class User(Base):
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # an admin suspended the account: it cannot sign in or be used (see routers/admin.py)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when the owner of the address of a password account opened the link we sent
     invite_code: Mapped[str | None] = mapped_column(String(12), unique=True, index=True, nullable=True)  # what a friend types (or opens as a link) to send a friend request; made the first time it is asked for
+    # For how the teacher addresses the learner in Vietnamese. Both optional: a neutral form is used when they are empty.
+    age_band: Mapped[str | None] = mapped_column(String(10), nullable=True)  # under_18 | adult | senior
+    gender: Mapped[str | None] = mapped_column(String(10), nullable=True)  # female | male | other
+    persona_id: Mapped[str | None] = mapped_column(ForeignKey("teacher_personas.id", ondelete="SET NULL"), nullable=True)  # the teacher this learner chose
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -134,15 +138,20 @@ class Session(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    scenario_id: Mapped[str] = mapped_column(ForeignKey("scenarios.id"))
+    scenario_id: Mapped[str | None] = mapped_column(ForeignKey("scenarios.id"), nullable=True)  # null for a free chat or a lesson
     status: Mapped[str] = mapped_column(String(10), default="active")  # active | done
+    channel: Mapped[str] = mapped_column(String(10), default="text", server_default="text")  # text | voice
+    mode: Mapped[str] = mapped_column(String(12), default="scenario", server_default="scenario")  # scenario | free_chat | lesson
+    persona_id: Mapped[str | None] = mapped_column(ForeignKey("teacher_personas.id", ondelete="SET NULL"), nullable=True)
+    prompt_version: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # learner profile and teacher, frozen when the session opens so the prompt stays the same
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     seconds: Mapped[int] = mapped_column(Integer, default=0)
     score: Mapped[int | None] = mapped_column(Integer, nullable=True)
     analysis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
-    scenario: Mapped[Scenario] = relationship(lazy="joined")
+    scenario: Mapped[Scenario | None] = relationship(lazy="joined")
     messages: Mapped[list["Message"]] = relationship(order_by="Message.idx", cascade="all, delete-orphan")
 
 
@@ -155,6 +164,13 @@ class Message(Base):
     role: Mapped[str] = mapped_column(String(10))  # user | assistant
     text: Mapped[str] = mapped_column(Text)
     fix: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # The full turn for the LLM, with tool calls; `text` stays as what the learner sees.
+    content: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    turn_id: Mapped[str | None] = mapped_column(String(40), index=True, nullable=True)
+    guard_flags: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    tool_statuses: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # tool_use_id -> result, sent back as tool_result next turn
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=now, nullable=True)
+    persona_id: Mapped[str | None] = mapped_column(ForeignKey("teacher_personas.id", ondelete="SET NULL"), nullable=True)  # the teacher who said this; a learner can change teacher during a session
 
 
 class PronunciationAttempt(Base):
@@ -402,3 +418,129 @@ class DuelPlay(Base):
     shown_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when the next question was sent
     score: Mapped[int] = mapped_column(Integer, default=0)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TeacherPersona(Base):
+    """A teacher a learner can choose. Only rows with status "published" are offered."""
+
+    __tablename__ = "teacher_personas"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)  # slug
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    name: Mapped[str] = mapped_column(String(80))
+    gender: Mapped[str] = mapped_column(String(10))
+    age_band: Mapped[str] = mapped_column(String(10))
+    personality: Mapped[str] = mapped_column(Text)
+    address: Mapped[dict] = mapped_column(JSON)  # how the teacher and the learner are called, by the learner's age band
+    switch_greeting: Mapped[str] = mapped_column(Text)  # fixed Vietnamese line said when a learner switches to this teacher
+    fillers: Mapped[dict] = mapped_column(JSON)  # short spoken lines by situation
+    voice: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # TTS voices, by language
+    avatar_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="draft", index=True)  # draft | review | published
+    reviewed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class AiUsageLog(Base):
+    """One call to an LLM. Kept when the user is deleted, so that costs still add up."""
+
+    __tablename__ = "ai_usage_logs"
+    __table_args__ = (Index("ix_ai_usage_logs_user_created", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    session_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sessions.id", ondelete="SET NULL"), index=True, nullable=True)
+    turn_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    role: Mapped[str] = mapped_column(String(12))  # teacher | examiner | reporter | writer
+    provider: Mapped[str] = mapped_column(String(40))
+    model: Mapped[str] = mapped_column(String(80))
+    prompt_version: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    channel: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    mode: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)  # null: the provider did not report a cost
+    ttft_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    total_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    stop_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    fallback_used: Mapped[bool] = mapped_column(Boolean, default=False)
+    cancelled: Mapped[bool] = mapped_column(Boolean, default=False)
+    guard_flags: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class LanguageFeedback(Base):
+    """What the examiner found in one thing the learner said or wrote."""
+
+    __tablename__ = "language_feedback"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"), unique=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    edits: Mapped[list] = mapped_column(JSON)
+    scores: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    better_version: Mapped[str | None] = mapped_column(Text, nullable=True)
+    target_structure_used: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    transcript_suspect: Mapped[bool] = mapped_column(Boolean, default=False)
+    prompt_version: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class MistakeCard(Base):
+    """A confirmed mistake of one learner. The same mistake again adds to `seen_count`."""
+
+    __tablename__ = "mistake_cards"
+    __table_args__ = (Index("uq_mistake_card", "user_id", "subtype", "corrected_key", unique=True),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    type: Mapped[str] = mapped_column(String(20))  # grammar | vocabulary | pronunciation | spelling
+    subtype: Mapped[str] = mapped_column(String(60))
+    original: Mapped[str] = mapped_column(Text)
+    corrected: Mapped[str] = mapped_column(Text)
+    corrected_key: Mapped[str] = mapped_column(String(200))  # the normalized correct form
+    explanation_vi: Mapped[str] = mapped_column(Text)
+    explanation_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    seen_count: Mapped[int] = mapped_column(Integer, default=1)
+    status: Mapped[str] = mapped_column(String(12), default="open")  # open | fixed
+    first_message_id: Mapped[int | None] = mapped_column(ForeignKey("messages.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class LearnerMemory(Base):
+    """One thing learned about a learner, with where it came from. The learner can see and delete each row."""
+
+    __tablename__ = "learner_memory"
+    __table_args__ = (Index("uq_learner_memory", "user_id", "key", unique=True),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    key: Mapped[str] = mapped_column(String(40))
+    value: Mapped[dict | list | str] = mapped_column(JSON)
+    kind: Mapped[str] = mapped_column(String(10))  # observed | inferred | stated
+    evidence: Mapped[list] = mapped_column(JSON)
+    confidence: Mapped[float] = mapped_column(Float)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class LlmJob(Base):
+    """A background job of the LLM module. `key` stops the same job being queued twice."""
+
+    __tablename__ = "llm_jobs"
+    __table_args__ = (Index("ix_llm_jobs_pending", "status", "run_after"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_name: Mapped[str] = mapped_column(String(40))
+    key: Mapped[str] = mapped_column(String(120), unique=True)
+    payload: Mapped[dict] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | running | done | failed
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    run_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
