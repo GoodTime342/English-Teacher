@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { config } from './config'
+import { speak, stopSpeaking } from './speech'
+import { createPipecatSession, type VoiceSession, type VoiceStatus } from './voice'
 import type { Backend } from './backend'
 import { EmmaFace } from './Emma'
 import { emmaMode, talkMs } from './emmaMode'
@@ -22,8 +25,27 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
   useEffect(() => { box.current && (box.current.scrollTop = box.current.scrollHeight) }, [turns, waiting])
   useEffect(() => input.current?.focus(), [])
 
-  async function send() {
-    const text = draft.trim()
+  // Voice: the Pipecat bot only listens (mode 'stt'); what it heard goes through the same send() as typed text, so the
+  // answer, the learner data and the saved history are unchanged. The answer is read aloud with the browser's voice.
+  const [mic, setMic] = useState<VoiceStatus>('idle')
+  const session = useRef<VoiceSession | null>(null)
+  const listening = mic === 'connecting' || mic === 'live'
+  const sendRef = useRef<(text?: string) => void>(() => undefined)
+  useEffect(() => () => { session.current?.disconnect(); stopSpeaking() }, [])
+  async function toggleMic() {
+    if (session.current) { session.current.disconnect(); session.current = null; setMic('idle'); stopSpeaking(); return }
+    const s = createPipecatSession({
+      onStatus: (st) => { setMic(st); if (st === 'error' || st === 'idle') session.current = null },
+      onUserText: (text, final) => { if (final && text.trim()) sendRef.current(text) },
+      onBotText: () => undefined,
+      onSpeaking: () => undefined,
+    })
+    session.current = s
+    await s.connect({ level: 'B1', uiLang: locale.startsWith('vi') ? 'vi' : 'en', mode: 'stt' })
+  }
+
+  async function send(override?: string) {
+    const text = (override ?? draft).trim()
     if (!text || waiting) return
     setDraft('')
     const soFar = [...turns, { who: 'me' as const, text }]
@@ -41,7 +63,14 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
     setTurns((cur) => [...cur, { who: 'ai', text: reply }])
     setTalking(true)
     window.setTimeout(() => setTalking(false), talkMs(reply))
+    // While the mic is on, read the answer aloud. The mic is muted meanwhile so she does not hear herself. The browser's
+    // English voice would mangle Vietnamese, so a Vietnamese answer stays text.
+    if (session.current && !/[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i.test(reply)) {
+      session.current.setMuted(true)
+      speak(reply, { onend: () => session.current?.setMuted(false) })
+    }
   }
+  useEffect(() => { sendRef.current = send })
 
   const openHistory = () => {
     setShowHistory(true)
@@ -106,7 +135,12 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
       </div>
       <div style={{ display: 'flex', gap: 6 }}>
         <input ref={input} data-asst-input className="input" style={{ flex: 1, minHeight: 36, minWidth: 0 }} value={draft} maxLength={500} placeholder={t('asst.ph')} aria-label={t('asst.ph')} onChange={(ev) => setDraft(ev.target.value)} onKeyDown={(ev) => ev.code === 'Enter' && send()} />
-        <button type="button" className="btn btn-primary" data-asst-send disabled={waiting || !draft.trim()} aria-label={t('chat.send')} onClick={send} style={{ minHeight: 36, padding: '0 12px' }}><i className="ph ph-paper-plane-right" /></button>
+        {config.botUrl && (
+          <button type="button" className={`btn ${listening ? 'btn-primary' : 'btn-secondary'}`} data-asst-mic aria-pressed={listening} aria-label={t(listening ? 'asst.micStop' : 'asst.micStart')} title={mic === 'error' ? t('asst.micError') : t(listening ? 'asst.micStop' : 'asst.micStart')} onClick={toggleMic} style={{ minHeight: 36, padding: '0 12px' }}>
+            <i className={`ph ${mic === 'connecting' ? 'ph-circle-notch' : listening ? 'ph-stop' : 'ph-microphone'}`} />
+          </button>
+        )}
+        <button type="button" className="btn btn-primary" data-asst-send disabled={waiting || !draft.trim()} aria-label={t('chat.send')} onClick={() => send()} style={{ minHeight: 36, padding: '0 12px' }}><i className="ph ph-paper-plane-right" /></button>
       </div>
     </div>
   )
