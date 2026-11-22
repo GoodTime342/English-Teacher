@@ -11,6 +11,9 @@ services:
         sync: false # Neon connection string, paste it in the Render dashboard
       - key: GEMINI_API_KEY
         sync: false # optional; without it session analysis uses heuristics
+      # Voice bot (Talkwise-Bot on Modal, audio through Daily). Baked into the web build, so redeploy after changing it.
+      - key: VITE_BOT_URL
+        sync: false # https://<workspace>--talkwise-bot-serve.modal.run/start ; empty = voice demo mode
       # Word pictures on Cloudflare R2 (see "Pictures" in api/README.md). Without the first four, pictures are simply off.
       - key: R2_ACCOUNT_ID
         sync: false
