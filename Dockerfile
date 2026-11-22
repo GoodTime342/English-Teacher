@@ -4,6 +4,8 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
+# Vite bakes this in at build time. Render passes a service's env vars as build args, so set it in the dashboard.
+ARG VITE_BOT_URL
 RUN npm run build
 
 FROM python:3.13-slim

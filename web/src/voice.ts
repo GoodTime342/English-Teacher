@@ -1,4 +1,5 @@
 import { PipecatClient, RTVIEvent } from '@pipecat-ai/client-js'
+import { DailyTransport } from '@pipecat-ai/daily-transport'
 import { SmallWebRTCTransport } from '@pipecat-ai/small-webrtc-transport'
 import { config } from './config'
 import { speak, stopSpeaking } from './speech'
@@ -23,12 +24,15 @@ export interface VoiceSession {
   setMuted(muted: boolean): void
 }
 
-/** Real backend: the Pipecat bot over WebRTC. */
+/** A bot URL ending in /api/offer is the SmallWebRTC offer endpoint (local bot); anything else is the runner's /start, which hands back a Daily room. */
+const useDaily = () => !!config.botUrl && !/\/api\/offer\/?$/.test(config.botUrl)
+
+/** Real backend: the Pipecat bot, over Daily (hosted) or SmallWebRTC (local). */
 export function createPipecatSession(h: VoiceHandlers): VoiceSession {
   const audio = new Audio()
   audio.autoplay = true
   const client = new PipecatClient({
-    transport: new SmallWebRTCTransport(),
+    transport: useDaily() ? new DailyTransport() : new SmallWebRTCTransport(config.iceServers ? { iceServers: config.iceServers } : undefined),
     enableMic: true,
     callbacks: {
       onTransportStateChanged: (s) => {
@@ -57,8 +61,10 @@ export function createPipecatSession(h: VoiceHandlers): VoiceSession {
       if (!config.botUrl) throw new Error('VITE_BOT_URL is not set')
       h.onStatus('connecting')
       try {
-        // requestData is forwarded to the bot; field names are a contract to agree with the pipecat repo.
-        await client.connect({ webrtcRequestParams: { endpoint: config.botUrl, requestData: { level, scenario: scenario.id, ui_lang: uiLang, pace: pace.toLowerCase() } } } as never)
+        // The fields are a contract with Talkwise-Bot: level, scenario (id), ui_lang, pace.
+        const body = { level, scenario: scenario.id, ui_lang: uiLang, pace: pace.toLowerCase() }
+        if (useDaily()) await client.startBotAndConnect({ endpoint: config.botUrl, requestData: { transport: 'daily', createDailyRoom: true, body } } as never)
+        else await client.connect({ webrtcRequestParams: { endpoint: config.botUrl, requestData: body } } as never)
       } catch (e) {
         h.onStatus('error', String(e))
       }
