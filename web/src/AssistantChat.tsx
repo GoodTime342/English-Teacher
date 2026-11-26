@@ -19,10 +19,11 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
   const [showHistory, setShowHistory] = useState(false)
   const [history, setHistory] = useState<AssistantChatSummary[] | null>(null)
   const [draft, setDraft] = useState('')
+  const [live, setLive] = useState('') // what the learner is saying right now (streamed, may still change)
   const [waiting, setWaiting] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
-  useEffect(() => { box.current && (box.current.scrollTop = box.current.scrollHeight) }, [turns, waiting])
+  useEffect(() => { box.current && (box.current.scrollTop = box.current.scrollHeight) }, [turns, waiting, live])
   useEffect(() => input.current?.focus(), [])
 
   // Voice: the Pipecat bot only listens (mode 'stt'); what it heard goes through the same send() as typed text, so the
@@ -33,10 +34,15 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
   const sendRef = useRef<(text?: string) => void>(() => undefined)
   useEffect(() => () => { session.current?.disconnect(); stopSpeaking() }, [])
   async function toggleMic() {
-    if (session.current) { session.current.disconnect(); session.current = null; setMic('idle'); stopSpeaking(); return }
+    if (session.current) { session.current.disconnect(); session.current = null; setMic('idle'); setLive(''); stopSpeaking(); return }
     const s = createPipecatSession({
-      onStatus: (st) => { setMic(st); if (st === 'error' || st === 'idle') session.current = null },
-      onUserText: (text, final) => { if (final && text.trim()) sendRef.current(text) },
+      onStatus: (st) => { setMic(st); if (st === 'error' || st === 'idle') { session.current = null; setLive('') } },
+      // Partial text is shown live as it streams in; the final sentence replaces it and is sent.
+      onUserText: (text, final) => {
+        if (!final) return setLive(text)
+        setLive('')
+        if (text.trim()) sendRef.current(text)
+      },
       onBotText: () => undefined,
       onSpeaking: () => undefined,
     })
@@ -46,6 +52,8 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
 
   async function send(override?: string) {
     const text = (override ?? draft).trim()
+    // A sentence spoken while she is still answering is kept in the box instead of being lost.
+    if (text && waiting && override !== undefined) return setDraft((d) => (d ? `${d} ${text}` : text))
     if (!text || waiting) return
     setDraft('')
     const soFar = [...turns, { who: 'me' as const, text }]
@@ -122,7 +130,7 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
   return (
     <div data-assistant style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
-        <span style={{ marginRight: 'auto' }}><EmmaFace mode={emmaMode({ talking, thinking: waiting, listening: draft.length > 0 })} size={32} /></span>
+        <span style={{ marginRight: 'auto' }}><EmmaFace mode={emmaMode({ talking, thinking: waiting, listening: draft.length > 0 || live.length > 0 })} size={32} /></span>
         <button type="button" className="btn btn-ghost" data-asst-history-open onClick={openHistory} style={{ padding: '2px 8px', fontSize: 12 }}><i className="ph ph-clock-counter-clockwise" />{t('asst.history')}</button>
         {turns.length > 0 && <button type="button" className="btn btn-ghost" data-asst-new-chat onClick={fresh} style={{ padding: '2px 8px', fontSize: 12 }}><i className="ph ph-plus" />{t('asst.new')}</button>}
       </div>
@@ -131,6 +139,7 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
         {turns.map((m, i) => (
           <div key={i} data-asst-turn={m.who} className="bubble" style={{ alignSelf: m.who === 'me' ? 'flex-end' : 'flex-start', background: m.who === 'me' ? 'var(--color-accent-800)' : 'var(--color-neutral-800)', maxWidth: '88%', fontSize: 14, overflowWrap: 'anywhere' }}>{m.text}</div>
         ))}
+        {live && <div data-asst-live className="bubble" aria-live="polite" style={{ alignSelf: 'flex-end', background: 'var(--color-accent-800)', maxWidth: '88%', fontSize: 14, overflowWrap: 'anywhere', opacity: 0.65, fontStyle: 'italic' }}>{live}</div>}
         {waiting && <div data-asst-thinking className="bubble" aria-label={t('asst.thinking')} style={{ alignSelf: 'flex-start', background: 'var(--color-neutral-800)' }}>…</div>}
       </div>
       <div style={{ display: 'flex', gap: 6 }}>
