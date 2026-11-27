@@ -74,8 +74,8 @@ class Settings(BaseSettings):
     # the teacher's replies straight from it, with a short-lived token signed here. legacy (the default) keeps the Gemini teacher in
     # services/chatbot.py. english_tutor also needs the three values below; without them it behaves as legacy.
     teacher_engine: str = "legacy"
-    english_tutor_url: str = ""  # e.g. https://llm-engine-dev.up.railway.app
-    english_tutor_api_key: str | None = None  # English Tutor's ENGLISH_TUTOR_TALKWISE_API_KEY
+    english_tutor_url: str = ""  # e.g. https://english-tutor-dev.up.railway.app
+    english_tutor_api_key: str | None = None  # English Tutor's ENGLISH_TUTOR_BACKEND_API_KEY
     english_tutor_token_secret: str | None = None  # English Tutor's ENGLISH_TUTOR_TOKEN_SECRET: signs the learner tokens
     english_tutor_default_persona: str = "lan"  # the teacher of a learner who has not chosen one
 
