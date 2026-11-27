@@ -191,7 +191,7 @@ def delete_feedback(feedback_id: int, _: AdminUser, db: DbDep):
 
 
 class KeysIn(BaseModel):
-    values: dict[str, str] = Field(max_length=40)
+    values: dict[str, str] = Field(max_length=40)  # a listed key, a setting that may be changed, or a new variable (see services/secret_store.py)
 
 
 def _keys_out(db) -> dict:
@@ -231,8 +231,8 @@ def clear_key(name: str, admin: AdminUser, db: DbDep, response: Response):
     _no_store(response)
     try:
         cleared = secret_store.clear(db, name)
-    except ValueError:
-        raise HTTPException(422, "unknown_key")
+    except ValueError as e:
+        raise HTTPException(422, str(e))
     db.add(AdminAction(admin_ref=str(admin.id)[:8], action="key_clear", target_ref="", detail=cleared))
     db.commit()
     secret_store.apply_overrides(db)
