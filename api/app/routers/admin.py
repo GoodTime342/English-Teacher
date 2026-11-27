@@ -225,6 +225,25 @@ def save_keys(body: KeysIn, admin: AdminUser, db: DbDep, response: Response):
     return {**_keys_out(db), "saved": names, "deploy": deploy_hook.trigger()}
 
 
+@router.post("/keys/{name}/reveal")
+def reveal_key(name: str, admin: AdminUser, db: DbDep, response: Response):
+    """Show one stored value to the admin who asks. The page asks for confirmation first and hides it after 30 seconds. Never cached, limited
+    per admin, and written to the log by the key's name only. Values that come from Render's environment are not shown."""
+    _no_store(response)
+    ref = str(admin.id)[:8]
+    if not secret_store.reveal_allowed(ref):
+        raise HTTPException(429, "too_many_reveals")
+    try:
+        value = secret_store.reveal(db, name)
+    except ValueError as e:
+        reason = str(e)
+        raise HTTPException({"not_stored": 404, "no_master_key": 503, "cannot_decrypt": 409}.get(reason, 422), reason)
+    shown = name.strip().upper()
+    db.add(AdminAction(admin_ref=ref, action="key_view", target_ref="", detail=shown))
+    db.commit()
+    return {"name": shown, "value": value}
+
+
 @router.delete("/keys/{name}")
 def clear_key(name: str, admin: AdminUser, db: DbDep, response: Response):
     """Remove a stored key: the environment variable of the same name, if there is one, applies again."""

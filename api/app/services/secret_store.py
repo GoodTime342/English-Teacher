@@ -13,12 +13,15 @@ the testing switches ...: a new setting is refused until it is listed here on pu
 (PATH, PYTHONPATH, LD_PRELOAD, proxies, certificates ...). A wrong value in those could lock everybody out or send keys elsewhere.
 
 A stored value overrides the environment's; removing it brings the environment's value back. Values are encrypted with SECRETS_MASTER_KEY
-(Fernet). Nothing here returns a value: the page learns only "set", the source and the last four characters (none for a short value), and
-nothing logs one.
+(Fernet). The list never carries a value: it says only "set", the source and the last four characters (none for a short value). An admin
+can ask to see ONE stored value (reveal): that is limited (REVEAL_LIMIT per REVEAL_WINDOW_S per admin), written to the admin log by name and
+never with the value, and nothing else here logs a value.
 """
 import logging
 import os
 import re
+import threading
+import time
 from datetime import datetime, timezone
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -67,12 +70,18 @@ BLOCKED_NAMES = frozenset({
 BLOCKED_PREFIXES = ("LD_", "DYLD_", "PYTHON", "UV_", "PIP_", "UVICORN_", "RENDER", "PG", "DATABASE", "SECRETS_", "ADMIN_",
                     "COOKIE_", "CORS_", "GOOGLE_FAKE", "ALEMBIC", "SQLALCHEMY", "SSL_", "REQUESTS_", "CURL_", "AWS_")
 MAX_VALUE = 2000
+REVEAL_LIMIT = 10  # values one admin may look at ...
+REVEAL_WINDOW_S = 600  # ... in this many seconds
 MAX_ADDED = 100  # variables and config added on top of the listed keys
 SHOW_LAST = 4
 SHORTEST_WITH_LAST4 = 12  # a shorter value shows nothing of itself
 
 _originals: dict[str, object] | None = None  # what the environment gave the listed keys, to go back to when one is cleared
 _added: dict[str, tuple[str, object]] = {}  # added name -> (kind, what it was before: a setting's value, or an environment variable or None)
+
+
+_reveals: dict[str, list[float]] = {}  # admin ref -> when they last looked at a value
+_reveals_lock = threading.Lock()
 
 
 def _fernet() -> Fernet | None:
@@ -101,6 +110,7 @@ def reset_for_tests() -> None:
     global _originals
     _originals = None
     _added.clear()
+    _reveals.clear()
 
 
 def last4(value: str) -> str:
@@ -263,3 +273,31 @@ def clear(db: Session, name: str) -> str:
         db.delete(row)
         db.flush()
     return field.upper()
+
+
+def reveal_allowed(admin_ref: str) -> bool:
+    """Count one look for this admin; False when they have used REVEAL_LIMIT in the last REVEAL_WINDOW_S seconds (failed looks count too)."""
+    now = time.monotonic()
+    with _reveals_lock:
+        recent = [t for t in _reveals.get(admin_ref, []) if now - t < REVEAL_WINDOW_S]
+        if len(recent) >= REVEAL_LIMIT:
+            _reveals[admin_ref] = recent
+            return False
+        _reveals[admin_ref] = [*recent, now]
+        return True
+
+
+def reveal(db: Session, name: str) -> str:
+    """The stored value of a name an admin set on the page. Raises ValueError("bad_name" | "reserved_key" | "not_stored" | "no_master_key" |
+    "cannot_decrypt"). A value that comes only from Render's environment is never returned: it is not the page's to show."""
+    field, _ = kind_of(name)
+    row = db.get(AppSecret, field)
+    if row is None:
+        raise ValueError("not_stored")
+    fernet = _fernet()
+    if fernet is None:
+        raise ValueError("no_master_key")
+    try:
+        return fernet.decrypt(row.ciphertext.encode()).decode()
+    except InvalidToken:
+        raise ValueError("cannot_decrypt") from None

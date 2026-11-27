@@ -282,6 +282,7 @@ function ActionLog({ backend }: { backend: Backend }) {
 const SOURCE: Record<AdminKey['source'], Key> = { admin: 'adm.keySourceAdmin', env: 'adm.keySourceEnv', none: 'adm.keySourceNone' }
 const REDEPLOY: Record<AdminKeysSaved['deploy'], Key> = { started: 'adm.redeployStarted', cooldown: 'adm.redeployCooldown', not_configured: 'adm.keysNoHook', failed: 'adm.redeployFailed' }
 const MOST_AT_ONCE = 100 // what the server takes in one request
+const REVEAL_SECONDS = 30 // how long a revealed value stays on the screen
 const SAVED: Record<AdminKeysSaved['deploy'], Key> = { started: 'adm.keysSavedDeploy', cooldown: 'adm.keysSavedCooldown', not_configured: 'adm.keysSavedNoHook', failed: 'adm.keysSavedHookFailed' }
 
 /** The API keys (/env). A value is only ever typed here and sent to the server: the server never sends one back, so the boxes start empty and
@@ -297,10 +298,18 @@ function Keys({ backend }: { backend: Backend }) {
   const [newShown, setNewShown] = useState(false)
   const [pasted, setPasted] = useState('') // several variables pasted at once, one NAME=value per line
   const [pastedShown, setPastedShown] = useState(false)
-  const [confirm, setConfirm] = useState<{ kind: 'save' } | { kind: 'redeploy' } | { kind: 'clear'; name: string } | null>(null)
+  const [confirm, setConfirm] = useState<{ kind: 'save' } | { kind: 'redeploy' } | { kind: 'clear'; name: string } | { kind: 'reveal'; name: string } | null>(null)
+  const [revealed, setRevealed] = useState<{ name: string; value: string; left: number } | null>(null) // a saved value on the screen, for a few seconds
+  const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
   useEffect(() => { backend.adminKeys().then(setKeys, () => setFailed(true)) }, [backend])
+  const revealedName = revealed?.name
+  useEffect(() => { // counts the seconds and hides the value; leaving the page throws it away
+    if (!revealedName) return
+    const id = window.setInterval(() => setRevealed((r) => (r && r.left > 1 ? { ...r, left: r.left - 1 } : null)), 1000)
+    return () => window.clearInterval(id)
+  }, [revealedName])
   if (failed) return <p role="alert" style={{ color: 'var(--color-danger)' }}>{t('adm.failed')}</p>
   if (!keys) return <p className="card-meta">{t('common.loading')}</p>
 
@@ -313,7 +322,7 @@ function Keys({ backend }: { backend: Backend }) {
   const groups = keys.items.reduce<Record<string, AdminKey[]>>((acc, k) => ({ ...acc, [k.group]: [...(acc[k.group] ?? []), k] }), {})
   const problem = (e: unknown): string => {
     const m = String(e)
-    return m.includes('reserved_key') ? t('adm.varReserved') : m.includes('bad_name') ? t('adm.varBad') : m.includes('invalid_value') ? t('adm.varInvalid') : m.includes('too_many') ? t('adm.varTooMany') : m.includes('422') ? t('adm.keysRefused') : m.includes('503') ? t('adm.keysOff') : t('adm.failed')
+    return m.includes('too_many_reveals') ? t('adm.revealLimit') : m.includes('cannot_decrypt') ? t('adm.revealCannot') : m.includes('not_stored') ? t('adm.revealNone') : m.includes('reserved_key') ? t('adm.varReserved') : m.includes('bad_name') ? t('adm.varBad') : m.includes('invalid_value') ? t('adm.varInvalid') : m.includes('too_many') ? t('adm.varTooMany') : m.includes('422') ? t('adm.keysRefused') : m.includes('503') ? t('adm.keysOff') : t('adm.failed')
   }
 
   async function run(action: () => Promise<AdminKeysSaved>, done: (r: AdminKeysSaved) => string) {
@@ -339,6 +348,29 @@ function Keys({ backend }: { backend: Backend }) {
   }
   const save = () => run(() => backend.adminSaveKeys(Object.fromEntries(payload.map(([k, v]) => [k, v.trim()]))), (r) => t(SAVED[r.deploy]))
   const clear = (name: string) => run(() => backend.adminClearKey(name), () => t('adm.keysRemoved'))
+  async function revealNow(name: string) {
+    setBusy(true)
+    setNote(null)
+    setCopied(false)
+    try {
+      const r = await backend.adminRevealKey(name)
+      setRevealed({ name: r.name, value: r.value, left: REVEAL_SECONDS })
+    } catch (e) {
+      setRevealed(null)
+      setNote({ ok: false, text: problem(e) })
+    } finally {
+      setBusy(false)
+      setConfirm(null)
+    }
+  }
+  async function copyRevealed() {
+    try {
+      await navigator.clipboard.writeText(revealed?.value ?? '')
+      setCopied(true)
+    } catch {
+      setCopied(false) // the browser refused: the value is still there to select
+    }
+  }
   async function redeployNow() {
     setBusy(true)
     setNote(null)
@@ -377,8 +409,17 @@ function Keys({ backend }: { backend: Backend }) {
                   onChange={(e) => setDraft((d) => ({ ...d, [k.name]: e.target.value }))}
                 />
                 <button type="button" className="btn btn-ghost" data-key-eye aria-pressed={!!shown[k.name]} disabled={!keys.enabled} title={t(shown[k.name] ? 'adm.keyHide' : 'adm.keyShow')} aria-label={`${t(shown[k.name] ? 'adm.keyHide' : 'adm.keyShow')}: ${k.label}`} onClick={() => setShown((v) => ({ ...v, [k.name]: !v[k.name] }))}><i className={`ph ${shown[k.name] ? 'ph-eye-slash' : 'ph-eye'}`} /></button>
+                {k.source === 'admin' && <button type="button" className="btn btn-ghost" data-key-reveal disabled={busy} title={t('adm.revealKey')} aria-label={`${t('adm.revealKey')}: ${k.label}`} onClick={() => setConfirm({ kind: 'reveal', name: k.name })}><i className="ph ph-lock-key-open" /></button>}
                 {k.source === 'admin' && <button type="button" className="btn btn-ghost" data-key-clear disabled={busy} title={t('adm.keyClear')} aria-label={`${t('adm.keyClear')}: ${k.label}`} onClick={() => setConfirm({ kind: 'clear', name: k.name })}><i className="ph ph-trash" /></button>}
               </div>
+              {revealed?.name === k.name && (
+                <div data-revealed style={{ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                  <input className="input" data-revealed-value readOnly value={revealed.value} aria-label={`${k.label}: ${t('adm.revealKey')}`} style={{ flex: '1 1 240px', minWidth: 0, fontFamily: 'monospace' }} onFocus={(e) => e.currentTarget.select()} />
+                  <button type="button" className="btn btn-secondary" data-revealed-copy onClick={copyRevealed}>{copied ? t('adm.revealCopied') : t('adm.revealCopy')}</button>
+                  <button type="button" className="btn btn-ghost" data-revealed-hide onClick={() => setRevealed(null)}>{t('adm.revealHide')}</button>
+                  <span className="card-meta" data-revealed-left role="timer">{t('adm.revealLeft', { s: revealed.left })}</span>
+                </div>
+              )}
             </div>
           ))}
         </section>
@@ -423,21 +464,24 @@ function Keys({ backend }: { backend: Backend }) {
         {payload.length === 0 && keys.enabled && <span className="card-meta" style={{ marginLeft: 12 }}>{t('adm.keysNothing')}</span>}
         <button type="button" className="btn btn-secondary" data-keys-redeploy disabled={!keys.redeploy || busy} title={keys.redeploy ? undefined : t('adm.keysNoHook')} style={{ marginLeft: 12 }} onClick={() => setConfirm({ kind: 'redeploy' })}>{t('adm.redeployNow')}</button>
       </div>
-      {confirm && (
-        <Modal title={confirm.kind === 'save' ? t('adm.keysSave') : confirm.kind === 'redeploy' ? t('adm.redeployNow') : t('adm.keyClear')} onClose={() => setConfirm(null)}>
-          <p style={{ margin: 0 }}>
-            {confirm.kind === 'save'
-              ? t(keys.redeploy ? 'adm.keysConfirm' : 'adm.keysConfirmNoDeploy', { n: payload.length })
-              : confirm.kind === 'redeploy'
-                ? t('adm.redeployConfirm')
-                : t('adm.keysConfirmClear', { name: confirm.name })}
-          </p>
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-ghost" onClick={() => setConfirm(null)}>{t('adm.cancel')}</button>
-            <button type="button" className="btn btn-primary" data-keys-confirm disabled={busy} onClick={() => (confirm.kind === 'save' ? save() : confirm.kind === 'redeploy' ? redeployNow() : clear(confirm.name))}>{confirm.kind === 'save' ? t('adm.keysSaveOnly') : confirm.kind === 'redeploy' ? t('adm.redeployNow') : t('adm.keyClear')}</button>
-          </div>
-        </Modal>
-      )}
+      {confirm && (() => {
+        const dialog = confirm.kind === 'save'
+          ? { title: t('adm.keysSave'), body: t(keys.redeploy ? 'adm.keysConfirm' : 'adm.keysConfirmNoDeploy', { n: payload.length }), label: t('adm.keysSaveOnly'), go: () => save() }
+          : confirm.kind === 'redeploy'
+            ? { title: t('adm.redeployNow'), body: t('adm.redeployConfirm'), label: t('adm.redeployNow'), go: () => redeployNow() }
+            : confirm.kind === 'reveal'
+              ? { title: t('adm.revealTitle'), body: t('adm.revealConfirm', { name: confirm.name, s: REVEAL_SECONDS }), label: t('adm.revealGo'), go: () => revealNow(confirm.name) }
+              : { title: t('adm.keyClear'), body: t('adm.keysConfirmClear', { name: confirm.name }), label: t('adm.keyClear'), go: () => clear(confirm.name) }
+        return (
+          <Modal title={dialog.title} onClose={() => setConfirm(null)}>
+            <p style={{ margin: 0 }}>{dialog.body}</p>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirm(null)}>{t('adm.cancel')}</button>
+              <button type="button" className="btn btn-primary" data-keys-confirm disabled={busy} onClick={dialog.go}>{dialog.label}</button>
+            </div>
+          </Modal>
+        )
+      })()}
     </div>
   )
 }
