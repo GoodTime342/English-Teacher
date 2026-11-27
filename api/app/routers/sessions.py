@@ -1,3 +1,4 @@
+import logging
 import uuid
 import time
 from collections import defaultdict, deque
@@ -6,12 +7,15 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import func, select
 
+from ..config import get_settings
 from ..deps import CurrentUser, DbDep
 from ..models import Message, Scenario, Session, VocabWord
 from ..schemas import SessionComplete, SessionCreate, SessionReply, scenario_out, session_out, user_out
-from ..services import activity, analysis, badges, chatbot, learner
+from ..services import activity, analysis, badges, chatbot, learner, english_tutor
 from ..services.levels import apply_session_score
 from .vocab import enroll, visible_to
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -28,13 +32,37 @@ def _owned(db, user, session_id: uuid.UUID) -> Session:
 
 @router.post("", status_code=201)
 def start(body: SessionCreate, user: CurrentUser, db: DbDep):
+    """Open a practice chat. With TEACHER_ENGINE=english_tutor English Tutor opens it and the answer carries `english_tutor` (its address and a token):
+    the page then talks to English Tutor. When English Tutor cannot open it, the chat opens here with the legacy teacher, so practice goes on."""
     sc = db.get(Scenario, body.scenario_id)
     if sc is None or not sc.active:
         raise HTTPException(404, "Scenario not found")
+    if get_settings().english_tutor_on:
+        try:
+            session_id = english_tutor.open_session(user, sc.id)
+        except english_tutor.EnglishTutorError as e:
+            log.warning("English Tutor did not open a session for user %s, scenario %s: %s; using the legacy teacher", user.id, sc.id, e)
+        else:
+            opened = db.get(Session, session_id)
+            started = opened.started_at if opened is not None else datetime.now(timezone.utc)
+            return {"id": str(session_id), "scenario": scenario_out(sc), "level": user.level, "started_at": started.isoformat(), "english_tutor": english_tutor.connection(user, session_id)}
     s = Session(user_id=user.id, scenario_id=sc.id)
     db.add(s)
     db.commit()
     return {"id": str(s.id), "scenario": scenario_out(sc), "level": user.level, "started_at": s.started_at.isoformat()}
+
+
+@router.post("/{session_id}/tutor-token")
+def tutor_token(session_id: uuid.UUID, user: CurrentUser, db: DbDep):
+    """A fresh token for an English Tutor chat that is still open (each one lasts a few minutes)."""
+    s = _owned(db, user, session_id)
+    if not english_tutor.is_english_tutor(s):
+        raise HTTPException(409, "not_english_tutor_session")
+    if s.status == "done":
+        raise HTTPException(409, "Session already ended")
+    if not get_settings().english_tutor_token_secret:
+        raise HTTPException(503, "english_tutor_not_configured")
+    return english_tutor.connection(user, s.id)
 
 
 @router.post("/{session_id}/reply")
@@ -63,10 +91,15 @@ def complete(session_id: uuid.UUID, body: SessionComplete, user: CurrentUser, db
     if s.status == "done":  # idempotent: a retried request returns the stored result
         return {**session_out(s), "level_change": None, "new_badges": [], "user": user_out(user)}
 
-    msgs = [m.model_dump() for m in body.messages]
+    if english_tutor.is_english_tutor(s):
+        # English Tutor stored the conversation as it went: score that, not what the page sends, and leave the rows as they are.
+        msgs = [{"role": m.role, "text": m.text, "fix": m.fix} for m in s.messages if m.text]
+    else:
+        msgs = [m.model_dump() for m in body.messages]
     result = analysis.analyze(scenario_out(s.scenario), user.level, msgs, body.seconds, (user.settings or {}).get("ui_lang", "English"))
 
-    s.messages = [Message(idx=i, role=m["role"], text=m["text"], fix=m["fix"]) for i, m in enumerate(msgs)]
+    if not english_tutor.is_english_tutor(s):
+        s.messages = [Message(idx=i, role=m["role"], text=m["text"], fix=m["fix"]) for i, m in enumerate(msgs)]
     s.status = "done"
     s.ended_at = datetime.now(timezone.utc)
     s.seconds = body.seconds

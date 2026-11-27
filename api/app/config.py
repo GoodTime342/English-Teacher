@@ -70,6 +70,18 @@ class Settings(BaseSettings):
     image_fetch_allow_private: bool = False  # testing only: lets the server download from addresses on its own network
     # Which open picture sets give the shared words a picture (see scripts/import_images.py for the licences). Empty = none.
     word_image_sets: str = ""
+    # The AI teacher service (English Tutor, services/english_tutor.py). TEACHER_ENGINE=english_tutor opens new practice chats there: the browser then streams
+    # the teacher's replies straight from it, with a short-lived token signed here. legacy (the default) keeps the Gemini teacher in
+    # services/chatbot.py. english_tutor also needs the three values below; without them it behaves as legacy.
+    teacher_engine: str = "legacy"
+    english_tutor_url: str = ""  # e.g. https://llm-engine-dev.up.railway.app
+    english_tutor_api_key: str | None = None  # English Tutor's ENGLISH_TUTOR_TALKWISE_API_KEY
+    english_tutor_token_secret: str | None = None  # English Tutor's ENGLISH_TUTOR_TOKEN_SECRET: signs the learner tokens
+    english_tutor_default_persona: str = "lan"  # the teacher of a learner who has not chosen one
+
+    @property
+    def english_tutor_on(self) -> bool:
+        return self.teacher_engine == "english_tutor" and bool(self.english_tutor_url and self.english_tutor_api_key and self.english_tutor_token_secret)
 
     @property
     def origins(self) -> list[str]:

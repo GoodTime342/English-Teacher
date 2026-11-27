@@ -11,6 +11,15 @@ services:
         sync: false # Neon connection string, paste it in the Render dashboard
       - key: GEMINI_API_KEY
         sync: false # optional; without it session analysis uses heuristics
+      # The AI teacher service (English Tutor, see TEACHER_ENGINE in api/env.example). legacy = the Gemini teacher; english_tutor also needs the three below.
+      - key: TEACHER_ENGINE
+        value: legacy
+      - key: ENGLISH_TUTOR_URL
+        sync: false # https://llm-engine-dev.up.railway.app
+      - key: ENGLISH_TUTOR_API_KEY
+        sync: false # English Tutor's ENGLISH_TUTOR_TALKWISE_API_KEY
+      - key: ENGLISH_TUTOR_TOKEN_SECRET
+        sync: false # English Tutor's ENGLISH_TUTOR_TOKEN_SECRET
       # Voice bot (Talkwise-Bot on Modal, audio through Daily). Baked into the web build, so redeploy after changing it.
       - key: VITE_BOT_URL
         sync: false # https://<workspace>--talkwise-bot-serve.modal.run/start ; empty = voice demo mode
