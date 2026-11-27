@@ -191,7 +191,7 @@ def session_out(s: Session) -> dict:
         "seconds": s.seconds,
         "score": s.score,
         "analysis": s.analysis,
-        "messages": [{"role": m.role, "text": m.text, "fix": m.fix} for m in s.messages],
+        "messages": [{"role": m.role, "text": m.text, "fix": m.fix} for m in s.messages if m.text],  # English Tutor keeps a hidden empty note first
     }
 
 

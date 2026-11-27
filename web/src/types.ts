@@ -39,7 +39,12 @@ export type Daily = { key: 'speak' | 'review' | 'scenario'; value: number; targe
 export type Dashboard = { user: User; next: Scenario | null; recommended: Scenario[]; streak: number; words_learned: number; daily: Daily[] }
 
 export type Fix = { wrong: string; right: string; why: string }
-export type ChatMsg = { who: 'ai' | 'me'; text: string; fix?: Fix }
+/** A piece of the AI teacher's line (English Tutor): English practice text, or a Vietnamese explanation. */
+export type Segment = { lang: 'vi' | 'en'; text: string }
+/** `parts`: the teacher's line from English Tutor, piece by piece (`text` is all of it). */
+export type ChatMsg = { who: 'ai' | 'me'; text: string; fix?: Fix; parts?: Segment[] }
+/** Where the page talks to the AI teacher service for one practice chat: its address and a short-lived token. */
+export type EnglishTutorConn = { url: string; token: string; expires_at: string }
 
 export type Analysis = {
   score: number

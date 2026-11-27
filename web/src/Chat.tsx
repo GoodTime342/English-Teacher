@@ -4,10 +4,11 @@ import { emmaMode, newTargetHits, talkMs, type EmmaMode } from './emmaMode'
 import type { Backend } from './backend'
 import { scriptedReply } from './chatReply'
 import { checkGrammar } from './data'
+import { attachFix, englishOf, needsRefresh, streamTurn, textOf } from './englishTutor'
 import { useI18n } from './i18n'
 import Logo from './Logo'
 import { speak, stopSpeaking } from './speech'
-import type { ChatMsg, Scenario, SessionResult } from './types'
+import type { ChatMsg, EnglishTutorConn, Fix, Scenario, Segment, SessionResult } from './types'
 import { createMockSession, createPipecatSession, type VoiceSession, type VoiceStatus } from './voice'
 
 type Props = { backend: Backend; scenario: Scenario; level: string; pace: string; demo: boolean; fixOn: boolean; setFixOn: (v: boolean) => void; onEnd: (r: SessionResult) => void }
@@ -37,20 +38,37 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
   const session = useRef<VoiceSession | null>(null)
   const sessionId = useRef<Promise<string> | null>(null)
+  // The AI teacher service holds this chat (TEACHER_ENGINE=english_tutor on the server): the teacher's lines stream from it.
+  const [tutor, setTutor] = useState<EnglishTutorConn | null>(null)
+  const tutorConn = useRef<EnglishTutorConn | null>(null)
+  const tutorAbort = useRef<AbortController | null>(null)
+  const [streaming, setStreaming] = useState(false) // a teacher turn is still coming in: the next line waits for it
   const convo = useRef<ChatMsg[]>([])
   const startedAt = useRef(Date.now())
   const box = useRef<HTMLDivElement>(null)
   convo.current = messages
   useEffect(() => { box.current && (box.current.scrollTop = box.current.scrollHeight) }, [messages, interim, thinking])
-  useEffect(() => () => (session.current?.disconnect(), stopSpeaking()), [])
-  // Register the session with the server as soon as the chat opens.
+  useEffect(() => () => (session.current?.disconnect(), stopSpeaking(), tutorAbort.current?.abort()), [])
+  // Register the session with the server as soon as the chat opens; with the AI teacher service, the teacher opens the scenario.
   useEffect(() => {
-    sessionId.current = backend.startSession(scenario.id).then((s) => s.id)
+    let gone = false
+    const opened = backend.startSession(scenario.id)
+    sessionId.current = opened.then((s) => s.id)
     sessionId.current.catch(() => undefined) // surfaced when ending
+    opened
+      .then((s) => {
+        if (gone || !s.english_tutor) return
+        tutorConn.current = s.english_tutor
+        setTutor(s.english_tutor)
+        void tutorTurn(s.id, null)
+      })
+      .catch(() => undefined)
+    return () => { gone = true }
   }, [backend, scenario.id])
 
   const used = messages.filter((m) => m.who === 'me').map((m) => m.text.toLowerCase()).join(' ')
   const live = status === 'live' || status === 'connecting'
+  const typing = demo || tutor !== null // typed chat: the demo, or the AI teacher service (otherwise the practice is spoken)
   const mode = emmaMode({ flash, talking: replyTalking || speaking === 'bot', thinking, listening: speaking === 'user' || (focused && !live) })
 
   /** Emma reacts to what the learner just said: she celebrates a target word and helps with a mistake. */
@@ -74,11 +92,58 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
     }
   }
 
+  /** One turn of the AI teacher service: the teacher's line streams into a new bubble piece by piece. `text` null: the teacher
+   *  opens the scenario (in place of the fixed opener). When nothing comes back, the scripted teacher keeps the talk going. */
+  async function tutorTurn(id: string, text: string | null): Promise<{ english: string; fix: Fix | null }> {
+    const parts: Segment[] = []
+    let fix: Fix | null = null
+    const show = () => setMessages((m) => [...m.slice(0, -1), { who: 'ai', text: textOf(parts), parts: parts.slice() }])
+    setMessages((m) => (text === null ? [{ who: 'ai', text: '', parts: [] }] : [...m, { who: 'ai', text: '', parts: [] }]))
+    setThinking(true)
+    setStreaming(true)
+    const abort = (tutorAbort.current = new AbortController())
+    let failed: string | null
+    try {
+      let conn = tutorConn.current!
+      if (needsRefresh(conn)) conn = tutorConn.current = await backend.tutorToken(id)
+      const handlers = {
+        onSegment: (s: Segment) => (parts.push(s), setThinking(false), show()),
+        onMistake: (f: Fix) => ((fix = f), setMessages((m) => attachFix(m, f))),
+      }
+      failed = (await streamTurn(conn, id, text, crypto.randomUUID(), handlers, abort.signal)).failed
+    } catch (e) {
+      if (abort.signal.aborted) return { english: '', fix: null } // the chat was closed
+      failed = (e as Error).message
+    }
+    setThinking(false)
+    setStreaming(false)
+    if (failed && !parts.length) {
+      parts.push({ lang: 'en', text: text === null ? scenario.opener : scriptedReply(scenario, convo.current.filter((m) => m.text)) })
+      show()
+    }
+    return { english: englishOf(parts), fix }
+  }
+
+  /** Read the teacher's line aloud, or just move Emma's mouth for as long as reading it would take. */
+  function sayReply(reply: string) {
+    if (!reply) return
+    if (readAloud) speak(reply, { onstart: () => setReplyTalking(true), onend: () => setReplyTalking(false) })
+    else (setReplyTalking(true), timers.current.push(window.setTimeout(() => setReplyTalking(false), talkMs(reply))))
+  }
+
   async function sendText() {
     const text = draft.trim()
-    if (!text || thinking) return
+    if (!text || thinking || streaming) return
     setDraft('')
     setHintWord('')
+    if (tutorConn.current) {
+      // the AI teacher corrects in its own words (and may note the mistake): no guess from the page
+      setMessages((m) => [...m, { who: 'me', text }])
+      const { english, fix } = await tutorTurn(await sessionId.current!, text)
+      react(text, fix)
+      sayReply(english)
+      return
+    }
     const fix = checkGrammar(text, lang)
     setMessages((m) => [...m, { who: 'me', text, fix }])
     setThinking(true)
@@ -86,8 +151,7 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
     setThinking(false)
     setMessages((m) => [...m, { who: 'ai', text: reply }])
     react(text, fix)
-    if (readAloud) speak(reply, { onstart: () => setReplyTalking(true), onend: () => setReplyTalking(false) })
-    else (setReplyTalking(true), timers.current.push(window.setTimeout(() => setReplyTalking(false), talkMs(reply))))
+    sayReply(reply)
   }
 
   function toggleReadAloud() {
@@ -126,7 +190,8 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
     setEndError('')
     try {
       const id = await sessionId.current!
-      onEnd(await backend.completeSession(id, messages, (Date.now() - startedAt.current) / 1000))
+      // a bubble the teacher never filled has no text: not sent (with the AI teacher service the server scores its own copy anyway)
+      onEnd(await backend.completeSession(id, messages.filter((m) => m.text), (Date.now() - startedAt.current) / 1000))
     } catch (e) {
       setEndError(t('chat.saveError', { msg: (e as Error).message }))
       setEnding(false)
@@ -154,7 +219,18 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
         <div ref={box} className="msgs">
           {messages.map((m, i) => (
             <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: m.who === 'me' ? 'flex-end' : 'flex-start' }}>
-              <div className="bubble" style={{ background: m.who === 'me' ? 'var(--color-accent-800)' : 'var(--color-neutral-800)' }}>{m.text}</div>
+              {(m.text || !m.parts) && (
+                <div className="bubble" style={{ background: m.who === 'me' ? 'var(--color-accent-800)' : 'var(--color-neutral-800)' }}>
+                  {m.parts?.length
+                    ? m.parts.map((p, j) => (
+                        <span key={j} lang={p.lang} data-seg={p.lang} style={p.lang === 'vi' ? { fontStyle: 'italic', color: 'var(--color-neutral-300)' } : undefined}>
+                          {j > 0 && ' '}
+                          {p.text}
+                        </span>
+                      ))
+                    : m.text}
+                </div>
+              )}
               {m.fix && fixOn && (
                 <div className="fixbox">
                   <span style={{ color: 'var(--color-neutral-500)', textDecoration: 'line-through' }}>{m.fix.wrong}</span> <i className="ph ph-arrow-right" style={{ color: 'var(--color-accent)' }} />{' '}
@@ -175,14 +251,14 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
             className="input"
             style={{ flex: 1, minHeight: 40 }}
             value={draft}
-            disabled={!demo || live}
+            disabled={!typing || live}
             onChange={(e) => setDraft(e.target.value)}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onKeyDown={(e) => e.key === 'Enter' && sendText()}
-            placeholder={!demo ? t('chat.voiceOnly') : live ? t('chat.listeningPh') : t('chat.typePh')}
+            placeholder={!typing ? t('chat.voiceOnly') : live ? t('chat.listeningPh') : t('chat.typePh')}
           />
-          <button className="btn btn-primary" style={{ minHeight: 40 }} disabled={!demo || live || thinking} onClick={sendText}>
+          <button className="btn btn-primary" style={{ minHeight: 40 }} disabled={!typing || live || thinking || streaming} onClick={sendText}>
             {t('chat.send')} <i className="ph ph-paper-plane-right" />
           </button>
         </div>

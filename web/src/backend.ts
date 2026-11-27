@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminLogItem, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminLogItem, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
@@ -37,7 +37,10 @@ export interface Backend {
   submitPlacement(answers: { question_id: number; choice: number }[]): Promise<PlacementResult>
   scenarios(): Promise<Scenario[]>
   dashboard(): Promise<Dashboard>
-  startSession(scenarioId: string): Promise<{ id: string }>
+  /** Open a practice chat. `english_tutor`: the AI teacher service holds this chat, and the page streams the teacher from it. */
+  startSession(scenarioId: string): Promise<{ id: string; english_tutor?: EnglishTutorConn }>
+  /** A fresh token for an AI-teacher chat that is still open. */
+  tutorToken(sessionId: string): Promise<EnglishTutorConn>
   completeSession(id: string, messages: ChatMsg[], seconds: number): Promise<SessionResult>
   /** The learner's "find pictures for my words" run: its state. */
   findPicturesStatus(): Promise<FindPicturesStatus>
@@ -205,6 +208,7 @@ export const apiBackend: Backend = {
   scenarios: () => call('/scenarios'),
   dashboard: () => call('/dashboard'),
   startSession: (scenario_id) => call('/sessions', { method: 'POST', body: { scenario_id } }),
+  tutorToken: (id) => call(`/sessions/${id}/tutor-token`, { method: 'POST' }),
   findPicturesStatus: () => call('/vocab/pictures/find'),
   findPictures: () => call('/vocab/pictures/find', { method: 'POST' }),
   newsTopics: async () => (await call<{ topics: NewsTopic[] }>('/news/topics')).topics,
@@ -400,6 +404,7 @@ export function createOfflineBackend(): Backend {
       }
     },
     startSession: async () => ({ id: `offline-${Date.now()}` }),
+    tutorToken: async () => { throw new Error('offline') },
     findPicturesStatus: async () => ({ running: false, busy: false, total: 0, done: 0, found: 0, no_match: 0, stopped: '', finished_at: null, waiting: 0, available: false }),
     findPictures: async () => { throw new Error('offline') },
     newsTopics: async () => [],

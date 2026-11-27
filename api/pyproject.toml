@@ -13,6 +13,7 @@ dependencies = [
     "pillow>=13.0.0",
     "psycopg[binary]>=3.3.6",
     "pydantic-settings>=2.16.1",
+    "pyjwt>=2.15.1",
     "requests>=2.34.2",
     "sqlalchemy>=2",
     "uvicorn[standard]>=0.54.0",
