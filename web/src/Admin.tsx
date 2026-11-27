@@ -279,6 +279,7 @@ function ActionLog({ backend }: { backend: Backend }) {
 }
 
 const SOURCE: Record<AdminKey['source'], Key> = { admin: 'adm.keySourceAdmin', env: 'adm.keySourceEnv', none: 'adm.keySourceNone' }
+const NAME_RE = /^[A-Z][A-Z0-9_]{1,63}$/ // a new variable's name, as the server checks it
 const SAVED: Record<AdminKeysSaved['deploy'], Key> = { started: 'adm.keysSavedDeploy', cooldown: 'adm.keysSavedCooldown', not_configured: 'adm.keysSavedNoHook', failed: 'adm.keysSavedHookFailed' }
 
 /** The API keys (/env). A value is only ever typed here and sent to the server: the server never sends one back, so the boxes start empty and
@@ -289,6 +290,9 @@ function Keys({ backend }: { backend: Backend }) {
   const [failed, setFailed] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [shown, setShown] = useState<Record<string, boolean>>({}) // which boxes show what is being typed (never a saved value)
+  const [newName, setNewName] = useState('') // the variable being added
+  const [newValue, setNewValue] = useState('')
+  const [newShown, setNewShown] = useState(false)
   const [confirm, setConfirm] = useState<{ kind: 'save' } | { kind: 'clear'; name: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
@@ -297,8 +301,13 @@ function Keys({ backend }: { backend: Backend }) {
   if (!keys) return <p className="card-meta">{t('common.loading')}</p>
 
   const filled = Object.entries(draft).filter(([, v]) => v.trim() !== '')
+  const nameOk = NAME_RE.test(newName)
+  const payload = [...filled, ...(nameOk && newValue.trim() !== '' ? [[newName, newValue] as [string, string]] : [])]
   const groups = keys.items.reduce<Record<string, AdminKey[]>>((acc, k) => ({ ...acc, [k.group]: [...(acc[k.group] ?? []), k] }), {})
-  const problem = (e: unknown): string => (String(e).includes('422') ? t('adm.keysRefused') : String(e).includes('503') ? t('adm.keysOff') : t('adm.failed'))
+  const problem = (e: unknown): string => {
+    const m = String(e)
+    return m.includes('reserved_key') ? t('adm.varReserved') : m.includes('bad_name') ? t('adm.varBad') : m.includes('invalid_value') ? t('adm.varInvalid') : m.includes('too_many') ? t('adm.varTooMany') : m.includes('422') ? t('adm.keysRefused') : m.includes('503') ? t('adm.keysOff') : t('adm.failed')
+  }
 
   async function run(action: () => Promise<AdminKeysSaved>, done: (r: AdminKeysSaved) => string) {
     setBusy(true)
@@ -308,6 +317,9 @@ function Keys({ backend }: { backend: Backend }) {
       setKeys(r)
       setDraft({}) // the typed values leave the page as soon as they are saved
       setShown({})
+      setNewName('')
+      setNewValue('')
+      setNewShown(false)
       setNote({ ok: true, text: done(r) })
     } catch (e) {
       setNote({ ok: false, text: problem(e) })
@@ -316,7 +328,7 @@ function Keys({ backend }: { backend: Backend }) {
       setConfirm(null)
     }
   }
-  const save = () => run(() => backend.adminSaveKeys(Object.fromEntries(filled.map(([k, v]) => [k, v.trim()]))), (r) => t(SAVED[r.deploy]))
+  const save = () => run(() => backend.adminSaveKeys(Object.fromEntries(payload.map(([k, v]) => [k, v.trim()]))), (r) => t(SAVED[r.deploy]))
   const clear = (name: string) => run(() => backend.adminClearKey(name), () => t('adm.keysRemoved'))
 
   return (
@@ -325,8 +337,8 @@ function Keys({ backend }: { backend: Backend }) {
       {!keys.enabled && <p role="status" data-keys-off style={{ margin: 0, color: 'var(--color-danger)' }}>{t('adm.keysOff')}</p>}
       {keys.enabled && !keys.redeploy && <p role="status" className="card-meta" style={{ margin: 0 }}>{t('adm.keysNoHook')}</p>}
       {Object.entries(groups).map(([group, items]) => (
-        <section key={group} className="card" style={{ padding: 16, gap: 12 }} aria-label={group}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>{group}</h2>
+        <section key={group} className="card" style={{ padding: 16, gap: 12 }} aria-label={group === 'Added' ? t('adm.groupAdded') : group}>
+          <h2 style={{ margin: 0, fontSize: 16 }}>{group === 'Added' ? t('adm.groupAdded') : group}</h2>
           {items.map((k) => (
             <div key={k.name} data-key={k.name} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 8, alignItems: 'end' }}>
               <div style={{ minWidth: 0 }}>
@@ -349,16 +361,35 @@ function Keys({ backend }: { backend: Backend }) {
           ))}
         </section>
       ))}
-      {note && <p role={note.ok ? 'status' : 'alert'} data-keys-note style={{ margin: 0, color: note.ok ? 'var(--color-accent-700)' : 'var(--color-danger)' }}>{note.text}</p>}
+      <section className="card" data-add-variable style={{ padding: 16, gap: 10 }} aria-label={t('adm.varTitle')}>
+        <h2 style={{ margin: 0, fontSize: 16 }}>{t('adm.varTitle')}</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 8 }}>
+          <input
+            className="input" data-new-name style={{ minWidth: 0, fontFamily: 'monospace' }} value={newName} maxLength={64} spellCheck={false} autoComplete="off" autoCapitalize="characters"
+            disabled={!keys.enabled || busy} placeholder={t('adm.varNamePh')} aria-label={t('adm.varName')} aria-invalid={newName !== '' && !nameOk}
+            onChange={(e) => setNewName(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''))}
+          />
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <input
+              className="input" data-new-value style={{ flex: 1, minWidth: 0 }} type={newShown ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={2000}
+              disabled={!keys.enabled || busy} value={newValue} placeholder={t('adm.varValue')} aria-label={t('adm.varValue')} onChange={(e) => setNewValue(e.target.value)}
+            />
+            <button type="button" className="btn btn-ghost" data-new-eye aria-pressed={newShown} disabled={!keys.enabled} title={t(newShown ? 'adm.keyHide' : 'adm.keyShow')} aria-label={t(newShown ? 'adm.keyHide' : 'adm.keyShow')} onClick={() => setNewShown((v) => !v)}><i className={`ph ${newShown ? 'ph-eye-slash' : 'ph-eye'}`} /></button>
+          </div>
+        </div>
+        {newName !== '' && !nameOk && <p role="alert" data-new-bad style={{ margin: 0, fontSize: 13, color: 'var(--color-danger)' }}>{t('adm.varBad')}</p>}
+        <p className="card-meta" style={{ margin: 0 }}>{t('adm.varNote')}</p>
+      </section>
+      {note && <p role={note.ok ? 'status' : 'alert'} data-keys-note style={{ margin: 0, color: note.ok ? 'var(--color-accent-300)' : 'var(--color-danger)' }}>{note.text}</p>} {/* inside the app shell the colour ramps are flipped: 300 is the strong accent */}
       <div>
-        <button type="button" className="btn btn-primary" data-keys-save disabled={!keys.enabled || busy || filled.length === 0} onClick={() => setConfirm({ kind: 'save' })}>{keys.redeploy ? t('adm.keysSave') : t('adm.keysSaveOnly')}</button>
-        {filled.length === 0 && keys.enabled && <span className="card-meta" style={{ marginLeft: 12 }}>{t('adm.keysNothing')}</span>}
+        <button type="button" className="btn btn-primary" data-keys-save disabled={!keys.enabled || busy || payload.length === 0} onClick={() => setConfirm({ kind: 'save' })}>{keys.redeploy ? t('adm.keysSave') : t('adm.keysSaveOnly')}</button>
+        {payload.length === 0 && keys.enabled && <span className="card-meta" style={{ marginLeft: 12 }}>{t('adm.keysNothing')}</span>}
       </div>
       {confirm && (
         <Modal title={confirm.kind === 'save' ? t('adm.keysSave') : t('adm.keyClear')} onClose={() => setConfirm(null)}>
           <p style={{ margin: 0 }}>
             {confirm.kind === 'save'
-              ? t(keys.redeploy ? 'adm.keysConfirm' : 'adm.keysConfirmNoDeploy', { n: filled.length })
+              ? t(keys.redeploy ? 'adm.keysConfirm' : 'adm.keysConfirmNoDeploy', { n: payload.length })
               : t('adm.keysConfirmClear', { name: confirm.name })}
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>

@@ -1,16 +1,29 @@
-"""API keys an admin sets from the keys page (/env): stored encrypted, applied to the running settings.
+"""Keys and variables an admin sets from the keys page (/env): stored encrypted, applied to the running app.
 
-- Only the names in EDITABLE can be set. Never DATABASE_URL, SECRETS_MASTER_KEY, ADMIN_EMAILS or the deploy hook: a wrong value there
-  could lock everybody out, and the page must not be a way to read or change how admins are chosen.
-- A stored value overrides the environment variable of the same name; clearing it brings the environment value back.
-- Values are encrypted with SECRETS_MASTER_KEY (Fernet). Nothing here returns a value: the page learns only "set", the source and the
-  last four characters (none for a short value), and nothing logs one.
+Three kinds of name can be set:
+
+- **keys** in EDITABLE: the API keys the app has code for (Gemini, R2, email ...). They replace the setting of the same name.
+- **config** in CONFIG: plain settings (the Gemini model, a feature switch ...). The value is checked against the setting's type and
+  replaces it, so changing a model needs no redeploy by hand.
+- **variables**: any other name made of capitals, digits and underscores. It becomes an environment variable of the running app, for code
+  that reads it by that name (it does nothing until some code does).
+
+What can never be set: every other setting of the app (DATABASE_URL, SECRETS_MASTER_KEY, ADMIN_EMAILS, a service URL that receives keys,
+the testing switches ...: a new setting is refused until it is listed here on purpose) and the names that change how the process runs
+(PATH, PYTHONPATH, LD_PRELOAD, proxies, certificates ...). A wrong value in those could lock everybody out or send keys elsewhere.
+
+A stored value overrides the environment's; removing it brings the environment's value back. Values are encrypted with SECRETS_MASTER_KEY
+(Fernet). Nothing here returns a value: the page learns only "set", the source and the last four characters (none for a short value), and
+nothing logs one.
 """
 import logging
+import os
+import re
 from datetime import datetime, timezone
 
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import select
+from pydantic import TypeAdapter, ValidationError
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -40,11 +53,26 @@ EDITABLE: dict[str, tuple[str, str]] = {
     "resend_api_key": ("Email", "Resend API key"),
     "smtp_password": ("Email", "SMTP password"),
 }
+# Plain settings that may be changed (typed). A setting not listed here or above cannot be touched from the page.
+CONFIG: frozenset[str] = frozenset({
+    "analysis_model", "news_models", "news_fast_models", "news_fulltext", "image_search", "word_image_sets",
+    "email_provider", "email_from", "email_from_name", "email_signup", "teacher_engine", "english_tutor_default_persona",
+})
+NAME = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
+# Names that change how the process runs, or that other services read: never set from the page.
+BLOCKED_NAMES = frozenset({
+    "PATH", "HOME", "USER", "SHELL", "LANG", "TZ", "TERM", "TMPDIR", "PORT", "HOST", "HOSTNAME", "PWD", "IFS", "ENV",
+    "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
+})
+BLOCKED_PREFIXES = ("LD_", "DYLD_", "PYTHON", "UV_", "PIP_", "UVICORN_", "RENDER", "PG", "DATABASE", "SECRETS_", "ADMIN_",
+                    "COOKIE_", "CORS_", "GOOGLE_FAKE", "ALEMBIC", "SQLALCHEMY", "SSL_", "REQUESTS_", "CURL_", "AWS_")
 MAX_VALUE = 2000
+MAX_ADDED = 50  # variables and config added on top of the listed keys
 SHOW_LAST = 4
 SHORTEST_WITH_LAST4 = 12  # a shorter value shows nothing of itself
 
-_originals: dict[str, object] | None = None  # what the environment gave, to go back to when an override is cleared
+_originals: dict[str, object] | None = None  # what the environment gave the listed keys, to go back to when one is cleared
+_added: dict[str, tuple[str, object]] = {}  # added name -> (kind, what it was before: a setting's value, or an environment variable or None)
 
 
 def _fernet() -> Fernet | None:
@@ -72,15 +100,50 @@ def _remember_originals(settings: Settings) -> None:
 def reset_for_tests() -> None:
     global _originals
     _originals = None
+    _added.clear()
 
 
 def last4(value: str) -> str:
     return value[-SHOW_LAST:] if len(value) >= SHORTEST_WITH_LAST4 else ""
 
 
+def kind_of(name: str) -> tuple[str, str]:
+    """(field, "key" | "config" | "env") for a name, or ValueError("bad_name" | "reserved_key").
+
+    A listed key may be written in any case (gemini_api_key); any other name must already be CAPITALS_DIGITS_UNDERSCORES."""
+    name = name.strip()
+    if name.lower() in EDITABLE:
+        return name.lower(), "key"
+    if not NAME.fullmatch(name):
+        raise ValueError("bad_name")
+    field = name.lower()
+    if field in CONFIG:
+        return field, "config"
+    if field in Settings.model_fields or name in BLOCKED_NAMES or name.startswith(BLOCKED_PREFIXES):
+        raise ValueError("reserved_key")
+    return field, "env"
+
+
+def _coerce(field: str, value: str):
+    try:
+        return TypeAdapter(Settings.model_fields[field].annotation).validate_python(value)
+    except ValidationError:
+        raise ValueError("invalid_value") from None
+
+
+def _revert_added(settings: Settings, field: str) -> None:
+    kind, before = _added.pop(field)
+    if kind == "config":
+        setattr(settings, field, before)
+    elif before is None:
+        os.environ.pop(field.upper(), None)
+    else:
+        os.environ[field.upper()] = before  # type: ignore[assignment]
+
+
 def apply_overrides(db: Session, settings: Settings | None = None) -> int:
-    """Make the running settings match the database: a stored key replaces the environment's, a cleared one gives it back. Returns how many
-    keys come from the database. Safe to call at any time and with no table yet (nothing changes)."""
+    """Make the running app match the database: a stored key, setting or variable replaces the environment's, a cleared one gives it back.
+    Returns how many come from the database. Safe to call at any time and with no table yet (nothing changes)."""
     settings = settings or get_settings()
     _remember_originals(settings)
     fernet = _fernet()
@@ -100,11 +163,39 @@ def apply_overrides(db: Session, settings: Settings | None = None) -> int:
             except InvalidToken:
                 log.warning("Stored key %s cannot be decrypted (wrong SECRETS_MASTER_KEY?); using the environment value", name)
         setattr(settings, name, value)
+
+    extra = {n: r for n, r in rows.items() if n not in EDITABLE}
+    for field in [f for f in _added if f not in extra]:
+        _revert_added(settings, field)  # removed from the page: back to what it was
+    for field, row in extra.items():
+        if fernet is None:
+            break
+        try:
+            value = fernet.decrypt(row.ciphertext.encode()).decode()
+            _, kind = kind_of(field.upper())
+        except InvalidToken:
+            log.warning("Stored value %s cannot be decrypted (wrong SECRETS_MASTER_KEY?); ignored", field)
+            continue
+        except ValueError:
+            log.warning("Stored value %s is not allowed (any more); ignored", field)
+            continue
+        if field not in _added:
+            _added[field] = (kind, getattr(settings, field) if kind == "config" else os.environ.get(field.upper()))
+        if kind == "config":
+            try:
+                setattr(settings, field, _coerce(field, value))
+            except ValueError:
+                log.warning("Stored value %s does not fit the setting's type; ignored", field)
+                continue
+        else:
+            os.environ[field.upper()] = value
+        applied += 1
     return applied
 
 
 def status(db: Session) -> list[dict]:
-    """Every editable key as the page shows it: whether it is set, where it comes from, and its last characters. Never a value."""
+    """Every listed key, then each added variable, as the page shows it: whether it is set, where it comes from and its last characters.
+    Never a value."""
     settings = get_settings()
     _remember_originals(settings)
     rows = {r.name: r for r in db.scalars(select(AppSecret)).all()}
@@ -120,31 +211,38 @@ def status(db: Session) -> list[dict]:
             "source": "admin" if row is not None else "env" if from_env else "none",
             "last4": row.last4 if row is not None else "",
             "updated_at": row.updated_at.isoformat() if row is not None else None,
+            "custom": False,
+        })
+    for name in sorted(n for n in rows if n not in EDITABLE):
+        row = rows[name]
+        out.append({
+            "name": name.upper(), "group": "Added", "label": name.upper(), "set": True, "source": "admin",
+            "last4": row.last4, "updated_at": row.updated_at.isoformat(), "custom": True,
         })
     return out
 
 
-def _field(name: str) -> str:
-    field = name.strip().lower()
-    if field not in EDITABLE:
-        raise ValueError("unknown_key")
-    return field
-
-
 def set_many(db: Session, admin_ref: str, values: dict[str, str]) -> list[str]:
-    """Store (encrypted) the given keys. Raises ValueError("unknown_key" | "empty_value" | "too_long" | "no_master_key")."""
+    """Store (encrypted) the given values. Raises ValueError("no_master_key" | "bad_name" | "reserved_key" | "empty_value" | "too_long" |
+    "invalid_value" | "too_many"). All or nothing."""
     fernet = _fernet()
     if fernet is None:
         raise ValueError("no_master_key")
     clean: dict[str, str] = {}
     for name, value in values.items():
-        field = _field(name)
+        field, kind = kind_of(name)
         value = value.strip()
         if not value:
             raise ValueError("empty_value")
-        if len(value) > MAX_VALUE or "\n" in value or "\r" in value:
+        if len(value) > MAX_VALUE or "\n" in value or "\r" in value or "\x00" in value:
             raise ValueError("too_long")
+        if kind == "config":
+            _coerce(field, value)  # refused now, not ignored at the next start
         clean[field] = value
+    stored = set(db.scalars(select(AppSecret.name)).all())
+    added_after = len({f for f in stored | set(clean) if f not in EDITABLE})
+    if added_after > MAX_ADDED:
+        raise ValueError("too_many")
     now = datetime.now(timezone.utc)
     for field, value in clean.items():
         row = db.get(AppSecret, field)
@@ -158,8 +256,8 @@ def set_many(db: Session, admin_ref: str, values: dict[str, str]) -> list[str]:
 
 
 def clear(db: Session, name: str) -> str:
-    """Remove a stored key (the environment's value, if any, applies again). Returns the key's name."""
-    field = _field(name)
+    """Remove a stored value (the environment's, if any, applies again). Returns its name."""
+    field, _ = kind_of(name)
     row = db.get(AppSecret, field)
     if row is not None:
         db.delete(row)

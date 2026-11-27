@@ -1,4 +1,5 @@
 """The keys page (/env): admin only, values go in and never come out, stored encrypted, applied at once, redeploy asked."""
+import os
 import uuid
 from types import SimpleNamespace
 
@@ -21,8 +22,9 @@ def clean_state(monkeypatch):
     secret_store.reset_for_tests()
     deploy_hook.reset_for_tests()
     settings = get_settings()
-    for name in list(secret_store.EDITABLE) + ["secrets_master_key", "render_deploy_hook_url"]:
+    for name in list(secret_store.EDITABLE) + sorted(secret_store.CONFIG) + ["secrets_master_key", "render_deploy_hook_url"]:
         monkeypatch.setattr(settings, name, getattr(settings, name))  # monkeypatch restores the original value
+    monkeypatch.setattr(os, "environ", dict(os.environ))  # variables added by a test do not outlive it
     yield
     secret_store.reset_for_tests()
 
@@ -111,11 +113,97 @@ def test_clearing_brings_the_environment_value_back(client, boss, master, monkey
     assert item["source"] == "env"
 
 
-@pytest.mark.parametrize("values", [{"DATABASE_URL": "x"}, {"SECRETS_MASTER_KEY": "x"}, {"ADMIN_EMAILS": "me@x.com"}, {"nope": "x"}])
-def test_only_listed_keys_can_be_set(client, boss, master, values):
-    r = client.put("/api/admin/keys", json={"values": values})
-    assert r.status_code == 422 and r.json()["detail"] == "unknown_key"
-    assert client.delete("/api/admin/keys/DATABASE_URL").status_code == 422
+@pytest.mark.parametrize("name", [
+    "DATABASE_URL", "SECRETS_MASTER_KEY", "ADMIN_EMAILS", "RENDER_DEPLOY_HOOK_URL",  # how the app is run and who may administer it
+    "ENGLISH_TUTOR_URL", "PUBLIC_URL", "COOKIE_SECURE", "CORS_ORIGINS", "GOOGLE_FAKE_TOKENS", "IMAGE_FETCH_ALLOW_PRIVATE",  # other settings: refused until listed
+    "PATH", "HOME", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "PYTHONPATH", "HTTPS_PROXY", "SSL_CERT_FILE", "RENDER_EXTERNAL_URL", "PGHOST",  # the process itself
+])
+def test_dangerous_names_are_refused(client, boss, master, name):
+    r = client.put("/api/admin/keys", json={"values": {name: "x" * 20}})
+    assert r.status_code == 422 and r.json()["detail"] == "reserved_key"
+    assert client.delete(f"/api/admin/keys/{name}").status_code == 422
+    with SessionLocal() as db:
+        assert db.scalars(select(AppSecret)).all() == []
+
+
+@pytest.mark.parametrize("name", ["nope", "lower_case", "1ABC", "A", "HAS SPACE", "A-B", "É_X", "X" * 70, ""])
+def test_badly_formed_names_are_refused(client, boss, master, name):
+    r = client.put("/api/admin/keys", json={"values": {name: "value-12345"}})
+    assert r.status_code == 422 and r.json()["detail"] == "bad_name"
+
+
+def test_a_new_variable_can_be_added_and_becomes_an_environment_variable(client, boss, master, hook, monkeypatch):
+    monkeypatch.delenv("MY_NEW_FLAG", raising=False)
+    r = client.put("/api/admin/keys", json={"values": {"MY_NEW_FLAG": "  on-for-everybody  "}})
+    assert r.status_code == 200 and r.json()["saved"] == ["MY_NEW_FLAG"] and r.json()["deploy"] == "started"
+    assert os.environ["MY_NEW_FLAG"] == "on-for-everybody"  # in use now, for code that reads it by name
+    assert "on-for-everybody" not in r.text
+    item = next(i for i in r.json()["items"] if i["name"] == "MY_NEW_FLAG")
+    assert item["custom"] is True and item["group"] == "Added" and item["source"] == "admin" and item["last4"] == "body"
+    assert all(i["custom"] is False for i in r.json()["items"] if i["name"] != "MY_NEW_FLAG")
+    with SessionLocal() as db:
+        assert "on-for-everybody" not in db.get(AppSecret, "my_new_flag").ciphertext  # encrypted like the rest
+    r = client.delete("/api/admin/keys/MY_NEW_FLAG")
+    assert r.status_code == 200 and "MY_NEW_FLAG" not in os.environ  # removed: gone again
+    assert all(i["name"] != "MY_NEW_FLAG" for i in r.json()["items"])
+
+
+def test_removing_a_variable_restores_what_the_environment_had(client, boss, master, monkeypatch):
+    monkeypatch.setenv("MY_NEW_FLAG", "from-render")
+    client.put("/api/admin/keys", json={"values": {"MY_NEW_FLAG": "from-the-page"}})
+    assert os.environ["MY_NEW_FLAG"] == "from-the-page"
+    client.delete("/api/admin/keys/MY_NEW_FLAG")
+    assert os.environ["MY_NEW_FLAG"] == "from-render"
+
+
+def test_a_variable_is_applied_again_after_a_restart(client, boss, master, monkeypatch):
+    monkeypatch.delenv("MY_NEW_FLAG", raising=False)
+    client.put("/api/admin/keys", json={"values": {"MY_NEW_FLAG": "still-here-123"}})
+    monkeypatch.delenv("MY_NEW_FLAG")  # a fresh process does not have it
+    secret_store.reset_for_tests()
+    with SessionLocal() as db:
+        assert secret_store.apply_overrides(db) == 1
+    assert os.environ["MY_NEW_FLAG"] == "still-here-123"
+
+
+def test_a_setting_can_be_changed_and_is_checked_against_its_type(client, boss, master, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "analysis_model", "gemini-3.1-flash-lite")
+    monkeypatch.setattr(settings, "news_fulltext", False)
+    secret_store.reset_for_tests()
+    r = client.put("/api/admin/keys", json={"values": {"ANALYSIS_MODEL": "gemini-flash-lite-latest", "NEWS_FULLTEXT": "true"}})
+    assert r.status_code == 200
+    assert settings.analysis_model == "gemini-flash-lite-latest" and settings.news_fulltext is True  # typed, not the string "true"
+    assert "ANALYSIS_MODEL" not in os.environ
+    assert client.put("/api/admin/keys", json={"values": {"NEWS_FULLTEXT": "maybe"}}).json()["detail"] == "invalid_value"
+    assert settings.news_fulltext is True  # the bad value changed nothing
+    client.delete("/api/admin/keys/ANALYSIS_MODEL")
+    client.delete("/api/admin/keys/NEWS_FULLTEXT")
+    assert settings.analysis_model == "gemini-3.1-flash-lite" and settings.news_fulltext is False
+
+
+def test_a_bad_value_for_a_setting_stores_nothing(client, boss, master):
+    r = client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET, "SESSION_DAYS": "x"}})
+    assert r.status_code == 422  # session_days is not a listed setting: refused as a whole
+    r = client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET, "NEWS_FULLTEXT": "maybe"}})
+    assert r.status_code == 422 and r.json()["detail"] == "invalid_value"
+    with SessionLocal() as db:
+        assert db.scalars(select(AppSecret)).all() == []
+
+
+def test_only_so_many_variables_can_be_added(client, boss, master, monkeypatch):
+    for i in range(secret_store.MAX_ADDED):
+        monkeypatch.delenv(f"VAR_{i:02}", raising=False)
+    names = {f"VAR_{i:02}": f"value-{i:05}" for i in range(secret_store.MAX_ADDED)}
+    batch = list(names.items())
+    for part in (batch[:30], batch[30:]):  # a request carries at most 40 values
+        assert client.put("/api/admin/keys", json={"values": dict(part)}).status_code == 200
+    assert client.put("/api/admin/keys", json={"values": dict(batch[:41] + [("EXTRA_ONE", "value-12345")])}).status_code == 422
+    r = client.put("/api/admin/keys", json={"values": {"ONE_TOO_MANY": "value-12345"}})
+    assert r.status_code == 422 and r.json()["detail"] == "too_many"
+    assert client.put("/api/admin/keys", json={"values": {"VAR_00": "changed-12345"}}).status_code == 200  # changing one is fine
+    for name in names:
+        os.environ.pop(name, None)
 
 
 @pytest.mark.parametrize("value", ["", "   ", "line\nbreak", "x" * 2001])
