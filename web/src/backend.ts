@@ -34,6 +34,8 @@ export interface Backend {
   adminKeys(): Promise<AdminKeys>
   adminSaveKeys(values: Record<string, string>): Promise<AdminKeysSaved>
   adminClearKey(name: string): Promise<AdminKeysSaved>
+  /** Ask Render to redeploy now (a deploy hook), without saving anything. */
+  adminRedeploy(): Promise<{ deploy: AdminKeysSaved['deploy'] }>
   adminFeedback(status: FeedbackStatus | 'all', offset?: number): Promise<AdminFeedbackPage>
   adminSetFeedback(id: number, status: FeedbackStatus): Promise<void>
   adminDeleteFeedback(id: number): Promise<void>
@@ -207,6 +209,7 @@ export const apiBackend: Backend = {
   adminKeys: () => call('/admin/keys'),
   adminSaveKeys: (values) => call('/admin/keys', { method: 'PUT', body: { values } }),
   adminClearKey: (name) => call(`/admin/keys/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+  adminRedeploy: () => call('/admin/redeploy', { method: 'POST' }),
   adminFeedback: (status, offset = 0) => call(`/admin/feedback?status=${status}&limit=30&offset=${offset}`),
   adminSetFeedback: async (id, status) => void (await call(`/admin/feedback/${id}`, { method: 'PATCH', body: { status } })),
   adminDeleteFeedback: async (id) => void (await call(`/admin/feedback/${id}`, { method: 'DELETE' })),
@@ -385,6 +388,7 @@ export function createOfflineBackend(): Backend {
     adminKeys: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminSaveKeys: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminClearKey: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminRedeploy: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminSetFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminDeleteFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },

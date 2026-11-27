@@ -191,7 +191,7 @@ def delete_feedback(feedback_id: int, _: AdminUser, db: DbDep):
 
 
 class KeysIn(BaseModel):
-    values: dict[str, str] = Field(max_length=40)  # a listed key, a setting that may be changed, or a new variable (see services/secret_store.py)
+    values: dict[str, str] = Field(max_length=100)  # a listed key, a setting that may be changed, or a new variable (see services/secret_store.py); many at once
 
 
 def _keys_out(db) -> dict:
@@ -237,3 +237,13 @@ def clear_key(name: str, admin: AdminUser, db: DbDep, response: Response):
     db.commit()
     secret_store.apply_overrides(db)
     return {**_keys_out(db), "cleared": cleared, "deploy": deploy_hook.trigger()}
+
+
+@router.post("/redeploy")
+def redeploy(admin: AdminUser, db: DbDep, response: Response):
+    """Ask Render to redeploy now (the deploy hook), without saving anything. At most once every two minutes."""
+    _no_store(response)
+    result = deploy_hook.trigger()
+    db.add(AdminAction(admin_ref=str(admin.id)[:8], action="redeploy", target_ref="", detail=result))
+    db.commit()
+    return {"deploy": result}

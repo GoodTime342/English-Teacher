@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Backend } from './backend'
 import { useI18n, type Key } from './i18n'
 import Modal from './Modal'
+import { NAME_RE, parseVariables } from './pasteVariables'
 import Segmented from './Segmented'
 import type { AdminFeedback, AdminFeedbackPage, AdminKey, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminPerson, AdminUserRow, FeedbackStatus } from './types'
 
@@ -279,7 +280,8 @@ function ActionLog({ backend }: { backend: Backend }) {
 }
 
 const SOURCE: Record<AdminKey['source'], Key> = { admin: 'adm.keySourceAdmin', env: 'adm.keySourceEnv', none: 'adm.keySourceNone' }
-const NAME_RE = /^[A-Z][A-Z0-9_]{1,63}$/ // a new variable's name, as the server checks it
+const REDEPLOY: Record<AdminKeysSaved['deploy'], Key> = { started: 'adm.redeployStarted', cooldown: 'adm.redeployCooldown', not_configured: 'adm.keysNoHook', failed: 'adm.redeployFailed' }
+const MOST_AT_ONCE = 100 // what the server takes in one request
 const SAVED: Record<AdminKeysSaved['deploy'], Key> = { started: 'adm.keysSavedDeploy', cooldown: 'adm.keysSavedCooldown', not_configured: 'adm.keysSavedNoHook', failed: 'adm.keysSavedHookFailed' }
 
 /** The API keys (/env). A value is only ever typed here and sent to the server: the server never sends one back, so the boxes start empty and
@@ -293,7 +295,9 @@ function Keys({ backend }: { backend: Backend }) {
   const [newName, setNewName] = useState('') // the variable being added
   const [newValue, setNewValue] = useState('')
   const [newShown, setNewShown] = useState(false)
-  const [confirm, setConfirm] = useState<{ kind: 'save' } | { kind: 'clear'; name: string } | null>(null)
+  const [pasted, setPasted] = useState('') // several variables pasted at once, one NAME=value per line
+  const [pastedShown, setPastedShown] = useState(false)
+  const [confirm, setConfirm] = useState<{ kind: 'save' } | { kind: 'redeploy' } | { kind: 'clear'; name: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
   useEffect(() => { backend.adminKeys().then(setKeys, () => setFailed(true)) }, [backend])
@@ -302,7 +306,10 @@ function Keys({ backend }: { backend: Backend }) {
 
   const filled = Object.entries(draft).filter(([, v]) => v.trim() !== '')
   const nameOk = NAME_RE.test(newName)
-  const payload = [...filled, ...(nameOk && newValue.trim() !== '' ? [[newName, newValue] as [string, string]] : [])]
+  const parsed = parseVariables(pasted)
+  const single: [string, string][] = nameOk && newValue.trim() !== '' ? [[newName, newValue]] : []
+  const payload = [...new Map<string, string>([...filled, ...single, ...parsed.entries]).entries()] // one list; a name typed twice counts once
+  const blocked = parsed.problems.length > 0 || payload.length > MOST_AT_ONCE
   const groups = keys.items.reduce<Record<string, AdminKey[]>>((acc, k) => ({ ...acc, [k.group]: [...(acc[k.group] ?? []), k] }), {})
   const problem = (e: unknown): string => {
     const m = String(e)
@@ -320,6 +327,8 @@ function Keys({ backend }: { backend: Backend }) {
       setNewName('')
       setNewValue('')
       setNewShown(false)
+      setPasted('')
+      setPastedShown(false)
       setNote({ ok: true, text: done(r) })
     } catch (e) {
       setNote({ ok: false, text: problem(e) })
@@ -330,6 +339,19 @@ function Keys({ backend }: { backend: Backend }) {
   }
   const save = () => run(() => backend.adminSaveKeys(Object.fromEntries(payload.map(([k, v]) => [k, v.trim()]))), (r) => t(SAVED[r.deploy]))
   const clear = (name: string) => run(() => backend.adminClearKey(name), () => t('adm.keysRemoved'))
+  async function redeployNow() {
+    setBusy(true)
+    setNote(null)
+    try {
+      const r = await backend.adminRedeploy()
+      setNote({ ok: r.deploy === 'started' || r.deploy === 'cooldown', text: t(REDEPLOY[r.deploy]) })
+    } catch (e) {
+      setNote({ ok: false, text: problem(e) })
+    } finally {
+      setBusy(false)
+      setConfirm(null)
+    }
+  }
 
   return (
     <div data-admin-keys style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -377,24 +399,42 @@ function Keys({ backend }: { backend: Backend }) {
             <button type="button" className="btn btn-ghost" data-new-eye aria-pressed={newShown} disabled={!keys.enabled} title={t(newShown ? 'adm.keyHide' : 'adm.keyShow')} aria-label={t(newShown ? 'adm.keyHide' : 'adm.keyShow')} onClick={() => setNewShown((v) => !v)}><i className={`ph ${newShown ? 'ph-eye-slash' : 'ph-eye'}`} /></button>
           </div>
         </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <label htmlFor="paste-variables" style={{ fontSize: 14, fontWeight: 500 }}>{t('adm.pasteTitle')}</label>
+            <button type="button" className="btn btn-ghost" data-paste-eye aria-pressed={pastedShown} disabled={!keys.enabled} title={t(pastedShown ? 'adm.keyHide' : 'adm.keyShow')} aria-label={t(pastedShown ? 'adm.keyHide' : 'adm.keyShow')} onClick={() => setPastedShown((v) => !v)}><i className={`ph ${pastedShown ? 'ph-eye-slash' : 'ph-eye'}`} /></button>
+          </div>
+          <textarea
+            id="paste-variables" className="input" data-paste rows={4} spellCheck={false} autoComplete="off" autoCapitalize="off" autoCorrect="off" disabled={!keys.enabled || busy}
+            value={pasted} placeholder={'MY_KEY=value\nOTHER_KEY=value'} onChange={(e) => setPasted(e.target.value)}
+            style={{ fontFamily: 'monospace', resize: 'vertical', ...(pastedShown ? {} : ({ WebkitTextSecurity: 'disc' } as object)) }}
+          />
+          <p className="card-meta" style={{ margin: 0 }}>{t('adm.pasteHint')}</p>
+          {parsed.entries.length > 0 && parsed.problems.length === 0 && <p role="status" data-paste-ready className="card-meta" style={{ margin: 0 }}>{t('adm.pasteReady', { n: parsed.entries.length })}</p>}
+          {parsed.problems.length > 0 && <p role="alert" data-paste-bad style={{ margin: 0, fontSize: 13, color: 'var(--color-danger)' }}>{t('adm.pasteProblems', { n: parsed.problems.length, lines: parsed.problems.slice(0, 8).map((p) => p.line).join(', ') })}</p>}
+          {payload.length > MOST_AT_ONCE && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--color-danger)' }}>{t('adm.pasteTooMany')}</p>}
+        </div>
         {newName !== '' && !nameOk && <p role="alert" data-new-bad style={{ margin: 0, fontSize: 13, color: 'var(--color-danger)' }}>{t('adm.varBad')}</p>}
         <p className="card-meta" style={{ margin: 0 }}>{t('adm.varNote')}</p>
       </section>
       {note && <p role={note.ok ? 'status' : 'alert'} data-keys-note style={{ margin: 0, color: note.ok ? 'var(--color-accent-300)' : 'var(--color-danger)' }}>{note.text}</p>} {/* inside the app shell the colour ramps are flipped: 300 is the strong accent */}
       <div>
-        <button type="button" className="btn btn-primary" data-keys-save disabled={!keys.enabled || busy || payload.length === 0} onClick={() => setConfirm({ kind: 'save' })}>{keys.redeploy ? t('adm.keysSave') : t('adm.keysSaveOnly')}</button>
+        <button type="button" className="btn btn-primary" data-keys-save disabled={!keys.enabled || busy || blocked || payload.length === 0} onClick={() => setConfirm({ kind: 'save' })}>{keys.redeploy ? t('adm.keysSave') : t('adm.keysSaveOnly')}</button>
         {payload.length === 0 && keys.enabled && <span className="card-meta" style={{ marginLeft: 12 }}>{t('adm.keysNothing')}</span>}
+        <button type="button" className="btn btn-secondary" data-keys-redeploy disabled={!keys.redeploy || busy} title={keys.redeploy ? undefined : t('adm.keysNoHook')} style={{ marginLeft: 12 }} onClick={() => setConfirm({ kind: 'redeploy' })}>{t('adm.redeployNow')}</button>
       </div>
       {confirm && (
-        <Modal title={confirm.kind === 'save' ? t('adm.keysSave') : t('adm.keyClear')} onClose={() => setConfirm(null)}>
+        <Modal title={confirm.kind === 'save' ? t('adm.keysSave') : confirm.kind === 'redeploy' ? t('adm.redeployNow') : t('adm.keyClear')} onClose={() => setConfirm(null)}>
           <p style={{ margin: 0 }}>
             {confirm.kind === 'save'
               ? t(keys.redeploy ? 'adm.keysConfirm' : 'adm.keysConfirmNoDeploy', { n: payload.length })
-              : t('adm.keysConfirmClear', { name: confirm.name })}
+              : confirm.kind === 'redeploy'
+                ? t('adm.redeployConfirm')
+                : t('adm.keysConfirmClear', { name: confirm.name })}
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirm(null)}>{t('adm.cancel')}</button>
-            <button type="button" className="btn btn-primary" data-keys-confirm disabled={busy} onClick={() => (confirm.kind === 'save' ? save() : clear(confirm.name))}>{confirm.kind === 'save' ? t('adm.keysSaveOnly') : t('adm.keyClear')}</button>
+            <button type="button" className="btn btn-primary" data-keys-confirm disabled={busy} onClick={() => (confirm.kind === 'save' ? save() : confirm.kind === 'redeploy' ? redeployNow() : clear(confirm.name))}>{confirm.kind === 'save' ? t('adm.keysSaveOnly') : confirm.kind === 'redeploy' ? t('adm.redeployNow') : t('adm.keyClear')}</button>
           </div>
         </Modal>
       )}

@@ -195,10 +195,9 @@ def test_only_so_many_variables_can_be_added(client, boss, master, monkeypatch):
     for i in range(secret_store.MAX_ADDED):
         monkeypatch.delenv(f"VAR_{i:02}", raising=False)
     names = {f"VAR_{i:02}": f"value-{i:05}" for i in range(secret_store.MAX_ADDED)}
-    batch = list(names.items())
-    for part in (batch[:30], batch[30:]):  # a request carries at most 40 values
-        assert client.put("/api/admin/keys", json={"values": dict(part)}).status_code == 200
-    assert client.put("/api/admin/keys", json={"values": dict(batch[:41] + [("EXTRA_ONE", "value-12345")])}).status_code == 422
+    assert client.put("/api/admin/keys", json={"values": names}).status_code == 200  # all of them in one request
+    too_many = {f"BIG_{i:03}": "value-12345" for i in range(101)}
+    assert client.put("/api/admin/keys", json={"values": too_many}).status_code == 422  # a request carries at most 100
     r = client.put("/api/admin/keys", json={"values": {"ONE_TOO_MANY": "value-12345"}})
     assert r.status_code == 422 and r.json()["detail"] == "too_many"
     assert client.put("/api/admin/keys", json={"values": {"VAR_00": "changed-12345"}}).status_code == 200  # changing one is fine
@@ -263,3 +262,43 @@ def test_a_key_that_cannot_be_decrypted_falls_back_to_the_environment(client, bo
     with SessionLocal() as db:
         secret_store.apply_overrides(db)
     assert get_settings().gemini_api_key == "from-the-environment"
+
+
+def test_many_variables_can_be_saved_in_one_go_and_redeploy_once(client, boss, master, hook, monkeypatch):
+    values = {f"BULK_{i:02}": f"value-number-{i:03}" for i in range(30)}
+    for name in values:
+        monkeypatch.delenv(name, raising=False)
+    r = client.put("/api/admin/keys", json={"values": values})
+    assert r.status_code == 200 and sorted(r.json()["saved"]) == sorted(values) and r.json()["deploy"] == "started"
+    assert all(os.environ[n] == v for n, v in values.items())
+    assert len(hook) == 1  # thirty variables, one redeploy
+    assert sum(i["custom"] for i in r.json()["items"]) == 30
+    assert "value-number-" not in r.text
+
+
+def test_one_bad_name_among_many_stores_none_of_them(client, boss, master):
+    values = {"GOOD_ONE": "value-12345", "ALSO_GOOD": "value-67890", "DATABASE_URL": "x" * 20}
+    r = client.put("/api/admin/keys", json={"values": values})
+    assert r.status_code == 422 and r.json()["detail"] == "reserved_key"
+    with SessionLocal() as db:
+        assert db.scalars(select(AppSecret)).all() == []
+    assert "GOOD_ONE" not in os.environ
+
+
+def test_only_an_admin_can_ask_for_a_redeploy(client):
+    assert client.post("/api/admin/redeploy").status_code == 403
+
+
+def test_redeploy_now_calls_the_hook_once_and_is_logged(client, boss, hook):
+    assert client.post("/api/admin/redeploy").json() == {"deploy": "started"}
+    assert client.post("/api/admin/redeploy").json() == {"deploy": "cooldown"}
+    assert len(hook) == 1
+    with SessionLocal() as db:
+        rows = db.scalars(select(AdminAction).where(AdminAction.action == "redeploy")).all()
+    assert [r.detail for r in rows] == ["started", "cooldown"]
+    assert "hook-secret" not in client.get("/api/admin/log").text
+
+
+def test_redeploy_without_a_hook_says_so(client, boss, monkeypatch):
+    monkeypatch.setattr(get_settings(), "render_deploy_hook_url", None)
+    assert client.post("/api/admin/redeploy").json() == {"deploy": "not_configured"}

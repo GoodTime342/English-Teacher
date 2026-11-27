@@ -67,7 +67,7 @@ BLOCKED_NAMES = frozenset({
 BLOCKED_PREFIXES = ("LD_", "DYLD_", "PYTHON", "UV_", "PIP_", "UVICORN_", "RENDER", "PG", "DATABASE", "SECRETS_", "ADMIN_",
                     "COOKIE_", "CORS_", "GOOGLE_FAKE", "ALEMBIC", "SQLALCHEMY", "SSL_", "REQUESTS_", "CURL_", "AWS_")
 MAX_VALUE = 2000
-MAX_ADDED = 50  # variables and config added on top of the listed keys
+MAX_ADDED = 100  # variables and config added on top of the listed keys
 SHOW_LAST = 4
 SHORTEST_WITH_LAST4 = 12  # a shorter value shows nothing of itself
 
