@@ -40,6 +40,11 @@ test('the parts of a page that have an address of their own', () => {
   assert.deepEqual(parsePath('/vocabulary/review'), { page: 'vocab', article: null, sub: 'review' })
   assert.deepEqual(parsePath('/vocabulary/sets/demo-1/'), { page: 'vocab', article: null, sub: 'sets/demo-1' })
   assert.deepEqual(parsePath('/admin/overview'), { page: 'admin', article: null, sub: 'overview' })
+  // /env is the short address of the API keys tab; the page itself is still /admin/keys (and the app only shows it to admins)
+  assert.deepEqual(parsePath('/env'), { page: 'admin', article: null, sub: 'keys' })
+  assert.deepEqual(parsePath('/env/'), { page: 'admin', article: null, sub: 'keys' })
+  assert.deepEqual(parsePath('/admin/keys'), { page: 'admin', article: null, sub: 'keys' })
+  assert.equal(pathFor('admin', null, 'keys'), '/admin/keys')
   // /vocabulary/test is the vocabulary size test, not a part of the vocabulary page
   assert.deepEqual(parsePath('/vocabulary/test'), { page: 'vtest', article: null, sub: null })
 })

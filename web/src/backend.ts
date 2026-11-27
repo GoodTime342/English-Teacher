@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminLogItem, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
@@ -30,6 +30,10 @@ export interface Backend {
   adminEditUser(id: string, patch: { name?: string; level?: string; disabled?: boolean }): Promise<AdminUserRow>
   adminDeleteUser(id: string, confirm: string): Promise<void>
   adminLog(): Promise<AdminLogItem[]>
+  /** The API keys page (/env): values are only ever sent to the server, never back. */
+  adminKeys(): Promise<AdminKeys>
+  adminSaveKeys(values: Record<string, string>): Promise<AdminKeysSaved>
+  adminClearKey(name: string): Promise<AdminKeysSaved>
   adminFeedback(status: FeedbackStatus | 'all', offset?: number): Promise<AdminFeedbackPage>
   adminSetFeedback(id: number, status: FeedbackStatus): Promise<void>
   adminDeleteFeedback(id: number): Promise<void>
@@ -200,6 +204,9 @@ export const apiBackend: Backend = {
   adminEditUser: (id, patch) => call(`/admin/users/${id}`, { method: 'PATCH', body: patch }),
   adminDeleteUser: async (id, confirm) => void (await call(`/admin/users/${id}?confirm=${encodeURIComponent(confirm)}`, { method: 'DELETE' })),
   adminLog: async () => (await call<{ items: AdminLogItem[] }>('/admin/log')).items,
+  adminKeys: () => call('/admin/keys'),
+  adminSaveKeys: (values) => call('/admin/keys', { method: 'PUT', body: { values } }),
+  adminClearKey: (name) => call(`/admin/keys/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   adminFeedback: (status, offset = 0) => call(`/admin/feedback?status=${status}&limit=30&offset=${offset}`),
   adminSetFeedback: async (id, status) => void (await call(`/admin/feedback/${id}`, { method: 'PATCH', body: { status } })),
   adminDeleteFeedback: async (id) => void (await call(`/admin/feedback/${id}`, { method: 'DELETE' })),
@@ -375,6 +382,9 @@ export function createOfflineBackend(): Backend {
     adminEditUser: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminDeleteUser: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminLog: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminKeys: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminSaveKeys: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminClearKey: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminSetFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminDeleteFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },

@@ -32,7 +32,7 @@ const SUB: Partial<Record<Page, (s: string) => boolean>> = {
   vocab: (s) => ['learn', 'review', 'words', 'sets', 'quiz', 'plan', 'settings'].includes(s) || /^sets\/[A-Za-z0-9_-]{1,60}$/.test(s),
   pron: (s) => ['sounds', 'basic', 'text'].includes(s),
   shadow: (s) => ['levels', 'text'].includes(s),
-  admin: (s) => ['overview', 'users', 'log'].includes(s), // the feedback tab is the page itself
+  admin: (s) => ['overview', 'users', 'log', 'keys'].includes(s), // the feedback tab is the page itself
   arena: (s) => /^duel\/\d{1,9}$/.test(s), // a duel being played or its result
   friends: (s) => /^add\/[A-Za-z0-9]{4,12}$/.test(s), // a friend's invite link: the add box is filled in with their code
 }
@@ -47,6 +47,7 @@ export function pathFor(page: Page, article: number | null = null, sub: string |
  *  page), so they go to the scenario list; anything unknown goes home. */
 export function parsePath(pathname: string): Where {
   const clean = pathname.replace(/\/+$/, '') || '/'
+  if (clean === '/env') return { page: 'admin', article: null, sub: 'keys' } // the short address of the API keys tab (admins only, like /admin)
   const article = /^\/news\/(\d{1,9})$/.exec(clean)
   if (article) return { page: 'news', article: Number(article[1]), sub: null }
   if (clean === '/scenarios/talk' || clean === '/scenarios/summary') return { page: 'scen', article: null, sub: null }
