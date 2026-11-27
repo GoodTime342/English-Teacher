@@ -361,6 +361,19 @@ class AdminAction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
 
 
+class AppSecret(Base):
+    """An API key an admin set from the keys page (/env), encrypted with SECRETS_MASTER_KEY. It overrides the environment variable of the same name.
+    The value never leaves the server: the page only learns that it is set and its last four characters."""
+
+    __tablename__ = "app_secrets"
+
+    name: Mapped[str] = mapped_column(String(64), primary_key=True)  # a Settings field, e.g. gemini_api_key
+    ciphertext: Mapped[str] = mapped_column(Text)
+    last4: Mapped[str] = mapped_column(String(4), default="")  # "" when the value is too short to show any of it
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_by: Mapped[str] = mapped_column(String(8), default="")  # the first 8 characters of the admin's id
+
+
 class XpEvent(Base):
     """XP earned by one thing the learner did (a review, a word learned, a pronunciation try, a duel). Speaking and finished conversations
     are not here: their XP is worked out from the sessions and the daily speaking time, as before (services/xp.py adds the two)."""

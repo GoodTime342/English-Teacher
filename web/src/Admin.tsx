@@ -3,9 +3,9 @@ import type { Backend } from './backend'
 import { useI18n, type Key } from './i18n'
 import Modal from './Modal'
 import Segmented from './Segmented'
-import type { AdminFeedback, AdminFeedbackPage, AdminLogItem, AdminOverview, AdminPerson, AdminUserRow, FeedbackStatus } from './types'
+import type { AdminFeedback, AdminFeedbackPage, AdminKey, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminPerson, AdminUserRow, FeedbackStatus } from './types'
 
-type Tab = 'overview' | 'feedback' | 'users' | 'log'
+type Tab = 'overview' | 'feedback' | 'users' | 'log' | 'keys'
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
 const KIND: Record<AdminPerson['kind'], Key> = { google: 'adm.kindGoogle', password: 'adm.kindPassword', guest: 'adm.kindGuest', deleted: 'adm.kindDeleted' }
@@ -16,17 +16,18 @@ const who = (p: AdminPerson, anon: string) => `${p.name || anon} · ${p.ref || '
  *  the kind of account: the server sends nothing more, so there is no email, device id or anything they wrote or learned to see here. */
 export default function Admin({ backend, sub, onSub }: { backend: Backend; sub: string | null; onSub: (s: string | null) => void }) {
   const { t } = useI18n()
-  const tab: Tab = sub === 'overview' || sub === 'users' || sub === 'log' ? sub : 'feedback' // the tab is in the address (/admin/users)
+  const tab: Tab = sub === 'overview' || sub === 'users' || sub === 'log' || sub === 'keys' ? sub : 'feedback' // the tab is in the address (/admin/users)
   const setTab = (v: Tab) => onSub(v === 'feedback' ? null : v)
   return (
     <div data-admin style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 860 }}>
       <h1 style={{ margin: 0 }}>{t('adm.title')}</h1>
       <div className="card-meta">{t('adm.privacy')}</div>
-      <Segmented label={t('adm.title')} value={tab} onChange={setTab} options={[{ value: 'feedback', label: t('adm.feedback') }, { value: 'overview', label: t('adm.overview') }, { value: 'users', label: t('adm.users') }, { value: 'log', label: t('adm.tabLog') }]} />
+      <Segmented label={t('adm.title')} value={tab} onChange={setTab} options={[{ value: 'feedback', label: t('adm.feedback') }, { value: 'overview', label: t('adm.overview') }, { value: 'users', label: t('adm.users') }, { value: 'log', label: t('adm.tabLog') }, { value: 'keys', label: t('adm.tabKeys') }]} />
       {tab === 'overview' && <Overview backend={backend} />}
       {tab === 'feedback' && <Feedbacks backend={backend} />}
       {tab === 'users' && <Users backend={backend} />}
       {tab === 'log' && <ActionLog backend={backend} />}
+      {tab === 'keys' && <Keys backend={backend} />}
     </div>
   )
 }
@@ -274,5 +275,98 @@ function ActionLog({ backend }: { backend: Backend }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+const SOURCE: Record<AdminKey['source'], Key> = { admin: 'adm.keySourceAdmin', env: 'adm.keySourceEnv', none: 'adm.keySourceNone' }
+const SAVED: Record<AdminKeysSaved['deploy'], Key> = { started: 'adm.keysSavedDeploy', cooldown: 'adm.keysSavedCooldown', not_configured: 'adm.keysSavedNoHook', failed: 'adm.keysSavedHookFailed' }
+
+/** The API keys (/env). A value is only ever typed here and sent to the server: the server never sends one back, so the boxes start empty and
+ *  a key shows as set, where it comes from and its last characters. Saving asks Render to redeploy (when the server has a deploy hook). */
+function Keys({ backend }: { backend: Backend }) {
+  const { t, locale } = useI18n()
+  const [keys, setKeys] = useState<AdminKeys | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [draft, setDraft] = useState<Record<string, string>>({})
+  const [shown, setShown] = useState<Record<string, boolean>>({}) // which boxes show what is being typed (never a saved value)
+  const [confirm, setConfirm] = useState<{ kind: 'save' } | { kind: 'clear'; name: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => { backend.adminKeys().then(setKeys, () => setFailed(true)) }, [backend])
+  if (failed) return <p role="alert" style={{ color: 'var(--color-danger)' }}>{t('adm.failed')}</p>
+  if (!keys) return <p className="card-meta">{t('common.loading')}</p>
+
+  const filled = Object.entries(draft).filter(([, v]) => v.trim() !== '')
+  const groups = keys.items.reduce<Record<string, AdminKey[]>>((acc, k) => ({ ...acc, [k.group]: [...(acc[k.group] ?? []), k] }), {})
+  const problem = (e: unknown): string => (String(e).includes('422') ? t('adm.keysRefused') : String(e).includes('503') ? t('adm.keysOff') : t('adm.failed'))
+
+  async function run(action: () => Promise<AdminKeysSaved>, done: (r: AdminKeysSaved) => string) {
+    setBusy(true)
+    setNote(null)
+    try {
+      const r = await action()
+      setKeys(r)
+      setDraft({}) // the typed values leave the page as soon as they are saved
+      setShown({})
+      setNote({ ok: true, text: done(r) })
+    } catch (e) {
+      setNote({ ok: false, text: problem(e) })
+    } finally {
+      setBusy(false)
+      setConfirm(null)
+    }
+  }
+  const save = () => run(() => backend.adminSaveKeys(Object.fromEntries(filled.map(([k, v]) => [k, v.trim()]))), (r) => t(SAVED[r.deploy]))
+  const clear = (name: string) => run(() => backend.adminClearKey(name), () => t('adm.keysRemoved'))
+
+  return (
+    <div data-admin-keys style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <p className="card-meta" style={{ margin: 0 }}>{t('adm.keysIntro')}</p>
+      {!keys.enabled && <p role="status" data-keys-off style={{ margin: 0, color: 'var(--color-danger)' }}>{t('adm.keysOff')}</p>}
+      {keys.enabled && !keys.redeploy && <p role="status" className="card-meta" style={{ margin: 0 }}>{t('adm.keysNoHook')}</p>}
+      {Object.entries(groups).map(([group, items]) => (
+        <section key={group} className="card" style={{ padding: 16, gap: 12 }} aria-label={group}>
+          <h2 style={{ margin: 0, fontSize: 16 }}>{group}</h2>
+          {items.map((k) => (
+            <div key={k.name} data-key={k.name} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 8, alignItems: 'end' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 500 }}>{k.label}</div>
+                <div className="card-meta" style={{ overflowWrap: 'anywhere' }}><code>{k.name}</code></div>
+                <div className="card-meta" data-key-state>
+                  {t(SOURCE[k.source])}{k.set && k.last4 ? ` · ••••${k.last4}` : ''}{k.updated_at ? ` · ${new Date(k.updated_at).toLocaleString(locale)}` : ''}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input
+                  className="input" style={{ flex: 1, minWidth: 0 }} type={shown[k.name] ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={2000}
+                  disabled={!keys.enabled || busy} value={draft[k.name] ?? ''} placeholder={t('adm.keyPlaceholder')} aria-label={`${k.label}: ${t('adm.keyNew')}`}
+                  onChange={(e) => setDraft((d) => ({ ...d, [k.name]: e.target.value }))}
+                />
+                <button type="button" className="btn btn-ghost" data-key-eye aria-pressed={!!shown[k.name]} disabled={!keys.enabled} title={t(shown[k.name] ? 'adm.keyHide' : 'adm.keyShow')} aria-label={`${t(shown[k.name] ? 'adm.keyHide' : 'adm.keyShow')}: ${k.label}`} onClick={() => setShown((v) => ({ ...v, [k.name]: !v[k.name] }))}><i className={`ph ${shown[k.name] ? 'ph-eye-slash' : 'ph-eye'}`} /></button>
+                {k.source === 'admin' && <button type="button" className="btn btn-ghost" data-key-clear disabled={busy} title={t('adm.keyClear')} aria-label={`${t('adm.keyClear')}: ${k.label}`} onClick={() => setConfirm({ kind: 'clear', name: k.name })}><i className="ph ph-trash" /></button>}
+              </div>
+            </div>
+          ))}
+        </section>
+      ))}
+      {note && <p role={note.ok ? 'status' : 'alert'} data-keys-note style={{ margin: 0, color: note.ok ? 'var(--color-accent-700)' : 'var(--color-danger)' }}>{note.text}</p>}
+      <div>
+        <button type="button" className="btn btn-primary" data-keys-save disabled={!keys.enabled || busy || filled.length === 0} onClick={() => setConfirm({ kind: 'save' })}>{keys.redeploy ? t('adm.keysSave') : t('adm.keysSaveOnly')}</button>
+        {filled.length === 0 && keys.enabled && <span className="card-meta" style={{ marginLeft: 12 }}>{t('adm.keysNothing')}</span>}
+      </div>
+      {confirm && (
+        <Modal title={confirm.kind === 'save' ? t('adm.keysSave') : t('adm.keyClear')} onClose={() => setConfirm(null)}>
+          <p style={{ margin: 0 }}>
+            {confirm.kind === 'save'
+              ? t(keys.redeploy ? 'adm.keysConfirm' : 'adm.keysConfirmNoDeploy', { n: filled.length })
+              : t('adm.keysConfirmClear', { name: confirm.name })}
+          </p>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirm(null)}>{t('adm.cancel')}</button>
+            <button type="button" className="btn btn-primary" data-keys-confirm disabled={busy} onClick={() => (confirm.kind === 'save' ? save() : clear(confirm.name))}>{confirm.kind === 'save' ? t('adm.keysSaveOnly') : t('adm.keyClear')}</button>
+          </div>
+        </Modal>
+      )}
+    </div>
   )
 }

@@ -9,6 +9,14 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false # Neon connection string, paste it in the Render dashboard
+      # The keys page (/env, admins only; see "API keys page" in api/README.md). The master key encrypts the keys stored in the database:
+      # keep a copy elsewhere, losing it loses them. The deploy hook (service, Settings, Deploy Hook) lets saving a key redeploy the service.
+      - key: SECRETS_MASTER_KEY
+        sync: false
+      - key: RENDER_DEPLOY_HOOK_URL
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false # Google-verified emails allowed on the admin pages, comma separated
       - key: GEMINI_API_KEY
         sync: false # optional; without it session analysis uses heuristics
       # The AI teacher service (English Tutor, see TEACHER_ENGINE in api/env.example). legacy = the Gemini teacher; english_tutor also needs the three below.

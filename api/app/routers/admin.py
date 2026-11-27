@@ -16,7 +16,8 @@ from sqlalchemy import delete, func, or_, select
 from ..deps import AdminUser, DbDep
 from ..models import AdminAction, AuthSession, DailyActivity, Feedback, User, UserVocab
 from ..schemas import CEFR_LEVELS
-from ..services import accounts
+from ..config import get_settings
+from ..services import accounts, deploy_hook, secret_store
 from ..services.admin import account_kind, is_admin, person
 from ..services.storage import get_storage
 
@@ -182,3 +183,57 @@ def delete_feedback(feedback_id: int, _: AdminUser, db: DbDep):
     storage = get_storage()
     for key in keys if storage is not None else []:
         storage.delete(key)
+
+
+# ---- API keys (the /env page) -----------------------------------------------------------------------------------------------------------
+# Admin only, like everything here. A value goes in and never comes out: the page learns whether a key is set, where it comes from and its last four
+# characters. Saving encrypts the value, applies it to the running process and asks Render to redeploy (a deploy hook), so the service restarts clean.
+
+
+class KeysIn(BaseModel):
+    values: dict[str, str] = Field(max_length=40)
+
+
+def _keys_out(db) -> dict:
+    return {"enabled": secret_store.enabled(), "redeploy": bool(get_settings().render_deploy_hook_url), "items": secret_store.status(db)}
+
+
+def _no_store(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store"
+
+
+@router.get("/keys")
+def keys(_: AdminUser, db: DbDep, response: Response):
+    _no_store(response)
+    return _keys_out(db)
+
+
+@router.put("/keys")
+def save_keys(body: KeysIn, admin: AdminUser, db: DbDep, response: Response):
+    """Store the given keys (a key left out is untouched), apply them now, and redeploy."""
+    _no_store(response)
+    try:
+        names = secret_store.set_many(db, str(admin.id)[:8], body.values)
+    except ValueError as e:
+        db.rollback()
+        reason = str(e)
+        raise HTTPException(503 if reason == "no_master_key" else 422, reason)
+    for name in names:
+        db.add(AdminAction(admin_ref=str(admin.id)[:8], action="key_set", target_ref="", detail=name))
+    db.commit()
+    secret_store.apply_overrides(db)
+    return {**_keys_out(db), "saved": names, "deploy": deploy_hook.trigger()}
+
+
+@router.delete("/keys/{name}")
+def clear_key(name: str, admin: AdminUser, db: DbDep, response: Response):
+    """Remove a stored key: the environment variable of the same name, if there is one, applies again."""
+    _no_store(response)
+    try:
+        cleared = secret_store.clear(db, name)
+    except ValueError:
+        raise HTTPException(422, "unknown_key")
+    db.add(AdminAction(admin_ref=str(admin.id)[:8], action="key_clear", target_ref="", detail=cleared))
+    db.commit()
+    secret_store.apply_overrides(db)
+    return {**_keys_out(db), "cleared": cleared, "deploy": deploy_hook.trigger()}

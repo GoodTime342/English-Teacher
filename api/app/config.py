@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     # Signing in with Google (services/auth.py). The client id is the public id of an OAuth client made in the Google Cloud
     # console (not a secret). Without it the sign-in screen offers only the guest and demo options.
     google_client_id: str | None = None
+    # The keys page (/env, admins only) keeps keys in the database, encrypted with this Fernet key (python -c "from cryptography.fernet import Fernet;
+    # print(Fernet.generate_key().decode())"). Without it the page is read-only. Never editable from the page, and losing it loses the stored keys.
+    secrets_master_key: str | None = None
+    # A Render deploy hook (service -> Settings -> Deploy Hook): saving keys calls it so the service redeploys. It can only start a deploy.
+    render_deploy_hook_url: str | None = None
     # Who may open the admin pages: Google-verified email addresses, comma separated (ADMIN_EMAILS). Nobody when empty. An account made with
     # an email and password never counts, since that email is not verified.
     admin_emails: str = ""

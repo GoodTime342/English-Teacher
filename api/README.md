@@ -122,6 +122,18 @@ Both live in `app/seed_data.py` and are written to the database by `scripts/seed
 
 The root `Dockerfile` and `../render.yaml` build one image that serves this API and the built frontend (from `api/static`, which exists only in the image). Set `DATABASE_URL` and optionally `GEMINI_API_KEY` in Render. The container runs migrations and the seed on each start.
 
+## API keys page (`/env`)
+
+Admins (a Google account whose verified email is in `ADMIN_EMAILS`, comma separated) can set the API keys from the web app, at **`/env`** (the Keys tab of `/admin`), instead of editing Render's environment. Typing a key and pressing **Save and redeploy** stores it, uses it at once and asks Render to redeploy.
+
+- **A value goes in and never comes out.** `GET /admin/keys` says, for each key, whether it is set, where it comes from (`admin`: set on this page, `env`: Render's environment, `none`) and its last four characters (nothing for a value under 12 characters). No endpoint, log line or error returns a value, and responses carry `Cache-Control: no-store`. To change a key, type the new one; the "show" button only shows what is being typed.
+- **Stored encrypted** in `app_secrets` (migration 0031) with a Fernet key, `SECRETS_MASTER_KEY`. A stored key replaces the environment variable of the same name; **Remove** (`DELETE /admin/keys/{name}`) brings the environment's value back. Saving applies the keys to the running process straight away (`services/secret_store.py`) and again at every start.
+- **Only listed keys** can be set (`EDITABLE` in `services/secret_store.py`: Gemini, English Tutor, R2, Google client id, picture search, email). Never `DATABASE_URL`, `SECRETS_MASTER_KEY`, `ADMIN_EMAILS` or the deploy hook: a wrong value there could lock everybody out.
+- **Redeploy** uses a Render deploy hook (`RENDER_DEPLOY_HOOK_URL`, *Service, Settings, Deploy Hook*): a URL that can only start a deploy, so it is much safer to keep than a Render API key. It is called at most once every two minutes, and its URL is never logged or returned. Without it keys are still saved and in use at once.
+- **Log:** every change is in the admin log (`key_set`, `key_clear`) with the key's name and never its value.
+
+**Set up (once):** on Render set `SECRETS_MASTER_KEY` to the output of `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`, `RENDER_DEPLOY_HOOK_URL`, and `ADMIN_EMAILS` (the other developer's Google email). **Keep a copy of `SECRETS_MASTER_KEY` somewhere else: without it the stored keys cannot be read again** (the app then falls back to the environment's values and logs a warning). Without `SECRETS_MASTER_KEY` the page is read-only.
+
 ## Sign in with Google
 
 Without it every browser is a separate guest profile (a random id in the browser, header `X-Device-Id`). With `GOOGLE_CLIENT_ID` set, the sign-in screen offers **Continue with Google** (or continue as a guest) and Settings offers it to a guest.

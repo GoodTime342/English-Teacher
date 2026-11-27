@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -6,11 +7,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from .config import get_settings
-from .db import engine
+from .db import SessionLocal, engine
+from .services import secret_store
 from .spa import SPAStaticFiles
 from .routers import achievements, admin, arena, assistant, feedback, auth, dashboard, dev_uploads, llm, news, packs, path, pictures, placement, progress, pronunciation, scenarios, sessions, users, vocab, vocab_test
 
-app = FastAPI(title="Talkwise API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Keys set from the admin keys page replace the environment's, from the first request on."""
+    with SessionLocal() as db:
+        secret_store.apply_overrides(db)
+    yield
+
+
+app = FastAPI(title="Talkwise API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().origins,
