@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 
@@ -217,7 +218,8 @@ def save_keys(body: KeysIn, admin: AdminUser, db: DbDep, response: Response):
     except ValueError as e:
         db.rollback()
         reason = str(e)
-        raise HTTPException(503 if reason == "no_master_key" else 422, reason)
+        body = {"detail": reason, **({"name": e.name} if isinstance(e, secret_store.Refused) else {})}  # which name, never a value
+        return JSONResponse(body, status_code=503 if reason == "no_master_key" else 422, headers={"Cache-Control": "no-store"})
     for name in names:
         db.add(AdminAction(admin_ref=str(admin.id)[:8], action="key_set", target_ref="", detail=name))
     db.commit()

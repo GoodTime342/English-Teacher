@@ -353,6 +353,11 @@ function Keys({ backend }: { backend: Backend }) {
   const groups = keys.items.reduce<Record<string, AdminKey[]>>((acc, k) => ({ ...acc, [k.group]: [...(acc[k.group] ?? []), k] }), {})
   const problem = (e: unknown): string => {
     const m = String(e)
+    const name = /"name":"([A-Z][A-Z0-9_]*)"/.exec(m)?.[1] // which variable the server refused (it never sends a value back)
+    if (name && m.includes('url_needs_keys')) return t('adm.urlNeedsKeys', { name })
+    if (name && m.includes('reserved_key')) return t('adm.varReservedName', { name })
+    if (name && m.includes('invalid_value')) return t('adm.varInvalidName', { name })
+    if (name && m.includes('bad_name')) return `${name}: ${t('adm.varBad')}`
     return m.includes('too_many_reveals') ? t('adm.revealLimit') : m.includes('cannot_decrypt') ? t('adm.revealCannot') : m.includes('not_stored') ? t('adm.revealNone') : m.includes('reserved_key') ? t('adm.varReserved') : m.includes('bad_name') ? t('adm.varBad') : m.includes('invalid_value') ? t('adm.varInvalid') : m.includes('bad_value') ? t('adm.varLineBreak') : m.includes('too_many') ? t('adm.varTooMany') : m.includes('422') ? t('adm.keysRefused') : m.includes('503') ? t('adm.keysOff') : t('adm.failed')
   }
 
