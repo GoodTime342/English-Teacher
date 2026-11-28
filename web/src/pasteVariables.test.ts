@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseVariables } from './pasteVariables.ts'
+import { formatVariables, parseVariables } from './pasteVariables.ts'
 
 test('one NAME=value per line, in order', () => {
   const r = parseVariables('GEMINI_API_KEY=abc123\nR2_BUCKET=photos\nMY_FLAG=on')
@@ -44,4 +44,16 @@ test('a line that cannot be used is reported by number and reason, never by cont
 test('nothing pasted is nothing to add', () => {
   assert.deepEqual(parseVariables(''), { entries: [], problems: [] })
   assert.deepEqual(parseVariables('  \n# only a comment\n'), { entries: [], problems: [] })
+})
+
+test('formatVariables writes one NAME=value per line and parses back to the same entries', () => {
+  const entries: [string, string][] = [['A_KEY', 'plain'], ['B_KEY', 'has # and = inside'], ['C_KEY', '"quoted"'], ['D_KEY', "'single'"], ['E_KEY', 'x=1']]
+  const text = formatVariables(entries)
+  assert.equal(text.split('\n')[0], 'A_KEY=plain')
+  assert.deepEqual(parseVariables(text).entries, entries)
+  assert.deepEqual(parseVariables(text).problems, [])
+})
+
+test('formatVariables of nothing is empty', () => {
+  assert.equal(formatVariables([]), '')
 })

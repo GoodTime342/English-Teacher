@@ -26,3 +26,18 @@ export function parseVariables(text: string): Pasted {
   })
   return { entries: [...found.entries()], problems }
 }
+
+/** The other way: entries as the RAW editor shows them, one NAME=value per line, so that parseVariables gives the same entries back.
+ *  A value is quoted only when it would otherwise change on the way back (spaces at its ends, or wrapped in quotes itself). */
+export function formatVariables(entries: [string, string][]): string {
+  return entries.map(([name, value]) => `${name}=${needsQuotes(value) ? quote(value) : value}`).join('\n')
+}
+
+function needsQuotes(value: string): boolean {
+  if (value !== value.trim()) return true
+  return value.length >= 2 && (value[0] === '"' || value[0] === "'") && value[value.length - 1] === value[0]
+}
+
+function quote(value: string): string {
+  return value.includes('"') ? `'${value}'` : `"${value}"`
+}
