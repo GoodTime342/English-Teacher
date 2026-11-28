@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from ..config import get_settings
 from ..deps import CurrentUser, DbDep
-from ..models import Message, Scenario, Session, VocabWord
+from ..models import Message, Scenario, Session, TeacherPersona, VocabWord
 from ..schemas import SessionComplete, SessionCreate, SessionReply, scenario_out, session_out, user_out
 from ..services import activity, analysis, badges, chatbot, learner, english_tutor
 from ..services.levels import apply_session_score
@@ -38,8 +38,14 @@ def start(body: SessionCreate, user: CurrentUser, db: DbDep):
     if sc is None or not sc.active:
         raise HTTPException(404, "Scenario not found")
     if get_settings().english_tutor_on:
+        if body.persona_id is not None:
+            teacher = db.get(TeacherPersona, body.persona_id)
+            if teacher is None or teacher.status != "published":
+                raise HTTPException(404, "Teacher not found")
+            user.persona_id = teacher.id  # picked first next time
+            db.commit()
         try:
-            session_id = english_tutor.open_session(user, sc.id)
+            session_id = english_tutor.open_session(user, sc.id, body.persona_id)
         except english_tutor.EnglishTutorError as e:
             log.warning("English Tutor did not open a session for user %s, scenario %s: %s; using the legacy teacher", user.id, sc.id, e)
         else:

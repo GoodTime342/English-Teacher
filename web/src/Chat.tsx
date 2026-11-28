@@ -7,13 +7,18 @@ import { checkGrammar } from './data'
 import { attachFix, englishOf, needsRefresh, streamTurn, textOf } from './englishTutor'
 import { useI18n } from './i18n'
 import Logo from './Logo'
+import TeacherPicker from './TeacherPicker'
 import { speak, stopSpeaking } from './speech'
-import type { ChatMsg, EnglishTutorConn, Fix, Scenario, Segment, SessionResult } from './types'
+import type { AgeBand, ChatMsg, EnglishTutorConn, Fix, Scenario, Segment, SessionResult, Teacher } from './types'
 import { createMockSession, createPipecatSession, type VoiceSession, type VoiceStatus } from './voice'
 
-type Props = { backend: Backend; scenario: Scenario; level: string; pace: string; demo: boolean; fixOn: boolean; setFixOn: (v: boolean) => void; onEnd: (r: SessionResult) => void }
+type Props = {
+  backend: Backend; scenario: Scenario; level: string; pace: string; demo: boolean; fixOn: boolean; setFixOn: (v: boolean) => void; onEnd: (r: SessionResult) => void
+  /** The learner's age group (asked in the teacher picker when unknown) and the teacher they picked last time. */
+  ageBand?: AgeBand | null; lastTeacher?: string | null; onAgeBand: (band: AgeBand) => void
+}
 
-export default function Chat({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEnd }: Props) {
+export default function Chat({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEnd, ageBand, lastTeacher, onAgeBand }: Props) {
   const { t, lang, scenario: localize } = useI18n()
   const shown = localize(scenario)
   const [messages, setMessages] = useState<ChatMsg[]>([{ who: 'ai', text: scenario.opener }])
@@ -43,28 +48,69 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
   const tutorConn = useRef<EnglishTutorConn | null>(null)
   const tutorAbort = useRef<AbortController | null>(null)
   const [streaming, setStreaming] = useState(false) // a teacher turn is still coming in: the next line waits for it
+  // Teachers to pick from (none: the legacy teacher, or offline). The picker opens before the chat ('start') and from the header ('switch').
+  const [teachers, setTeachers] = useState<Teacher[]>([])
+  const [picker, setPicker] = useState<'start' | 'switch' | null>(null)
+  const [teacherId, setTeacherId] = useState<string | null>(null)
+  const switchTo = useRef<string | null>(null) // the teacher picked during the chat: sent with the next line, who then greets and answers
+  const [switchNote, setSwitchNote] = useState('')
+  const [opened, setOpened] = useState(false) // the session exists on the server (after the teacher is picked)
   const convo = useRef<ChatMsg[]>([])
   const startedAt = useRef(Date.now())
   const box = useRef<HTMLDivElement>(null)
   convo.current = messages
   useEffect(() => { box.current && (box.current.scrollTop = box.current.scrollHeight) }, [messages, interim, thinking])
   useEffect(() => () => (session.current?.disconnect(), stopSpeaking(), tutorAbort.current?.abort()), [])
-  // Register the session with the server as soon as the chat opens; with the AI teacher service, the teacher opens the scenario.
+  const gone = useRef(false)
   useEffect(() => {
-    let gone = false
-    const opened = backend.startSession(scenario.id)
-    sessionId.current = opened.then((s) => s.id)
+    gone.current = false // reset on mount: React's strict mode mounts twice
+    return () => { gone.current = true }
+  }, [])
+  /** Register the session with the server; with the AI teacher service, the teacher opens the scenario. */
+  function openSession(personaId?: string) {
+    const started = backend.startSession(scenario.id, personaId)
+    sessionId.current = started.then((s) => s.id)
     sessionId.current.catch(() => undefined) // surfaced when ending
-    opened
+    setOpened(true)
+    started
       .then((s) => {
-        if (gone || !s.english_tutor) return
+        if (gone.current || !s.english_tutor) return
         tutorConn.current = s.english_tutor
         setTutor(s.english_tutor)
         void tutorTurn(s.id, null)
       })
       .catch(() => undefined)
-    return () => { gone = true }
+  }
+  // When there are teachers to pick from, the learner picks one first; otherwise the chat opens straight away.
+  useEffect(() => {
+    let cancelled = false
+    backend
+      .teachers()
+      .catch(() => [] as Teacher[])
+      .then((list) => {
+        if (cancelled) return
+        if (list.length) {
+          setTeachers(list)
+          setPicker('start')
+        } else openSession()
+      })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per chat (the chat is keyed by scenario)
   }, [backend, scenario.id])
+
+  /** The learner picked a teacher: open the chat with them, or have them take over from the next line. */
+  function pickTeacher(id: string) {
+    const first = picker === 'start'
+    setPicker(null)
+    if (first) {
+      setTeacherId(id)
+      openSession(id)
+    } else if (id !== teacherId) {
+      switchTo.current = id
+      setSwitchNote(t('chat.switchNext', { name: teachers.find((x) => x.id === id)?.name ?? id }))
+    }
+  }
+  const teacherName = teachers.find((x) => x.id === teacherId)?.name
 
   const used = messages.filter((m) => m.who === 'me').map((m) => m.text.toLowerCase()).join(' ')
   const live = status === 'live' || status === 'connecting'
@@ -110,7 +156,13 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
         onSegment: (s: Segment) => (parts.push(s), setThinking(false), show()),
         onMistake: (f: Fix) => ((fix = f), setMessages((m) => attachFix(m, f))),
       }
-      failed = (await streamTurn(conn, id, text, crypto.randomUUID(), handlers, abort.signal)).failed
+      const persona = text === null ? undefined : switchTo.current ?? undefined
+      failed = (await streamTurn(conn, id, text, crypto.randomUUID(), handlers, abort.signal, persona)).failed
+      if (persona && !failed) {
+        setTeacherId(persona)
+        switchTo.current = null
+        setSwitchNote('')
+      }
     } catch (e) {
       if (abort.signal.aborted) return { english: '', fix: null } // the chat was closed
       failed = (e as Error).message
@@ -200,21 +252,36 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
 
   const statusText =
     endError ||
+    switchNote ||
     (status === 'error' ? detail : status === 'connecting' ? t('chat.connecting') : ending ? t('chat.analysing') : speaking === 'user' ? t('chat.listening') : speaking === 'bot' ? t('chat.speaking') : t('chat.idle', { level: scenario.level }))
   const bad = !!endError || status === 'error'
 
   return (
     <div className="chatgrid">
+      {picker && (
+        <TeacherPicker
+          teachers={teachers}
+          current={picker === 'start' ? lastTeacher : switchTo.current ?? teacherId}
+          purpose={picker}
+          ageBand={ageBand}
+          onAgeBand={onAgeBand}
+          onPick={pickTeacher}
+          onClose={() => (picker === 'start' ? pickTeacher(teachers.find((x) => x.id === lastTeacher)?.id ?? teachers[0].id) : setPicker(null))}
+        />
+      )}
       <div className="elev-sm chatmain">
         <div className="chathead">
           <EmmaFace mode={mode} />
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 14, fontWeight: 500 }}>{shown.title}</div>
+            <div style={{ fontSize: 14, fontWeight: 500 }}>{shown.title}{tutor && teacherName && <span style={{ fontWeight: 400, color: 'var(--color-neutral-400)' }}> · {t('chat.withTeacher', { name: teacherName })}</span>}</div>
             <div style={{ fontSize: 12, color: bad ? 'var(--color-danger)' : 'var(--color-accent-400)', display: 'flex', alignItems: 'center', gap: 6 }}>{live && <Logo size={16} animate={speaking !== null} />}{statusText}</div>
           </div>
           <button className="btn btn-ghost" data-read-aloud aria-pressed={readAloud} aria-label={t(readAloud ? 'chat.readOn' : 'chat.readOff')} title={t(readAloud ? 'chat.readOn' : 'chat.readOff')} onClick={toggleReadAloud} style={{ padding: 8 }}><i className={`ph ${readAloud ? 'ph-speaker-high' : 'ph-speaker-slash'}`} style={{ fontSize: 22 }} /></button>
           <button className="btn btn-ghost only-mobile" aria-label={t('chat.info')} aria-expanded={info} onClick={() => setInfo(!info)} style={{ padding: 8 }}><i className={`ph ${info ? 'ph-x' : 'ph-info'}`} style={{ fontSize: 22 }} /></button>
-          <button className="btn btn-secondary" disabled={ending} onClick={end}>{ending ? t('chat.saving') : t('chat.end')}</button>
+          {tutor && teachers.length > 1 && (
+            <button className="btn btn-ghost" data-change-teacher onClick={() => setPicker('switch')} disabled={streaming} title={t('chat.changeTeacher')} aria-label={t('chat.changeTeacher')} style={{ padding: 8 }}><i className="ph ph-users-three" style={{ fontSize: 22 }} /></button>
+          )}
+          <button className="btn btn-secondary" disabled={ending || !opened} onClick={end}>{ending ? t('chat.saving') : t('chat.end')}</button>
         </div>
         <div ref={box} className="msgs">
           {messages.map((m, i) => (

@@ -65,13 +65,18 @@ export const needsRefresh = (conn: EnglishTutorConn, now = Date.now()) => Date.p
 
 export type TurnHandlers = { onSegment(segment: Segment): void; onMistake(fix: Fix): void }
 
+/** The body of a turn request. `personaId`: the teacher the learner switched to, who greets them and answers this line. */
+export function turnBody(text: string | null, turnId: string, personaId?: string): Record<string, string> {
+  return { ...(text === null ? {} : { text }), turn_id: turnId, ...(personaId ? { persona_id: personaId } : {}) }
+}
+
 /** One teacher turn. `text` null: the teacher opens the scenario. Resolves when the turn is over, with `failed` saying why the
  *  teacher could not answer (null when it did); throws EnglishTutorError when English Tutor refused the request. */
-export async function streamTurn(conn: EnglishTutorConn, sessionId: string, text: string | null, turnId: string, on: TurnHandlers, signal?: AbortSignal): Promise<{ failed: string | null }> {
+export async function streamTurn(conn: EnglishTutorConn, sessionId: string, text: string | null, turnId: string, on: TurnHandlers, signal?: AbortSignal, personaId?: string): Promise<{ failed: string | null }> {
   const r = await fetch(`${conn.url}/sessions/${sessionId}/turns`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${conn.token}` },
-    body: JSON.stringify(text === null ? { turn_id: turnId } : { text, turn_id: turnId }),
+    body: JSON.stringify(turnBody(text, turnId, personaId)),
     signal,
   })
   if (!r.ok || !r.body) throw new EnglishTutorError(await errorCode(r), r.status)

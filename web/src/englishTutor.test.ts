@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { attachFix, englishOf, needsRefresh, parseSse, textOf, toFix } from './englishTutor.ts'
+import { attachFix, englishOf, needsRefresh, parseSse, textOf, toFix, turnBody } from './englishTutor.ts'
 import type { ChatMsg } from './types.ts'
 
 const seg = (seq: number, lang: 'vi' | 'en', text: string) => `event: segment\ndata: ${JSON.stringify({ kind: 'segment', turn_id: 't1', seq, lang, text })}\n\n`
@@ -50,4 +50,10 @@ test('the token is renewed in its last minute', () => {
   const now = Date.parse('2026-11-27T09:00:00Z')
   assert.equal(needsRefresh({ url: '', token: '', expires_at: '2026-11-27T09:05:00+00:00' }, now), false)
   assert.equal(needsRefresh({ url: '', token: '', expires_at: '2026-11-27T09:00:30+00:00' }, now), true)
+})
+
+test('a turn carries the teacher the learner switched to, and only then', () => {
+  assert.deepEqual(turnBody('Hi', 't1'), { text: 'Hi', turn_id: 't1' })
+  assert.deepEqual(turnBody('Hi', 't2', 'minh'), { text: 'Hi', turn_id: 't2', persona_id: 'minh' })
+  assert.deepEqual(turnBody(null, 't0'), { turn_id: 't0' })
 })

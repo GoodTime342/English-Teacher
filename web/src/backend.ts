@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
@@ -17,7 +17,7 @@ const REVIEW_GOAL = 5 // words a day, as the API's REVIEW_TARGET
 export interface Backend {
   readonly offline: boolean
   me(): Promise<User>
-  updateMe(patch: { name?: string; goal?: string; settings?: Partial<User['settings']> }): Promise<User>
+  updateMe(patch: { name?: string; goal?: string; age_band?: AgeBand; settings?: Partial<User['settings']> }): Promise<User>
   /** Send a (cropped, shrunk) profile picture to storage; returns the key to give setAvatar. */
   uploadAvatar(image: Blob): Promise<string>
   /** Use an uploaded picture as the profile picture, or none (null). */
@@ -44,7 +44,9 @@ export interface Backend {
   scenarios(): Promise<Scenario[]>
   dashboard(): Promise<Dashboard>
   /** Open a practice chat. `english_tutor`: the AI teacher service holds this chat, and the page streams the teacher from it. */
-  startSession(scenarioId: string): Promise<{ id: string; english_tutor?: EnglishTutorConn }>
+  startSession(scenarioId: string, personaId?: string): Promise<{ id: string; english_tutor?: EnglishTutorConn }>
+  /** The teachers to pick from for a practice chat; empty when there is nothing to pick (the legacy teacher, or offline). */
+  teachers(): Promise<Teacher[]>
   /** A fresh token for an AI-teacher chat that is still open. */
   tutorToken(sessionId: string): Promise<EnglishTutorConn>
   completeSession(id: string, messages: ChatMsg[], seconds: number): Promise<SessionResult>
@@ -217,7 +219,8 @@ export const apiBackend: Backend = {
   submitPlacement: (answers) => call('/placement', { method: 'POST', body: { answers } }),
   scenarios: () => call('/scenarios'),
   dashboard: () => call('/dashboard'),
-  startSession: (scenario_id) => call('/sessions', { method: 'POST', body: { scenario_id } }),
+  startSession: (scenario_id, persona_id) => call('/sessions', { method: 'POST', body: { scenario_id, persona_id } }),
+  teachers: async () => ((await call('/teachers')) as { items: Teacher[] }).items,
   tutorToken: (id) => call(`/sessions/${id}/tutor-token`, { method: 'POST' }),
   findPicturesStatus: () => call('/vocab/pictures/find'),
   findPictures: () => call('/vocab/pictures/find', { method: 'POST' }),
@@ -372,7 +375,7 @@ export function createOfflineBackend(): Backend {
   const self: Backend = {
     offline: true,
     me: async () => user,
-    updateMe: async (p) => ((user = { ...user, name: p.name ?? user.name, goal: p.goal ?? user.goal, settings: { ...user.settings, ...p.settings } }), user),
+    updateMe: async (p) => ((user = { ...user, name: p.name ?? user.name, goal: p.goal ?? user.goal, age_band: p.age_band ?? user.age_band, settings: { ...user.settings, ...p.settings } }), user),
     uploadAvatar: async (image) => {
       const key = `offline-avatar-${pictures.size + 1}`
       pictures.set(key, URL.createObjectURL(image))
@@ -418,6 +421,7 @@ export function createOfflineBackend(): Backend {
       }
     },
     startSession: async () => ({ id: `offline-${Date.now()}` }),
+    teachers: async () => [], // offline the scripted teacher answers: no teacher to pick
     tutorToken: async () => { throw new Error('offline') },
     findPicturesStatus: async () => ({ running: false, busy: false, total: 0, done: 0, found: 0, no_match: 0, stopped: '', finished_at: null, waiting: 0, available: false }),
     findPictures: async () => { throw new Error('offline') },

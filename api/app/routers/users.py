@@ -22,6 +22,8 @@ def patch_me(body: UserPatch, user: CurrentUser, db: DbDep):
         user.name = " ".join(body.name.split())  # no stray or doubled spaces
     if body.goal is not None:
         user.goal = body.goal
+    if body.age_band is not None:
+        user.age_band = body.age_band
     if body.settings:
         merged = dict(user.settings or {})
         for key, value in body.settings.items():
