@@ -371,3 +371,54 @@ def test_reveal_needs_the_master_key_that_stored_it(client, boss, master, monkey
     assert r.status_code == 409 and r.json()["detail"] == "cannot_decrypt" and SECRET not in r.text
     monkeypatch.setattr(get_settings(), "secrets_master_key", None)
     assert client.post("/api/admin/keys/GEMINI_API_KEY/reveal").status_code == 503
+
+
+def test_a_line_break_in_a_value_is_reported_as_such(client, boss, master):
+    r = client.put("/api/admin/keys", json={"values": {"PEXELS_API_KEY": "line\nbreak"}})
+    assert r.status_code == 422 and r.json()["detail"] == "bad_value"
+
+
+def test_a_variable_refused_since_it_was_saved_is_marked_and_can_still_be_removed(client, boss, master, monkeypatch):
+    """FOO_URL saved as a plain variable; a later release makes it a setting of the app, so the page may no longer set it."""
+    monkeypatch.delenv("FOO_URL", raising=False)
+    assert client.put("/api/admin/keys", json={"values": {"FOO_URL": "https://example.com/x"}}).status_code == 200
+    item = next(i for i in client.get("/api/admin/keys").json()["items"] if i["name"] == "FOO_URL")
+    assert item["ignored"] is False
+    monkeypatch.setattr(secret_store, "BLOCKED_NAMES", secret_store.BLOCKED_NAMES | {"FOO_URL"})
+    item = next(i for i in client.get("/api/admin/keys").json()["items"] if i["name"] == "FOO_URL")
+    assert item["ignored"] is True  # the page says it is not applied
+    assert client.put("/api/admin/keys", json={"values": {"FOO_URL": "x"}}).json()["detail"] == "reserved_key"  # cannot be set again
+    r = client.delete("/api/admin/keys/FOO_URL")
+    assert r.status_code == 200 and all(i["name"] != "FOO_URL" for i in r.json()["items"])  # ... but it can be removed
+    with SessionLocal() as db:
+        assert db.get(AppSecret, "foo_url") is None
+
+
+def test_removing_an_unknown_reserved_name_is_still_refused(client, boss, master):
+    assert client.delete("/api/admin/keys/DATABASE_URL").json()["detail"] == "reserved_key"
+
+
+def test_a_hook_render_refuses_is_reported_as_rejected_with_its_status(client, boss, monkeypatch, caplog):
+    import urllib.error
+
+    monkeypatch.setattr(get_settings(), "render_deploy_hook_url", "https://api.render.com/deploy/srv-test?key=hook-secret")
+
+    def refused(req, timeout=0):
+        raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+
+    monkeypatch.setattr(deploy_hook.urllib.request, "urlopen", refused)
+    r = client.post("/api/admin/redeploy")
+    assert r.json()["deploy"] == "rejected"
+    assert "HTTP 404" in caplog.text and "hook-secret" not in caplog.text
+    assert client.post("/api/admin/redeploy").json()["deploy"] == "rejected"  # no cooldown after a refusal: it can be tried again at once
+
+
+def test_spaces_and_quotes_pasted_around_the_hook_are_ignored(client, boss, hook, monkeypatch):
+    monkeypatch.setattr(get_settings(), "render_deploy_hook_url", '  "https://api.render.com/deploy/srv-test?key=hook-secret"\n')
+    assert client.post("/api/admin/redeploy").json()["deploy"] == "started"
+    assert hook == ["https://api.render.com/deploy/srv-test?key=hook-secret"]
+
+
+def test_a_hook_that_is_not_https_is_not_called(client, boss, hook, monkeypatch):
+    monkeypatch.setattr(get_settings(), "render_deploy_hook_url", "api.render.com/deploy/srv-test?key=hook-secret")
+    assert client.post("/api/admin/redeploy").json()["deploy"] == "rejected" and hook == []

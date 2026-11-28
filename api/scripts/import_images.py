@@ -22,6 +22,7 @@ from sqlalchemy import select
 from app.config import get_settings
 from app.db import SessionLocal
 from app.models import VocabWord
+from app.services import secret_store
 
 CSV_PATH = Path(__file__).resolve().parent.parent / "data" / "word_images.csv"
 # every link this script can have written starts with one of these
@@ -48,6 +49,8 @@ def read_rows(path: Path) -> dict[tuple[str, str], dict[str, str]]:
 
 def run(sets: list[str] | None = None, csv_path: Path | None = None) -> dict[str, int]:
     if sets is None:
+        with SessionLocal() as db:  # this runs before the app starts: a WORD_IMAGE_SETS saved on the keys page (/env) must count too
+            secret_store.apply_overrides(db)
         sets = parse_sets(get_settings().word_image_sets)
     rows = read_rows(csv_path or Path(os.environ.get("WORD_IMAGES_CSV") or CSV_PATH))
     ours = tuple(SETS.values())

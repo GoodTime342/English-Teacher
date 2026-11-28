@@ -65,10 +65,10 @@ NAME = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
 # Names that change how the process runs, or that other services read: never set from the page.
 BLOCKED_NAMES = frozenset({
     "PATH", "HOME", "USER", "SHELL", "LANG", "TZ", "TERM", "TMPDIR", "PORT", "HOST", "HOSTNAME", "PWD", "IFS", "ENV",
-    "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
+    "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSLKEYLOGFILE", "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
 })
 BLOCKED_PREFIXES = ("LD_", "DYLD_", "PYTHON", "UV_", "PIP_", "UVICORN_", "RENDER", "PG", "DATABASE", "SECRETS_", "ADMIN_",
-                    "COOKIE_", "CORS_", "GOOGLE_FAKE", "ALEMBIC", "SQLALCHEMY", "SSL_", "REQUESTS_", "CURL_", "AWS_")
+                    "COOKIE_", "CORS_", "GOOGLE_FAKE", "ALEMBIC", "SQLALCHEMY", "SSL_", "OPENSSL_", "REQUESTS_", "CURL_", "AWS_")
 MAX_VALUE = 2000
 REVEAL_LIMIT = 10  # values one admin may look at ...
 REVEAL_WINDOW_S = 600  # ... in this many seconds
@@ -222,18 +222,20 @@ def status(db: Session) -> list[dict]:
             "last4": row.last4 if row is not None else "",
             "updated_at": row.updated_at.isoformat() if row is not None else None,
             "custom": False,
+            "ignored": False,
         })
     for name in sorted(n for n in rows if n not in EDITABLE):
         row = rows[name]
         out.append({
             "name": name.upper(), "group": "Added", "label": name.upper(), "set": True, "source": "admin",
             "last4": row.last4, "updated_at": row.updated_at.isoformat(), "custom": True,
+            "ignored": not _allowed(name),  # saved when it was allowed, refused since (e.g. it became a setting of the app): not applied
         })
     return out
 
 
 def set_many(db: Session, admin_ref: str, values: dict[str, str]) -> list[str]:
-    """Store (encrypted) the given values. Raises ValueError("no_master_key" | "bad_name" | "reserved_key" | "empty_value" | "too_long" |
+    """Store (encrypted) the given values. Raises ValueError("no_master_key" | "bad_name" | "reserved_key" | "empty_value" | "too_long" | "bad_value" |
     "invalid_value" | "too_many"). All or nothing."""
     fernet = _fernet()
     if fernet is None:
@@ -244,8 +246,10 @@ def set_many(db: Session, admin_ref: str, values: dict[str, str]) -> list[str]:
         value = value.strip()
         if not value:
             raise ValueError("empty_value")
-        if len(value) > MAX_VALUE or "\n" in value or "\r" in value or "\x00" in value:
+        if len(value) > MAX_VALUE:
             raise ValueError("too_long")
+        if "\n" in value or "\r" in value or "\x00" in value:
+            raise ValueError("bad_value")
         if kind == "config":
             _coerce(field, value)  # refused now, not ignored at the next start
         clean[field] = value
@@ -265,9 +269,26 @@ def set_many(db: Session, admin_ref: str, values: dict[str, str]) -> list[str]:
     return [f.upper() for f in clean]
 
 
+def _allowed(field: str) -> bool:
+    try:
+        kind_of(field.upper())
+    except ValueError:
+        return False
+    return True
+
+
 def clear(db: Session, name: str) -> str:
-    """Remove a stored value (the environment's, if any, applies again). Returns its name."""
-    field, _ = kind_of(name)
+    """Remove a stored value (the environment's, if any, applies again). Returns its name.
+
+    A value saved when its name was allowed and refused since (it became a setting of the app, or a blocked name) can still be removed:
+    it is not applied any more, and the page must not be left with a row it cannot get rid of."""
+    try:
+        field, _ = kind_of(name)
+    except ValueError:
+        upper = name.strip().upper()
+        if not NAME.fullmatch(upper) or db.get(AppSecret, upper.lower()) is None:
+            raise
+        field = upper.lower()
     row = db.get(AppSecret, field)
     if row is not None:
         db.delete(row)

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ClipboardEvent } from 'react'
 import type { Backend } from './backend'
 import { useI18n, type Key } from './i18n'
 import Modal from './Modal'
-import { NAME_RE, parseVariables } from './pasteVariables'
+import { NAME_RE, formatVariables, parseVariables } from './pasteVariables'
 import Segmented from './Segmented'
 import type { AdminFeedback, AdminFeedbackPage, AdminKey, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminPerson, AdminUserRow, FeedbackStatus } from './types'
 
@@ -280,10 +280,14 @@ function ActionLog({ backend }: { backend: Backend }) {
 }
 
 const SOURCE: Record<AdminKey['source'], Key> = { admin: 'adm.keySourceAdmin', env: 'adm.keySourceEnv', none: 'adm.keySourceNone' }
-const REDEPLOY: Record<AdminKeysSaved['deploy'], Key> = { started: 'adm.redeployStarted', cooldown: 'adm.redeployCooldown', not_configured: 'adm.keysNoHook', failed: 'adm.redeployFailed' }
+const REDEPLOY: Record<AdminKeysSaved['deploy'], Key> = { started: 'adm.redeployStarted', cooldown: 'adm.redeployCooldown', not_configured: 'adm.keysNoHook', rejected: 'adm.redeployRejected', failed: 'adm.redeployFailed' }
 const MOST_AT_ONCE = 100 // what the server takes in one request
 const REVEAL_SECONDS = 30 // how long a revealed value stays on the screen
-const SAVED: Record<AdminKeysSaved['deploy'], Key> = { started: 'adm.keysSavedDeploy', cooldown: 'adm.keysSavedCooldown', not_configured: 'adm.keysSavedNoHook', failed: 'adm.keysSavedHookFailed' }
+const SAVED: Record<AdminKeysSaved['deploy'], Key> = { started: 'adm.keysSavedDeploy', cooldown: 'adm.keysSavedCooldown', not_configured: 'adm.keysSavedNoHook', rejected: 'adm.keysSavedHookRejected', failed: 'adm.keysSavedHookFailed' }
+
+type VarRow = { id: number; name: string; value: string }
+let nextRowId = 0
+const emptyRow = (): VarRow => ({ id: ++nextRowId, name: '', value: '' })
 
 /** The API keys (/env). A value is only ever typed here and sent to the server: the server never sends one back, so the boxes start empty and
  *  a key shows as set, where it comes from and its last characters. Saving asks Render to redeploy (when the server has a deploy hook). */
@@ -293,11 +297,10 @@ function Keys({ backend }: { backend: Backend }) {
   const [failed, setFailed] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [shown, setShown] = useState<Record<string, boolean>>({}) // which boxes show what is being typed (never a saved value)
-  const [newName, setNewName] = useState('') // the variable being added
-  const [newValue, setNewValue] = useState('')
-  const [newShown, setNewShown] = useState(false)
-  const [pasted, setPasted] = useState('') // several variables pasted at once, one NAME=value per line
-  const [pastedShown, setPastedShown] = useState(false)
+  const [vars, setVars] = useState<VarRow[]>(() => [emptyRow()]) // new variables, one row each (like Railway's "New Variable")
+  const [varMode, setVarMode] = useState<'rows' | 'raw'>('rows') // ... or all of them as text, one NAME=value per line
+  const [raw, setRaw] = useState('')
+  const [varsHidden, setVarsHidden] = useState(false) // what is typed for a new variable shows, unless the admin hides it (a shared screen)
   const [confirm, setConfirm] = useState<{ kind: 'save' } | { kind: 'redeploy' } | { kind: 'clear'; name: string } | { kind: 'reveal'; name: string } | null>(null)
   const [revealed, setRevealed] = useState<{ name: string; value: string; left: number } | null>(null) // a saved value on the screen, for a few seconds
   const [copied, setCopied] = useState(false)
@@ -314,15 +317,43 @@ function Keys({ backend }: { backend: Backend }) {
   if (!keys) return <p className="card-meta">{t('common.loading')}</p>
 
   const filled = Object.entries(draft).filter(([, v]) => v.trim() !== '')
-  const nameOk = NAME_RE.test(newName)
-  const parsed = parseVariables(pasted)
-  const single: [string, string][] = nameOk && newValue.trim() !== '' ? [[newName, newValue]] : []
-  const payload = [...new Map<string, string>([...filled, ...single, ...parsed.entries]).entries()] // one list; a name typed twice counts once
-  const blocked = parsed.problems.length > 0 || payload.length > MOST_AT_ONCE
+  const usedRows = vars.filter((r) => r.name !== '' || r.value.trim() !== '') // a row left blank is not a variable
+  const rowProblem = (r: VarRow): 'name' | 'empty' | null => (!NAME_RE.test(r.name) ? 'name' : r.value.trim() === '' ? 'empty' : null)
+  const rowProblems = usedRows.filter((r) => rowProblem(r) !== null).length
+  const parsed = parseVariables(raw)
+  const added: [string, string][] = varMode === 'raw' ? parsed.entries : usedRows.filter((r) => rowProblem(r) === null).map((r) => [r.name, r.value])
+  const addProblems = varMode === 'raw' ? parsed.problems.length : rowProblems
+  const payload = [...new Map<string, string>([...filled, ...added]).entries()] // one list; a name typed twice counts once (the last one)
+  const blocked = addProblems > 0 || payload.length > MOST_AT_ONCE
+  const repeated = new Set(added.map(([n]) => n).filter((n, i, all) => all.indexOf(n) !== i))
+  const setRow = (id: number, change: Partial<VarRow>) => setVars((rows) => rows.map((r) => (r.id === id ? { ...r, ...change } : r)))
+  const removeRow = (id: number) => setVars((rows) => (rows.length > 1 ? rows.filter((r) => r.id !== id) : [emptyRow()]))
+  function pasteIntoRow(id: number, e: ClipboardEvent<HTMLInputElement>) { // pasting NAME=value lines into a name box fills one row each
+    const text = e.clipboardData.getData('text')
+    if (!text.includes('=')) return
+    const p = parseVariables(text)
+    if (p.entries.length === 0 || p.problems.length > 0) return // not an environment file: the box takes the text as typed
+    e.preventDefault()
+    setVars((rows) => {
+      const at = rows.findIndex((r) => r.id === id)
+      const fresh = p.entries.map(([name, value]) => ({ ...emptyRow(), name, value }))
+      return [...rows.slice(0, at), ...fresh, ...rows.slice(at + 1)]
+    })
+  }
+  function switchMode(next: 'rows' | 'raw') {
+    if (next === varMode) return
+    if (next === 'raw') {
+      setRaw(formatVariables(usedRows.map((r) => [r.name, r.value])))
+    } else {
+      if (parsed.problems.length > 0) return // the alert under the text says which lines to fix first
+      setVars(parsed.entries.length > 0 ? parsed.entries.map(([name, value]) => ({ ...emptyRow(), name, value })) : [emptyRow()])
+    }
+    setVarMode(next)
+  }
   const groups = keys.items.reduce<Record<string, AdminKey[]>>((acc, k) => ({ ...acc, [k.group]: [...(acc[k.group] ?? []), k] }), {})
   const problem = (e: unknown): string => {
     const m = String(e)
-    return m.includes('too_many_reveals') ? t('adm.revealLimit') : m.includes('cannot_decrypt') ? t('adm.revealCannot') : m.includes('not_stored') ? t('adm.revealNone') : m.includes('reserved_key') ? t('adm.varReserved') : m.includes('bad_name') ? t('adm.varBad') : m.includes('invalid_value') ? t('adm.varInvalid') : m.includes('too_many') ? t('adm.varTooMany') : m.includes('422') ? t('adm.keysRefused') : m.includes('503') ? t('adm.keysOff') : t('adm.failed')
+    return m.includes('too_many_reveals') ? t('adm.revealLimit') : m.includes('cannot_decrypt') ? t('adm.revealCannot') : m.includes('not_stored') ? t('adm.revealNone') : m.includes('reserved_key') ? t('adm.varReserved') : m.includes('bad_name') ? t('adm.varBad') : m.includes('invalid_value') ? t('adm.varInvalid') : m.includes('bad_value') ? t('adm.varLineBreak') : m.includes('too_many') ? t('adm.varTooMany') : m.includes('422') ? t('adm.keysRefused') : m.includes('503') ? t('adm.keysOff') : t('adm.failed')
   }
 
   async function run(action: () => Promise<AdminKeysSaved>, done: (r: AdminKeysSaved) => string) {
@@ -333,11 +364,8 @@ function Keys({ backend }: { backend: Backend }) {
       setKeys(r)
       setDraft({}) // the typed values leave the page as soon as they are saved
       setShown({})
-      setNewName('')
-      setNewValue('')
-      setNewShown(false)
-      setPasted('')
-      setPastedShown(false)
+      setVars([emptyRow()])
+      setRaw('')
       setNote({ ok: true, text: done(r) })
     } catch (e) {
       setNote({ ok: false, text: problem(e) })
@@ -401,6 +429,7 @@ function Keys({ backend }: { backend: Backend }) {
                 <div className="card-meta" data-key-state>
                   {t(SOURCE[k.source])}{k.set && k.last4 ? ` · ••••${k.last4}` : ''}{k.updated_at ? ` · ${new Date(k.updated_at).toLocaleString(locale)}` : ''}
                 </div>
+                {k.ignored && <div data-key-ignored style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t('adm.keyIgnored')}</div>}
               </div>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input
@@ -425,37 +454,60 @@ function Keys({ backend }: { backend: Backend }) {
         </section>
       ))}
       <section className="card" data-add-variable style={{ padding: 16, gap: 10 }} aria-label={t('adm.varTitle')}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t('adm.varTitle')}</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 8 }}>
-          <input
-            className="input" data-new-name style={{ minWidth: 0, fontFamily: 'monospace' }} value={newName} maxLength={64} spellCheck={false} autoComplete="off" autoCapitalize="characters"
-            disabled={!keys.enabled || busy} placeholder={t('adm.varNamePh')} aria-label={t('adm.varName')} aria-invalid={newName !== '' && !nameOk}
-            onChange={(e) => setNewName(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''))}
-          />
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <input
-              className="input" data-new-value style={{ flex: 1, minWidth: 0 }} type={newShown ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={2000}
-              disabled={!keys.enabled || busy} value={newValue} placeholder={t('adm.varValue')} aria-label={t('adm.varValue')} onChange={(e) => setNewValue(e.target.value)}
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <h2 style={{ margin: 0, fontSize: 16 }}>{t('adm.varTitle')}</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Segmented label={t('adm.varTitle')} value={varMode} onChange={switchMode} options={[{ value: 'rows', label: t('adm.varRows') }, { value: 'raw', label: t('adm.varRaw') }]} />
+            <button type="button" className="btn btn-ghost" data-vars-eye aria-pressed={!varsHidden} disabled={!keys.enabled} title={t(varsHidden ? 'adm.varShowValues' : 'adm.varHideValues')} aria-label={t(varsHidden ? 'adm.varShowValues' : 'adm.varHideValues')} onClick={() => setVarsHidden((v) => !v)}><i className={`ph ${varsHidden ? 'ph-eye' : 'ph-eye-slash'}`} /></button>
+          </div>
+        </div>
+        {varMode === 'rows' ? (
+          <div data-var-rows style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {vars.map((r) => {
+              const bad = (r.name !== '' || r.value.trim() !== '') && rowProblem(r)
+              return (
+                <div key={r.id} data-var-row style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 8 }}>
+                  <input
+                    className="input" data-new-name style={{ minWidth: 0, fontFamily: 'monospace' }} value={r.name} maxLength={64} spellCheck={false} autoComplete="off" autoCapitalize="characters"
+                    disabled={!keys.enabled || busy} placeholder={t('adm.varNamePh')} aria-label={t('adm.varName')} aria-invalid={bad === 'name'}
+                    onChange={(e) => setRow(r.id, { name: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '') })} onPaste={(e) => pasteIntoRow(r.id, e)}
+                  />
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input
+                      className="input" data-new-value style={{ flex: 1, minWidth: 0, fontFamily: 'monospace' }} type={varsHidden ? 'password' : 'text'} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={2000}
+                      disabled={!keys.enabled || busy} value={r.value} placeholder={t('adm.varValue')} aria-label={`${r.name || t('adm.varName')}: ${t('adm.varValue')}`} aria-invalid={bad === 'empty'}
+                      onChange={(e) => setRow(r.id, { value: e.target.value })}
+                    />
+                    <button type="button" className="btn btn-ghost" data-var-remove disabled={busy} title={t('adm.varRemove')} aria-label={`${t('adm.varRemove')}: ${r.name}`} onClick={() => removeRow(r.id)}><i className="ph ph-x" /></button>
+                  </div>
+                  {repeated.has(r.name) && <p className="card-meta" style={{ margin: 0, gridColumn: '1 / -1' }}>{t('adm.varTwice')}</p>}
+                </div>
+              )
+            })}
+            <div>
+              <button type="button" className="btn btn-secondary" data-var-add disabled={!keys.enabled || busy || vars.length >= MOST_AT_ONCE} onClick={() => setVars((rows) => [...rows, emptyRow()])}><i className="ph ph-plus" /> {t('adm.varAdd')}</button>
+            </div>
+            <p className="card-meta" style={{ margin: 0 }}>{t('adm.varPasteTip')}</p>
+            {rowProblems > 0 && <p role="alert" data-new-bad style={{ margin: 0, fontSize: 13, color: 'var(--color-danger)' }}>{t('adm.varRowProblems', { n: rowProblems })}</p>}
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <textarea
+              id="raw-variables" className="input" data-paste rows={8} spellCheck={false} autoComplete="off" autoCapitalize="off" autoCorrect="off" disabled={!keys.enabled || busy} aria-label={t('adm.varRaw')}
+              value={raw} placeholder={'MY_KEY=value\nOTHER_KEY=value'} onChange={(e) => setRaw(e.target.value)}
+              style={{ fontFamily: 'monospace', resize: 'vertical', ...(varsHidden ? ({ WebkitTextSecurity: 'disc' } as object) : {}) }}
             />
-            <button type="button" className="btn btn-ghost" data-new-eye aria-pressed={newShown} disabled={!keys.enabled} title={t(newShown ? 'adm.keyHide' : 'adm.keyShow')} aria-label={t(newShown ? 'adm.keyHide' : 'adm.keyShow')} onClick={() => setNewShown((v) => !v)}><i className={`ph ${newShown ? 'ph-eye-slash' : 'ph-eye'}`} /></button>
+            <p className="card-meta" style={{ margin: 0 }}>{t('adm.pasteHint')}</p>
+            {parsed.entries.length > 0 && parsed.problems.length === 0 && (
+              <div role="status" data-paste-ready style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                <span className="card-meta">{t('adm.pasteReady', { n: parsed.entries.length })}</span>
+                {parsed.entries.map(([n]) => <code key={n} className="card-meta" style={{ padding: '2px 6px', borderRadius: 6, border: '1px solid var(--color-border, currentColor)' }}>{n}</code>)}
+              </div>
+            )}
+            {parsed.problems.length > 0 && <p role="alert" data-paste-bad style={{ margin: 0, fontSize: 13, color: 'var(--color-danger)' }}>{t('adm.pasteProblems', { n: parsed.problems.length, lines: parsed.problems.slice(0, 8).map((p) => p.line).join(', ') })}</p>}
           </div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <label htmlFor="paste-variables" style={{ fontSize: 14, fontWeight: 500 }}>{t('adm.pasteTitle')}</label>
-            <button type="button" className="btn btn-ghost" data-paste-eye aria-pressed={pastedShown} disabled={!keys.enabled} title={t(pastedShown ? 'adm.keyHide' : 'adm.keyShow')} aria-label={t(pastedShown ? 'adm.keyHide' : 'adm.keyShow')} onClick={() => setPastedShown((v) => !v)}><i className={`ph ${pastedShown ? 'ph-eye-slash' : 'ph-eye'}`} /></button>
-          </div>
-          <textarea
-            id="paste-variables" className="input" data-paste rows={4} spellCheck={false} autoComplete="off" autoCapitalize="off" autoCorrect="off" disabled={!keys.enabled || busy}
-            value={pasted} placeholder={'MY_KEY=value\nOTHER_KEY=value'} onChange={(e) => setPasted(e.target.value)}
-            style={{ fontFamily: 'monospace', resize: 'vertical', ...(pastedShown ? {} : ({ WebkitTextSecurity: 'disc' } as object)) }}
-          />
-          <p className="card-meta" style={{ margin: 0 }}>{t('adm.pasteHint')}</p>
-          {parsed.entries.length > 0 && parsed.problems.length === 0 && <p role="status" data-paste-ready className="card-meta" style={{ margin: 0 }}>{t('adm.pasteReady', { n: parsed.entries.length })}</p>}
-          {parsed.problems.length > 0 && <p role="alert" data-paste-bad style={{ margin: 0, fontSize: 13, color: 'var(--color-danger)' }}>{t('adm.pasteProblems', { n: parsed.problems.length, lines: parsed.problems.slice(0, 8).map((p) => p.line).join(', ') })}</p>}
-          {payload.length > MOST_AT_ONCE && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--color-danger)' }}>{t('adm.pasteTooMany')}</p>}
-        </div>
-        {newName !== '' && !nameOk && <p role="alert" data-new-bad style={{ margin: 0, fontSize: 13, color: 'var(--color-danger)' }}>{t('adm.varBad')}</p>}
+        )}
+        {payload.length > MOST_AT_ONCE && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--color-danger)' }}>{t('adm.pasteTooMany')}</p>}
         <p className="card-meta" style={{ margin: 0 }}>{t('adm.varNote')}</p>
       </section>
       {note && <p role={note.ok ? 'status' : 'alert'} data-keys-note style={{ margin: 0, color: note.ok ? 'var(--color-accent-300)' : 'var(--color-danger)' }}>{note.text}</p>} {/* inside the app shell the colour ramps are flipped: 300 is the strong accent */}

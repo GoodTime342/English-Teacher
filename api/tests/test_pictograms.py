@@ -199,3 +199,14 @@ def test_a_word_with_a_set_picture_shows_it_in_the_learners_list(client, tmp_pat
     imp.run(sets=["arasaac"], csv_path=csv_path)
     words = {w["word"]: w for w in client.get("/api/vocab").json()["words"]}
     assert words[first["word"]]["image"] == AR and words[first["word"]]["custom"] is False
+
+
+def test_word_image_sets_saved_on_the_keys_page_is_used_on_start(tmp_path, monkeypatch):
+    """The importer runs before the app: it must apply what the keys page saved, like the app does."""
+    from app.config import get_settings
+    from app.services import secret_store
+
+    seen = []
+    monkeypatch.setattr(secret_store, "apply_overrides", lambda db: seen.append(True) or monkeypatch.setattr(get_settings(), "word_image_sets", "arasaac"))
+    csv_path = tmp_path / "none.csv"
+    assert imp.run(csv_path=csv_path)["sets"] == 1 and seen == [True]
