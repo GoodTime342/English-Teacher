@@ -302,3 +302,72 @@ def test_redeploy_now_calls_the_hook_once_and_is_logged(client, boss, hook):
 def test_redeploy_without_a_hook_says_so(client, boss, monkeypatch):
     monkeypatch.setattr(get_settings(), "render_deploy_hook_url", None)
     assert client.post("/api/admin/redeploy").json() == {"deploy": "not_configured"}
+
+
+# ---- an admin can look at a stored value --------------------------------------------------------------------------------------------------
+
+
+def test_only_an_admin_can_reveal(client):
+    assert client.post("/api/admin/keys/GEMINI_API_KEY/reveal").status_code == 403
+
+
+def test_reveal_shows_the_stored_value_once_asked_and_nothing_else_does(client, boss, master, hook):
+    client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": f"  {SECRET}  "}})
+    r = client.post("/api/admin/keys/GEMINI_API_KEY/reveal")
+    assert r.status_code == 200 and r.json() == {"name": "GEMINI_API_KEY", "value": SECRET}
+    assert r.headers["cache-control"] == "no-store"
+    assert SECRET not in client.get("/api/admin/keys").text  # the list still never carries a value
+    assert SECRET not in client.get("/api/admin/log").text
+
+
+def test_reveal_works_for_an_added_variable_and_a_setting(client, boss, master, monkeypatch):
+    monkeypatch.delenv("MY_NEW_FLAG", raising=False)
+    client.put("/api/admin/keys", json={"values": {"MY_NEW_FLAG": "plain-flag-value", "ANALYSIS_MODEL": "gemini-flash-lite-latest"}})
+    assert client.post("/api/admin/keys/MY_NEW_FLAG/reveal").json()["value"] == "plain-flag-value"
+    assert client.post("/api/admin/keys/ANALYSIS_MODEL/reveal").json()["value"] == "gemini-flash-lite-latest"
+
+
+def test_a_value_that_only_comes_from_the_environment_is_not_shown(client, boss, master, monkeypatch):
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "from-render-only-12345")
+    secret_store.reset_for_tests()
+    r = client.post("/api/admin/keys/GEMINI_API_KEY/reveal")
+    assert r.status_code == 404 and r.json()["detail"] == "not_stored"
+    assert "from-render-only" not in r.text
+    assert client.post("/api/admin/keys/NEVER_SET_VAR/reveal").status_code == 404
+
+
+@pytest.mark.parametrize("name,reason", [("DATABASE_URL", "reserved_key"), ("PATH", "reserved_key"), ("lower_case", "bad_name")])
+def test_reveal_refuses_names_that_cannot_be_stored(client, boss, master, name, reason):
+    r = client.post(f"/api/admin/keys/{name}/reveal")
+    assert r.status_code == 422 and r.json()["detail"] == reason
+
+
+def test_a_look_is_logged_by_name_never_by_value(client, boss, master, hook):
+    client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}})
+    client.post("/api/admin/keys/GEMINI_API_KEY/reveal")
+    client.post("/api/admin/keys/PEXELS_API_KEY/reveal")  # nothing stored: not logged as a look
+    with SessionLocal() as db:
+        rows = db.scalars(select(AdminAction).where(AdminAction.action == "key_view")).all()
+    assert [r.detail for r in rows] == ["GEMINI_API_KEY"]
+    assert SECRET not in client.get("/api/admin/log").text
+
+
+def test_an_admin_can_only_look_so_often(client, boss, master):
+    client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}})
+    codes = [client.post("/api/admin/keys/GEMINI_API_KEY/reveal").status_code for _ in range(secret_store.REVEAL_LIMIT + 2)]
+    assert codes == [200] * secret_store.REVEAL_LIMIT + [429, 429]
+    assert SECRET not in client.post("/api/admin/keys/GEMINI_API_KEY/reveal").text  # the refusal carries no value
+
+
+def test_failed_looks_count_against_the_limit_too(client, boss, master):
+    codes = [client.post("/api/admin/keys/PEXELS_API_KEY/reveal").status_code for _ in range(secret_store.REVEAL_LIMIT + 1)]
+    assert codes[-1] == 429 and set(codes[:-1]) == {404}
+
+
+def test_reveal_needs_the_master_key_that_stored_it(client, boss, master, monkeypatch):
+    client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}})
+    monkeypatch.setattr(get_settings(), "secrets_master_key", Fernet.generate_key().decode())  # the master key was replaced
+    r = client.post("/api/admin/keys/GEMINI_API_KEY/reveal")
+    assert r.status_code == 409 and r.json()["detail"] == "cannot_decrypt" and SECRET not in r.text
+    monkeypatch.setattr(get_settings(), "secrets_master_key", None)
+    assert client.post("/api/admin/keys/GEMINI_API_KEY/reveal").status_code == 503
