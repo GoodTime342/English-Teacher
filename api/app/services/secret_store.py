@@ -8,7 +8,9 @@ Three kinds of name can be set:
 - **variables**: any other name made of capitals, digits and underscores. It becomes an environment variable of the running app, for code
   that reads it by that name (it does nothing until some code does).
 
-What can never be set: every other setting of the app (DATABASE_URL, SECRETS_MASTER_KEY, ADMIN_EMAILS, a service URL that receives keys,
+A setting that says where keys are sent (SENDS_KEYS: ENGLISH_TUTOR_URL) may be changed only together with those keys, typed again.
+
+What can never be set: every other setting of the app (DATABASE_URL, SECRETS_MASTER_KEY, ADMIN_EMAILS, other URLs that receive keys,
 the testing switches ...: a new setting is refused until it is listed here on purpose) and the names that change how the process runs
 (PATH, PYTHONPATH, LD_PRELOAD, proxies, certificates ...). A wrong value in those could lock everybody out or send keys elsewhere.
 
@@ -20,6 +22,7 @@ never with the value, and nothing else here logs a value.
 import logging
 import os
 import re
+from urllib.parse import urlparse
 import threading
 import time
 from datetime import datetime, timezone
@@ -60,7 +63,11 @@ EDITABLE: dict[str, tuple[str, str]] = {
 CONFIG: frozenset[str] = frozenset({
     "analysis_model", "news_models", "news_fast_models", "news_fulltext", "image_search", "word_image_sets",
     "email_provider", "email_from", "email_from_name", "email_signup", "teacher_engine", "english_tutor_default_persona",
+    "english_tutor_url",
 })
+# Settings that say WHERE keys are sent. Changing one needs those keys typed again in the same save: whoever knows them may point them
+# anywhere, but a hijacked admin session (which does not know them) cannot redirect the keys already in use to a server of its own.
+SENDS_KEYS: dict[str, tuple[str, ...]] = {"english_tutor_url": ("english_tutor_api_key", "english_tutor_token_secret")}
 NAME = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
 # Names that change how the process runs, or that other services read: never set from the page.
 BLOCKED_NAMES = frozenset({
@@ -132,6 +139,22 @@ def kind_of(name: str) -> tuple[str, str]:
     if field in Settings.model_fields or name in BLOCKED_NAMES or name.startswith(BLOCKED_PREFIXES):
         raise ValueError("reserved_key")
     return field, "env"
+
+
+class Refused(ValueError):
+    """A ValueError that also says which name was refused, so the page can point at it (never the value)."""
+
+    def __init__(self, reason: str, name: str):
+        super().__init__(reason)
+        self.name = name
+
+
+def _check_url(value: str) -> None:
+    """A URL keys are sent to: https, or http only to this computer (local development)."""
+    u = urlparse(value)
+    local = u.hostname in ("localhost", "127.0.0.1")
+    if not u.hostname or u.scheme not in ("https", "http") or (u.scheme == "http" and not local) or any(c.isspace() for c in value):
+        raise ValueError("invalid_value")
 
 
 def _coerce(field: str, value: str):
@@ -236,23 +259,33 @@ def status(db: Session) -> list[dict]:
 
 def set_many(db: Session, admin_ref: str, values: dict[str, str]) -> list[str]:
     """Store (encrypted) the given values. Raises ValueError("no_master_key" | "bad_name" | "reserved_key" | "empty_value" | "too_long" | "bad_value" |
-    "invalid_value" | "too_many"). All or nothing."""
+    "invalid_value" | "url_needs_keys" | "too_many"); a refusal about one name is a Refused, which carries it. All or nothing."""
     fernet = _fernet()
     if fernet is None:
         raise ValueError("no_master_key")
     clean: dict[str, str] = {}
     for name, value in values.items():
-        field, kind = kind_of(name)
-        value = value.strip()
-        if not value:
-            raise ValueError("empty_value")
-        if len(value) > MAX_VALUE:
-            raise ValueError("too_long")
-        if "\n" in value or "\r" in value or "\x00" in value:
-            raise ValueError("bad_value")
-        if kind == "config":
-            _coerce(field, value)  # refused now, not ignored at the next start
+        try:
+            field, kind = kind_of(name)
+            value = value.strip()
+            if not value:
+                raise ValueError("empty_value")
+            if len(value) > MAX_VALUE:
+                raise ValueError("too_long")
+            if "\n" in value or "\r" in value or "\x00" in value:
+                raise ValueError("bad_value")
+            if field in SENDS_KEYS:
+                _check_url(value)
+            if kind == "config":
+                _coerce(field, value)  # refused now, not ignored at the next start
+        except ValueError as e:
+            raise Refused(str(e), name.strip().upper()[:64]) from None
         clean[field] = value
+    settings = get_settings()
+    for field, keys in SENDS_KEYS.items():
+        moved = field in clean and clean[field].rstrip("/") != str(getattr(settings, field) or "").rstrip("/")
+        if moved and not all(k in clean for k in keys):
+            raise Refused("url_needs_keys", field.upper())
     stored = set(db.scalars(select(AppSecret.name)).all())
     added_after = len({f for f in stored | set(clean) if f not in EDITABLE})
     if added_after > MAX_ADDED:

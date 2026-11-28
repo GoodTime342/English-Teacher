@@ -115,7 +115,7 @@ def test_clearing_brings_the_environment_value_back(client, boss, master, monkey
 
 @pytest.mark.parametrize("name", [
     "DATABASE_URL", "SECRETS_MASTER_KEY", "ADMIN_EMAILS", "RENDER_DEPLOY_HOOK_URL",  # how the app is run and who may administer it
-    "ENGLISH_TUTOR_URL", "PUBLIC_URL", "COOKIE_SECURE", "CORS_ORIGINS", "GOOGLE_FAKE_TOKENS", "IMAGE_FETCH_ALLOW_PRIVATE",  # other settings: refused until listed
+    "PUBLIC_URL", "COOKIE_SECURE", "CORS_ORIGINS", "GOOGLE_FAKE_TOKENS", "IMAGE_FETCH_ALLOW_PRIVATE",  # other settings: refused until listed
     "PATH", "HOME", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "PYTHONPATH", "HTTPS_PROXY", "SSL_CERT_FILE", "RENDER_EXTERNAL_URL", "PGHOST",  # the process itself
 ])
 def test_dangerous_names_are_refused(client, boss, master, name):
@@ -422,3 +422,40 @@ def test_spaces_and_quotes_pasted_around_the_hook_are_ignored(client, boss, hook
 def test_a_hook_that_is_not_https_is_not_called(client, boss, hook, monkeypatch):
     monkeypatch.setattr(get_settings(), "render_deploy_hook_url", "api.render.com/deploy/srv-test?key=hook-secret")
     assert client.post("/api/admin/redeploy").json()["deploy"] == "rejected" and hook == []
+
+
+def test_a_refusal_names_the_variable_but_never_its_value(client, boss, master):
+    r = client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET, "DATABASE_URL": "postgres://secret-db"}})
+    assert r.status_code == 422 and r.json() == {"detail": "reserved_key", "name": "DATABASE_URL"}
+    assert SECRET not in r.text and "secret-db" not in r.text
+
+
+def test_the_english_tutor_url_can_be_changed_with_its_keys_typed_again(client, boss, master, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "english_tutor_url", "https://tutor.example.com")
+    monkeypatch.setattr(settings, "english_tutor_api_key", "render-key-0123456789")
+    secret_store.reset_for_tests()
+    # alone (what a hijacked session would do: it does not know the keys): refused, nothing saved
+    r = client.put("/api/admin/keys", json={"values": {"ENGLISH_TUTOR_URL": "https://evil.example.net"}})
+    assert r.status_code == 422 and r.json() == {"detail": "url_needs_keys", "name": "ENGLISH_TUTOR_URL"}
+    r = client.put("/api/admin/keys", json={"values": {"ENGLISH_TUTOR_URL": "https://evil.example.net", "ENGLISH_TUTOR_API_KEY": "only-one-of-the-two"}})
+    assert r.json()["detail"] == "url_needs_keys"
+    assert settings.english_tutor_url == "https://tutor.example.com" and settings.english_tutor_api_key == "render-key-0123456789"
+    # with both keys typed again (what the admin who set the tutor up does): saved and in use
+    r = client.put("/api/admin/keys", json={"values": {
+        "ENGLISH_TUTOR_URL": "https://english-tutor-dev.up.railway.app", "ENGLISH_TUTOR_API_KEY": "new-key-0123456789",
+        "ENGLISH_TUTOR_TOKEN_SECRET": "new-secret-0123456789", "TEACHER_ENGINE": "english_tutor",
+    }})
+    assert r.status_code == 200
+    assert settings.english_tutor_url == "https://english-tutor-dev.up.railway.app" and settings.english_tutor_on
+    # the same URL again (a trailing slash aside) is not a move: no keys needed
+    assert client.put("/api/admin/keys", json={"values": {"ENGLISH_TUTOR_URL": "https://english-tutor-dev.up.railway.app/"}}).status_code == 200
+    # removing it gives Render's value back, which needs nothing
+    assert client.delete("/api/admin/keys/ENGLISH_TUTOR_URL").status_code == 200
+    assert settings.english_tutor_url == "https://tutor.example.com"
+
+
+@pytest.mark.parametrize("url", ["http://tutor.example.com", "ftp://tutor.example.com", "tutor.example.com", "https://", "https://a b.com"])
+def test_the_english_tutor_url_must_be_https(client, boss, master, url):
+    r = client.put("/api/admin/keys", json={"values": {"ENGLISH_TUTOR_URL": url, "ENGLISH_TUTOR_API_KEY": "k" * 20, "ENGLISH_TUTOR_TOKEN_SECRET": "s" * 20}})
+    assert r.status_code == 422 and r.json() == {"detail": "invalid_value", "name": "ENGLISH_TUTOR_URL"}
