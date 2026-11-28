@@ -235,6 +235,9 @@ export default function App() {
             fixOn={user.settings.fix_on}
             setFixOn={setFixOn}
             onEnd={(r) => (setResult(r), setUser(r.user), setScreen('summary'))}
+            ageBand={user.age_band}
+            lastTeacher={user.persona_id}
+            onAgeBand={(band) => (setUser({ ...user, age_band: band }), backend.updateMe({ age_band: band }).then(setUser, () => undefined))}
           />
         )}
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}

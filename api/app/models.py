@@ -444,6 +444,7 @@ class TeacherPersona(Base):
     gender: Mapped[str] = mapped_column(String(10))
     age_band: Mapped[str] = mapped_column(String(10))
     personality: Mapped[str] = mapped_column(Text)
+    description_vi: Mapped[str | None] = mapped_column(Text, nullable=True)  # shown to the learner when picking a teacher (personality is the English prompt text)
     address: Mapped[dict] = mapped_column(JSON)  # how the teacher and the learner are called, by the learner's age band
     switch_greeting: Mapped[str] = mapped_column(Text)  # fixed Vietnamese line said when a learner switches to this teacher
     fillers: Mapped[dict] = mapped_column(JSON)  # short spoken lines by situation

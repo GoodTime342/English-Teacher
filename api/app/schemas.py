@@ -4,12 +4,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from .models import Scenario, Session, User, UserVocab
+from .models import Scenario, Session, TeacherPersona, User, UserVocab
 from .services import admin as admin_service, mailer, senses, srs, word_level
 from .services.levels import LEVEL_NAMES, next_level
 from .services.storage import get_storage
 
 Role = Literal["user", "assistant"]
+AgeBand = Literal["under_18", "adult", "senior"]
 
 
 class FixIn(BaseModel):
@@ -26,6 +27,7 @@ class MessageIn(BaseModel):
 
 class SessionCreate(BaseModel):
     scenario_id: str
+    persona_id: str | None = Field(None, pattern=r"^[A-Za-z0-9_-]{1,40}$")  # the teacher picked for this chat; none: the last one picked
 
 
 class ChatTurn(BaseModel):
@@ -49,6 +51,7 @@ class SessionComplete(BaseModel):
 class UserPatch(BaseModel):
     name: str | None = Field(None, max_length=80)
     goal: str | None = Field(None, max_length=200)
+    age_band: AgeBand | None = None  # how the teacher addresses the learner (em / bạn / bác)
     settings: dict | None = None
 
 
@@ -153,12 +156,21 @@ def user_out(u: User) -> dict:
         "next_level": next_level(u.level),
         "level_progress": u.level_points,  # percent toward the next level
         "onboarded": u.onboarded,
+        "age_band": u.age_band,
+        "persona_id": u.persona_id,  # the teacher picked last time: chosen already when the learner picks again
         "avatar": avatar_url(u),
         "account": {"provider": "google", "email": u.email, "verified": True} if u.google_sub else {"provider": "password", "email": u.email, "verified": u.email_verified_at is not None or not mailer.enabled()} if u.password_hash else None,
         "avatars_enabled": get_storage() is not None,
         "admin": admin_service.is_admin(u),
         "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": "", "mascot_on": True, "frame": "", "news_topics": [], **REVIEW_DEFAULTS, **{k: v for k, v in (u.settings or {}).items() if not k.startswith("_")}},
     }
+
+
+def teacher_out(t: TeacherPersona) -> dict:
+    """A teacher as the picker shows it (the prompt text and the lines English Tutor uses stay on the server)."""
+    storage = get_storage()
+    avatar = storage.view_url(t.avatar_key) if t.avatar_key and storage is not None else None
+    return {"id": t.id, "name": t.name, "gender": t.gender, "age_band": t.age_band, "description": t.description_vi or "", "avatar": avatar}
 
 
 def scenario_out(s: Scenario) -> dict:

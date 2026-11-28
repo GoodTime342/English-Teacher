@@ -28,6 +28,8 @@ export type User = {
   /** percent toward the next level */
   level_progress: number
   onboarded: boolean
+  age_band?: AgeBand | null // how the teacher addresses the learner; null until the learner says
+  persona_id?: string | null // the teacher picked last time (picked first again)
   avatar?: string | null // where to fetch the profile picture, if there is one
   avatars_enabled?: boolean // whether pictures can be kept (the image bucket is set up)
   admin?: boolean // may open the admin pages (a Google account listed in ADMIN_EMAILS on the server)
@@ -44,6 +46,9 @@ export type Segment = { lang: 'vi' | 'en'; text: string }
 /** `parts`: the teacher's line from English Tutor, piece by piece (`text` is all of it). */
 export type ChatMsg = { who: 'ai' | 'me'; text: string; fix?: Fix; parts?: Segment[] }
 /** Where the page talks to the AI teacher service for one practice chat: its address and a short-lived token. */
+export type AgeBand = 'under_18' | 'adult' | 'senior'
+/** A teacher the learner can pick for a practice chat (English Tutor's teachers). */
+export type Teacher = { id: string; name: string; gender: 'female' | 'male'; age_band: string; description: string; avatar: string | null }
 export type EnglishTutorConn = { url: string; token: string; expires_at: string }
 
 export type Analysis = {

@@ -31,10 +31,12 @@ def is_english_tutor(s: Session) -> bool:
     return s.snapshot is not None
 
 
-def open_session(user: User, scenario_id: str) -> uuid.UUID:
-    """Open a scenario chat for the learner in English Tutor; it writes the session row. Raises EnglishTutorError."""
+def open_session(user: User, scenario_id: str, persona_id: str | None = None) -> uuid.UUID:
+    """Open a scenario chat for the learner in English Tutor with the teacher picked for it (none: the last one picked, else the default);
+    English Tutor writes the session row. Raises EnglishTutorError."""
     cfg = get_settings()
-    body = {"user_id": str(user.id), "persona_id": user.persona_id or cfg.english_tutor_default_persona, "mode": "scenario", "scenario_id": scenario_id}
+    teacher = persona_id or user.persona_id or cfg.english_tutor_default_persona
+    body = {"user_id": str(user.id), "persona_id": teacher, "mode": "scenario", "scenario_id": scenario_id}
     try:
         r = httpx.post(f"{cfg.english_tutor_url.rstrip('/')}/sessions", json=body, headers={"X-API-Key": cfg.english_tutor_api_key or ""}, timeout=OPEN_TIMEOUT)
     except httpx.HTTPError as e:

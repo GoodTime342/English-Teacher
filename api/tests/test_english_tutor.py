@@ -9,7 +9,7 @@ import pytest
 
 from app.config import get_settings
 from app.db import SessionLocal
-from app.models import Message, Session, User
+from app.models import Message, Session, TeacherPersona, User
 from app.services import english_tutor
 
 SECRET = "s" * 64
@@ -137,3 +137,51 @@ def test_connection_token_lasts_minutes(monkeypatch, english_tutor_on):
     claims = jwt.decode(conn["token"], SECRET, algorithms=["HS256"], audience="english-tutor", options={"verify_exp": False, "verify_iat": False})
     assert claims["exp"] == int((now + timedelta(minutes=english_tutor.TOKEN_MINUTES)).timestamp())
     assert conn["expires_at"] == (now + timedelta(minutes=english_tutor.TOKEN_MINUTES)).isoformat()
+
+
+def add_teacher(db, tid: str, status: str = "published", description: str | None = "Cô giáo hiền.") -> None:
+    db.merge(TeacherPersona(id=tid, name=tid.title(), gender="female", age_band="adult", personality="Kind.", description_vi=description, address={}, switch_greeting="Chào {learner}.", fillers={}, status=status))
+
+
+@pytest.fixture()
+def teachers():
+    with SessionLocal() as db:
+        add_teacher(db, "lan")
+        add_teacher(db, "minh", description=None)
+        add_teacher(db, "draft1", status="draft")
+        db.commit()
+
+
+def test_no_teachers_to_pick_while_the_legacy_teacher_runs(client, teachers, monkeypatch):
+    monkeypatch.setattr(get_settings(), "teacher_engine", "legacy")
+    assert client.get("/api/teachers").json() == {"items": []}
+
+
+def test_published_teachers_with_their_vietnamese_description(client, english_tutor_on, teachers):
+    items = client.get("/api/teachers").json()["items"]
+    ids = [t["id"] for t in items]
+    assert "draft1" not in ids and {"lan", "minh"} <= set(ids)
+    lan = next(t for t in items if t["id"] == "lan")
+    assert lan == {"id": "lan", "name": "Lan", "gender": "female", "age_band": "adult", "description": "Cô giáo hiền.", "avatar": None}
+    assert next(t for t in items if t["id"] == "minh")["description"] == ""
+
+
+def test_the_teacher_picked_for_a_chat_is_used_and_picked_first_next_time(client, english_tutor_on, fake_service, teachers):
+    r = client.post("/api/sessions", json={"scenario_id": "cafe", "persona_id": "minh"})
+    assert r.status_code == 201
+    assert fake_service[0]["json"]["persona_id"] == "minh"
+    assert me(client)["persona_id"] == "minh"
+    client.post("/api/sessions", json={"scenario_id": "cafe"})  # nothing picked: the last pick
+    assert fake_service[1]["json"]["persona_id"] == "minh"
+
+
+@pytest.mark.parametrize("persona_id", ["draft1", "ghost"])
+def test_only_a_published_teacher_can_be_picked(client, english_tutor_on, fake_service, teachers, persona_id):
+    r = client.post("/api/sessions", json={"scenario_id": "cafe", "persona_id": persona_id})
+    assert r.status_code == 404 and fake_service == []
+
+
+def test_the_learner_sets_their_age_band(client):
+    assert me(client)["age_band"] is None
+    assert client.patch("/api/users/me", json={"age_band": "senior"}).json()["age_band"] == "senior"
+    assert client.patch("/api/users/me", json={"age_band": "baby"}).status_code == 422
