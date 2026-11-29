@@ -63,7 +63,7 @@ export default function ImportWords({ backend, onAdded }: { backend: Backend; on
 
   function download() {
     const url = URL.createObjectURL(new Blob([TEMPLATE_CSV], { type: 'text/csv' }))
-    const a = Object.assign(document.createElement('a'), { href: url, download: 'talkwise-words-template.csv' })
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'parlavo-words-template.csv' })
     a.click()
     URL.revokeObjectURL(url)
   }

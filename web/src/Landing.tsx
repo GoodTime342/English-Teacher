@@ -23,7 +23,6 @@ const SCRIPT: Line[] = [
 const SCENARIOS: [string, string][] = [['A1', 'Introducing yourself'], ['A2', 'Asking for directions'], ['B1', 'Ordering at a café'], ['B1', 'Booking a hotel'], ['B2', 'Job interview'], ['C1', 'Debating remote work'], ['A2', 'Shopping for clothes'], ['B2', 'Small talk at work'], ['C2', 'Negotiating a contract'], ['B1', 'Seeing a doctor']]
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 const WAVE = [0.9, 0.6, 1.1, 0.7, 1, 0.5, 0.8]
-const CTA_BARS = [23, 36, 49, 62, 75]
 const BUDDY_TAG: Record<MascotId, string> = { pip: 'tag-accent-2', olu: 'tag-accent', fenn: 'tag-accent', tilly: 'tag-accent-2', hedgy: 'tag-neutral' }
 const PATROL: Record<MascotId, { secs: number; delay: number }> = { pip: { secs: 11, delay: -3 }, olu: { secs: 16, delay: -9 }, fenn: { secs: 8, delay: -1 }, tilly: { secs: 24, delay: -12 }, hedgy: { secs: 14, delay: -6 } }
 
@@ -32,7 +31,7 @@ const h2: CSSProperties = { margin: 0, fontSize: 'clamp(34px,4vw,52px)', lineHei
 const kicker: CSSProperties = { margin: 0, color: 'var(--color-accent-700)' }
 const pill: CSSProperties = { borderRadius: 999, whiteSpace: 'nowrap' }
 
-/** The landing page for people who are not signed in: what Talkwise is, and a small "Log in" in the corner that opens the sign-in card in a
+/** The landing page for people who are not signed in: what Parlavo is, and a small "Log in" in the corner that opens the sign-in card in a
  *  pop-up (every button that starts the app opens it too). `notice` (the session ended) opens it straight away. */
 export default function Landing({ onLogin, notice, signedIn = false, onOpen }: { onLogin?: (s: MockSession) => void; notice?: Key | null; signedIn?: boolean; onOpen?: () => void }) {
   const { t, lang, setLang } = useI18n()
@@ -124,7 +123,7 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
       <header className="lp-header">
         <div className="lp-header-in">
           <Brand style={{ padding: 0 }} />
-          <nav className="lp-nav" aria-label="Talkwise">
+          <nav className="lp-nav" aria-label="Parlavo">
             <a href="#how">{t('lp.navHow')}</a>
             <a href="#corrections">{t('lp.navCorrections')}</a>
             <a href="#buddies">{t('lp.navBuddies')}</a>
@@ -303,9 +302,9 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
           </div>
           <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }} aria-hidden>
             <svg viewBox="0 0 100 100" width="200" style={{ animation: 'lp-float 3s ease-in-out infinite', overflow: 'visible' }}>
-              <rect x="6" y="6" width="88" height="68" rx="30" fill="#fff7ea" />
-              <polygon points="24,68 18,94 48,72" fill="#fff7ea" stroke="#fff7ea" strokeWidth="6" strokeLinejoin="round" />
-              {CTA_BARS.map((x, i) => <rect key={x} x={x} y="17" width="8" height="46" rx="4" fill="var(--color-accent)" style={{ transformOrigin: `${x + 4}px 40px`, animation: `lp-wavebar ${[0.8, 0.6, 1, 0.7, 0.9][i]}s ease-in-out infinite` }} />)}
+              <rect x="16" y="10" width="70" height="60" rx="30" fill="#fff7ea" />
+              <path d="M16 40 V86 Q16 95 25 91 L42 79 V40 Z" fill="#fff7ea" />
+              <circle cx="54" cy="40" r="13" fill="var(--color-accent-2-700)" style={{ transformOrigin: '54px 40px', animation: 'lp-talk 1.1s ease-in-out infinite' }} />
             </svg>
           </div>
         </div>

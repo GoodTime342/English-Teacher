@@ -338,7 +338,7 @@ export function createOfflineBackend(): Backend {
     const ids = offlineIds()
     const added = ids.filter((i) => words.has(i)).length
     const k = ids.filter((i) => known.has(i) && !words.has(i)).length
-    return { id: 'demo-1', set: 'demo', part: 1, parts: 1, title: 'Starter words', title_vi: 'Từ khởi đầu', description: 'A few words to try the word sets.', description_vi: 'Vài từ để thử bộ từ vựng.', source: 'Talkwise demo', license: '', url: '', total: ids.length, added, known: k, left: ids.length - added - k }
+    return { id: 'demo-1', set: 'demo', part: 1, parts: 1, title: 'Starter words', title_vi: 'Từ khởi đầu', description: 'A few words to try the word sets.', description_vi: 'Vài từ để thử bộ từ vựng.', source: 'Parlavo demo', license: '', url: '', total: ids.length, added, known: k, left: ids.length - added - k }
   }
   const offlineCard = async (): Promise<PackCard> => {
     const next = OFFLINE_DICTIONARY.find((d) => !words.has(d.id) && !known.has(d.id))

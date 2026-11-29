@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     # picks one (brevo, resend, smtp, log); empty picks the first whose key is set. EMAIL_FROM is the sender address (verified at the service).
     email_provider: str = ""
     email_from: str = ""
-    email_from_name: str = "Talkwise"
+    email_from_name: str = "Parlavo"
     brevo_api_key: str | None = None
     resend_api_key: str | None = None
     smtp_host: str = ""

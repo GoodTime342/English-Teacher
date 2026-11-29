@@ -1,19 +1,22 @@
-import type { CSSProperties } from 'react'
+import { useId, type CSSProperties } from 'react'
 
-/** The Talkwise mark: a speech bubble (one-on-one conversation) carrying five bars (the sound of speaking), its tail pointing
- *  down-left toward the learner. Drawn from the design in `Talkwise Logo.dc.html`. The bubble takes `color` (the accent by
- *  default), the bars `barColor`; `animate` makes the bars move, for when somebody is speaking. */
-export default function Logo({ size = 28, color, barColor, animate = false, style }: { size?: number; color?: string; barColor?: string; animate?: boolean; style?: CSSProperties }) {
+/** The Parlavo mark: a P whose bowl is a speech bubble and whose stem is the bubble's tail, the first letter of the name
+ *  already talking (concept A of the "Parlavo logo" design canvas). The counter of the P is cut out with a mask, so the
+ *  page shows through on any background. The mark takes `color` (the accent by default); `animate` makes the counter
+ *  pulse, for when somebody is speaking. */
+export default function Logo({ size = 28, color, animate = false, style }: { size?: number; color?: string; animate?: boolean; style?: CSSProperties }) {
+  const mask = `logo-cut-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   return (
-    <svg className="logo-mark" data-logo data-animate={animate || undefined} viewBox="0 0 100 100" width={size} height={size} aria-hidden style={{ flex: 'none', ...style, ...(color ? { ['--logo-bubble' as string]: color } : {}), ...(barColor ? { ['--logo-bars' as string]: barColor } : {}) }}>
-      <g className="logo-bubble">
-        <rect x="6" y="6" width="88" height="68" rx="30" fill="currentColor" />
-        <polygon points="24,68 18,94 48,72" fill="currentColor" stroke="currentColor" strokeWidth="6" strokeLinejoin="round" />
-      </g>
-      <g className="logo-bars">
-        {[[23, 33, 14], [36, 24, 32], [49, 17, 46], [62, 26, 28], [75, 34, 12]].map(([x, y, h], i) => (
-          <rect key={x} x={x} y={y} width="8" height={h} rx="4" fill="currentColor" style={{ animationDelay: `${i * 0.12}s` }} />
-        ))}
+    <svg className="logo-mark" data-logo data-animate={animate || undefined} viewBox="0 0 100 100" width={size} height={size} aria-hidden style={{ flex: 'none', ...style, ...(color ? { ['--logo-bubble' as string]: color } : {}) }}>
+      <defs>
+        <mask id={mask}>
+          <rect width="100" height="100" fill="white" />
+          <circle className="logo-counter" cx="54" cy="40" r="13" fill="black" />
+        </mask>
+      </defs>
+      <g className="logo-bubble" mask={`url(#${mask})`}>
+        <rect x="16" y="10" width="70" height="60" rx="30" fill="currentColor" />
+        <path d="M16 40 V86 Q16 95 25 91 L42 79 V40 Z" fill="currentColor" />
       </g>
     </svg>
   )
