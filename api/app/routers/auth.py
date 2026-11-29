@@ -75,13 +75,25 @@ class GoogleLogin(BaseModel):
 
 
 def _client(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    return forwarded or (request.client.host if request.client else "?")
+    """The address the attempt came from. Behind proxies it is the one they wrote (FORWARDED_HOPS from the right), not what the caller put first."""
+    parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+    hops = get_settings().forwarded_hops
+    if parts:
+        return parts[-hops] if 0 < hops <= len(parts) else parts[0]
+    return request.client.host if request.client else "?"
+
+
+def _forget_idle(table: dict, now: float, window: float, at: int = 5000) -> None:
+    """Drop the addresses (or accounts) that have not tried for a whole window, so the table cannot grow without end."""
+    if len(table) > at:
+        for key in [k for k, q in table.items() if not q or now - q[-1] > window]:
+            del table[key]
 
 
 def _limit(request: Request) -> None:
     limit, window = ATTEMPTS
     now = time.monotonic()
+    _forget_idle(_hits, now, window)
     q = _hits[_client(request)]
     while q and now - q[0] > window:
         q.popleft()

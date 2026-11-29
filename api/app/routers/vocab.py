@@ -296,6 +296,7 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
         raise HTTPException(404, "Word not found")
     total = len(senses.split(row.definition_vi))
     pos = level = None
+    stale_image: str | None = None  # the picture the learner had, deleted once the change is saved
     new_image: tuple[str, str | None] | None = None  # the key of the learner's new picture, and its credit
     if body is not None:
         pos = POS_ALIASES.get((body.pos or "").strip().lower(), (body.pos or "").strip().lower()) or None
@@ -304,6 +305,8 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
         level = (body.level or "").strip().upper() or None
         if level and level not in CEFR_LEVELS:
             raise HTTPException(422, "level_invalid")
+        if body.senses is not None and total > 0 and any(i >= total for i in body.senses):
+            raise HTTPException(422, "sense_invalid")  # before a picture is downloaded and stored, so a refusal leaves nothing behind
         if body.image_key and body.image_url:
             raise HTTPException(422, "image_invalid")
         if body.image_key:
@@ -340,10 +343,8 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
             uv.my_image_key, uv.my_image_credit = new_image
         elif body.remove_image:
             uv.my_image_key = uv.my_image_credit = None
-        if old_image and old_image != uv.my_image_key and get_storage() is not None:
-            get_storage().delete(old_image)  # the picture they had is replaced or taken away
-        if body.senses is not None and total > 0 and any(i >= total for i in body.senses):
-            raise HTTPException(422, "sense_invalid")
+        if old_image and old_image != uv.my_image_key:
+            stale_image = old_image  # replaced or taken away
         uv.senses = senses.pick(body.senses, total)
         shown = senses.chosen(row.definition_vi, uv.senses) or row.definition  # what the dictionary itself would show for this choice
         text, example = (body.definition or "").strip(), (body.example or "").strip()
@@ -355,6 +356,8 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
     already = before is not None and had == (uv.senses, uv.my_definition, uv.my_example, uv.my_pos, uv.my_level, uv.my_image_key)
     out = vocab_out(uv, srs.is_learned(uv), _now())
     db.commit()
+    if stale_image and get_storage() is not None:
+        get_storage().delete(stale_image)
     if before is None and new_image is None:
         picture_job.kick(user.id)  # a picture for the new word, in the background
     return {"word": out, "already": already, "mine": mine}
@@ -535,8 +538,11 @@ def delete_word(word_id: int, user: CurrentUser, db: DbDep):
     if row.user_id is None:
         if uv is None:
             raise HTTPException(404, "Word is not in your list")
+        own_picture = uv.my_image_key  # a picture the learner gave this dictionary word
         db.delete(uv)
         db.commit()
+        if own_picture and get_storage() is not None:
+            get_storage().delete(own_picture)
         return Response(status_code=204)
     if uv is not None:
         db.delete(uv)
@@ -565,6 +571,8 @@ def remove_words(body: WordsRemove, user: CurrentUser, db: DbDep):
         if row.user_id is None:
             if uv is None:
                 continue  # a word of the dictionary that was never on their list
+            if uv.my_image_key:
+                images.append(uv.my_image_key)  # the learner's own picture goes with the word
             db.delete(uv)
         else:
             if uv is not None:

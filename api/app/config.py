@@ -80,6 +80,11 @@ class Settings(BaseSettings):
     email_signup: bool = True  # accounts with an email and password (off: the old demo login form shows when Google is not set up)
     session_days: int = 30  # how long a sign-in lasts
     cookie_secure: str = "auto"  # the session cookie's Secure flag: auto (when the request came over https), true or false
+    # How many proxies in front of the app each add the address they received to X-Forwarded-For. The sign-in limits count attempts per address:
+    # with 0 the first address is used, which a caller can write himself, so a new fake one per request escapes the limit. With 1 (one proxy,
+    # like Railway) the last address is used, with 2 the one before it, and so on: the proxies write those, not the caller. Set it only after
+    # checking what your host sends, since a number that is too small makes everybody share one address.
+    forwarded_hops: int = 0
     # Finding a picture for a word on the web (services/image_search.py). "auto": every search that is set up (Google, Pexels,
     # Pixabay) and Openverse last. "off" turns it off. It also needs the picture storage above.
     image_search: str = "auto"
