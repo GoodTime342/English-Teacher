@@ -358,7 +358,7 @@ function Keys({ backend }: { backend: Backend }) {
     if (name && m.includes('reserved_key')) return t('adm.varReservedName', { name })
     if (name && m.includes('invalid_value')) return t('adm.varInvalidName', { name })
     if (name && m.includes('bad_name')) return `${name}: ${t('adm.varBad')}`
-    return m.includes('too_many_reveals') ? t('adm.revealLimit') : m.includes('cannot_decrypt') ? t('adm.revealCannot') : m.includes('not_revealable') ? t('adm.revealNever') : m.includes('not_stored') ? t('adm.revealNone') : m.includes('reserved_key') ? t('adm.varReserved') : m.includes('bad_name') ? t('adm.varBad') : m.includes('invalid_value') ? t('adm.varInvalid') : m.includes('bad_value') ? t('adm.varLineBreak') : m.includes('too_many') ? t('adm.varTooMany') : m.includes('422') ? t('adm.keysRefused') : m.includes('503') ? t('adm.keysOff') : t('adm.failed')
+    return m.includes('too_many_reveals') ? t('adm.revealLimit') : m.includes('cannot_decrypt') ? t('adm.revealCannot') : m.includes('not_revealable') ? t('adm.revealNever') : m.includes('not_set') ? t('adm.revealNone') : m.includes('reserved_key') ? t('adm.varReserved') : m.includes('bad_name') ? t('adm.varBad') : m.includes('invalid_value') ? t('adm.varInvalid') : m.includes('bad_value') ? t('adm.varLineBreak') : m.includes('too_many') ? t('adm.varTooMany') : m.includes('422') ? t('adm.keysRefused') : m.includes('503') ? t('adm.keysOff') : t('adm.failed')
   }
 
   async function run(action: () => Promise<AdminKeysSaved>, done: (r: AdminKeysSaved) => string) {
@@ -443,7 +443,7 @@ function Keys({ backend }: { backend: Backend }) {
                   onChange={(e) => setDraft((d) => ({ ...d, [k.name]: e.target.value }))}
                 />
                 <button type="button" className="btn btn-ghost" data-key-eye aria-pressed={!!shown[k.name]} disabled={!keys.enabled} title={t(shown[k.name] ? 'adm.keyHide' : 'adm.keyShow')} aria-label={`${t(shown[k.name] ? 'adm.keyHide' : 'adm.keyShow')}: ${k.label}`} onClick={() => setShown((v) => ({ ...v, [k.name]: !v[k.name] }))}><i className={`ph ${shown[k.name] ? 'ph-eye-slash' : 'ph-eye'}`} /></button>
-                {k.source === 'admin' && k.revealable && <button type="button" className="btn btn-ghost" data-key-reveal disabled={busy} title={t('adm.revealKey')} aria-label={`${t('adm.revealKey')}: ${k.label}`} onClick={() => setConfirm({ kind: 'reveal', name: k.name })}><i className="ph ph-lock-key-open" /></button>}
+                {k.set && k.revealable && <button type="button" className="btn btn-ghost" data-key-reveal disabled={busy} title={t('adm.revealKey')} aria-label={`${t('adm.revealKey')}: ${k.label}`} onClick={() => setConfirm({ kind: 'reveal', name: k.name })}><i className="ph ph-lock-key-open" /></button>}
                 {k.source === 'admin' && <button type="button" className="btn btn-ghost" data-key-clear disabled={busy} title={t('adm.keyClear')} aria-label={`${t('adm.keyClear')}: ${k.label}`} onClick={() => setConfirm({ kind: 'clear', name: k.name })}><i className="ph ph-trash" /></button>}
               </div>
               {revealed?.name === k.name && (

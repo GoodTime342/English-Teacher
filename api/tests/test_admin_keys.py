@@ -314,7 +314,7 @@ def test_only_an_admin_can_reveal(client):
 def test_reveal_shows_the_stored_value_once_asked_and_nothing_else_does(client, boss, master, hook):
     client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": f"  {SECRET}  "}})
     r = client.post("/api/admin/keys/GEMINI_API_KEY/reveal")
-    assert r.status_code == 200 and r.json() == {"name": "GEMINI_API_KEY", "value": SECRET}
+    assert r.status_code == 200 and r.json() == {"name": "GEMINI_API_KEY", "value": SECRET, "source": "admin"}
     assert r.headers["cache-control"] == "no-store"
     assert SECRET not in client.get("/api/admin/keys").text  # the list still never carries a value
     assert SECRET not in client.get("/api/admin/log").text
@@ -327,13 +327,47 @@ def test_reveal_works_for_an_added_variable_and_a_setting(client, boss, master, 
     assert client.post("/api/admin/keys/ANALYSIS_MODEL/reveal").json()["value"] == "gemini-flash-lite-latest"
 
 
-def test_a_value_that_only_comes_from_the_environment_is_not_shown(client, boss, master, monkeypatch):
+def test_a_key_that_comes_from_the_server_settings_can_be_shown_too(client, boss, master, monkeypatch):
     monkeypatch.setattr(get_settings(), "gemini_api_key", "from-render-only-12345")
     secret_store.reset_for_tests()
     r = client.post("/api/admin/keys/GEMINI_API_KEY/reveal")
-    assert r.status_code == 404 and r.json()["detail"] == "not_stored"
-    assert "from-render-only" not in r.text
+    assert r.status_code == 200 and r.json() == {"name": "GEMINI_API_KEY", "value": "from-render-only-12345", "source": "env"}
+    assert r.headers["cache-control"] == "no-store"
+    assert "from-render-only" not in client.get("/api/admin/keys").text  # the list still never carries a value
+
+
+def test_the_value_saved_on_the_page_wins_and_the_server_settings_come_back_after_removing_it(client, boss, master, monkeypatch):
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "from-render-only-12345")
+    secret_store.reset_for_tests()
+    client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}})
+    assert client.post("/api/admin/keys/GEMINI_API_KEY/reveal").json() == {"name": "GEMINI_API_KEY", "value": SECRET, "source": "admin"}
+    client.delete("/api/admin/keys/GEMINI_API_KEY")
+    assert client.post("/api/admin/keys/GEMINI_API_KEY/reveal").json()["value"] == "from-render-only-12345"
+
+
+def test_a_key_that_is_not_set_anywhere_has_no_value_to_show(client, boss, master, monkeypatch):
+    monkeypatch.setattr(get_settings(), "pexels_api_key", None)
+    secret_store.reset_for_tests()
+    r = client.post("/api/admin/keys/PEXELS_API_KEY/reveal")
+    assert r.status_code == 404 and r.json()["detail"] == "not_set"
     assert client.post("/api/admin/keys/NEVER_SET_VAR/reveal").status_code == 404
+
+
+def test_a_guarded_key_from_the_server_settings_is_never_shown(client, boss, master, monkeypatch):
+    monkeypatch.setattr(get_settings(), "english_tutor_api_key", "tutor-from-render-12345")
+    secret_store.reset_for_tests()
+    r = client.post("/api/admin/keys/ENGLISH_TUTOR_API_KEY/reveal")
+    assert r.status_code == 403 and r.json()["detail"] == "not_revealable" and "tutor-from-render" not in r.text
+
+
+def test_a_look_at_a_server_setting_is_logged_as_such_never_with_the_value(client, boss, master, monkeypatch):
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "from-render-only-12345")
+    secret_store.reset_for_tests()
+    client.post("/api/admin/keys/GEMINI_API_KEY/reveal")
+    with SessionLocal() as db:
+        rows = db.scalars(select(AdminAction).where(AdminAction.action == "key_view")).all()
+    assert [r.detail for r in rows] == ["GEMINI_API_KEY (server settings)"]
+    assert "from-render-only" not in client.get("/api/admin/log").text
 
 
 @pytest.mark.parametrize("name,reason", [("DATABASE_URL", "reserved_key"), ("PATH", "reserved_key"), ("lower_case", "bad_name")])

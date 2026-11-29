@@ -229,21 +229,22 @@ def save_keys(body: KeysIn, admin: AdminUser, db: DbDep, response: Response):
 
 @router.post("/keys/{name}/reveal")
 def reveal_key(name: str, admin: AdminUser, db: DbDep, response: Response):
-    """Show one stored value to the admin who asks. The page asks for confirmation first and hides it after 30 seconds. Never cached, limited
-    per admin, and written to the log by the key's name only. Values that come from Render's environment are not shown."""
+    """Show the value in use of one key to the admin who asks: the one saved on this page, or the one that comes from the server settings (Render's
+    Environment). The page asks for confirmation first and hides it after 30 seconds. Never cached, limited per admin, and written to the log by
+    the key's name only. Keys that guard a URL are never shown."""
     _no_store(response)
     ref = str(admin.id)[:8]
     if not secret_store.reveal_allowed(ref):
         raise HTTPException(429, "too_many_reveals")
     try:
-        value = secret_store.reveal(db, name)
+        value, source = secret_store.reveal(db, name)
     except ValueError as e:
         reason = str(e)
-        raise HTTPException({"not_stored": 404, "not_revealable": 403, "no_master_key": 503, "cannot_decrypt": 409}.get(reason, 422), reason)
+        raise HTTPException({"not_set": 404, "not_revealable": 403, "no_master_key": 503, "cannot_decrypt": 409}.get(reason, 422), reason)
     shown = name.strip().upper()
-    db.add(AdminAction(admin_ref=ref, action="key_view", target_ref="", detail=shown))
+    db.add(AdminAction(admin_ref=ref, action="key_view", target_ref="", detail=shown if source == "admin" else f"{shown} (server settings)"))
     db.commit()
-    return {"name": shown, "value": value}
+    return {"name": shown, "value": value, "source": source}
 
 
 @router.delete("/keys/{name}")
