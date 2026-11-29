@@ -21,11 +21,22 @@ test('the learner talking right after her words is still heard: three or more wo
   assert.equal(isEcho('happy accident no wait I want a different example please', REPLY), false)
 })
 
-test('while she speaks, only words that are not hers stop her, and only two or more', () => {
+test('while she speaks, only words that are not hers stop her: three or more, or a word that says stop', () => {
   assert.equal(shouldInterrupt(speaking, 'a word like serendipity means', 1000), false)
-  assert.equal(shouldInterrupt(speaking, 'stop', 1000), false)
+  assert.equal(shouldInterrupt(speaking, 'stop', 1000), true)
+  assert.equal(shouldInterrupt(speaking, 'wait a second', 1000), true)
+  assert.equal(shouldInterrupt(speaking, 'hello now', 1000), false)
+  assert.equal(shouldInterrupt(speaking, 'yes', 1000), false)
   assert.equal(shouldInterrupt(speaking, 'stop please I have a question', 1000), true)
   assert.equal(shouldInterrupt({ ...speaking, speaking: false, endedAt: 5 }, 'stop please I have a question', 100), false)
+})
+
+test('short made-up scraps are dropped while she speaks and just after, never later', () => {
+  assert.equal(isHerVoice(speaking, 'Yes.', 1000), true)
+  assert.equal(isHerVoice(speaking, 'Hello now.', 1000), true)
+  assert.equal(isHerVoice(speaking, 'Stop.', 1000), false)
+  const done: Said = { ...speaking, speaking: false, endedAt: 10_000 }
+  assert.equal(isHerVoice(done, 'Yes.', 10_000 + TAIL_MS + 1), false)
 })
 
 test('for a moment after she stops, late echo is still dropped; later it is the learner', () => {
