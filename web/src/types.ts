@@ -216,7 +216,7 @@ export type AdminFeedbackPage = { total: number; counts: Record<FeedbackStatus, 
 export type AdminUserRow = AdminPerson & { id: string; joined: string; last_active: string; words: number; disabled: boolean; protected: boolean } // protected: an admin, whom no admin can change here
 export type AdminLogItem = { admin: string; action: 'rename' | 'level' | 'suspend' | 'restore' | 'delete' | 'key_set' | 'key_clear' | 'key_view' | 'redeploy'; target: string; detail: string; at: string }
 /** One API key on the keys page. The server never sends a value: only whether it is set, where it comes from and its last characters. */
-export type AdminKey = { name: string; group: string; label: string; set: boolean; source: 'admin' | 'env' | 'none'; last4: string; updated_at: string | null; custom: boolean; ignored: boolean }
+export type AdminKey = { name: string; group: string; label: string; set: boolean; source: 'admin' | 'env' | 'none'; last4: string; updated_at: string | null; custom: boolean; ignored: boolean; revealable: boolean }
 export type AdminKeys = { enabled: boolean; redeploy: boolean; items: AdminKey[] }
 export type AdminKeysSaved = AdminKeys & { saved?: string[]; cleared?: string; deploy: 'started' | 'cooldown' | 'not_configured' | 'rejected' | 'failed' }
 export type AdminOverview = { users: number; kinds: { google: number; password: number; guest: number }; new_7d: number; active_7d: number; feedback_new: number; feedback_total: number }
