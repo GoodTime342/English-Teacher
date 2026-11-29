@@ -16,7 +16,7 @@ the testing switches ...: a new setting is refused until it is listed here on pu
 
 A stored value overrides the environment's; removing it brings the environment's value back. Values are encrypted with SECRETS_MASTER_KEY
 (Fernet). The list never carries a value: it says only "set", the source and the last four characters (none for a short value). An admin
-can ask to see ONE stored value (reveal): that is limited (REVEAL_LIMIT per REVEAL_WINDOW_S per admin), written to the admin log by name and
+can ask to see the value in use of ONE key (reveal; a key that guards a URL never): that is limited (REVEAL_LIMIT per REVEAL_WINDOW_S per admin), written to the admin log by name and
 never with the value, and nothing else here logs a value.
 """
 import logging
@@ -345,20 +345,25 @@ def reveal_allowed(admin_ref: str) -> bool:
         return True
 
 
-def reveal(db: Session, name: str) -> str:
-    """The stored value of a name an admin set on the page. Raises ValueError("bad_name" | "reserved_key" | "not_revealable" | "not_stored" |
-    "no_master_key" | "cannot_decrypt"). A value that comes only from Render's environment is never returned: it is not the page's to show. Neither
-    is a key in GUARDING_KEYS (it protects where keys are sent), stored or not."""
+def reveal(db: Session, name: str) -> tuple[str, str]:
+    """The value in use of a name, and where it comes from: ("...", "admin") when it was saved on the page, ("...", "env") when it comes from the
+    server settings (Render's Environment; only for the listed keys, and only while nothing is saved on the page for it). Raises
+    ValueError("bad_name" | "reserved_key" | "not_revealable" | "not_set" | "no_master_key" | "cannot_decrypt"). A key in GUARDING_KEYS is never
+    returned, whatever its source: it protects where keys are sent."""
     field, _ = kind_of(name)
     if field in GUARDING_KEYS:
         raise ValueError("not_revealable")
     row = db.get(AppSecret, field)
     if row is None:
-        raise ValueError("not_stored")
+        _remember_originals(get_settings())
+        original = (_originals or {}).get(field) if field in EDITABLE else None
+        if not original:
+            raise ValueError("not_set")
+        return str(original), "env"
     fernet = _fernet()
     if fernet is None:
         raise ValueError("no_master_key")
     try:
-        return fernet.decrypt(row.ciphertext.encode()).decode()
+        return fernet.decrypt(row.ciphertext.encode()).decode(), "admin"
     except InvalidToken:
         raise ValueError("cannot_decrypt") from None
