@@ -43,6 +43,10 @@ class AssistantReply(SessionReply):
     chat_id: uuid.UUID | None = None  # the saved conversation this belongs to; none starts a new one
 
 
+class AssistantSpeech(BaseModel):
+    text: str = Field(min_length=1, max_length=800)
+
+
 class SessionComplete(BaseModel):
     messages: list[MessageIn] = Field(max_length=200)
     seconds: int = Field(ge=0, le=6 * 3600)

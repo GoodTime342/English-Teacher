@@ -55,6 +55,8 @@ EDITABLE: dict[str, tuple[str, str]] = {
     "pexels_api_key": ("Picture search", "Pexels API key"),
     "openverse_client_id": ("Picture search", "Openverse client ID"),
     "openverse_client_secret": ("Picture search", "Openverse client secret"),
+    "cartesia_api_key": ("Voice (Cartesia)", "Cartesia API key"),
+    "cartesia_voice_id": ("Voice (Cartesia)", "Voice ID"),
     "brevo_api_key": ("Email", "Brevo API key"),
     "resend_api_key": ("Email", "Resend API key"),
     "smtp_password": ("Email", "SMTP password"),

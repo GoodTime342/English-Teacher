@@ -36,13 +36,22 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
   // What she is saying, so her own voice coming back through the mic is dropped and the learner's words stop her.
   const said = useRef<Said>(NOTHING_SAID)
   const talkTimer = useRef(0)
+  const voice = useRef<{ audio: HTMLAudioElement; url: string } | null>(null) // the hosted voice, while it plays
+  const hostedVoice = useRef(true) // false once the server says it has none: the browser's voice is used from then on
+  function stopVoice() {
+    if (!voice.current) return
+    voice.current.audio.pause()
+    URL.revokeObjectURL(voice.current.url)
+    voice.current = null
+  }
   function interrupt() {
     stopSpeaking()
-    said.current = { ...said.current, speaking: false, endedAt: Date.now() }
+    stopVoice()
+    said.current = { ...said.current, id: -1, speaking: false, endedAt: Date.now() } // id -1: a voice still on its way is not played
     window.clearTimeout(talkTimer.current)
     setTalking(false)
   }
-  useEffect(() => () => { session.current?.disconnect(); stopSpeaking(); window.clearTimeout(talkTimer.current) }, [])
+  useEffect(() => () => { session.current?.disconnect(); stopSpeaking(); stopVoice(); window.clearTimeout(talkTimer.current) }, [])
   async function toggleMic() {
     if (session.current) { session.current.disconnect(); session.current = null; setMic('idle'); setLive(''); interrupt(); return }
     const s = createPipecatSession({
@@ -61,6 +70,33 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
     })
     session.current = s
     await s.connect({ level: 'B1', uiLang: locale.startsWith('vi') ? 'vi' : 'en', mode: 'stt' })
+  }
+
+  /** Read her answer aloud. The hosted voice comes as audio played in an audio element, which the browser can cancel the echo of;
+   *  without it (or when it fails) the browser's own voice reads it, and the echo guard in onUserText has to do the work. */
+  async function readAloud(reply: string) {
+    const id = Date.now()
+    const done = () => { if (said.current.id === id) said.current = { ...said.current, speaking: false, endedAt: Date.now() } }
+    said.current = { id, text: reply, speaking: true, endedAt: 0 }
+    if (hostedVoice.current) {
+      try {
+        const blob = await backend.assistantSpeech(reply)
+        if (said.current.id !== id) return // the learner talked over her meanwhile, or a newer answer started
+        const url = URL.createObjectURL(blob)
+        const audio = new Audio(url)
+        const end = () => { if (voice.current?.audio === audio) stopVoice(); done() }
+        audio.onended = end
+        audio.onerror = end
+        voice.current = { audio, url }
+        await audio.play()
+        return
+      } catch (e) {
+        if (String(e).includes('voice_not_set_up')) hostedVoice.current = false
+        stopVoice()
+        if (said.current.id !== id) return
+      }
+    }
+    speak(reply, { onend: done })
   }
 
   async function send(override?: string) {
@@ -88,9 +124,7 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
     // While the mic is on, read the answer aloud (the mic stays open, see onUserText). The browser's English voice would
     // mangle Vietnamese, so a Vietnamese answer stays text.
     if (session.current && !/[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i.test(reply)) {
-      const id = Date.now()
-      said.current = { id, text: reply, speaking: true, endedAt: 0 }
-      speak(reply, { onend: () => { if (said.current.id === id) said.current = { ...said.current, speaking: false, endedAt: Date.now() } } })
+      void readAloud(reply)
     }
   }
   useEffect(() => { sendRef.current = send })

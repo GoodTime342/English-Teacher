@@ -74,6 +74,8 @@ export interface Backend {
   /** The chatbot assistant's answer to the conversation so far (the learner's newest line last). */
   /** `chatId` names the saved conversation this belongs to (none starts a new one); the answer says which one it was saved in. */
   assistantReply(turns: { who: 'me' | 'ai'; text: string }[], chatId?: string | null): Promise<{ reply: string; source: 'llm' | 'scripted'; chat_id: string }>
+  /** The answer read aloud by the hosted voice, as audio (rejects with `voice_not_set_up` when the server has none). */
+  assistantSpeech(text: string): Promise<Blob>
   /** The assistant conversations kept for the learner (the latest 5), one conversation, and deleting one. */
   assistantChats(): Promise<AssistantChatSummary[]>
   assistantChat(id: string): Promise<AssistantChat>
@@ -250,6 +252,11 @@ export const apiBackend: Backend = {
   pronProgress: () => call('/pronunciation/progress'),
   llmStatus: () => call('/llm/status'),
   assistantReply: (turns, chatId) => call('/assistant/chat', { method: 'POST', body: { messages: turns.slice(-20).map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', text: m.text.slice(0, 500) })), chat_id: chatId ?? null } }),
+  assistantSpeech: async (text) => {
+    const r = await fetch(BASE + '/assistant/speech', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId() }, body: JSON.stringify({ text: text.slice(0, 800) }) })
+    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
+    return r.blob()
+  },
   assistantChats: () => call('/assistant/chats'),
   assistantChat: (id) => call(`/assistant/chats/${id}`),
   deleteAssistantChat: (id) => call(`/assistant/chats/${id}`, { method: 'DELETE' }),
@@ -440,6 +447,7 @@ export function createOfflineBackend(): Backend {
     pronAssess: async () => { throw new Error('offline') },
     pronProgress: async () => ({ items: [], average: null }),
     llmStatus: async () => ({ configured: false, ok: false, model: '', detail: 'offline' }),
+    assistantSpeech: async () => { throw new Error('offline') },
     assistantReply: async (turns, chatId) => {
       const reply = scriptedAssistant(turns.at(-1)?.text ?? '')
       const last = { role: 'user' as const, text: turns.at(-1)?.text ?? '' }
