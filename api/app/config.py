@@ -1,6 +1,24 @@
+import os
+from collections.abc import Mapping
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def on_host(environ: Mapping[str, str] | None = None) -> bool:
+    """Whether the app runs on a hosting service (Render sets RENDER, Railway sets RAILWAY_*), as opposed to a developer's computer.
+    The testing-only switches and the "log" email provider are refused there."""
+    env = os.environ if environ is None else environ
+    return bool(env.get("RENDER")) or any(k.startswith("RAILWAY_") for k in env)
+
+
+def host_url(environ: Mapping[str, str] | None = None) -> str:
+    """The address the host gives the service (RENDER_EXTERNAL_URL, or https:// plus RAILWAY_PUBLIC_DOMAIN), or "" off a host."""
+    env = os.environ if environ is None else environ
+    if env.get("RENDER_EXTERNAL_URL", "").strip():
+        return env["RENDER_EXTERNAL_URL"].strip()
+    domain = env.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
+    return f"https://{domain}" if domain else ""
 
 
 class Settings(BaseSettings):
@@ -43,7 +61,7 @@ class Settings(BaseSettings):
     # Who may open the admin pages: Google-verified email addresses, comma separated (ADMIN_EMAILS). Nobody when empty. An account made with
     # an email and password never counts, since that email is not verified.
     admin_emails: str = ""
-    google_fake_tokens: bool = False  # testing only: accept "fake:{json}" as a Google credential (refused when RENDER is set)
+    google_fake_tokens: bool = False  # testing only: accept "fake:{json}" as a Google credential (refused on Render and Railway)
     # Sending email (services/mailer.py): a link to confirm an address, and one to reset a password. Render's free plan blocks the usual mail ports,
     # so the default way is an HTTP service: Brevo (free, 300 a day, only needs a verified sender address) or Resend (needs a verified domain). EMAIL_PROVIDER
     # picks one (brevo, resend, smtp, log); empty picks the first whose key is set. EMAIL_FROM is the sender address (verified at the service).
@@ -56,8 +74,8 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str | None = None
-    # The public address of the site, for the links in those emails (never taken from the request, which a visitor could forge). On Render it
-    # defaults to the service's own address.
+    # The public address of the site, for the links in those emails (never taken from the request, which a visitor could forge). On Render and
+    # Railway it defaults to the service's own address; set it to your own domain once the site has one.
     public_url: str = ""
     email_signup: bool = True  # accounts with an email and password (off: the old demo login form shows when Google is not set up)
     session_days: int = 30  # how long a sign-in lasts

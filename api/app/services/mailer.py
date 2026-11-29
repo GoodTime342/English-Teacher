@@ -4,7 +4,6 @@ local work). Nothing is sent when none is set up, and the sign-up flow then work
 The text of each message is here too, in English and Vietnamese. A link is built from PUBLIC_URL, never from the request.
 """
 import logging
-import os
 import smtplib
 from dataclasses import dataclass
 from email.message import EmailMessage
@@ -13,7 +12,7 @@ from typing import Protocol
 
 import httpx
 
-from ..config import get_settings
+from ..config import get_settings, host_url, on_host
 
 log = logging.getLogger("talkwise.mail")
 
@@ -50,7 +49,7 @@ def provider_name() -> str:
         "brevo": bool(s.brevo_api_key and s.email_from),
         "resend": bool(s.resend_api_key and s.email_from),
         "smtp": bool(s.smtp_host and s.email_from),
-        "log": bool(s.email_from) and not os.environ.get("RENDER"),  # a log line is never a way to reach a learner
+        "log": bool(s.email_from) and not on_host(),  # a log line is never a way to reach a learner
     }
     if want:
         return want if have.get(want) else ""
@@ -64,7 +63,7 @@ def enabled() -> bool:
 
 def public_url() -> str:
     s = get_settings()
-    base = s.public_url.strip() or os.environ.get("RENDER_EXTERNAL_URL", "").strip() or (s.origins[0] if s.origins else "")
+    base = s.public_url.strip() or host_url() or (s.origins[0] if s.origins else "")
     return base.rstrip("/")
 
 

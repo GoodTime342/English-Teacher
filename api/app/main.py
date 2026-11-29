@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from .config import get_settings
+from .config import get_settings, on_host
 from .db import SessionLocal, engine
 from .services import secret_store
 from .spa import SPAStaticFiles
@@ -29,9 +29,9 @@ app.add_middleware(
 )
 
 def refuse_fake_tokens_on_render(fake_tokens: bool, environ) -> None:
-    """GOOGLE_FAKE_TOKENS lets anybody sign in as anybody: it is for tests only, so the app will not start with it on Render."""
-    if fake_tokens and environ.get("RENDER"):
-        raise RuntimeError("GOOGLE_FAKE_TOKENS is for testing and must not be set on Render")
+    """GOOGLE_FAKE_TOKENS lets anybody sign in as anybody: it is for tests only, so the app will not start with it on Render or Railway."""
+    if fake_tokens and on_host(environ):
+        raise RuntimeError("GOOGLE_FAKE_TOKENS is for testing and must not be set on Render or Railway")
 
 
 refuse_fake_tokens_on_render(get_settings().google_fake_tokens, os.environ)
