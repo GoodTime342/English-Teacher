@@ -87,6 +87,11 @@ class Settings(BaseSettings):
     google_cse_id: str | None = None
     pixabay_api_key: str | None = None  # free stock photos with a wide set of tags (pixabay.com/api/docs); used by "auto" when set
     pexels_api_key: str | None = None  # free stock photos (pexels.com/api); used by "auto" when set
+    # A hosted voice (cartesia.ai) that reads the assistant's answers aloud, so the browser can cancel its echo. Needs both; without them
+    # the browser's own voice is used (services/speech.py).
+    cartesia_api_key: str | None = None
+    cartesia_voice_id: str | None = None
+    cartesia_model: str = "sonic-3.6"
     openverse_client_id: str | None = None  # optional: a registered Openverse application, for a higher search allowance
     openverse_client_secret: str | None = None
     image_search_fake_urls: str = ""  # with IMAGE_SEARCH=fake: comma separated picture links to offer (testing only)

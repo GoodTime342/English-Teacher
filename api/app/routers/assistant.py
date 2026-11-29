@@ -6,13 +6,16 @@ from datetime import timezone
 from fastapi import APIRouter, HTTPException, Response
 
 from ..deps import CurrentUser, DbDep
-from ..schemas import AssistantReply, iso
-from ..services import assistant, assistant_history, learner
+from ..schemas import AssistantReply, AssistantSpeech, iso
+from ..config import get_settings
+from ..services import assistant, assistant_history, learner, speech
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
 REPLY_LIMIT = (120, 3600)  # answers per learner per hour (each may be a call to the language model)
 _hits: dict = defaultdict(deque)
+SPEECH_LIMIT = (200, 3600)  # spoken answers per learner per hour (each is a paid call)
+_speech_hits: dict = defaultdict(deque)
 
 
 def _when(d):
@@ -37,6 +40,27 @@ def chat(body: AssistantReply, user: CurrentUser, db: DbDep):
     text, source = assistant.reply(db, user.level, (user.settings or {}).get("ui_lang", "English"), turns, learner.summary(db, user))
     saved = assistant_history.save(db, user, body.chat_id, turns, text)
     return {"reply": text, "source": source, "chat_id": str(saved.id)}
+
+
+@router.post("/speech")
+def read_aloud(body: AssistantSpeech, user: CurrentUser):
+    """The answer read aloud, as a WAV. 503 `voice_not_set_up` when there is no hosted voice: the page then uses the browser's."""
+    settings = get_settings()
+    if not speech.available(settings):
+        raise HTTPException(503, "voice_not_set_up")
+    limit, window = SPEECH_LIMIT
+    now = time.monotonic()
+    q = _speech_hits[user.id]
+    while q and now - q[0] > window:
+        q.popleft()
+    if len(q) >= limit:
+        raise HTTPException(429, "rate_limited")
+    q.append(now)
+    try:
+        wav = speech.synthesize(body.text, settings)
+    except speech.SpeechError as e:
+        raise HTTPException(502, "voice_unavailable") from e
+    return Response(content=wav, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/chats")
