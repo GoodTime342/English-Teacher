@@ -68,6 +68,9 @@ CONFIG: frozenset[str] = frozenset({
 # Settings that say WHERE keys are sent. Changing one needs those keys typed again in the same save: whoever knows them may point them
 # anywhere, but a hijacked admin session (which does not know them) cannot redirect the keys already in use to a server of its own.
 SENDS_KEYS: dict[str, tuple[str, ...]] = {"english_tutor_url": ("english_tutor_api_key", "english_tutor_token_secret")}
+# ... which only works if a hijacked admin session cannot LEARN those keys: so they are never shown (reveal), whatever else is. Otherwise it could read
+# them, then save the URL of its own server together with them, and the keys would arrive there.
+GUARDING_KEYS: frozenset[str] = frozenset(k for keys in SENDS_KEYS.values() for k in keys)
 NAME = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
 # Names that change how the process runs, or that other services read: never set from the page.
 BLOCKED_NAMES = frozenset({
@@ -246,12 +249,13 @@ def status(db: Session) -> list[dict]:
             "updated_at": row.updated_at.isoformat() if row is not None else None,
             "custom": False,
             "ignored": False,
+            "revealable": name not in GUARDING_KEYS,
         })
     for name in sorted(n for n in rows if n not in EDITABLE):
         row = rows[name]
         out.append({
             "name": name.upper(), "group": "Added", "label": name.upper(), "set": True, "source": "admin",
-            "last4": row.last4, "updated_at": row.updated_at.isoformat(), "custom": True,
+            "last4": row.last4, "updated_at": row.updated_at.isoformat(), "custom": True, "revealable": True,
             "ignored": not _allowed(name),  # saved when it was allowed, refused since (e.g. it became a setting of the app): not applied
         })
     return out
@@ -342,9 +346,12 @@ def reveal_allowed(admin_ref: str) -> bool:
 
 
 def reveal(db: Session, name: str) -> str:
-    """The stored value of a name an admin set on the page. Raises ValueError("bad_name" | "reserved_key" | "not_stored" | "no_master_key" |
-    "cannot_decrypt"). A value that comes only from Render's environment is never returned: it is not the page's to show."""
+    """The stored value of a name an admin set on the page. Raises ValueError("bad_name" | "reserved_key" | "not_revealable" | "not_stored" |
+    "no_master_key" | "cannot_decrypt"). A value that comes only from Render's environment is never returned: it is not the page's to show. Neither
+    is a key in GUARDING_KEYS (it protects where keys are sent), stored or not."""
     field, _ = kind_of(name)
+    if field in GUARDING_KEYS:
+        raise ValueError("not_revealable")
     row = db.get(AppSecret, field)
     if row is None:
         raise ValueError("not_stored")

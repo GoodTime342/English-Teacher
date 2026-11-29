@@ -459,3 +459,40 @@ def test_the_english_tutor_url_can_be_changed_with_its_keys_typed_again(client, 
 def test_the_english_tutor_url_must_be_https(client, boss, master, url):
     r = client.put("/api/admin/keys", json={"values": {"ENGLISH_TUTOR_URL": url, "ENGLISH_TUTOR_API_KEY": "k" * 20, "ENGLISH_TUTOR_TOKEN_SECRET": "s" * 20}})
     assert r.status_code == 422 and r.json() == {"detail": "invalid_value", "name": "ENGLISH_TUTOR_URL"}
+
+
+# ---- keys that guard where keys are sent are never shown ------------------------------------------------------------------------------------
+
+TUTOR = {"ENGLISH_TUTOR_API_KEY": "tutor-api-key-0123456789", "ENGLISH_TUTOR_TOKEN_SECRET": "tutor-token-secret-0123456789"}
+
+
+@pytest.mark.parametrize("name", sorted(TUTOR))
+def test_a_key_that_guards_a_url_is_never_shown_even_when_saved(client, boss, master, hook, name):
+    client.put("/api/admin/keys", json={"values": {**TUTOR, "ENGLISH_TUTOR_URL": "https://tutor.example.com"}})
+    r = client.post(f"/api/admin/keys/{name}/reveal")
+    assert r.status_code == 403 and r.json()["detail"] == "not_revealable"
+    assert TUTOR[name] not in r.text
+    with SessionLocal() as db:
+        assert db.scalars(select(AdminAction).where(AdminAction.action == "key_view")).all() == []  # nothing was shown, nothing logged as a look
+
+
+def test_the_list_says_which_keys_can_be_shown(client, boss, master, hook):
+    client.put("/api/admin/keys", json={"values": {**TUTOR, "GEMINI_API_KEY": SECRET, "ENGLISH_TUTOR_URL": "https://tutor.example.com"}})
+    items = {i["name"]: i for i in client.get("/api/admin/keys").json()["items"]}
+    assert items["ENGLISH_TUTOR_API_KEY"]["revealable"] is False and items["ENGLISH_TUTOR_TOKEN_SECRET"]["revealable"] is False
+    assert items["GEMINI_API_KEY"]["revealable"] is True and items["PEXELS_API_KEY"]["revealable"] is True
+
+
+def test_the_url_itself_can_still_be_shown(client, boss, master, hook):
+    client.put("/api/admin/keys", json={"values": {**TUTOR, "ENGLISH_TUTOR_URL": "https://tutor.example.com"}})
+    assert client.post("/api/admin/keys/ENGLISH_TUTOR_URL/reveal").json()["value"] == "https://tutor.example.com"
+
+
+def test_a_hijacked_session_cannot_read_the_keys_and_send_them_to_its_own_server(client, boss, master, hook):
+    """The attack the two rules together stop: read the keys in use, then save a URL of one's own server together with them."""
+    client.put("/api/admin/keys", json={"values": {**TUTOR, "ENGLISH_TUTOR_URL": "https://tutor.example.com"}})
+    stolen = {n: client.post(f"/api/admin/keys/{n}/reveal") for n in TUTOR}
+    assert all(r.status_code == 403 for r in stolen.values())  # step 1 fails: the keys cannot be read
+    r = client.put("/api/admin/keys", json={"values": {"ENGLISH_TUTOR_URL": "https://evil.example.org"}})  # step 2 without them
+    assert r.status_code == 422 and r.json()["detail"] == "url_needs_keys"
+    assert get_settings().english_tutor_url == "https://tutor.example.com"

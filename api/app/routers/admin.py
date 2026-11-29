@@ -239,7 +239,7 @@ def reveal_key(name: str, admin: AdminUser, db: DbDep, response: Response):
         value = secret_store.reveal(db, name)
     except ValueError as e:
         reason = str(e)
-        raise HTTPException({"not_stored": 404, "no_master_key": 503, "cannot_decrypt": 409}.get(reason, 422), reason)
+        raise HTTPException({"not_stored": 404, "not_revealable": 403, "no_master_key": 503, "cannot_decrypt": 409}.get(reason, 422), reason)
     shown = name.strip().upper()
     db.add(AdminAction(admin_ref=ref, action="key_view", target_ref="", detail=shown))
     db.commit()
