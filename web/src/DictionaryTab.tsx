@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { Backend } from './backend'
 import AddMeaning, { addProblem } from './AddMeaning'
 import type { AddChoice } from './addChoice'
@@ -19,11 +19,6 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
   const [busyId, setBusyId] = useState<number | null>(null)
   const [note, setNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const dict = useDictionarySearch(backend, query, { limit: PAGE, byWord: true })
-  // the size of the dictionary, asked once with no search text
-  const [size, setSize] = useState<number | null>(null)
-  useEffect(() => {
-    backend.searchDictionary('', 1, 0, true).then((p) => setSize(p.total), () => undefined)
-  }, [backend])
 
   const [dialog, setDialog] = useState<{ entry: DictionaryWord; only?: number } | null>(null) // the add box: the word, and the meaning whose + was pressed
   const [saveError, setSaveError] = useState<Key | null>(null)
@@ -51,7 +46,6 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
 
   return (
     <div data-dictionary style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{t('dict.intro', { n: size ?? 0 })}</div>
       <input data-dict-search className="input" type="search" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-label={t('dict.search')} placeholder={t('dict.search')} value={query} onChange={(e) => (setQuery(e.target.value), setNote(null))} style={{ maxWidth: 360 }} />
       {note && <div role={note.kind === 'error' ? 'alert' : 'status'} data-dict-note={note.kind} style={{ fontSize: 13, color: note.kind === 'error' ? 'var(--color-danger)' : 'var(--color-accent-300)' }}>{note.text}</div>}
       {dict.query && !dict.loading && dict.failed && <div role="alert" style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t('vocab.errGeneric')}</div>}

@@ -24,7 +24,6 @@ export default function Shadowing({ backend, sub, onSub }: { backend: Backend; s
       <div>
         <h6 style={{ color: 'var(--color-accent)', margin: '0 0 8px' }}>{t('shadow.kicker')}</h6>
         <h1 style={{ margin: 0 }}>{t('shadow.title')}</h1>
-        <p style={{ color: 'var(--color-neutral-400)', maxWidth: 560, margin: '8px 0 0' }}>{t('shadow.intro')}</p>
       </div>
       <div style={{ alignSelf: 'flex-start' }}>
         <Segmented wrap label={t('shadow.title')} value={tab} onChange={setTab} options={[{ value: 'mine', label: t('shadow.tabMine') }, { value: 'levels', label: t('shadow.tabLevels') }, { value: 'text', label: t('shadow.tabText') }]} />

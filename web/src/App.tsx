@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { signOut } from './auth'
 import { detectBackend, type Backend } from './backend'
 import Avatar from './Avatar'
@@ -6,17 +6,16 @@ import Buddy from './Buddy'
 import TopBar from './TopBar'
 import { isMascot } from './mascots'
 import Brand from './Brand'
-import Admin from './Admin'
 import { GROUPS, groupOf, tabsFor } from './navGroups'
 import Segmented from './Segmented'
 import Chat from './Chat'
 import { config } from './config'
 import { Pending } from './hooks'
+import { Admin, ArenaPage, Board, Friends, LearningPath, News, Pronunciation, Shadowing, VocabSizeTest, prefetchScreens } from './lazyScreens'
 import { toApiLang, useI18n, type Key } from './i18n'
 import Landing from './Landing'
 import Onboarding from './Onboarding'
 import GuideTour from './GuideTour'
-import ArenaPage, { Board, Friends } from './Arena'
 import LevelUp from './LevelUp'
 import QuickActions from './QuickActions'
 import { Home, Progress, Scenarios, Settings, Summary, Vocab } from './Screens'
@@ -24,12 +23,7 @@ import { clearSession, getSession, saveSession, type MockSession } from './sessi
 import { resizeSquare, type Crop } from './image'
 import LlmDot from './LlmDot'
 import Modal from './Modal'
-import LearningPath from './LearningPath'
-import VocabSizeTest from './VocabSizeTest'
-import News from './News'
 import ProfileCard from './ProfileCard'
-import Pronunciation from './Pronunciation'
-import Shadowing from './Shadowing'
 import { setPace } from './speech'
 import type { Scenario, SessionResult, Settings as UserSettings, User } from './types'
 import EmailLinkPage from './EmailLinkPage'
@@ -68,6 +62,9 @@ export default function App() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [tour, setTour] = useState(false) // the guided tour: right after onboarding, and from Settings
   const [addReq, setAddReq] = useState<{ word: string; n: number } | null>(null) // a word to put in the add form on the Vocabulary page
+
+  const signedInReady = !!user
+  useEffect(() => { if (signedInReady) prefetchScreens(!!user?.admin) }, [signedInReady]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load the learner once someone is signed in (no server call happens on the login screen).
   useEffect(() => {
@@ -222,7 +219,7 @@ export default function App() {
         {tabs.length > 0 && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}
         {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} onDone={(u) => (setUser(u), setScreen('home'), setTour(true))} />}
         {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
-        {screen === 'path' && <LearningPath backend={backend} user={user} onStart={start} go={setScreen} />}
+        {screen === 'path' && <Suspense fallback={null}><LearningPath backend={backend} user={user} onStart={start} go={setScreen} /></Suspense>}
         {screen === 'scen' && <Scenarios backend={backend} onStart={start} />}
         {screen === 'chat' && scenario && (
           <Chat
@@ -242,15 +239,15 @@ export default function App() {
         )}
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
         {screen === 'vocab' && <Vocab backend={backend} addWord={addReq} settings={user.settings} onSetting={patchSettings} sub={sub} onSub={setSub} />}
-        {screen === 'pron' && <Pronunciation backend={backend} sub={sub} onSub={setSub} />}
-        {screen === 'shadow' && <Shadowing backend={backend} sub={sub} onSub={setSub} />}
-        {screen === 'news' && <News backend={backend} user={user} open={newsId} setOpen={setNewsId} onSetting={patchSettings} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
+        {screen === 'pron' && <Suspense fallback={null}><Pronunciation backend={backend} sub={sub} onSub={setSub} /></Suspense>}
+        {screen === 'shadow' && <Suspense fallback={null}><Shadowing backend={backend} sub={sub} onSub={setSub} /></Suspense>}
+        {screen === 'news' && <Suspense fallback={null}><News backend={backend} user={user} open={newsId} setOpen={setNewsId} onSetting={patchSettings} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} /></Suspense>}
         {screen === 'progress' && <Progress backend={backend} />}
-        {screen === 'vtest' && <VocabSizeTest backend={backend} go={setScreen} />}
-        {screen === 'arena' && <ArenaPage backend={backend} sub={sub} onSub={setSub} go={setScreen} />}
-        {screen === 'board' && <Board backend={backend} go={setScreen} />}
-        {screen === 'friends' && <Friends backend={backend} sub={sub} onSub={setSub} openDuel={(id) => (setScreen('arena'), setSub(`duel/${id}`))} />}
-        {screen === 'admin' && user.admin && <Admin backend={backend} sub={sub} onSub={setSub} />}
+        {screen === 'vtest' && <Suspense fallback={null}><VocabSizeTest backend={backend} go={setScreen} /></Suspense>}
+        {screen === 'arena' && <Suspense fallback={null}><ArenaPage backend={backend} sub={sub} onSub={setSub} go={setScreen} /></Suspense>}
+        {screen === 'board' && <Suspense fallback={null}><Board backend={backend} go={setScreen} /></Suspense>}
+        {screen === 'friends' && <Suspense fallback={null}><Friends backend={backend} sub={sub} onSub={setSub} openDuel={(id) => (setScreen('arena'), setSub(`duel/${id}`))} /></Suspense>}
+        {screen === 'admin' && user.admin && <Suspense fallback={null}><Admin backend={backend} sub={sub} onSub={setSub} /></Suspense>}
         {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={logout} />}
       </main>
       {screen !== 'onboard' && <LevelUp backend={backend} screen={screen} />}

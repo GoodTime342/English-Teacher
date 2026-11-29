@@ -62,7 +62,6 @@ function Result({ info, done, onAgain, go, backend }: { info: VocabTestInfo; don
           <button type="button" className="btn btn-primary" data-vt-path onClick={() => go('path')}><i className="ph ph-path" />{t('vtest.path')}</button>
           <button type="button" className="btn btn-secondary" data-vt-again onClick={onAgain}>{t('vtest.again')}</button>
         </div>
-        <p className="card-meta" style={{ margin: 0, maxWidth: 520 }}>{t('vtest.note')}</p>
       </div>
       {done.learn.length > 0 && (
         <div className="card elev-sm" data-vt-learn style={{ padding: 20, gap: 4 }}>
@@ -184,7 +183,6 @@ export default function VocabTest({ backend, go }: { backend: Backend; go: (to: 
     <div data-vt-intro style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="card elev-sm" style={{ padding: 24, gap: 14 }}>
         <div style={{ fontSize: 24, fontWeight: 500 }}>{t('vtest.title')}</div>
-        <p style={{ margin: 0, maxWidth: 560 }}>{t('vtest.intro')}</p>
         <ul style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 4 }}>
           {(['vtest.how1', 'vtest.how2', 'vtest.how3'] as const).map((k) => <li key={k}>{t(k)}</li>)}
         </ul>

@@ -34,7 +34,6 @@ export default function Pronunciation({ backend, sub, onSub }: { backend: Backen
       <div>
         <h6 style={{ color: 'var(--color-accent)', margin: '0 0 8px' }}>{t('pron.kicker')}</h6>
         <h1 style={{ margin: 0 }}>{t('pron.title')}</h1>
-        <p style={{ color: 'var(--color-neutral-400)', maxWidth: 560, margin: '8px 0 0' }}>{t('pron.intro')}</p>
       </div>
       <Summary progress={progress.data} />
       <div style={{ alignSelf: 'flex-start' }}>
@@ -143,7 +142,6 @@ function Basic({ backend, badge, mic }: { backend: Backend } & Row) {
   const focus = (w: PronWord) => (w.focus.startsWith('final ') ? t('pron.finalSound', { s: w.focus.slice(6) }) : w.focus.startsWith('silent ') ? t('pron.silent', { s: w.focus.slice(7) }) : w.focus === 'stress' ? t('pron.stress') : w.focus)
   return (
     <div data-pron-basic style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div className="card-meta">{t('pron.basicIntro')}</div>
       <div className="card elev-sm" style={{ padding: '4px 16px', gap: 0 }}>
         {words.data.map((w) => row(w.word, <>
           <span style={{ fontSize: 16, minWidth: 130 }}>{w.word}</span>

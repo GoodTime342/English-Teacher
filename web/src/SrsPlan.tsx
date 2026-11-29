@@ -29,7 +29,6 @@ export default function SrsPlan({ backend, onReview }: { backend: Backend; onRev
 
   return (
     <div data-srs-plan style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ fontSize: 13, color: 'var(--color-neutral-400)', maxWidth: 640 }}>{t('srs.intro')}</div>
       <div className="card elev-sm" data-srs-stats style={{ padding: 20, gap: 14 }}>
         <div style={{ fontSize: 18, fontWeight: 500 }}>{t('srs.stats')}</div>
         <div>
