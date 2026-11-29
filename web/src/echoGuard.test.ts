@@ -11,6 +11,12 @@ test('her own words coming back are an echo, even when the recogniser gets a few
   assert.equal(isEcho('finding that book was pure serendipity', REPLY), true)
 })
 
+test('her words as a recogniser writes them from a speaker: digits, other spelling, wrong words', () => {
+  const said = 'I am Emma, your friendly assistant in Parlavo. I am here to help you practise English, learn new words, and check grammar. We have twenty words on your list to review today. Would you like to practise speaking now?'
+  assert.equal(isEcho('I am Emma, your friendly assistant in Parlavo. I am here to help you practice English. learn new words, and check grammar. We have 20 words on the list to read.', said), true)
+  assert.equal(isEcho('I am Emma your friendly assistant in Parlavo I am here to', said), true)
+})
+
 test('what the learner says is not an echo', () => {
   assert.equal(isEcho('wait stop I have a question', REPLY), false)
   assert.equal(isEcho('can you say that again please', REPLY), false)
