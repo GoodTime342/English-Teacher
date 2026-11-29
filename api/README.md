@@ -118,6 +118,19 @@ Both live in `app/seed_data.py` and are written to the database by `scripts/seed
 - `scripts/import_vocab.py`: CEFR-J (A1-B2) and Octanove (C1-C2) word lists, CC BY-SA 4.0. Definitions come from WordNet, so some are terse. Phonetics are empty.
 - `scripts/dialogs.py`: DailyDialog (CC BY-NC-SA 4.0, **non-commercial**) to scenarios. `draft` asks Gemini to write scenarios into `data/scenarios_review.json`, you edit and set `"approved": true`, then `approve` loads them. Hand-written scenarios are never overwritten.
 
+## Deploy on Railway (Singapore)
+
+The same image runs on Railway. Put the service in the region of the database (Neon is in Singapore) and it is as fast as it gets.
+
+1. **New project, Deploy from GitHub repo**, pick `English-Teacher`, branch `dev`. Railway finds the root `Dockerfile` by itself.
+2. Service **Settings**: **Region: Southeast Asia (Singapore)**; **Networking, Generate Domain** (the public address); optionally **Healthcheck Path** `/health`.
+3. **Variables** (the RAW editor takes one `NAME=value` per line): `DATABASE_URL`, `SECRETS_MASTER_KEY` (the **same** as before, or the keys saved on the `/env` page cannot be read), `ADMIN_EMAILS`, `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, the `R2_*` ones, `TEACHER_ENGINE` and `ENGLISH_TUTOR_*`, and `VITE_BOT_URL` **before the first build** (the page is built with it).
+4. `PUBLIC_URL`: the address of the site (the generated domain, later your own). The links in emails use it; without it they use `RAILWAY_PUBLIC_DOMAIN`.
+5. Google Cloud Console, the OAuth client, **Authorized JavaScript origins**: add the address. The English Tutor service must allow it too.
+6. Custom domain: service **Settings, Networking, Custom Domain**, then create the CNAME that Railway shows at your DNS.
+
+What differs from Render: `RENDER_DEPLOY_HOOK_URL` does nothing here, so the "Redeploy now" button is off. Keys saved on the `/env` page still work at once; redeploy from Railway when you want a clean start. The guards that keep the testing switches off (`GOOGLE_FAKE_TOKENS`, the "log" mail provider) recognise `RAILWAY_*` as well as `RENDER`, and the `/env` page cannot set `RAILWAY_*` variables.
+
 ## Deploy
 
 The root `Dockerfile` and `../render.yaml` build one image that serves this API and the built frontend (from `api/static`, which exists only in the image). Set `DATABASE_URL` and optionally `GEMINI_API_KEY` in Render. The container runs migrations and the seed on each start.

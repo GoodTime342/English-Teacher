@@ -11,7 +11,6 @@ gives them an account that follows them to any device:
 """
 import hashlib
 import json
-import os
 import re
 import secrets
 import time
@@ -24,7 +23,7 @@ from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 from sqlalchemy import delete, func, or_, select
 
-from ..config import get_settings
+from ..config import get_settings, on_host
 from ..models import AuthNonce, AuthSession, User
 from .passwords import hash_password, password_problem, verify_password
 
@@ -96,8 +95,8 @@ def _google_request():
 
 
 def fake_tokens_allowed() -> bool:
-    """Testing only: "fake:{json}" is accepted as a Google credential. Never on Render (which sets RENDER)."""
-    return get_settings().google_fake_tokens and not os.environ.get("RENDER")
+    """Testing only: "fake:{json}" is accepted as a Google credential. Never on Render or Railway."""
+    return get_settings().google_fake_tokens and not on_host()
 
 
 def verify_google(credential: str) -> GoogleIdentity:

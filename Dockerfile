@@ -4,7 +4,7 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
-# Vite bakes this in at build time. Render passes a service's env vars as build args, so set it in the dashboard.
+# Vite bakes this in at build time. Render and Railway pass a service's variables as build args, so set it in the dashboard before the first build.
 ARG VITE_BOT_URL
 RUN npm run build
 
