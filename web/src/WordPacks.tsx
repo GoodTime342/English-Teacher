@@ -55,7 +55,6 @@ export default function WordPacks({ backend, packId, onPack, onAdded }: { backen
     const families = groupPacks(list.data)
     return (
       <div data-packs style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-        <div style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{t('pk.intro')}</div>
         {list.data.length === 0 && <div data-pack-none style={{ color: 'var(--color-neutral-400)' }}>{t('pk.none')}</div>}
         {error && <div role="alert" style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t('vocab.errGeneric')}</div>}
         {families.map((f) => {

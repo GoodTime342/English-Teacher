@@ -100,7 +100,6 @@ export default function Login({ onLogin, notice, framed = true, initialMode = 'l
         <GoogleButton clientId={cfg.google_client_id} onSignedIn={finish} />
         <div className="divider"><span>{t('login.or')}</span></div>
         <button className="btn btn-secondary" type="button" data-guest onClick={() => onLogin({ email: '', name: '', guest: true })}>{t('login.guest')}</button>
-        <p className="card-meta" style={{ margin: 0, lineHeight: 1.5 }}>{t('login.googleNote')}</p>
       </div>,
     )
   }
@@ -135,7 +134,6 @@ export default function Login({ onLogin, notice, framed = true, initialMode = 'l
             <span style={{ color: 'var(--color-neutral-400)' }}>{t(mode === 'login' ? 'login.noAccount' : 'login.haveAccount')} </span>
             <button type="button" className="btn btn-ghost" onClick={switchMode} style={{ padding: '2px 6px', fontSize: 13 }}>{t(mode === 'login' ? 'login.signupLink' : 'login.loginLink')}</button>
           </div>
-          <p className="card-meta" style={{ margin: 0, lineHeight: 1.5 }}>{t('login.demoNote')}</p>
         </form>,
   )
 }

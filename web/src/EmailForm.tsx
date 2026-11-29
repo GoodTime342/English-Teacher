@@ -123,7 +123,6 @@ export default function EmailForm({ mode, askName = false, canReset = false, onD
       {resent && <div role="status" data-ef-resent style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>{t('em.resent')}</div>}
       <button className="btn btn-primary" type="submit" data-ef-submit disabled={busy} style={{ minHeight: 42 }}>{t(signup ? 'login.submitSignup' : 'login.submitLogin')}</button>
       {!signup && canReset && <button type="button" className="btn btn-ghost" data-ef-forgot onClick={() => (setView('forgot'), setProblem(null), setErrors({}))} style={{ alignSelf: 'flex-start', padding: '2px 6px', fontSize: 13 }}>{t('em.forgotLink')}</button>}
-      <p className="card-meta" data-ef-note style={{ margin: 0, lineHeight: 1.5 }}>{t(signup ? (canReset ? 'login.signupNoteMail' : 'login.signupNote') : 'login.loginNote')}</p>
     </form>
   )
 }

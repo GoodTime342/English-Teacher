@@ -75,7 +75,6 @@ function Setup({ backend, user, path, onMade, onCancel }: { backend: Backend; us
     <div className="card elev-sm" data-path-setup style={{ padding: 20, gap: 18 }}>
       <div>
         <div style={{ fontSize: 20, fontWeight: 500 }}>{t('path.setupTitle')}</div>
-        <p className="card-meta" style={{ maxWidth: 520, margin: '6px 0 0' }}>{t('path.setupIntro', { level: user.level })}</p>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ fontSize: 13, fontWeight: 500 }}>{t('path.wantLevel')}</div>

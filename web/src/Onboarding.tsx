@@ -77,7 +77,6 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
         <div style={col}>
           <h6 style={kicker}>{t('ob.welcome')}</h6>
           <h1 style={{ margin: 0 }}>{t('ob.headline')}</h1>
-          <p style={muted}>{t('ob.intro')}</p>
           <div className="field">
             <label htmlFor="ob-name">{t('ob.nameLabel')}</label>
             <input id="ob-name" className="input" value={name} onChange={(e) => setName(e.target.value)} style={{ maxWidth: 280 }} />

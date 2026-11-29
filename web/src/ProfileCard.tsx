@@ -112,7 +112,6 @@ export default function ProfileCard({ user, onSave, onAvatar, onSetting }: Props
         <button type="submit" className="btn btn-primary" disabled={busy || !changed}>{t('prof.save')}</button>
         {note && <div role={note.kind === 'error' ? 'alert' : 'status'} data-profile-note={note.kind} style={{ fontSize: 13, color: note.kind === 'error' ? 'var(--color-danger)' : 'var(--color-accent-300)' }}>{note.text}</div>}
       </div>
-      <div className="card-meta" data-device-note>{t(user.account ? 'prof.accountNote' : 'prof.deviceNote')}</div>
       <div style={{ borderTop: '1px solid var(--color-divider)', paddingTop: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 500, marginBottom: 12 }}>{t('look.title')}</div>
         <ProfileLook user={user} onSetting={onSetting} />

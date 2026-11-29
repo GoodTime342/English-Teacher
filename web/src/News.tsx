@@ -60,7 +60,6 @@ export default function News({ backend, user, open, setOpen, onSetting, onAddOwn
       <div>
         <h6 style={{ color: 'var(--color-accent)', margin: '0 0 8px' }}>{t('news.kicker')}</h6>
         <h1 style={{ margin: 0 }}>{t('news.title')}</h1>
-        <p style={{ color: 'var(--color-neutral-400)', maxWidth: 600, margin: '8px 0 0' }}>{t('news.intro')}</p>
       </div>
 
       <div className="card elev-sm" style={{ padding: 14, gap: 12 }}>
