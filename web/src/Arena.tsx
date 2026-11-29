@@ -443,7 +443,7 @@ export function Friends({ backend, sub, onSub, openDuel }: { backend: Backend; s
   const link = inviteLink(window.location.origin, a.code)
   const copy = async () => {
     try {
-      if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) await navigator.share({ title: 'Talkwise', text: t('arena.shareText', { code: a.code }), url: link })
+      if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) await navigator.share({ title: 'Parlavo', text: t('arena.shareText', { code: a.code }), url: link })
       else await navigator.clipboard.writeText(link)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)

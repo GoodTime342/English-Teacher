@@ -78,7 +78,7 @@ def _brevo(mail: Mail) -> None:
     content per request (html, text or a template), so the html it is; the link is in it as text as well."""
     s = get_settings()
     r = httpx.post("https://api.brevo.com/v3/smtp/email", timeout=15, headers={"api-key": s.brevo_api_key or "", "accept": "application/json"}, json={
-        "sender": {"name": s.email_from_name or "Talkwise", "email": s.email_from}, "to": [{"email": mail.to}], "subject": mail.subject, "htmlContent": mail.html})
+        "sender": {"name": s.email_from_name or "Parlavo", "email": s.email_from}, "to": [{"email": mail.to}], "subject": mail.subject, "htmlContent": mail.html})
     if r.status_code >= 300:
         raise MailError(f"brevo {r.status_code}: {_why(r)}")
 
@@ -137,22 +137,22 @@ def send(mail: Mail) -> None:
 # per language and kind: subject, title, intro, button, how long the link works ({n} hours: see `_hours`), what to do if it was not the learner
 TEXT = {
     "en": {
-        "verify": ("Confirm your email for Talkwise", "Confirm your email address", "Please confirm that this is your email address, so we can keep your account safe and help you get back in if you forget your password.", "Confirm my email", "This link works for {n}.", "If you did not make a Talkwise account, you can ignore this email."),
-        "reset": ("Reset your Talkwise password", "Choose a new password", "Someone asked to reset the password of your Talkwise account. To choose a new one, use the link below.", "Choose a new password", "This link works for {n} and only once.", "If it was not you, ignore this email: your password stays as it is."),
+        "verify": ("Confirm your email for Parlavo", "Confirm your email address", "Please confirm that this is your email address, so we can keep your account safe and help you get back in if you forget your password.", "Confirm my email", "This link works for {n}.", "If you did not make a Parlavo account, you can ignore this email."),
+        "reset": ("Reset your Parlavo password", "Choose a new password", "Someone asked to reset the password of your Parlavo account. To choose a new one, use the link below.", "Choose a new password", "This link works for {n} and only once.", "If it was not you, ignore this email: your password stays as it is."),
         # for an address whose account signs in with Google: there is no password to reset (no link that expires)
-        "google": ("Sign in to Talkwise with Google", "Use Google to sign in", "Someone asked to reset a password for this address, but your Talkwise account signs in with Google, so it has no Talkwise password. To get in, open the sign-in page and choose Sign in with Google.", "Open Talkwise", "", "If it was not you, ignore this email: nothing changes."),
+        "google": ("Sign in to Parlavo with Google", "Use Google to sign in", "Someone asked to reset a password for this address, but your Parlavo account signs in with Google, so it has no Parlavo password. To get in, open the sign-in page and choose Sign in with Google.", "Open Parlavo", "", "If it was not you, ignore this email: nothing changes."),
     },
     "vi": {
-        "verify": ("Xác nhận email của bạn cho Talkwise", "Xác nhận địa chỉ email của bạn", "Hãy xác nhận đây là địa chỉ email của bạn, để chúng tôi giữ tài khoản an toàn và giúp bạn vào lại nếu quên mật khẩu.", "Xác nhận email", "Liên kết có hiệu lực trong {n}.", "Nếu bạn không tạo tài khoản Talkwise, hãy bỏ qua email này."),
-        "reset": ("Đặt lại mật khẩu Talkwise", "Chọn mật khẩu mới", "Có người yêu cầu đặt lại mật khẩu cho tài khoản Talkwise của bạn. Để chọn mật khẩu mới, hãy dùng liên kết bên dưới.", "Chọn mật khẩu mới", "Liên kết có hiệu lực trong {n} và chỉ dùng được một lần.", "Nếu không phải bạn, hãy bỏ qua email này: mật khẩu của bạn vẫn giữ nguyên."),
-        "google": ("Đăng nhập Talkwise bằng Google", "Hãy đăng nhập bằng Google", "Có người yêu cầu đặt lại mật khẩu cho địa chỉ này, nhưng tài khoản Talkwise của bạn đăng nhập bằng Google nên không có mật khẩu Talkwise. Để vào, hãy mở trang đăng nhập và chọn Đăng nhập bằng Google.", "Mở Talkwise", "", "Nếu không phải bạn, hãy bỏ qua email này: không có gì thay đổi."),
+        "verify": ("Xác nhận email của bạn cho Parlavo", "Xác nhận địa chỉ email của bạn", "Hãy xác nhận đây là địa chỉ email của bạn, để chúng tôi giữ tài khoản an toàn và giúp bạn vào lại nếu quên mật khẩu.", "Xác nhận email", "Liên kết có hiệu lực trong {n}.", "Nếu bạn không tạo tài khoản Parlavo, hãy bỏ qua email này."),
+        "reset": ("Đặt lại mật khẩu Parlavo", "Chọn mật khẩu mới", "Có người yêu cầu đặt lại mật khẩu cho tài khoản Parlavo của bạn. Để chọn mật khẩu mới, hãy dùng liên kết bên dưới.", "Chọn mật khẩu mới", "Liên kết có hiệu lực trong {n} và chỉ dùng được một lần.", "Nếu không phải bạn, hãy bỏ qua email này: mật khẩu của bạn vẫn giữ nguyên."),
+        "google": ("Đăng nhập Parlavo bằng Google", "Hãy đăng nhập bằng Google", "Có người yêu cầu đặt lại mật khẩu cho địa chỉ này, nhưng tài khoản Parlavo của bạn đăng nhập bằng Google nên không có mật khẩu Parlavo. Để vào, hãy mở trang đăng nhập và chọn Đăng nhập bằng Google.", "Mở Parlavo", "", "Nếu không phải bạn, hãy bỏ qua email này: không có gì thay đổi."),
     },
 }
-TAGLINE = {"en": "Speak English with an AI teacher", "vi": "Luyện nói tiếng Anh với giáo viên AI"}
+TAGLINE = {"en": "Keep talking. Fluency follows.", "vi": "Cứ nói đi, trôi chảy sẽ tới."}
 HELLO = {"en": "Hi{name},", "vi": "Chào{name},"}
 COPY = {"en": "If the button does not work, copy this link into your browser:", "vi": "Nếu nút không bấm được, hãy sao chép liên kết này vào trình duyệt:"}
 SIGNED = {"en": "Emma, your AI English teacher", "vi": "Emma, giáo viên tiếng Anh AI của bạn"}
-WHY = {"en": "You are receiving this email because it was used for a Talkwise account.", "vi": "Bạn nhận email này vì địa chỉ này được dùng cho một tài khoản Talkwise."}
+WHY = {"en": "You are receiving this email because it was used for a Parlavo account.", "vi": "Bạn nhận email này vì địa chỉ này được dùng cho một tài khoản Parlavo."}
 
 
 def _hours(kind: str, lang: str) -> str:
@@ -173,7 +173,7 @@ def compose(kind: str, to: str, link: str, name: str = "", lang: str = "en") -> 
     hello = HELLO[lang].format(name=f" {first}" if first else "")
     lasts = lasts.format(n=_hours(kind, lang)) if lasts else ""  # a message with no link that expires says nothing about time
     base = public_url()
-    text = f"{hello}\n\n{intro}\n\n{link}\n\n{(lasts + ' ' + ignore).strip()}\n\n{SIGNED[lang]}\n\nTalkwise · {TAGLINE[lang]}\n{WHY[lang]}"
+    text = f"{hello}\n\n{intro}\n\n{link}\n\n{(lasts + ' ' + ignore).strip()}\n\n{SIGNED[lang]}\n\nParlavo · {TAGLINE[lang]}\n{WHY[lang]}"
     font = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
     html = (
         f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(subject)}</title></head>'
@@ -186,7 +186,7 @@ def compose(kind: str, to: str, link: str, name: str = "", lang: str = "en") -> 
         f'<tr><td style="background:#c4703a;padding:20px 28px 22px;border-radius:24px 24px 0 0">'
         f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
         f'<td style="padding-right:10px"><img src="{escape(base)}/apple-touch-icon.png" width="32" height="32" alt="" style="display:block;border-radius:9px;border:0"></td>'
-        f'<td style="color:#ffffff;font-size:18px;font-weight:700">Talkwise</td></tr></table>'
+        f'<td style="color:#ffffff;font-size:18px;font-weight:700">Parlavo</td></tr></table>'
         f'<h1 style="margin:14px 0 4px;font-size:22px;line-height:1.25;color:#ffffff">{escape(title)}</h1>'
         f'<p style="margin:0;font-size:13px;line-height:1.4;color:#fbe6d4">{escape(TAGLINE[lang])}</p></td></tr>'
         f'<tr><td style="padding:32px 32px 8px;color:#2b2220">'
@@ -197,10 +197,10 @@ def compose(kind: str, to: str, link: str, name: str = "", lang: str = "en") -> 
         f'<p style="margin:0 0 24px;font-size:12px;line-height:1.5;word-break:break-all"><a href="{escape(link)}" style="color:#8c491a">{escape(link)}</a></p>'
         f'<p style="margin:0 0 4px;font-size:14px;line-height:1.55;color:#6b5d57">{escape((lasts + ' ' + ignore).strip())}</p></td></tr>'
         f'<tr><td style="padding:16px 32px 32px;color:#2b2220"><p style="margin:0 0 2px;font-size:15px;line-height:1.5">{escape(SIGNED[lang])}</p>'
-        f'<p style="margin:0;font-size:15px;font-weight:700">Talkwise</p></td></tr>'
+        f'<p style="margin:0;font-size:15px;font-weight:700">Parlavo</p></td></tr>'
         f'</table></td></tr>'
         # the footer, outside the card
-        f'<tr><td align="center" style="padding:22px 12px 0;font-size:12px;line-height:1.6;color:#8a7d73">{escape(WHY[lang])}<br>© 2026 Talkwise</td></tr>'
+        f'<tr><td align="center" style="padding:22px 12px 0;font-size:12px;line-height:1.6;color:#8a7d73">{escape(WHY[lang])}<br>© 2026 Parlavo</td></tr>'
         f'</table></td></tr></table></body></html>'
     )
     return Mail(to=to, subject=subject, text=text, html=html)

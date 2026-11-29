@@ -297,13 +297,13 @@ def test_brevo_gets_the_request_its_documentation_asks_for_and_a_refusal_says_wh
         return sent["answer"]
 
     real = mailer.get_settings
-    monkeypatch.setattr(mailer, "get_settings", lambda: SimpleNamespace(**{**real().__dict__, "brevo_api_key": "key-for-test", "email_from": "from@example.com", "email_from_name": "Talkwise", "public_url": "https://talkwise.example"}))
+    monkeypatch.setattr(mailer, "get_settings", lambda: SimpleNamespace(**{**real().__dict__, "brevo_api_key": "key-for-test", "email_from": "from@example.com", "email_from_name": "Parlavo", "public_url": "https://talkwise.example"}))
     monkeypatch.setattr(mailer.httpx, "post", post)
     mail = mailer.compose("verify", "to@example.com", "https://x.example/verify?token=abc", "Lan", "en")
     sent["answer"] = httpx.Response(201, json={"messageId": "m"})
     mailer._brevo(mail)
     assert sent["url"] == "https://api.brevo.com/v3/smtp/email" and sent["headers"]["api-key"] == "key-for-test"
-    assert sent["json"]["sender"] == {"name": "Talkwise", "email": "from@example.com"} and sent["json"]["to"] == [{"email": "to@example.com"}]
+    assert sent["json"]["sender"] == {"name": "Parlavo", "email": "from@example.com"} and sent["json"]["to"] == [{"email": "to@example.com"}]
     assert "htmlContent" in sent["json"] and "textContent" not in sent["json"]  # one kind of content per request
     sent["answer"] = httpx.Response(401, json={"code": "unauthorized", "message": "Key not found"})
     with pytest.raises(mailer.MailError) as e:

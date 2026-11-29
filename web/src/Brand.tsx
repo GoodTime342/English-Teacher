@@ -12,7 +12,7 @@ export default function Brand({ style, children, large = false }: { style?: CSSP
       <div className="brand-large" style={style} data-brand-large>
         <Logo size={64} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-          <span className="brand-large-name">Talkwise <span className="ver" title={`Version ${VERSION}`} data-version>v{VERSION}</span></span>
+          <span className="brand-large-name">Parlavo <span className="ver" title={`Version ${VERSION}`} data-version>v{VERSION}</span></span>
           <span className="brand-large-tag">{t('brand.tag')}</span>
         </div>
       </div>
@@ -21,7 +21,7 @@ export default function Brand({ style, children, large = false }: { style?: CSSP
   return (
     <div className="brand" style={style}>
       <Logo size={26} />
-      Talkwise
+      Parlavo
       <span className="ver" title={`Version ${VERSION}`} data-version>v{VERSION}</span>
       {children}
     </div>

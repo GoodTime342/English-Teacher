@@ -240,14 +240,12 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 .llm-dot { display: inline-block; width: 9px; height: 9px; margin-left: 6px; border-radius: 50%; vertical-align: middle; flex: none; background: var(--color-danger); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-danger) 25%, transparent); }
 .llm-dot[data-llm-dot='ok'] { background: #2e9e5b; box-shadow: 0 0 0 2px color-mix(in srgb, #2e9e5b 25%, transparent); }
 
-/* The Talkwise mark (Logo.tsx): the bubble in the accent, the bars in cream (in the dark theme: the page colour, as on the dark card of the design) */
-.logo-mark { --logo-bubble: var(--color-accent); --logo-bars: #fff7ea; }
-[data-theme='dark'] .logo-mark { --logo-bars: var(--color-bg); }
+/* The Parlavo mark (Logo.tsx): the P-bubble in the accent; its counter is cut out, so the page shows through */
+.logo-mark { --logo-bubble: var(--color-accent); }
 .logo-mark .logo-bubble { color: var(--logo-bubble); }
-.logo-mark .logo-bars { color: var(--logo-bars); }
-@keyframes logo-wave { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.45); } }
-.logo-mark[data-animate] .logo-bars rect { transform-box: fill-box; transform-origin: center; animation: logo-wave 1s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .logo-mark[data-animate] .logo-bars rect { animation: none; } }
+@keyframes logo-talk { 0%, 100% { transform: scale(1); } 50% { transform: scale(.55); } }
+.logo-mark[data-animate] .logo-counter { transform-box: fill-box; transform-origin: center; animation: logo-talk .9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .logo-mark[data-animate] .logo-counter { animation: none; } }
 /* the large lockup on the sign-in cards */
 .brand-large { display: flex; align-items: center; gap: 16px; }
 .brand-large-name { font-family: var(--font-heading); font-size: 38px; line-height: 1; letter-spacing: -.01em; color: var(--color-text); display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
