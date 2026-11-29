@@ -56,7 +56,6 @@ export function BuddyPicker({ user, onSetting }: Props) {
       <button className="togglerow" type="button" data-mascot-toggle disabled={!picked} onClick={() => set(!on)} aria-pressed={picked ? on : false} aria-label={t('look.walk')} style={{ opacity: picked ? 1 : 0.5 }}>
         <span style={{ textAlign: 'left' }}>
           <span style={{ display: 'block', fontSize: 14, fontWeight: 500 }}>{t('look.walk')}</span>
-          <span style={{ display: 'block', fontSize: 12, color: 'var(--color-neutral-400)' }}>{t(narrow ? 'look.walkPhone' : 'look.walkSub')}</span>
         </span>
         <span className="switch" style={{ background: picked && on ? 'var(--color-accent)' : 'var(--color-neutral-700)' }}><span style={{ left: picked && on ? 17 : 3 }} /></span>
       </button>

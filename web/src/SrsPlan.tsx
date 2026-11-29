@@ -67,7 +67,6 @@ export default function SrsPlan({ backend, onReview }: { backend: Backend; onRev
             <span className="card-meta" style={{ textAlign: 'right' }}>{t('srs.reviewAfter', { when: wait(l.wait_hours * 60) })}</span>
           </div>
         ))}
-        <div className="card-meta" style={{ lineHeight: 1.4 }}>{t('srs.rules')}</div>
       </div>
 
       <div className="card elev-sm" data-srs-forecast style={{ padding: 16, gap: 10 }}>
@@ -81,7 +80,6 @@ export default function SrsPlan({ backend, onReview }: { backend: Backend; onRev
             </div>
           ))}
         </div>
-        <div className="card-meta">{t('srs.forecastNote')}</div>
       </div>
     </div>
   )

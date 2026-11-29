@@ -66,7 +66,6 @@ function Result({ info, done, onAgain, go, backend }: { info: VocabTestInfo; don
       {done.learn.length > 0 && (
         <div className="card elev-sm" data-vt-learn style={{ padding: 20, gap: 4 }}>
           <div style={{ fontSize: 17, fontWeight: 500 }}>{t('vtest.learnTitle')}</div>
-          <p className="card-meta" style={{ margin: '0 0 6px' }}>{t('vtest.learnHelp')}</p>
           {done.learn.map((w) => {
             const mine = w.in_my_list || added.has(w.id)
             return (
@@ -192,7 +191,6 @@ export default function VocabTest({ backend, go }: { backend: Backend; go: (to: 
               <button type="button" className="btn btn-primary" data-vt-start disabled={busy} onClick={() => start(false)}><i className="ph ph-play" />{busy ? t('vtest.wait') : t(last ? 'vtest.again' : 'vtest.start')}</button>
               <button type="button" className="btn btn-secondary" data-vt-quick disabled={busy} onClick={() => start(true)}><i className="ph ph-lightning" />{t('vtest.quick')}</button>
             </div>
-            <p className="card-meta" style={{ margin: 0, maxWidth: 560 }}>{t('vtest.quickHelp')}</p>
           </div>
         )}
         {error && <div role="alert" data-vt-error style={{ color: 'var(--color-danger)', fontSize: 13 }}>{t('vtest.err')}</div>}

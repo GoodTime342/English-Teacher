@@ -46,7 +46,7 @@ export default function VocabHome({ words, due, session, waiting, learnSession, 
           <span style={{ fontSize: 40, fontWeight: 500, letterSpacing: '-.02em' }} data-vh-new-count={waiting}>{waiting.toLocaleString()}</span>
           <span style={{ fontSize: 15 }}>{t('vh.newWords')}</span>
         </div>
-        <div className="card-meta">{waiting > 0 ? `${t('vh.learnSession', { n: learnSession })} · ${t('vh.learnSub')}` : t('vh.noneNew')}</div>
+        <div className="card-meta">{waiting > 0 ? t('vh.learnSession', { n: learnSession }) : t('vh.noneNew')}</div>
         <button type="button" className="btn btn-primary" data-vh-learn disabled={waiting === 0} onClick={() => onOpen('learn')} style={{ justifyContent: 'center', padding: '14px 20px' }}><i className="ph ph-target" />{t('vh.learnNow')}</button>
       </div>
 

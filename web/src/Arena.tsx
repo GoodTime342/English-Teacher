@@ -335,7 +335,6 @@ function DuelResult({ d }: { d: ArenaDuel }) {
           <div className="card-meta">vs</div>
           <div><div style={{ fontSize: 30, fontWeight: 600 }}>{d.their_score ?? '?'}</div><div className="card-meta">{d.other.name}{d.their_score !== null ? ` · ${t('arena.rightOf', { n: theirs.right, s: theirs.seconds })}` : ''}</div></div>
         </div>
-        {d.status === 'waiting' && <p className="card-meta" style={{ margin: 0 }}>{t('arena.sentHelp', { h: hoursLeft(d.expires_at) })}</p>}
         {d.status === 'done' && d.result !== 'draw' && d.my_score === d.their_score && <p className="card-meta" data-duel-tie style={{ margin: 0 }}>{t(mine.right !== theirs.right ? 'arena.tieRight' : 'arena.tieTime')}</p>}
       </div>
       {d.questions && (
@@ -395,7 +394,6 @@ export function Board({ backend, go }: { backend: Backend; go: Go }) {
               <button type="button" className="btn btn-secondary" onClick={() => go('friends')}><i className="ph ph-user-plus" />{t('arena.addFriends')}</button>
             </div>
           )}
-          <p className="card-meta" style={{ margin: 0 }}>{t('arena.boardHelp')}</p>
         </>
       )}
     </div>

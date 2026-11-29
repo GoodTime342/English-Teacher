@@ -107,7 +107,6 @@ export default function Quiz({ backend, words, onReviewed, onExit }: Props) {
             </div>
           ))}
         </div>
-        <p className="card-meta" style={{ margin: 0 }}>{t('quiz.srsNote')}</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-primary" onClick={begin}>{t('quiz.again')}</button>
           <button className="btn btn-secondary" onClick={onExit}>{t('quiz.backToCards')}</button>

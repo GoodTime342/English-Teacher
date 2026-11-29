@@ -107,7 +107,6 @@ export default function NewsReader({ backend, id, onBack, onAddOwn }: { backend:
           {left > 1 && <button className="btn btn-ghost" data-add-all onClick={addAll} style={{ padding: '2px 10px' }}>{t('news.addAll', { n: left })}</button>}
         </div>
       )}
-      <div data-reader-select-hint className="card-meta">{t('sel.hint')}</div>
       {waiting && <div data-reader-wait role="status" className="card-meta">{error || (a.translating ? t('news.translating') : t('news.needTranslation'))}</div>}
       {error && !waiting && <div role="alert" style={{ color: 'var(--color-danger)', fontSize: 13 }}>{error}</div>}
 

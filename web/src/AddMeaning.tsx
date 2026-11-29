@@ -115,7 +115,6 @@ export default function AddMeaning({ backend, entry, only, busy, error, onSave, 
         <div className="field">
           <label htmlFor="add-def" style={{ fontWeight: 600 }}>{t('addm.definition')}</label>
           <textarea id="add-def" data-add-definition className="input" rows={3} maxLength={500} value={definition} placeholder={all.length ? '' : t('addm.noMeaning')} onChange={(e) => (setDefinition(e.target.value), setTyped(true))} style={{ borderRadius: 14, padding: 12 }} />
-          <div className="card-meta">{t('addm.hint')}</div>
         </div>
         <div className="field">
           <label htmlFor="add-ex" style={{ fontWeight: 600 }}>{t('addm.example')}</label>
@@ -128,7 +127,6 @@ export default function AddMeaning({ backend, entry, only, busy, error, onSave, 
             {preview && <img data-add-preview src={preview} alt="" width={44} height={44} referrerPolicy="no-referrer" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 10, background: '#fff' }} />}
             {pic && <button type="button" className="btn btn-ghost" data-add-picture-remove onClick={() => setPic(null)} style={{ padding: '2px 10px', fontSize: 12 }}>{t('addm.removePicture')}</button>}
           </div>
-          <div className="card-meta">{t('addm.pictureHint')}</div>
           <div data-add-candidates style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8 }}>
             <PictureButton busy={uploading} onFile={upload}><i className="ph ph-upload-simple" />{t('addm.upload')}</PictureButton>
             {searching && <span role="status" className="card-meta" data-add-searching style={{ alignSelf: 'center' }}>{t('addm.searching')}</span>}

@@ -224,7 +224,6 @@ export function PathToday({ backend, onStart, go, goPath }: { backend: Backend; 
       <div className="card elev-sm" data-home-path-cta style={{ padding: 20, gap: 10 }}>
         <div className="card-kicker">{t('path.kicker')}</div>
         <div style={{ fontSize: 18, fontWeight: 500 }}>{t('path.ctaTitle')}</div>
-        <p className="card-meta" style={{ margin: 0, maxWidth: 520 }}>{t('path.ctaBody')}</p>
         <button type="button" className="btn btn-primary" data-home-path-make onClick={goPath} style={{ alignSelf: 'flex-start' }}><i className="ph ph-path" />{t('path.make')}</button>
       </div>
     )

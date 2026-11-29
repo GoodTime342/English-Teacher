@@ -489,7 +489,7 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onO
   )
   const row = (title: string, sub: string, right: React.ReactNode) => (
     <div key={title} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 0', flexWrap: 'wrap' }}>
-      <div><div style={{ fontSize: 14, fontWeight: 500 }}>{title}</div><div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{sub}</div></div>
+      <div><div style={{ fontSize: 14, fontWeight: 500 }}>{title}</div>{sub && <div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{sub}</div>}</div>
       {right}
     </div>
   )
@@ -501,7 +501,6 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onO
         <div className="card elev-sm" data-settings-signup style={{ padding: 18, gap: 14 }}>
           <div>
             <div style={{ fontSize: 15, fontWeight: 500 }}>{t('set.signupTitle')}</div>
-            <div style={{ fontSize: 12, color: 'var(--color-neutral-400)', marginTop: 2 }}>{t('set.signupSub')}</div>
           </div>
           {googleId && (
             <div data-settings-google>
@@ -514,7 +513,7 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onO
       )}
       <div className="card elev-sm" style={{ padding: '6px 16px', gap: 0 }}>
         {row(t('set.account'), user.account?.provider === 'google' ? t('set.googleAs', { email: user.account.email }) : user.account ? t('set.signedInAs', { email: user.account.email }) : session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
-        {!user.account && googleId && !offline && !auth?.password_login && <div data-settings-google>{row(t('set.googleTitle'), t('set.googleSub'), <GoogleButton clientId={googleId} onSignedIn={onSignedIn} />)}</div>}
+        {!user.account && googleId && !offline && !auth?.password_login && <div data-settings-google>{row(t('set.googleTitle'), '', <GoogleButton clientId={googleId} onSignedIn={onSignedIn} />)}</div>}
         {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
         {row(t('set.theme'), t('set.themeSub'), <Segmented label={t('set.theme')} value={pref} onChange={setPref} options={THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}` as Key) }))} />)}
         {row(t('set.teacher'), t('set.teacherSub'), <span className="tag tag-neutral">{t('set.teacherVal')}</span>)}
@@ -535,9 +534,9 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onO
         )}
         {row(t('set.daily'), t('set.dailySub'), <Segmented label={t('set.daily')} value={s.daily_goal_min} onChange={(n) => onSetting({ daily_goal_min: n })} options={goals.map((n) => ({ value: n, label: String(n) }))} />)}
         {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => onSetting({ fix_on: !s.fix_on }), t('set.liveCorr')))}
-        {row(t('look.walk'), isMascot(s.mascot) ? t(buddy.narrow ? 'look.walkPhone' : 'look.walkSub') : t('set.buddyPick'), <span data-settings-buddy style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && buddy.on, () => buddy.set(!buddy.on), t('look.walk'))}</span>)}
-        {row(t('set.lookupFab'), t('set.lookupFabSub'), <span data-settings-lookup>{toggle(lookupFab, () => setLookupFab(!lookupFab), t('set.lookupFab'))}</span>)}
-        {!offline && row(t('set.board'), t('set.boardSub'), <span data-settings-board>{toggle(!s.board_hidden, () => onSetting({ board_hidden: !s.board_hidden }), t('set.board'))}</span>)}
+        {row(t('look.walk'), isMascot(s.mascot) ? '' : t('set.buddyPick'), <span data-settings-buddy style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && buddy.on, () => buddy.set(!buddy.on), t('look.walk'))}</span>)}
+        {row(t('set.lookupFab'), '', <span data-settings-lookup>{toggle(lookupFab, () => setLookupFab(!lookupFab), t('set.lookupFab'))}</span>)}
+        {!offline && row(t('set.board'), '', <span data-settings-board>{toggle(!s.board_hidden, () => onSetting({ board_hidden: !s.board_hidden }), t('set.board'))}</span>)}
         {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
       </div>
       {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('set.offline')}</p>}
