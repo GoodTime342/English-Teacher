@@ -22,7 +22,7 @@ TARGET = re.compile(r"^[A-Za-z0-9 ,.'’!?;:\-]+$")
 
 class AssessIn(BaseModel):
     target: str = Field(min_length=1, max_length=pronunciation.MAX_TARGET)
-    audio: str = Field(min_length=10)  # the recording: a 16 kHz mono WAV, base64
+    audio: str = Field(min_length=10, max_length=pronunciation.MAX_AUDIO * 4 // 3 + 8)  # the recording: a 16 kHz mono WAV, base64 (too long is refused before it is decoded)
 
 
 @router.get("/sounds")
@@ -79,13 +79,13 @@ def assess(body: AssessIn, user: CurrentUser, db: DbDep):
         q.popleft()
     if len(q) >= limit:
         raise HTTPException(429, "rate_limited")
+    q.append(now)  # counted before the call: a failed or slow call costs money too, and parallel requests must not all slip under the limit
     try:
         result = pronunciation.assess(target, audio, (user.settings or {}).get("ui_lang", "English"), user.level)
     except pronunciation.AiOff:
         raise HTTPException(503, "ai_off")
     except (GeminiError, ValueError, KeyError):  # an answer that is not the JSON asked for counts as a failed call
         raise HTTPException(502, "ai_failed")
-    q.append(now)
     kind = "sentence" if len(target.split()) > 1 else "word"
     db.add(PronunciationAttempt(user_id=user.id, target=target, kind=kind, score=result.overall, detail=result.model_dump()))
     xp.add(db, user, "pron")  # a scored try, in the coach or in shadowing

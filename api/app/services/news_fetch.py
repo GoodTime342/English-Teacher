@@ -7,7 +7,7 @@ paper's own listing; the credit and the link to the original stay on the page, a
 
 import json
 import re
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
@@ -18,6 +18,7 @@ UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML,
 MAX_BYTES = 3_000_000
 FULL_DAYS = 3  # how long a fetched text is kept
 MIN_WORDS = 80
+MAX_HOPS = 3  # redirects followed, each one checked against HOSTS
 
 # lines the pages put in the article that are not the article
 JUNK = re.compile(
@@ -70,9 +71,18 @@ def fetch(url: str, title: str = "", client: httpx.Client | None = None) -> list
     if not allowed(url):
         return []
     own = client is None
-    client = client or httpx.Client(timeout=10, follow_redirects=True)
+    client = client or httpx.Client(timeout=10, follow_redirects=False)
     try:
-        r = client.get(url, headers={"User-Agent": UA, "Accept-Language": "en"})
+        for _hop in range(MAX_HOPS + 1):
+            r = client.get(url, headers={"User-Agent": UA, "Accept-Language": "en"})
+            if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
+                url = urljoin(url, r.headers["location"])
+                if not allowed(url):
+                    return []  # a redirect to another host (or to an address on a private network) is not followed
+                continue
+            break
+        else:
+            return []  # too many redirects
         if r.status_code != 200 or len(r.content) > MAX_BYTES or "text/html" not in r.headers.get("content-type", ""):
             return []
         return extract(r.text, title)

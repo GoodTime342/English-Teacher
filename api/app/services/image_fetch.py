@@ -66,7 +66,11 @@ def download(url: str, *, allow_private: bool = False, transport: httpx.BaseTran
                         raise FetchError("fetch_failed")
                     if not r.headers.get("content-type", "").lower().startswith("image/") or "svg" in r.headers.get("content-type", "").lower():
                         raise FetchError("fetch_not_image")
-                    if int(r.headers.get("content-length") or 0) > MAX_DOWNLOAD:
+                    try:
+                        declared = int(r.headers.get("content-length") or 0)
+                    except ValueError:
+                        declared = 0  # a header that is not a number says nothing; the size is counted while reading
+                    if declared > MAX_DOWNLOAD:
                         raise FetchError("fetch_too_big")
                     data = bytearray()
                     for chunk in r.iter_bytes():

@@ -304,7 +304,7 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
             <svg viewBox="0 0 100 100" width="200" style={{ animation: 'lp-float 3s ease-in-out infinite', overflow: 'visible' }}>
               <rect x="16" y="10" width="70" height="60" rx="30" fill="#fff7ea" />
               <path d="M16 40 V86 Q16 95 25 91 L42 79 V40 Z" fill="#fff7ea" />
-              <circle cx="54" cy="40" r="13" fill="var(--color-accent-2-700)" style={{ transformOrigin: '54px 40px', animation: 'lp-talk 1.1s ease-in-out infinite' }} />
+              <circle cx="54" cy="40" r="13" fill="var(--color-accent-2-700)" style={{ transformOrigin: '54px 40px', animation: 'lp-counter 1.1s ease-in-out infinite' }} />
             </svg>
           </div>
         </div>
