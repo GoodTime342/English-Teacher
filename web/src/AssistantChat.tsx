@@ -5,6 +5,7 @@ import { createPipecatSession, type VoiceSession, type VoiceStatus } from './voi
 import type { Backend } from './backend'
 import { EmmaFace } from './Emma'
 import { emmaMode, talkMs } from './emmaMode'
+import { NOTHING_SAID, isHerVoice, shouldInterrupt, type Said } from './echoGuard'
 import { shortAgo } from './highlight'
 import { useI18n } from './i18n'
 import type { AssistantChatSummary } from './types'
@@ -32,13 +33,25 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
   const session = useRef<VoiceSession | null>(null)
   const listening = mic === 'connecting' || mic === 'live'
   const sendRef = useRef<(text?: string) => void>(() => undefined)
-  useEffect(() => () => { session.current?.disconnect(); stopSpeaking() }, [])
+  // What she is saying, so her own voice coming back through the mic is dropped and the learner's words stop her.
+  const said = useRef<Said>(NOTHING_SAID)
+  const talkTimer = useRef(0)
+  function interrupt() {
+    stopSpeaking()
+    said.current = { ...said.current, speaking: false, endedAt: Date.now() }
+    window.clearTimeout(talkTimer.current)
+    setTalking(false)
+  }
+  useEffect(() => () => { session.current?.disconnect(); stopSpeaking(); window.clearTimeout(talkTimer.current) }, [])
   async function toggleMic() {
-    if (session.current) { session.current.disconnect(); session.current = null; setMic('idle'); setLive(''); stopSpeaking(); return }
+    if (session.current) { session.current.disconnect(); session.current = null; setMic('idle'); setLive(''); interrupt(); return }
     const s = createPipecatSession({
       onStatus: (st) => { setMic(st); if (st === 'error' || st === 'idle') { session.current = null; setLive('') } },
-      // Partial text is shown live as it streams in; the final sentence replaces it and is sent.
+      // Partial text is shown live as it streams in; the final sentence replaces it and is sent. The mic stays open while she
+      // speaks: her own voice is dropped, and the learner talking over her stops her at once.
       onUserText: (text, final) => {
+        if (isHerVoice(said.current, text, Date.now())) return
+        if (shouldInterrupt(said.current, text, Date.now())) interrupt()
         if (!final) return setLive(text)
         setLive('')
         if (text.trim()) sendRef.current(text)
@@ -70,12 +83,14 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
     setWaiting(false)
     setTurns((cur) => [...cur, { who: 'ai', text: reply }])
     setTalking(true)
-    window.setTimeout(() => setTalking(false), talkMs(reply))
-    // While the mic is on, read the answer aloud. The mic is muted meanwhile so she does not hear herself. The browser's
-    // English voice would mangle Vietnamese, so a Vietnamese answer stays text.
+    window.clearTimeout(talkTimer.current)
+    talkTimer.current = window.setTimeout(() => setTalking(false), talkMs(reply))
+    // While the mic is on, read the answer aloud (the mic stays open, see onUserText). The browser's English voice would
+    // mangle Vietnamese, so a Vietnamese answer stays text.
     if (session.current && !/[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i.test(reply)) {
-      session.current.setMuted(true)
-      speak(reply, { onend: () => session.current?.setMuted(false) })
+      const id = Date.now()
+      said.current = { id, text: reply, speaking: true, endedAt: 0 }
+      speak(reply, { onend: () => { if (said.current.id === id) said.current = { ...said.current, speaking: false, endedAt: Date.now() } } })
     }
   }
   useEffect(() => { sendRef.current = send })
