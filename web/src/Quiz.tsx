@@ -64,7 +64,6 @@ export default function Quiz({ backend, words, onReviewed, onExit }: Props) {
       canQuiz(words) ? (
         <>
           <h3 style={{ margin: 0 }}>{t('quiz.title')}</h3>
-          <p style={{ margin: 0, color: 'var(--color-neutral-400)' }}>{t('quiz.intro', { n: QUIZ_LENGTH })}</p>
           <div><button className="btn btn-primary" onClick={begin}><i className="ph ph-play" />{t('quiz.start')}</button></div>
         </>
       ) : (

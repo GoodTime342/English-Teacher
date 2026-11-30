@@ -1,4 +1,5 @@
 import { PipecatClient, RTVIEvent } from '@pipecat-ai/client-js'
+import { DailyTransport } from '@pipecat-ai/daily-transport'
 import { SmallWebRTCTransport } from '@pipecat-ai/small-webrtc-transport'
 import { config } from './config'
 import { speak, stopSpeaking } from './speech'
@@ -18,17 +19,20 @@ export interface VoiceHandlers {
 /** What the UI needs from a realtime voice backend. */
 export interface VoiceSession {
   /** `uiLang` is the learner's interface language, so the bot can give hints and explanations in it. */
-  connect(opts: { level: string; scenario: Scenario; uiLang?: 'en' | 'vi'; pace?: string }): Promise<void>
+  connect(opts: { level: string; scenario?: Scenario; uiLang?: 'en' | 'vi'; pace?: string; /** 'stt' = the bot only listens and sends back what it heard (the assistant answers elsewhere) */ mode?: 'stt' }): Promise<void>
   disconnect(): void
   setMuted(muted: boolean): void
 }
 
-/** Real backend: the Pipecat bot over WebRTC. */
+/** A bot URL ending in /api/offer is the SmallWebRTC offer endpoint (local bot); anything else is the runner's /start, which hands back a Daily room. */
+const viaDaily = () => !!config.botUrl && !/\/api\/offer\/?$/.test(config.botUrl)
+
+/** Real backend: the Pipecat bot, over Daily (hosted) or SmallWebRTC (local). */
 export function createPipecatSession(h: VoiceHandlers): VoiceSession {
   const audio = new Audio()
   audio.autoplay = true
   const client = new PipecatClient({
-    transport: new SmallWebRTCTransport(),
+    transport: viaDaily() ? new DailyTransport() : new SmallWebRTCTransport(config.iceServers ? { iceServers: config.iceServers } : undefined),
     enableMic: true,
     callbacks: {
       onTransportStateChanged: (s) => {
@@ -53,12 +57,17 @@ export function createPipecatSession(h: VoiceHandlers): VoiceSession {
   })
 
   return {
-    async connect({ level, scenario, uiLang = 'en', pace = 'Normal' }) {
+    async connect({ level, scenario, uiLang = 'en', pace = 'Normal', mode }) {
       if (!config.botUrl) throw new Error('VITE_BOT_URL is not set')
       h.onStatus('connecting')
       try {
-        // requestData is forwarded to the bot; field names are a contract to agree with the pipecat repo.
-        await client.connect({ webrtcRequestParams: { endpoint: config.botUrl, requestData: { level, scenario: scenario.id, ui_lang: uiLang, pace: pace.toLowerCase() } } } as never)
+        // The fields are a contract with Talkwise-Bot: level, scenario (id), ui_lang, pace.
+        // mode 'stt' = listen only. Vietnamese learners may speak either language, so let the recogniser detect it.
+        const body = mode === 'stt'
+          ? { mode, level, ui_lang: uiLang, language: uiLang === 'vi' ? 'auto' : 'en' }
+          : { level, scenario: scenario?.id, ui_lang: uiLang, pace: pace.toLowerCase() }
+        if (viaDaily()) await client.startBotAndConnect({ endpoint: config.botUrl, requestData: { transport: 'daily', createDailyRoom: true, body } } as never)
+        else await client.connect({ webrtcRequestParams: { endpoint: config.botUrl, requestData: body } } as never)
       } catch (e) {
         h.onStatus('error', String(e))
       }
@@ -85,8 +94,8 @@ type SR = {
   stop(): void
 }
 
-/** Mock backend: browser speech recognition + canned coach replies + browser TTS. */
-export function createMockSession(h: VoiceHandlers): VoiceSession {
+/** Without the bot: browser speech recognition + the teacher's replies (`getReply`, from the server; canned lines without it) + browser TTS. */
+export function createMockSession(h: VoiceHandlers, getReply?: (text: string) => Promise<string>): VoiceSession {
   let turn = 0
   let live = false
   let muted = false
@@ -100,7 +109,8 @@ export function createMockSession(h: VoiceHandlers): VoiceSession {
 
   const heard = (text: string) => {
     h.onUserText(text, true)
-    setTimeout(() => live && say(COACH[turn++ % COACH.length]), 600)
+    if (!getReply) return void setTimeout(() => live && say(COACH[turn++ % COACH.length]), 600)
+    getReply(text).then((r) => live && say(r), () => live && say(COACH[turn++ % COACH.length]))
   }
 
   function listen() {
@@ -122,12 +132,12 @@ export function createMockSession(h: VoiceHandlers): VoiceSession {
   }
 
   return {
-    async connect({ scenario }) {
+    async connect({ scenario }) {  // the mock has no listen-only mode and always plays a scenario
       h.onStatus('connecting')
       await new Promise((r) => setTimeout(r, 500))
       live = true
       h.onStatus('live')
-      say(scenario.opener)
+      if (scenario) say(scenario.opener)
     },
     disconnect() {
       live = false

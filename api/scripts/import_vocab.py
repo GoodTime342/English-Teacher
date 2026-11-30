@@ -64,7 +64,7 @@ def run(definitions: bool = True) -> dict[str, int]:
         nltk.download("wordnet", quiet=True)
     added = updated = 0
     with SessionLocal() as db:
-        existing = {(w.word, w.pos): w for w in db.scalars(select(VocabWord))}
+        existing = {(w.word, w.pos): w for w in db.scalars(select(VocabWord).where(VocabWord.user_id.is_(None)))}
         for (word, pos), level in entries.items():
             row = existing.get((word, pos))
             if row is None:

@@ -7,9 +7,9 @@ export const GOALS = [
   { key: 'travel', icon: 'ph-airplane-tilt', t: 'Travel' },
   { key: 'study', icon: 'ph-graduation-cap', t: 'Study or exams' },
   { key: 'daily', icon: 'ph-users-three', t: 'Everyday conversation' },
+  { key: 'media', icon: 'ph-film-strip', t: 'Films, music and books' },
 ] as const
 
-export const GENERIC_REPLIES = ['Interesting! Tell me a little more.', 'I see. Can you give me an example?', 'Good. And how do you feel about that?', 'Nice. What would you say next?', "Great job today! Let's wrap up when you're ready."]
 
 /** Demo-mode grammar rules for typed messages; with the API running, corrections come from the analysis. */
 const RULES: [RegExp, string, { en: string; vi: string }][] = [
@@ -38,6 +38,28 @@ export const OFFLINE_QUESTIONS: (Question & { answer: number })[] = [
   { id: 2, prompt: 'If I ___ more time, I would learn another language.', options: ['have', 'had', 'will have', 'am having'], answer: 1 },
   { id: 3, prompt: 'Choose the closest meaning of "reluctant".', options: ['eager', 'unwilling', 'careless', 'curious'], answer: 1 },
   { id: 4, prompt: 'By the time we arrived, the film ___.', options: ['already started', 'has already started', 'had already started', 'was already start'], answer: 2 },
+]
+
+/** The offline demo's app dictionary: words the learner does not have yet (the five above are already on their list). */
+export const OFFLINE_DICTIONARY: { id: number; word: string; pos: string; level: string; definition: string; definition_vi?: string; example: string }[] = [
+  { id: 2001, word: 'run', pos: 'verb', level: 'A1', definition: 'To move quickly on foot.', definition_vi: 'chạy', example: 'I run every morning.' },
+  { id: 2002, word: 'run', pos: 'noun', level: 'A1', definition: 'An act of running.', definition_vi: 'việc chạy bộ', example: 'We went for a run.' },
+  { id: 2003, word: 'runner', pos: 'noun', level: 'A2', definition: 'A person who runs.', definition_vi: 'người chạy bộ', example: 'She is a fast runner.' },
+  { id: 2004, word: 'running', pos: 'noun', level: 'A2', definition: 'The sport of moving fast on foot.', definition_vi: 'môn chạy bộ', example: 'Running keeps me fit.' },
+  { id: 2005, word: 'runaway', pos: 'noun', level: 'B1', definition: 'A person who has left home without telling anyone.', definition_vi: 'người bỏ nhà đi', example: 'The runaway was found safe.' },
+  { id: 2006, word: 'runway', pos: 'noun', level: 'B1', definition: 'The long strip where planes take off and land.', definition_vi: 'đường băng', example: 'The plane waited on the runway.' },
+  { id: 2007, word: 'rule', pos: 'noun', level: 'A1', definition: 'A statement of what you must or must not do.', definition_vi: 'quy tắc', example: 'Follow the rules.' },
+  { id: 2008, word: 'ruler', pos: 'noun', level: 'A1', definition: 'A straight strip for measuring.', definition_vi: 'cái thước kẻ', example: 'Draw a line with a ruler.' },
+  { id: 2009, word: 'rude', pos: 'adjective', level: 'A1', definition: 'Not polite.', definition_vi: 'thô lỗ, bất lịch sự', example: 'It is rude to interrupt.' },
+  { id: 2010, word: 'rural', pos: 'adjective', level: 'B2', definition: 'Of the countryside.', definition_vi: 'thuộc nông thôn', example: 'They live in a rural area.' },
+  { id: 2011, word: 'rubbish', pos: 'noun', level: 'B1', definition: 'Things you throw away.', definition_vi: 'rác', example: 'Put the rubbish in the bin.' },
+  { id: 2012, word: 'rugby', pos: 'noun', level: 'A2', definition: 'A team sport played with an oval ball.', definition_vi: 'bóng bầu dục', example: 'He plays rugby on Saturdays.' },
+  { id: 2013, word: 'sprint', pos: 'noun', level: 'B2', definition: 'A short race run at full speed.', definition_vi: 'cuộc chạy nước rút', example: 'She won the 100 metre sprint.' },
+  { id: 2014, word: 'spring', pos: 'noun', level: 'A1', definition: 'The season after winter.', definition_vi: 'mùa xuân', example: 'Flowers grow in spring.' },
+  { id: 2015, word: 'spread', pos: 'verb', level: 'B2', definition: 'To cover a larger area.', definition_vi: 'lan rộng', example: 'The news spread quickly.' },
+  { id: 2016, word: 'receive', pos: 'verb', level: 'A1', definition: 'To get something that is sent or given.', definition_vi: 'nhận', example: 'I received your letter.' },
+  { id: 2017, word: 'recipe', pos: 'noun', level: 'A2', definition: 'Instructions for cooking a dish.', definition_vi: 'công thức nấu ăn', example: 'I followed the recipe.' },
+  { id: 2018, word: 'reception', pos: 'noun', level: 'B1', definition: 'The desk where guests arrive and check in.', definition_vi: 'quầy lễ tân', example: 'Ask at reception.' },
 ]
 
 export const OFFLINE_VOCAB = [

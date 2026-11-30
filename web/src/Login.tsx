@@ -1,15 +1,23 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { authConfig, type AuthConfig } from './auth'
+import EmailForm from './EmailForm'
+import GoogleButton from './GoogleButton'
 import { useI18n, type Key } from './i18n'
 import LangSwitch from './LangSwitch'
 import Brand from './Brand'
 import { isEmail, nameFromEmail, type MockSession } from './session'
+import type { SignIn } from './auth'
 
 type Mode = 'login' | 'signup'
 
 /** Mock login screen: validates the form shape only and never contacts a server. */
-export default function Login({ onLogin }: { onLogin: (s: MockSession) => void }) {
+export default function Login({ onLogin, notice, framed = true, initialMode = 'login' }: { onLogin: (s: MockSession) => void; notice?: Key | null; framed?: boolean; initialMode?: Mode }) {
   const { t } = useI18n()
-  const [mode, setMode] = useState<Mode>('login')
+  const [cfg, setCfg] = useState<AuthConfig | null>(null) // null until the API has said whether Google sign-in is set up
+  useEffect(() => {
+    authConfig().then(setCfg)
+  }, [])
+  const [mode, setMode] = useState<Mode>(initialMode)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -36,12 +44,69 @@ export default function Login({ onLogin }: { onLogin: (s: MockSession) => void }
     </div>
   )
 
-  return (
+  // framed: a page of its own; not framed: just the card, to sit in a pop-up over the landing page
+  const frame = (card: React.ReactNode) => framed ? (
     <div className="theme-root">
       <div className="shell" style={{ flexDirection: 'column', alignItems: 'center', padding: '24px 16px' }}>
         <div style={{ alignSelf: 'flex-end' }}><LangSwitch /></div>
+        {card}
+      </div>
+    </div>
+  ) : card
+
+  if (cfg === null) {
+    return frame(<div className="card elev-md login-card" data-login-loading><Brand large style={{ padding: 0 }} /><p role="status" style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.loading')}</p></div>)
+  }
+
+  // Accounts are on: Google (when set up), an email and password, or a guest. The demo form below is only for when the API cannot
+  // be reached, or when neither kind of account is set up.
+  const finish = (r: SignIn) => onLogin({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true })
+  if (cfg.password_login) {
+    return frame(
+      <div className="card elev-md login-card" data-login-account {...(cfg.google_client_id ? { 'data-login-google': '' } : {})}>
+        <Brand large style={{ padding: 0 }} />
+        <div>
+          <h2 style={{ margin: '4px 0 6px' }}>{t(mode === 'login' ? 'login.welcome' : 'login.createTitle')}</h2>
+          <p style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.sub')}</p>
+        </div>
+        {notice && <div role="status" data-login-notice style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>{t(notice)}</div>}
+        {cfg.google_client_id && (
+          <>
+            <GoogleButton clientId={cfg.google_client_id} onSignedIn={finish} />
+            <div className="divider"><span>{t('login.orEmail')}</span></div>
+          </>
+        )}
+        <EmailForm key={mode} mode={mode} askName={mode === 'signup'} canReset={cfg.email_confirmation} onDone={finish} />
+        <div style={{ textAlign: 'center', fontSize: 13 }}>
+          <span style={{ color: 'var(--color-neutral-400)' }}>{t(mode === 'login' ? 'login.noAccount' : 'login.haveAccount')} </span>
+          <button type="button" className="btn btn-ghost" data-ef-switch onClick={() => setMode(mode === 'login' ? 'signup' : 'login')} style={{ padding: '2px 6px', fontSize: 13 }}>{t(mode === 'login' ? 'login.signupLink' : 'login.loginLink')}</button>
+        </div>
+        <div className="divider"><span>{t('login.or')}</span></div>
+        <button className="btn btn-secondary" type="button" data-guest onClick={() => onLogin({ email: '', name: '', guest: true })}>{t('login.guest')}</button>
+      </div>,
+    )
+  }
+
+  // Google sign-in is set up and email accounts are off: Google, or a guest.
+  if (cfg.google_client_id) {
+    return frame(
+      <div className="card elev-md login-card" data-login-google>
+        <Brand large style={{ padding: 0 }} />
+        <div>
+          <h2 style={{ margin: '4px 0 6px' }}>{t('login.welcome')}</h2>
+          <p style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.sub')}</p>
+        </div>
+        {notice && <div role="status" data-login-notice style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>{t(notice)}</div>}
+        <GoogleButton clientId={cfg.google_client_id} onSignedIn={finish} />
+        <div className="divider"><span>{t('login.or')}</span></div>
+        <button className="btn btn-secondary" type="button" data-guest onClick={() => onLogin({ email: '', name: '', guest: true })}>{t('login.guest')}</button>
+      </div>,
+    )
+  }
+
+  return frame(
         <form className="card elev-md login-card" onSubmit={submit} noValidate>
-          <Brand style={{ padding: 0 }} />
+          <Brand large style={{ padding: 0 }} />
           <div>
             <h2 style={{ margin: '4px 0 6px' }}>{t(mode === 'login' ? 'login.welcome' : 'login.createTitle')}</h2>
             <p style={{ color: 'var(--color-neutral-400)', margin: 0 }}>{t('login.sub')}</p>
@@ -69,9 +134,6 @@ export default function Login({ onLogin }: { onLogin: (s: MockSession) => void }
             <span style={{ color: 'var(--color-neutral-400)' }}>{t(mode === 'login' ? 'login.noAccount' : 'login.haveAccount')} </span>
             <button type="button" className="btn btn-ghost" onClick={switchMode} style={{ padding: '2px 6px', fontSize: 13 }}>{t(mode === 'login' ? 'login.signupLink' : 'login.loginLink')}</button>
           </div>
-          <p className="card-meta" style={{ margin: 0, lineHeight: 1.5 }}>{t('login.demoNote')}</p>
-        </form>
-      </div>
-    </div>
+        </form>,
   )
 }

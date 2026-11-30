@@ -29,6 +29,12 @@ def test_patch_settings_validated(client):
     assert client.patch("/api/users/me", json={"settings": {"daily_goal_min": 0}}).status_code == 422
 
 
+def test_several_goals_fit_in_the_goal(client):
+    goal = "Work and career; Travel; Study or exams; Everyday conversation; Films, music and books; " + "x" * 60
+    assert client.patch("/api/users/me", json={"goal": goal}).json()["goal"] == goal
+    assert client.patch("/api/users/me", json={"goal": "x" * 201}).status_code == 422
+
+
 def test_placement_hides_answers_and_scores(client):
     qs = client.get("/api/placement/questions").json()
     assert len(qs) == 25 and all(set(q) == {"id", "prompt", "options"} for q in qs)  # no answer and no level leak out
@@ -39,8 +45,24 @@ def test_placement_hides_answers_and_scores(client):
     wrong = [{"question_id": q["id"], "choice": (k["answer"] + 1) % 4} for q, k in zip(qs, PLACEMENT_QUESTIONS)]
     r = client.post("/api/placement", json={"answers": wrong}).json()
     assert r["score"] == 0 and r["level"] == "A1"
-    assert client.post("/api/placement", json={"answers": []}).json()["level"] == "A1"  # unanswered counts as wrong
+    assert client.post("/api/placement", json={"answers": []}).json()["level"] == "A1"  # nothing answered: the lowest level
     assert client.post("/api/placement", json={"answers": [{"question_id": 9999, "choice": 0}]}).status_code == 422
+
+
+def test_placement_stopped_early_counts_only_what_was_answered(client):
+    qs = client.get("/api/placement/questions").json()
+    keys = PLACEMENT_QUESTIONS
+    levels = [k["level"] for k in keys]
+    upto = levels.index("B1")  # every A1 and A2 question right, then the learner skips
+    right = [{"question_id": q["id"], "choice": k["answer"]} for q, k in zip(qs[:upto], keys[:upto])]
+    r = client.post("/api/placement", json={"answers": right}).json()
+    assert r["level"] == "A2" and r["answered"] == upto and r["score"] == upto and r["total"] == 25
+    assert set(r["by_level"]) == {"A1", "A2"}
+    # a question passed over before the last answer counts as wrong
+    gap = right[:2] + right[3:]
+    assert client.post("/api/placement", json={"answers": gap}).json()["answered"] == upto
+    full = [{"question_id": q["id"], "choice": k["answer"]} for q, k in zip(qs, keys)]
+    assert client.post("/api/placement", json={"answers": full}).json()["answered"] == 25
 
 
 def test_scenarios(client):
@@ -109,8 +131,8 @@ def test_session_ownership_and_empty_session(client):
 
 def test_vocab_review_cycle(client):
     before = client.get("/api/vocab").json()
-    assert before["due_now"] >= 1
-    card = client.get("/api/vocab/review").json()[0]
+    assert before["due_now"] == 0 and client.get("/api/vocab/review").json() == []  # new words wait for the learning step
+    card = client.get("/api/vocab/learn").json()["words"][0]
     for _ in range(3):
         r = client.post(f"/api/vocab/{card['id']}/review", json={"grade": "good"}).json()
     assert r["status"] == "learned" and r["reps"] == 3
@@ -133,18 +155,59 @@ def test_level_rules():
     assert levels.placement_level({"B1": (5, 5)}) == "B1"  # levels with no questions are skipped
 
 
-def test_srs_intervals():
-    from datetime import datetime, timezone
+def test_srs_levels_and_waits():
+    from datetime import datetime, timedelta, timezone
 
     from app.models import UserVocab
 
-    uv = UserVocab(ease=2.5, interval_days=0, reps=0)
-    at = datetime.now(timezone.utc)
-    for expected in (1, 3, 8):
+    uv = UserVocab(ease=2.5, interval_days=0, reps=0, level=0, lapses=0)
+    at = datetime(2026, 10, 30, 9, 0, tzinfo=timezone.utc)
+    expected = [(1, timedelta(hours=2)), (2, timedelta(days=1)), (3, timedelta(days=2)), (4, timedelta(days=3)), (5, timedelta(days=5)), (6, timedelta(days=8)), (6, timedelta(days=8))]
+    for level, wait in expected:  # remembering moves up a level at a time and the wait grows; level 6 stays
         srs.review(uv, "good", at)
-        assert uv.interval_days == expected
+        assert (uv.level, uv.due_at - at) == (level, wait)
+    assert uv.reps == 7 and uv.interval_days == 8 and uv.last_reviewed == at
+    srs.review(uv, "again", at)  # forgotten: two levels down, back in 10 minutes
+    assert (uv.level, uv.reps, uv.lapses, uv.due_at - at) == (4, 0, 1, timedelta(minutes=10)) and uv.ease == 2.3
+
+
+def test_srs_grades():
+    from datetime import datetime, timedelta, timezone
+
+    from app.models import UserVocab
+
+    at = datetime(2026, 10, 30, 9, 0, tzinfo=timezone.utc)
+    new = lambda level=0, lapses=0: UserVocab(ease=2.5, interval_days=0, reps=0, level=level, lapses=lapses)
+    uv = new()
+    srs.review(uv, "hard", at)  # a new word remembered with effort starts on level 1 and no higher
+    assert (uv.level, uv.due_at - at) == (1, timedelta(hours=2))
+    uv = new(3)
+    srs.review(uv, "hard", at)  # stays on its level and waits that level's time
+    assert (uv.level, uv.due_at - at) == (3, timedelta(days=2))
+    srs.review(uv, "easy", at)  # up two
+    assert (uv.level, uv.due_at - at) == (5, timedelta(days=5))
+    srs.review(uv, "easy", at)  # never above 6
+    assert (uv.level, uv.due_at - at) == (6, timedelta(days=8))
+    uv = new()
+    srs.review(uv, "again", at)  # a word never remembered stays at 0 and is not a lapse
+    assert (uv.level, uv.lapses, uv.due_at - at) == (0, 0, timedelta(minutes=10))
+    uv = new(2)
     srs.review(uv, "again", at)
-    assert uv.reps == 0 and uv.ease == 2.3
+    assert (uv.level, uv.lapses) == (1, 1)  # but never below 1 once it was remembered
+    assert [srs.next_level(5, g) for g in ("again", "hard", "good", "easy")] == [3, 5, 6, 6]
+
+
+def test_a_word_often_forgotten_comes_back_sooner_but_not_below_sixty_percent():
+    from datetime import timedelta
+
+    assert srs.wait(4, 0) == timedelta(days=3) and srs.wait(4, 2) == timedelta(days=3) * 0.8 and srs.wait(4, 9) == timedelta(days=3) * 0.6
+    assert srs.wait(1, 9) == timedelta(hours=2)  # the first wait is the same for every word
+
+
+def test_learned_from_the_third_level():
+    from app.models import UserVocab
+
+    assert [srs.is_learned(UserVocab(level=n)) for n in range(7)] == [False, False, False, True, True, True, True]
 
 
 def test_ui_lang_setting_is_validated(client):
@@ -169,19 +232,42 @@ def test_llm_prompt_asks_for_the_learners_language(monkeypatch):
 
     seen = {}
 
-    def create(**kw):
-        seen.update(kw)
-        reply = '{"score": 80, "title": "Tốt lắm", "corrections": [], "used_targets": [], "new_words": [], "notes": ""}'
-        return SimpleNamespace(content=[SimpleNamespace(type="text", text=reply)])
+    class FakeGemini:
+        def __init__(self, key):
+            seen["key"] = key
 
-    monkeypatch.setattr(analysis, "Anthropic", lambda **kw: SimpleNamespace(messages=SimpleNamespace(create=create)))
-    monkeypatch.setattr(analysis, "get_settings", lambda: SimpleNamespace(anthropic_api_key="k", analysis_model="m"))
+        def generate(self, model, system, prompt, max_tokens=1200):
+            seen.update(model=model, system=system, prompt=prompt)
+            return '{"score": 80, "title": "Tốt lắm", "corrections": [], "used_targets": [], "new_words": [], "notes": ""}'
+
+    monkeypatch.setattr(analysis, "Gemini", FakeGemini)
+    monkeypatch.setattr(analysis, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
     scenario = {"title": "Café", "goal": "Order", "targets": ["refill"]}
     msgs = [{"role": "user", "text": "hello"}]
     assert analysis.analyze(scenario, "B1", msgs, 30, "Vietnamese").source == "llm"
+    assert seen["key"] == "k" and seen["model"] == "m"
     assert "natural Vietnamese" in seen["system"] and "{language_rule}" not in seen["system"]
     analysis.analyze(scenario, "B1", msgs, 30, "English")
     assert "plain English" in seen["system"] and "Vietnamese" not in seen["system"]
+
+
+def test_a_failing_gemini_call_falls_back_to_the_heuristics(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.services import analysis
+    from app.services.gemini import GeminiError
+
+    class Broken:
+        def __init__(self, key):
+            pass
+
+        def generate(self, *a, **kw):
+            raise GeminiError("Gemini answered 429")
+
+    monkeypatch.setattr(analysis, "Gemini", Broken)
+    monkeypatch.setattr(analysis, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
+    out = analysis.analyze({"title": "Café", "goal": "Order", "targets": ["refill"]}, "B1", [{"role": "user", "text": "hello"}], 30, "English")
+    assert out.source != "llm"
 
 
 def test_pace_setting_is_validated_and_saved(client):
@@ -201,3 +287,17 @@ def test_daily_goal_drives_the_dashboard(client):
     assert speak()["target"] == 1 and speak()["value"] == 1 and speak()["done"] is True  # one minute spoken meets a 1 minute goal
     client.patch("/api/users/me", json={"settings": {"daily_goal_min": 30}})
     assert speak()["target"] == 30 and speak()["done"] is False
+
+
+def test_review_settings_have_defaults_are_saved_and_checked(client):
+    s = client.get("/api/users/me").json()["settings"]
+    assert (s["rev_new_limit"], s["rev_limit"], s["rev_random"], s["rev_auto_speak"], s["rev_show_image"], s["rev_show_english"], s["rev_show_example"]) == (20, 100, False, False, True, True, True)
+    r = client.patch("/api/users/me", json={"settings": {"rev_new_limit": 5, "rev_limit": 40, "rev_random": True, "rev_show_image": False}})
+    got = r.json()["settings"]
+    assert (got["rev_new_limit"], got["rev_limit"], got["rev_random"], got["rev_show_image"]) == (5, 40, True, False)
+    assert client.get("/api/users/me").json()["settings"]["rev_limit"] == 40  # kept on the account
+    assert client.patch("/api/users/me", json={"settings": {"rev_limit": 0}}).status_code == 422
+    assert client.patch("/api/users/me", json={"settings": {"rev_new_limit": 201}}).status_code == 422
+    assert client.patch("/api/users/me", json={"settings": {"rev_random": 1}}).status_code == 422  # a yes or no, not a number
+    assert client.patch("/api/users/me", json={"settings": {"rev_new_limit": True}}).status_code == 422
+    assert client.get("/api/users/me").json()["settings"]["rev_limit"] == 40  # the bad values changed nothing

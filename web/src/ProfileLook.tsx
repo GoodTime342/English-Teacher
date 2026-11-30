@@ -1,0 +1,75 @@
+import Avatar from './Avatar'
+import { useI18n, type Key } from './i18n'
+import Mascot from './Mascot'
+import { useBuddyWalk } from './useBuddyWalk'
+import { FRAMES, isFrame, isMascot, MASCOTS } from './mascots'
+import type { Settings, User } from './types'
+
+type Patch = Partial<Pick<Settings, 'mascot' | 'mascot_on' | 'frame'>>
+type Props = { user: User; onSetting: (patch: Patch) => void }
+
+/** The frame for the profile picture. A choice applies at once. */
+export function FramePicker({ user, onSetting }: Props) {
+  const { t } = useI18n()
+  const { frame } = user.settings
+  return (
+    <div data-frame-picker style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ fontSize: 13, fontWeight: 500 }}>{t('look.frame')}</div>
+      <div className="look-grid" role="group" aria-label={t('look.frame')}>
+        {['', ...FRAMES].map((f) => (
+          <button key={f || 'none'} type="button" className="look-pick" data-frame-pick={f || 'none'} aria-pressed={(isFrame(frame) ? frame : '') === f} onClick={() => onSetting({ frame: f })}>
+            <Avatar user={user} size={52} frame={f} />
+            {t(`look.frame.${f || 'none'}` as Key)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** The study buddy, and whether it walks around while you learn. A choice applies at once. Used in the profile pop-up and in Settings. */
+export function BuddyPicker({ user, onSetting }: Props) {
+  const { t } = useI18n()
+  const { mascot, mascot_on } = user.settings
+  const picked = isMascot(mascot) ? mascot : null
+  const { on, set, narrow } = useBuddyWalk({ mascot_on }, onSetting)
+  return (
+    <div data-buddy-picker style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ fontSize: 13, fontWeight: 500 }}>{t('look.mascot')}</div>
+        <div className="look-grid" role="group" aria-label={t('look.mascot')}>
+          <button type="button" className="look-pick" data-mascot-pick="none" aria-pressed={!picked} onClick={() => onSetting({ mascot: '' })}>
+            <span style={{ width: 52, height: 52, display: 'grid', placeItems: 'center', fontSize: 24, color: 'var(--color-neutral-400)' }}><i className="ph ph-prohibit" /></span>
+            {t('look.mascot.none')}
+          </button>
+          {MASCOTS.map((m) => (
+            <button key={m} type="button" className="look-pick" data-mascot-pick={m} aria-pressed={picked === m} onClick={() => (onSetting({ mascot: m, mascot_on: true }), narrow && set(true))}>
+              <Mascot id={m} size={52} />
+              <span>{t(`mascot.${m}.n` as Key)}</span>
+              <span className="card-meta" style={{ lineHeight: 1.3 }}>{t(`mascot.${m}.t` as Key)}</span>
+            </button>
+          ))}
+        </div>
+        {picked && <div className="card-meta" data-mascot-blurb>{t(`mascot.${picked}.d` as Key)}</div>}
+      </div>
+
+      <button className="togglerow" type="button" data-mascot-toggle disabled={!picked} onClick={() => set(!on)} aria-pressed={picked ? on : false} aria-label={t('look.walk')} style={{ opacity: picked ? 1 : 0.5 }}>
+        <span style={{ textAlign: 'left' }}>
+          <span style={{ display: 'block', fontSize: 14, fontWeight: 500 }}>{t('look.walk')}</span>
+          <span style={{ display: 'block', fontSize: 12, color: 'var(--color-neutral-400)' }}>{t(narrow ? 'look.walkPhone' : 'look.walkSub')}</span>
+        </span>
+        <span className="switch" style={{ background: picked && on ? 'var(--color-accent)' : 'var(--color-neutral-700)' }}><span style={{ left: picked && on ? 17 : 3 }} /></span>
+      </button>
+    </div>
+  )
+}
+
+/** Frame and buddy together: the "make it yours" part of the profile pop-up. */
+export default function ProfileLook({ user, onSetting }: Props) {
+  return (
+    <div data-look style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <FramePicker user={user} onSetting={onSetting} />
+      <BuddyPicker user={user} onSetting={onSetting} />
+    </div>
+  )
+}

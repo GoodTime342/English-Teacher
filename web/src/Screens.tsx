@@ -1,17 +1,47 @@
-import { useMemo, useState, type CSSProperties } from 'react'
-import type { Backend } from './backend'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { VOCAB_CHANGED, type Backend } from './backend'
 import { Pending, useLoad } from './hooks'
 import { useI18n, type Key } from './i18n'
 import LangSwitch from './LangSwitch'
 import { BadgeGrid, StreakCard, useBadgeText } from './Achievements'
+import { EmmaFace } from './Emma'
+import { greetKey } from './greeting'
+import { useBuddyWalk } from './useBuddyWalk'
+import { setLookupFab, useLookupFab } from './lookupFab'
+import { PathToday, type PathGo } from './LearningPath'
 import Quiz from './Quiz'
 import Segmented from './Segmented'
+import DictionaryTab from './DictionaryTab'
+import { authConfig, type AuthConfig } from './auth'
+import EmailForm from './EmailForm'
+import type { SignIn } from './auth'
+import GoogleButton from './GoogleButton'
+import ImageCredits from './ImageCredits'
+import SourcesCredits from './SourcesCredits'
+import PictureSearch from './PictureSearch'
+import WordList from './WordList'
+import { resizeImage } from './image'
+import FindPictures from './FindPictures'
+import { isMascot } from './mascots'
+import SrsPlan, { useWait } from './SrsPlan'
+import ReviewCard from './ReviewCard'
+import ReviewSettings from './ReviewSettings'
+import Learn from './Learn'
+import { packOf, subForPack, subOf, viewOf } from './vocabRoute'
+import VocabHome, { type VocabView } from './VocabHome'
+import { prefsOf, sessionQueue } from './reviewQueue'
+import type { Mode } from './reviewQuestion'
+import { outcome, type Grade } from './srs'
+import WordPacks from './WordPacks'
+import WordsPanel from './WordsPanel'
 import { useTheme } from './ThemeProvider'
 import { THEME_PREFS } from './theme'
 import { VERSION } from './version'
-import { PACES, SAMPLE, setPace, setVoicePref, speak, supported, getVoicePref, useEnglishVoices, type Pace } from './speech'
+import LlmDot from './LlmDot'
+import { PACES, SAMPLE, VOICE_SLOTS, availableSlots, setPace, setVoicePref, slotKey, speak, supported, getVoicePref, useEnglishVoices, DEFAULT_SLOT, type Pace, type VoiceSlot } from './speech'
 import type { MockSession } from './session'
 import { LEVELS, type Level, type Scenario, type SessionResult, type Settings as UserSettings, type User, type VocabWord } from './types'
+import { levelText, levelTitle } from './levelText'
 
 const A = 'var(--color-accent)'
 const heading = (kicker: string, title: string, sub?: string) => (
@@ -42,14 +72,14 @@ function ScenarioCard({ s, onStart }: { s: Scenario; onStart: (s: Scenario) => v
 
 type Common = { backend: Backend }
 
-export function Home({ backend, onStart, goScen }: Common & { onStart: (s: Scenario) => void; goScen: () => void }) {
+export function Home({ backend, onStart, goScen, goPath, go, onAddOwn }: Common & { onStart: (s: Scenario) => void; goScen: () => void; goPath: () => void; go: (to: PathGo) => void; onAddOwn: (word: string) => void }) {
   const { t, locale, scenario } = useI18n()
   const { data, error, reload } = useLoad(() => backend.dashboard())
   if (!data) return <Pending error={error} reload={reload} />
   const { user, next, recommended, streak, words_learned, daily } = data
   const now = new Date()
   const hour = now.getHours()
-  const greet = t(hour < 12 ? 'greet.morning' : hour < 18 ? 'greet.afternoon' : 'greet.evening')
+  const greet = t(greetKey(hour))
   const nextShown = next && scenario(next)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
@@ -57,11 +87,16 @@ export function Home({ backend, onStart, goScen }: Common & { onStart: (s: Scena
         <h6 style={{ color: A, margin: '0 0 8px' }}>{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</h6>
         <h1 style={{ margin: 0 }}>{greet}, {user.name || t('greet.there')}.</h1>
       </div>
+      <div className="card elev-sm" data-home-search style={{ padding: 18, gap: 10 }}>
+        <div className="card-kicker">{t('home.lookup')}</div>
+        <DictionaryTab backend={backend} onAdded={() => undefined} onAddOwn={onAddOwn} />
+      </div>
+      <PathToday backend={backend} onStart={onStart} go={go} goPath={goPath} />
       <div className="grid2">
         {next && nextShown ? (
           <div className="card elev-sm" style={{ padding: 20, gap: 14, background: 'linear-gradient(135deg,var(--color-accent-900),var(--color-surface) 70%)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div className="avatar">E</div>
+              <EmmaFace mode="idle" />
               <div><div className="card-kicker">{t('home.next')}</div><div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{t('home.withEmma')}</div></div>
             </div>
             <div className="card-title" style={{ fontSize: 24 }}>{nextShown.title}</div>
@@ -228,104 +263,149 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
   )
 }
 
-export function Vocab({ backend }: Common) {
+export function Vocab({ backend, addWord, settings, onSetting, sub, onSub }: Common & { addWord?: { word: string; n: number } | null; settings: UserSettings; onSetting: (patch: Partial<UserSettings>) => void; sub: string | null; onSub: (s: string | null) => void }) {
   const { t } = useI18n()
   const { data, error, reload } = useLoad(() => backend.vocab())
   const [queue, setQueue] = useState<number[] | null>(null)
   const [updates, setUpdates] = useState<Record<number, VocabWord>>({})
-  const [flipped, setFlipped] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [view, setView] = useState<'cards' | 'quiz'>('cards')
+  const view = viewOf(sub) // the part of the page is in the address (/vocabulary/words), so a reload or a link opens it
+  const setView = (v: VocabView) => onSub(subOf(v))
+  const prefs = prefsOf(settings as unknown as Record<string, unknown>)
+  const [adding, setAdding] = useState(!!addWord) // opened from the search on the main page for a word that is not in the dictionary
+  const [reviewN, setReviewN] = useState(0) // changes for each card shown, so a word asked again is asked afresh
+  const pendingQueue = useRef<number[]>([]) // the words to do once the answer on the card has been read
+  const [reviewMode, setReviewMode] = useState<Mode>(() => { try { const m = localStorage.getItem('talkwise.reviewMode'); return m === 'choice' || m === 'type' ? m : 'auto' } catch { return 'auto' } })
+  const chooseMode = (m: Mode) => { setReviewMode(m); setReviewN((n) => n + 1); try { localStorage.setItem('talkwise.reviewMode', m) } catch { /* not remembered */ } }
+  const [srsNote, setSrsNote] = useState<{ word: string; level: number; minutes: number } | null>(null) // what the last grade did: the new level and the wait
+  const [finding, setFinding] = useState<{ id: number; word: string } | null>(null) // the word a picture is being searched for
+  const refresh = useRef(reload) // always the latest reload, for the listener below
+  refresh.current = reload
+  useEffect(() => {
+    const again = () => refresh.current()
+    window.addEventListener(VOCAB_CHANGED, again)
+    return () => window.removeEventListener(VOCAB_CHANGED, again)
+  }, [])
+  const [prefill] = useState(addWord ?? { word: '', n: 0 }) // a word typed in the dictionary that is not in it: starts the add form
+  const wait = useWait()
   if (!data) return <Pending error={error} reload={reload} />
 
   const words = data.words.map((w) => updates[w.id] ?? w)
   // after a quiz some words are due again later, so without a manual queue the due list is recomputed from the latest data
-  const q = queue ?? words.filter((w) => w.status === 'due_now').map((w) => w.id)
+  const dueNow = words.filter((w) => w.status === 'due_now')
+  const waitingNew = words.filter((w) => w.status === 'new') // added, but not through the learning step yet: not reviewed until then
+  const q = queue ?? sessionQueue(dueNow, prefs)
+  const more = dueNow.filter((w) => !q.includes(w.id)).length // due words left over once this session's share is done
   const card = words.find((w) => w.id === q[0])
 
-  async function grade(g: 'again' | 'good') {
+  /** The learner answered: the answer is the grade. The word is scheduled at once; the card stays for them to read the answer until Next. */
+  async function answer(g: Grade) {
     if (!card) return
+    setQueue(q) // keep this word on the card, with its answer, until Next (once it is graded it is no longer "due now")
+    pendingQueue.current = g === 'again' ? [...q.slice(1), card.id] : q.slice(1)
     setBusy(true)
     try {
       const upd = await backend.reviewWord(card.id, g)
       setUpdates((u) => ({ ...u, [card.id]: upd }))
-      setQueue(g === 'again' ? [...q.slice(1), card.id] : q.slice(1))
-      setFlipped(false)
+      setSrsNote({ word: card.word, ...outcome(card.srs_level ?? 0, card.lapses ?? 0, g) })
     } finally {
       setBusy(false)
     }
   }
-  const hear = () => card && speak(card.word) // the words being learned are English whatever the interface language
+  function next() {
+    if (!card) return
+    setQueue(pendingQueue.current)
+    setReviewN((n) => n + 1)
+  }
+  async function removeWord(w: VocabWord) {
+    if (!window.confirm(t(w.custom ? 'vocab.removeConfirm' : 'vocab.removeSharedConfirm', { word: w.word }))) return
+    try {
+      await backend.deleteWord(w.id)
+    } catch {
+      /* the reload below shows what is really there */
+    }
+    setQueue(null)
+    reload()
+  }
+  /** Remove the ticked words together, after asking once (false: the learner said no, so the ticks stay). */
+  async function removeWords(ws: VocabWord[]): Promise<boolean> {
+    if (!window.confirm(t('list.deleteConfirm', { n: ws.length }))) return false
+    try {
+      await backend.deleteWords(ws.map((w) => w.id))
+    } catch {
+      /* the reload below shows what is really there */
+    }
+    setQueue(null)
+    reload()
+    return true
+  }
+  // a new picture is shrunk, uploaded, then attached; no file removes the picture
+  async function changePicture(w: VocabWord, file: File | null) {
+    const upd = await backend.setWordImage(w.id, file ? await backend.uploadImage(await resizeImage(file)) : null)
+    setUpdates((u) => ({ ...u, [w.id]: upd }))
+  }
 
   return (
     <div style={stack}>
-      {heading(t('vocab.kicker', { n: q.length }), t('vocab.title'))}
-      <div style={{ alignSelf: 'flex-start' }}>
-        <Segmented label={t('vocab.title')} value={view} onChange={(v) => (setView(v), setFlipped(false))} options={[{ value: 'cards', label: t('vocab.tabCards') }, { value: 'quiz', label: t('vocab.tabQuiz') }]} />
+      {heading(t('vocab.kicker', { n: dueNow.length }), t('vocab.title'))}
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        {view === 'home' ? <span /> : <button className="btn btn-ghost" data-vocab-back onClick={() => (setView('home'), setQueue(null), setSrsNote(null))} style={{ paddingLeft: 8 }}><i className="ph ph-arrow-left" />{t('vh.back')}</button>}
+        {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
       </div>
+      {adding && <WordsPanel key={prefill.n} backend={backend} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} initialWord={prefill.word} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), reload())} />}
       {view === 'quiz' && (
-        <Quiz backend={backend} words={words} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('cards'), setQueue(null))} />
+        <Quiz backend={backend} words={words.filter((w) => w.status !== 'new')} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('home'), setQueue(null))} />
       )}
-      <div className="grid2" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', alignItems: 'start', display: view === 'cards' ? undefined : 'none' }}>
+      {view === 'plan' && <SrsPlan backend={backend} onReview={() => (setView('cards'), setQueue(null), reload())} />}
+      {view === 'sets' && <WordPacks backend={backend} packId={packOf(sub)} onPack={(id) => onSub(subForPack(id))} onAdded={() => (setQueue(null), reload())} />}
+      {view === 'list' && <FindPictures backend={backend} />}
+      {view === 'list' && <WordList words={words} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} onFind={(w) => setFinding(w)} onRemove={removeWord} onRemoveMany={removeWords} onPicture={changePicture} />}
+      {view === 'learn' && <Learn backend={backend} prefs={prefs} onExit={() => (setView('home'), setQueue(null), reload())} />}
+      {view === 'home' && <VocabHome words={words} due={dueNow.length} session={sessionQueue(dueNow, prefs).length} waiting={waitingNew.length} learnSession={Math.min(prefs.newLimit, waitingNew.length)} onReview={() => (setQueue(sessionQueue(dueNow, prefs)), setSrsNote(null), setReviewN((n) => n + 1), setView('cards'))} onOpen={setView} />}
+      {view === 'settings' && <ReviewSettings prefs={prefs} onSetting={onSetting} />}
+      {view === 'cards' && <div style={{ alignSelf: 'flex-start' }}><Segmented label={t('rev.mode')} value={reviewMode} onChange={chooseMode} options={[{ value: 'auto', label: t('rev.auto') }, { value: 'choice', label: t('rev.choice') }, { value: 'type', label: t('rev.type') }]} /></div>}
+      {view === 'cards' && (
+        <div style={{ maxWidth: 640 }}>
         <div className="card elev-md" style={{ padding: 28, gap: 14, minHeight: 260, justifyContent: 'center' }}>
           {!card ? (
             <>
               <div style={{ fontSize: 24, fontWeight: 500 }}>{t('vocab.caughtUp')}</div>
               <div style={{ color: 'var(--color-neutral-400)' }}>{t('vocab.caughtUpSub')}</div>
+              {more > 0 && <button className="btn btn-primary" data-review-more style={{ alignSelf: 'flex-start' }} onClick={() => (setQueue(sessionQueue(dueNow, prefs)), setReviewN((n) => n + 1))}>{t('vh.more', { n: more })}</button>}
             </>
           ) : (
             <>
-              <span className="tag tag-accent" style={{ alignSelf: 'flex-start' }}>{card.level}</span>
-              <div style={{ fontSize: 36, fontWeight: 500, letterSpacing: '-.02em' }}>{card.word}</div>
-              {card.phonetic && <div style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{card.phonetic}</div>}
-              {flipped && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ fontSize: 15 }}>{card.definition || t('vocab.noDef')}</div>
-                  {card.example && <div style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>“{card.example}”</div>}
-                </div>
-              )}
-              <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-                {!flipped ? (
-                  <button className="btn btn-primary" onClick={() => setFlipped(true)}>{t('vocab.show')}</button>
-                ) : (
-                  <>
-                    <button className="btn btn-secondary" disabled={busy} onClick={() => grade('again')}>{t('vocab.again')}</button>
-                    <button className="btn btn-primary" disabled={busy} onClick={() => grade('good')}>{t('vocab.gotIt')}</button>
-                  </>
-                )}
-                <button className="btn btn-ghost" aria-label={t('vocab.hear')} onClick={hear}><i className="ph ph-speaker-high" /></button>
+              {srsNote && <div data-srs-note role="status" style={{ fontSize: 12, color: 'var(--color-accent-300)' }}>{t('srs.note', { word: srsNote.word, level: srsNote.level, when: wait(srsNote.minutes) })}</div>}
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span className="tag tag-accent" title={levelTitle(card, t('level.estimated'), t('level.estimatedAi'))}>{levelText(card)}</span>
+                <span data-card-srs={card.srs_level ?? 0} title={t(`srs.d${Math.max(1, card.srs_level ?? 0)}` as Key)} style={{ display: 'inline-flex', gap: 3, alignItems: 'center', fontSize: 12, color: 'var(--color-neutral-400)' }}>
+                  {[1, 2, 3, 4, 5, 6].map((n) => <i key={n} style={{ width: 7, height: 7, borderRadius: '50%', background: n <= (card.srs_level ?? 0) ? 'var(--color-accent)' : 'var(--color-neutral-700)' }} />)}
+                  <span style={{ marginLeft: 4 }}>{t(`srs.l${card.srs_level ?? 0}` as Key)}</span>
+                </span>
               </div>
+              {(!card.image || card.image_auto) && data.picture_search && <button className="btn btn-ghost" data-find-picture style={{ alignSelf: 'flex-start' }} onClick={() => setFinding(card)}><i className="ph ph-magnifying-glass" />{t(card.image ? 'pic.another' : 'pic.find')}</button>}
+              {prefs.showImage && card.image && <img data-card-image src={card.image} alt="" referrerPolicy="no-referrer" style={{ alignSelf: 'flex-start', maxWidth: '100%', maxHeight: 160, objectFit: 'contain', background: '#fff', padding: 8, borderRadius: 16 }} />}
+              {prefs.showImage && card.image && card.image_credit && <div className="card-meta" data-card-credit style={{ overflowWrap: 'anywhere' }}>{t('pic.credit', { credit: card.image_credit })}</div>}
+              <ReviewCard key={reviewN} card={card} pool={words} mode={reviewMode} busy={busy} prefs={prefs} onAnswer={answer} onNext={next} />
             </>
           )}
         </div>
-        <div className="card elev-sm" style={{ padding: '6px 12px', maxHeight: 420, overflow: 'auto' }}>
-          <table className="table">
-            <thead><tr><th>{t('vocab.word')}</th><th>{t('vocab.level')}</th><th>{t('vocab.status')}</th></tr></thead>
-            <tbody>
-              {words.map((v) => (
-                <tr key={v.id}>
-                  <td>{v.word}</td>
-                  <td><span className="tag tag-neutral">{v.level}</span></td>
-                  <td style={{ color: v.status === 'learned' ? 'var(--color-accent-300)' : 'var(--color-neutral-400)' }}>{t(`vocab.${v.status}` as Key)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
-      </div>
+      )}
+      <ImageCredits images={words.map((w) => w.image)} />
+      {finding && <PictureSearch backend={backend} word={finding} onClose={() => setFinding(null)} onChosen={(upd) => (setUpdates((u) => ({ ...u, [upd.id]: upd })), setFinding(null), reload())} />}
     </div>
   )
 }
 
 export function Progress({ backend }: Common) {
-  const { t, lang, locale } = useI18n()
+  const { t, locale } = useI18n()
   const { data, error, reload } = useLoad(() => backend.progress())
   const ach = useLoad(() => backend.achievements()) // a nice-to-have: the page works without it
   if (!data) return <Pending error={error} reload={reload} />
   const top = Math.max(1, ...data.week.map((d) => d.minutes))
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
   const weekday = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString(locale, { weekday: 'short' })
-  const words = (s: string) => (lang === 'vi' ? s.replace(/\bwords\b/, 'từ') : s)
   return (
     <div style={stack}>
       {heading(t('prog.kicker'), t('prog.title'))}
@@ -336,7 +416,7 @@ export function Progress({ backend }: Common) {
             <div key={l.level} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div style={{ height: 4, borderRadius: 2, background: l.state === 'done' ? A : l.state === 'current' ? `linear-gradient(90deg,var(--color-accent) ${l.percent}%,var(--color-neutral-800) ${l.percent}%)` : 'var(--color-neutral-800)' }} />
               <div style={{ fontSize: 15, fontWeight: 500, color: l.state === 'locked' ? 'var(--color-neutral-500)' : 'var(--color-text)' }}>{l.level}</div>
-              <div className="card-meta">{words(l.words)}</div>
+              <div className="card-meta">{l.words_from === 0 ? t('prog.wordsStart') : t('prog.wordsFrom', { n: l.words_from.toLocaleString(locale) })}</div>
             </div>
           ))}
         </div>
@@ -371,16 +451,24 @@ export function Progress({ backend }: Common) {
   )
 }
 
-type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; replay: () => void; onLogout: () => void }
+type SettingsProps = { backend: Backend; user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onOpenProfile: () => void; onSignedIn: (r: SignIn) => void; replay: () => void; replayTour: () => void; onLogout: () => void }
 
 const GOAL_PRESETS = [5, 10, 15, 20, 30]
 
-export function Settings({ user, session, demo, setDemo, offline, onSetting, replay, onLogout }: SettingsProps) {
+export function Settings({ backend, user, session, demo, setDemo, offline, onSetting, onOpenProfile, onSignedIn, replay, replayTour, onLogout }: SettingsProps) {
   const { t } = useI18n()
+  const buddy = useBuddyWalk(user.settings, onSetting)
+  const lookupFab = useLookupFab()
+  const [auth, setAuth] = useState<AuthConfig | null>(null) // what kinds of account the API offers
+  const googleId = auth?.google_client_id ?? null
+  useEffect(() => {
+    authConfig().then(setAuth)
+  }, [])
   const { pref, setPref } = useTheme()
   const s = user.settings
   const voices = useEnglishVoices()
-  const [voiceURI, setVoiceURI] = useState(getVoicePref() ?? '')
+  const [slot, setSlot] = useState<VoiceSlot>(getVoicePref() ?? DEFAULT_SLOT)
+  const slots = availableSlots(voices)
   const pace = (PACES as string[]).includes(s.pace) ? (s.pace as Pace) : 'Normal'
   // A saved goal that is not one of the presets (set elsewhere) stays selectable.
   const goals = [...new Set([...GOAL_PRESETS, s.daily_goal_min])].sort((a, b) => a - b)
@@ -390,9 +478,9 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, rep
     onSetting({ pace: p })
     speak(SAMPLE)
   }
-  const chooseVoice = (uri: string) => {
-    setVoiceURI(uri)
-    setVoicePref(uri || null)
+  const chooseVoice = (s: VoiceSlot) => {
+    setSlot(s)
+    setVoicePref(s)
     speak(SAMPLE)
   }
   const toggle = (on: boolean, flip: () => void, label: string) => (
@@ -409,8 +497,25 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, rep
   return (
     <div style={{ ...stack, maxWidth: 560 }}>
       {heading(t('set.kicker'), t('set.title'))}
+      <button type="button" className="btn btn-secondary" data-edit-profile onClick={onOpenProfile} style={{ alignSelf: 'flex-start' }}><i className="ph ph-user-circle" />{t('prof.title')}</button>
+      {!user.account && !offline && auth?.password_login && (
+        <div className="card elev-sm" data-settings-signup style={{ padding: 18, gap: 14 }}>
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 500 }}>{t('set.signupTitle')}</div>
+            <div style={{ fontSize: 12, color: 'var(--color-neutral-400)', marginTop: 2 }}>{t('set.signupSub')}</div>
+          </div>
+          {googleId && (
+            <div data-settings-google>
+              <GoogleButton clientId={googleId} onSignedIn={onSignedIn} />
+              <div className="divider" style={{ marginTop: 12 }}><span>{t('login.orEmail')}</span></div>
+            </div>
+          )}
+          <EmailForm mode="signup" onDone={onSignedIn} />
+        </div>
+      )}
       <div className="card elev-sm" style={{ padding: '6px 16px', gap: 0 }}>
-        {row(t('set.account'), session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
+        {row(t('set.account'), user.account?.provider === 'google' ? t('set.googleAs', { email: user.account.email }) : user.account ? t('set.signedInAs', { email: user.account.email }) : session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
+        {!user.account && googleId && !offline && !auth?.password_login && <div data-settings-google>{row(t('set.googleTitle'), t('set.googleSub'), <GoogleButton clientId={googleId} onSignedIn={onSignedIn} />)}</div>}
         {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
         {row(t('set.theme'), t('set.themeSub'), <Segmented label={t('set.theme')} value={pref} onChange={setPref} options={THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}` as Key) }))} />)}
         {row(t('set.teacher'), t('set.teacherSub'), <span className="tag tag-neutral">{t('set.teacherVal')}</span>)}
@@ -419,22 +524,30 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, rep
           t('set.voice'),
           supported() && voices.length ? t('set.voiceSub') : t('set.voiceNone'),
           supported() && voices.length > 0 && (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', maxWidth: '100%' }}>
-              <select className="input" aria-label={t('set.voice')} value={voiceURI} onChange={(e) => chooseVoice(e.target.value)} style={{ width: 'auto', maxWidth: 200 }}>
-                <option value="">{t('set.voiceAuto')}</option>
-                {voices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}
-              </select>
-              <button className="btn btn-secondary" onClick={() => speak(SAMPLE)} aria-label={t('set.preview')}><i className="ph ph-speaker-high" /></button>
+            <div data-voice-slots style={{ display: 'grid', gridTemplateColumns: 'repeat(2, auto)', gap: 6, maxWidth: '100%' }}>
+              {VOICE_SLOTS.map((s) => (
+                <button key={slotKey(s)} type="button" className="look-pick" data-voice-slot={slotKey(s)} aria-pressed={slotKey(s) === slotKey(slot)} disabled={!slots[slotKey(s)]} title={slots[slotKey(s)] ? undefined : t('set.voiceMissing')} onClick={() => chooseVoice(s)} style={{ flexDirection: 'row', gap: 8, padding: '8px 12px', opacity: slots[slotKey(s)] ? 1 : 0.45 }}>
+                  <i className={`ph ${s.gender === 'female' ? 'ph-gender-female' : 'ph-gender-male'}`} />
+                  <span>{t(`voice.${s.gender}` as Key)} · {s.accent.toUpperCase()}</span>
+                </button>
+              ))}
             </div>
           ),
         )}
         {row(t('set.daily'), t('set.dailySub'), <Segmented label={t('set.daily')} value={s.daily_goal_min} onChange={(n) => onSetting({ daily_goal_min: n })} options={goals.map((n) => ({ value: n, label: String(n) }))} />)}
         {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => onSetting({ fix_on: !s.fix_on }), t('set.liveCorr')))}
+        {row(t('look.walk'), isMascot(s.mascot) ? t(buddy.narrow ? 'look.walkPhone' : 'look.walkSub') : t('set.buddyPick'), <span data-settings-buddy style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && buddy.on, () => buddy.set(!buddy.on), t('look.walk'))}</span>)}
+        {row(t('set.lookupFab'), t('set.lookupFabSub'), <span data-settings-lookup>{toggle(lookupFab, () => setLookupFab(!lookupFab), t('set.lookupFab'))}</span>)}
+        {!offline && row(t('set.board'), t('set.boardSub'), <span data-settings-board>{toggle(!s.board_hidden, () => onSetting({ board_hidden: !s.board_hidden }), t('set.board'))}</span>)}
         {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
       </div>
       {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('set.offline')}</p>}
-      <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" onClick={replay}>{t('set.retake')}</button></div>
-      <p className="card-meta" data-version-note style={{ margin: 0 }}>{t('set.version', { v: VERSION })}</p>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button className="btn btn-secondary" data-replay-tour onClick={replayTour}><i className="ph ph-compass" />{t('set.tour')}</button>
+        <button className="btn btn-secondary" onClick={replay}>{t('set.retake')}</button>
+      </div>
+      <SourcesCredits />
+      <p className="card-meta" data-version-note style={{ display: 'flex', alignItems: 'center', margin: 0 }}>{t('set.version', { v: VERSION })}<LlmDot backend={backend} /></p>
     </div>
   )
 }

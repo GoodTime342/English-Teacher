@@ -1,6 +1,6 @@
 """Post-session analysis: corrections, target-word usage, score and a headline.
 
-Uses Claude when ANTHROPIC_API_KEY is set; otherwise (or on any failure) falls back to heuristics
+Uses Gemini when GEMINI_API_KEY is set; otherwise (or on any failure) falls back to heuristics
 built from the corrections the client already detected.
 """
 
@@ -8,10 +8,10 @@ import json
 import logging
 import re
 
-from anthropic import Anthropic
 from pydantic import BaseModel, Field, ValidationError
 
 from ..config import get_settings
+from .gemini import Gemini
 
 log = logging.getLogger(__name__)
 
@@ -111,18 +111,17 @@ LANGUAGE_RULES = {
 
 def llm(scenario: dict, level: str, messages: list[dict], seconds: int, ui_lang: str = "English") -> Analysis:
     s = get_settings()
-    client = Anthropic(api_key=s.anthropic_api_key)
+    client = Gemini(s.gemini_api_key)
     transcript = "\n".join(f"{'Learner' if m['role'] == 'user' else 'Teacher'}: {m['text']}" for m in messages)
     prompt = f"Learner level: {level}\nScenario: {scenario['title']} (goal: {scenario['goal']})\nTarget words: {', '.join(scenario['targets'])}\nSpeaking time: {seconds}s\n\nTranscript:\n{transcript}"
-    resp = client.messages.create(model=s.analysis_model, max_tokens=1200, system=SYSTEM.replace("{language_rule}", LANGUAGE_RULES.get(ui_lang, LANGUAGE_RULES["English"])), messages=[{"role": "user", "content": prompt}])
-    raw = "".join(b.text for b in resp.content if b.type == "text")
+    raw = client.generate(s.analysis_model, SYSTEM.replace("{language_rule}", LANGUAGE_RULES.get(ui_lang, LANGUAGE_RULES["English"])), prompt, 1200)
     data = json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
     data["source"] = "llm"
     return Analysis.model_validate(data)
 
 
 def analyze(scenario: dict, level: str, messages: list[dict], seconds: int, ui_lang: str = "English") -> Analysis:
-    if get_settings().anthropic_api_key and any(m["role"] == "user" for m in messages):
+    if get_settings().gemini_api_key and any(m["role"] == "user" for m in messages):
         try:
             return llm(scenario, level, messages, seconds, ui_lang)
         except (Exception, ValidationError) as e:  # noqa: BLE001 - analysis must never break session completion

@@ -28,7 +28,7 @@ def test_draft_validation():
 
 def test_draft_one_parses_llm_reply():
     reply = "Here you go:\n" + json.dumps(GOOD)
-    fake = SimpleNamespace(messages=SimpleNamespace(create=lambda **kw: SimpleNamespace(content=[SimpleNamespace(type="text", text=reply)])))
+    fake = SimpleNamespace(generate=lambda model, system, prompt, max_tokens=600: reply)
     assert draft_one(fake, "m", ["hi", "hello", "x", "y", "z", "w"]).id == "buying-a-ticket"
 
 

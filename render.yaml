@@ -9,5 +9,51 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false # Neon connection string, paste it in the Render dashboard
-      - key: ANTHROPIC_API_KEY
+      # The keys page (/env, admins only; see "API keys page" in api/README.md). The master key encrypts the keys stored in the database:
+      # keep a copy elsewhere, losing it loses them. The deploy hook (service, Settings, Deploy Hook) lets saving a key redeploy the service.
+      - key: SECRETS_MASTER_KEY
+        sync: false
+      - key: RENDER_DEPLOY_HOOK_URL
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false # Google-verified emails allowed on the admin pages, comma separated
+      - key: GEMINI_API_KEY
         sync: false # optional; without it session analysis uses heuristics
+      # The AI teacher service (English Tutor, see TEACHER_ENGINE in api/env.example). legacy = the Gemini teacher; english_tutor also needs the three below.
+      - key: TEACHER_ENGINE
+        value: legacy
+      - key: ENGLISH_TUTOR_URL
+        sync: false # https://english-tutor-dev.up.railway.app
+      - key: ENGLISH_TUTOR_API_KEY
+        sync: false # English Tutor's ENGLISH_TUTOR_BACKEND_API_KEY
+      - key: ENGLISH_TUTOR_TOKEN_SECRET
+        sync: false # English Tutor's ENGLISH_TUTOR_TOKEN_SECRET
+      # Voice bot (Talkwise-Bot on Modal, audio through Daily). Baked into the web build, so redeploy after changing it.
+      - key: VITE_BOT_URL
+        sync: false # https://<workspace>--talkwise-bot-serve.modal.run/start ; empty = voice demo mode
+      # Word pictures on Cloudflare R2 (see "Pictures" in api/README.md). Without the first four, pictures are simply off.
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_PUBLIC_URL
+        sync: false # optional
+      # Sign in with Google (see "Sign in with Google" in api/README.md). Without it the app keeps guest profiles only.
+      - key: GOOGLE_CLIENT_ID
+        sync: false # a public id, from Google Cloud console -> Credentials -> OAuth client ID (Web application)
+      # Pictures for the shared word list from open sets: arasaac (NON-COMMERCIAL licence!) and/or openmoji. Empty = none.
+      # Read the licences in api/README.md ("Pictures for the shared words") before setting this.
+      - key: WORD_IMAGE_SETS
+        sync: false
+      # Finding a picture on the web for a word (needs the R2 values above). Without the two Google values it uses Openverse.
+      # IMAGE_SEARCH: auto (default), google, openverse or off. See "Finding pictures on the web" in api/README.md.
+      - key: GOOGLE_CSE_API_KEY
+        sync: false
+      - key: GOOGLE_CSE_ID
+        sync: false
+      - key: IMAGE_SEARCH
+        sync: false

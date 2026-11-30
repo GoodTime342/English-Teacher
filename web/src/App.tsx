@@ -1,27 +1,37 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { signOut } from './auth'
 import { detectBackend, type Backend } from './backend'
+import Avatar from './Avatar'
+import Buddy from './Buddy'
+import TopBar from './TopBar'
+import { isMascot } from './mascots'
 import Brand from './Brand'
+import { GROUPS, groupOf, tabsFor } from './navGroups'
+import Segmented from './Segmented'
 import Chat from './Chat'
 import { config } from './config'
 import { Pending } from './hooks'
+import { Admin, ArenaPage, Board, Friends, LearningPath, News, Pronunciation, Shadowing, VocabSizeTest, prefetchScreens } from './lazyScreens'
 import { toApiLang, useI18n, type Key } from './i18n'
-import Login from './Login'
+import Landing from './Landing'
 import Onboarding from './Onboarding'
+import GuideTour from './GuideTour'
+import LevelUp from './LevelUp'
+import QuickActions from './QuickActions'
 import { Home, Progress, Scenarios, Settings, Summary, Vocab } from './Screens'
 import { clearSession, getSession, saveSession, type MockSession } from './session'
+import { resizeSquare, type Crop } from './image'
+import Modal from './Modal'
+import ProfileCard from './ProfileCard'
 import { setPace } from './speech'
 import type { Scenario, SessionResult, Settings as UserSettings, User } from './types'
+import EmailLinkPage from './EmailLinkPage'
+import VerifyBanner from './VerifyBanner'
+import { emailLinkOf, parsePath, pathFor, type Page } from './route'
 import './App.css'
 
-type Screen = 'onboard' | 'home' | 'scen' | 'chat' | 'summary' | 'vocab' | 'progress' | 'settings'
+type Screen = Page
 
-const NAV: [Screen, string, Key][] = [
-  ['home', 'ph-house', 'nav.home'],
-  ['scen', 'ph-chats-circle', 'nav.scenarios'],
-  ['vocab', 'ph-cards', 'nav.vocabulary'],
-  ['progress', 'ph-chart-line-up', 'nav.progress'],
-  ['settings', 'ph-gear', 'nav.settings'],
-]
 
 export default function App() {
   const { t, lang } = useI18n()
@@ -29,12 +39,31 @@ export default function App() {
   const [backend, setBackend] = useState<Backend | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [bootError, setBootError] = useState('')
+  const [notice, setNotice] = useState<Key | null>(null) // shown on the sign-in screen (the session ended)
   const [boot, setBoot] = useState(0)
-  const [screen, setScreen] = useState<Screen>('onboard')
+  const [link, setLink] = useState(() => emailLinkOf(window.location.pathname, window.location.search)) // opened from a link in an email (see EmailLinkPage.tsx)
+  const [screen, setScreenState] = useState<Screen>('onboard')
+  const [sub, setSub] = useState<string | null>(null) // the part of the page that is in the address too (/vocabulary/words); a new page starts without one
+  const setScreen = useCallback((s: Screen | ((cur: Screen) => Screen)) => (setSub(null), setScreenState(s)), [])
+  const [newsId, setNewsId] = useState<number | null>(null) // the news article being read: part of the address (/news/42)
+  const justSignedIn = useRef(false) // the learner has just signed in on the landing page: the app opens on the home page, not on the landing page again
+  const firstUrl = useRef(true) // the first address written after loading replaces the entry the browser opened with
+  const popped = useRef(false) // the page was changed by the back or forward button, so the address is already right
+  const lastIn = useRef<Record<string, Screen>>({}) // the page each menu entry was last left on (an entry can hold several)
+  useEffect(() => {
+    const g = groupOf(screen)
+    if (g && screen !== 'chat' && screen !== 'summary') lastIn.current[g.id] = screen
+  }, [screen])
   const [scenario, setScenario] = useState<Scenario | null>(null)
   const [result, setResult] = useState<SessionResult | null>(null)
   // Demo mode fakes the voice bot; it starts on until VITE_BOT_URL is configured.
   const [demo, setDemo] = useState(!config.botUrl)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [tour, setTour] = useState(false) // the guided tour: right after onboarding, and from Settings
+  const [addReq, setAddReq] = useState<{ word: string; n: number } | null>(null) // a word to put in the add form on the Vocabulary page
+
+  const signedInReady = !!user
+  useEffect(() => { if (signedInReady) prefetchScreens(!!user?.admin) }, [signedInReady]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load the learner once someone is signed in (no server call happens on the login screen).
   useEffect(() => {
@@ -43,12 +72,47 @@ export default function App() {
     detectBackend()
       .then(async (b) => {
         const u = await b.me()
+        if (session.account && !u.account) {
+          // signed in with Google here, but the server no longer has the session (it ran out, or was ended elsewhere)
+          clearSession()
+          setSession(null)
+          setNotice('login.expired')
+          return
+        }
         setBackend(b)
         setUser(u)
-        setScreen(u.onboarded ? 'home' : 'onboard')
+        const where = parsePath(window.location.pathname) // a reload (or a link) opens the page in the address
+        const page = where.page === 'landing' && justSignedIn.current ? 'home' : where.page
+        justSignedIn.current = false
+        setScreen(!u.onboarded ? 'onboard' : page === 'admin' && !u.admin ? 'home' : page)
+        setNewsId(u.onboarded ? where.article : null)
+        setSub(u.onboarded && !(where.page === 'admin' && !u.admin) ? where.sub : null)
       })
       .catch((e) => setBootError(String(e.message ?? e)))
   }, [boot, session])
+
+  // The address follows the page (each page is a step in the browser's history), and the back and forward buttons change the page.
+  useEffect(() => {
+    if (!user) return
+    const want = pathFor(screen, newsId, sub)
+    if (window.location.pathname !== want) {
+      if (firstUrl.current || popped.current) window.history.replaceState(null, '', want)
+      else window.history.pushState(null, '', want)
+    }
+    firstUrl.current = false
+    popped.current = false
+  }, [screen, newsId, sub, user])
+  useEffect(() => {
+    const back = () => {
+      const where = parsePath(window.location.pathname)
+      popped.current = true
+      setScreen((cur) => (cur === 'onboard' ? cur : where.page))
+      setNewsId(where.article)
+      setSub(where.sub)
+    }
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [])
 
   // Keep the API's copy of the interface language equal to this device's, so session feedback is written in it.
   useEffect(() => {
@@ -63,17 +127,44 @@ export default function App() {
     if (savedPace) setPace(savedPace)
   }, [savedPace])
 
-  const login = (s: MockSession) => (saveSession(s), setSession(s))
-  const logout = () => {
+  const login = (s: MockSession) => (saveSession(s), (justSignedIn.current = true), setSession(s))
+  const logout = async () => {
+    // Clear any server cookie even when the local session says guest; a stale account cookie must not win over the next login.
+    await signOut().catch(() => undefined)
     clearSession()
     setSession(null)
     setUser(null)
     setBackend(null)
     setScenario(null)
     setResult(null)
+    firstUrl.current = true
+    window.history.replaceState(null, '', '/') // signed out: back to the landing page
   }
 
-  if (!session) return <Login onLogin={login} />
+  if (link) {
+    // after the link: sign in (a new password), or on to the app / the landing page
+    const done = (toLogin: boolean) => {
+      window.history.replaceState(null, '', toLogin && !session ? '/login' : session ? '/home' : '/')
+      setLink(null)
+    }
+    return <EmailLinkPage link={link} onDone={done} />
+  }
+
+  if (!session) return <Landing onLogin={(s) => (setNotice(null), login(s))} notice={notice} />
+
+  if (bootError.includes('account_disabled')) {
+    // an administrator suspended the account: nothing else can be shown
+    return (
+      <div className="theme-root"><div className="shell" style={{ flexDirection: 'column', alignItems: 'center', padding: '24px 16px' }}>
+        <div className="card elev-md login-card" data-account-suspended>
+          <Brand large style={{ padding: 0 }} />
+          <h2 style={{ margin: 0 }}>{t('acct.suspendedTitle')}</h2>
+          <p style={{ margin: 0 }}>{t('acct.suspendedText')}</p>
+          <button type="button" className="btn btn-secondary" onClick={logout}>{t('common.logout')}</button>
+        </div>
+      </div></div>
+    )
+  }
 
   if (!backend || !user) {
     return (
@@ -81,8 +172,11 @@ export default function App() {
     )
   }
 
+  // the root address is the landing page for everybody; a learner who is signed in gets a button into the app
+  if (screen === 'landing') return <Landing signedIn onOpen={() => setScreen('home')} />
+
   const start = (s: Scenario) => (setScenario(s), setScreen('chat'))
-  const active = (k: Screen) => screen === k || (k === 'scen' && (screen === 'chat' || screen === 'summary'))
+  const tabs = tabsFor(screen)
   // Optimistic: show the change at once, and roll back if the API refuses it.
   const patchSettings = (patch: Partial<UserSettings>) => {
     const before = user
@@ -90,33 +184,44 @@ export default function App() {
     backend.updateMe({ settings: patch }).then(setUser, () => setUser(before))
   }
   const setFixOn = (v: boolean) => patchSettings({ fix_on: v })
+  const saveProfile = async (patch: { name: string; goal: string }) => setUser(await backend.updateMe(patch))
+  // a new photo: cut to the square the learner placed (the middle one if none) and shrunk here, uploaded straight to storage, then made the profile picture; null removes it
+  const changeAvatar = async (file: File | null, crop?: Crop) => setUser(await backend.setAvatar(file ? await backend.uploadAvatar(await resizeSquare(file, crop)) : null))
 
   return (
     <div className="theme-root">
     <div className={`shell${screen === 'chat' ? ' in-chat' : ''}`}>
       {screen !== 'onboard' && (
         <aside>
-          <Brand />
+          <Brand onClick={() => (screen === 'home' ? window.location.reload() : (setAddReq(null), setNewsId(null), setScreen('home')))} />
           <nav>
-            {NAV.map(([k, icon, label]) => (
-              <button key={k} className={active(k) ? 'active' : ''} onClick={() => setScreen(k)}>
-                <i className={`ph ${icon}`} /><span className="nav-label">{t(label)}</span>
+            {GROUPS.filter((g) => g.id !== 'admin' || user.admin).map((g) => (
+              <button key={g.id} className={groupOf(screen)?.id === g.id ? 'active' : ''} data-nav={g.id} onClick={() => (setAddReq(null), setNewsId(null), setScreen((g.pages.includes(screen) ? screen : (lastIn.current[g.id] ?? g.pages[0])) as Screen))}>
+                <i className={`ph ${g.icon}`} /><span className="nav-label">{t(g.label as Key)}</span>
               </button>
             ))}
           </nav>
-          <div className="me">
-            <div className="avatar" style={{ width: 32, height: 32, fontSize: 13 }}>{(user.name || '?').slice(0, 2).toUpperCase()}</div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name || t('common.learner')}</div>
-              <div style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{t('common.levelLabel', { level: user.level })}{backend.offline ? ` · ${t('common.offline')}` : ''}</div>
+          <div className="aside-foot">
+            <div className="me">
+              <button type="button" className="me-open" data-me-open aria-label={t('prof.title')} title={t('prof.title')} onClick={() => setProfileOpen(true)}>
+                <Avatar user={user} size={32} frame={user.settings.frame} />
+                <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                  <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name || t('common.learner')}</div>
+                  <div style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{t('common.levelLabel', { level: user.level })}{backend.offline ? ` · ${t('common.offline')}` : ''}</div>
+                </div>
+              </button>
+              <button className="btn btn-ghost" onClick={logout} aria-label={t('common.logout')} title={t('common.logout')} style={{ padding: 6 }}><i className="ph ph-sign-out" style={{ fontSize: 18 }} /></button>
             </div>
-            <button className="btn btn-ghost" onClick={logout} aria-label={t('common.logout')} title={t('common.logout')} style={{ padding: 6 }}><i className="ph ph-sign-out" style={{ fontSize: 18 }} /></button>
           </div>
         </aside>
       )}
       <main>
-        {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} onDone={(u) => (setUser(u), setScreen('home'))} />}
-        {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} />}
+        {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
+        <VerifyBanner user={user} onUser={setUser} />
+        {tabs.length > 0 && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}
+        {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} onDone={(u) => (setUser(u), setScreen('home'), setTour(true))} />}
+        {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
+        {screen === 'path' && <Suspense fallback={null}><LearningPath backend={backend} user={user} onStart={start} go={setScreen} /></Suspense>}
         {screen === 'scen' && <Scenarios backend={backend} onStart={start} />}
         {screen === 'chat' && scenario && (
           <Chat
@@ -129,13 +234,29 @@ export default function App() {
             fixOn={user.settings.fix_on}
             setFixOn={setFixOn}
             onEnd={(r) => (setResult(r), setUser(r.user), setScreen('summary'))}
+            ageBand={user.age_band}
+            lastTeacher={user.persona_id}
+            onAgeBand={(band) => (setUser({ ...user, age_band: band }), backend.updateMe({ age_band: band }).then(setUser, () => undefined))}
           />
         )}
         {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
-        {screen === 'vocab' && <Vocab backend={backend} />}
+        {screen === 'vocab' && <Vocab backend={backend} addWord={addReq} settings={user.settings} onSetting={patchSettings} sub={sub} onSub={setSub} />}
+        {screen === 'pron' && <Suspense fallback={null}><Pronunciation backend={backend} sub={sub} onSub={setSub} /></Suspense>}
+        {screen === 'shadow' && <Suspense fallback={null}><Shadowing backend={backend} sub={sub} onSub={setSub} /></Suspense>}
+        {screen === 'news' && <Suspense fallback={null}><News backend={backend} user={user} open={newsId} setOpen={setNewsId} onSetting={patchSettings} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} /></Suspense>}
         {screen === 'progress' && <Progress backend={backend} />}
-        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} replay={() => setScreen('onboard')} onLogout={logout} />}
+        {screen === 'vtest' && <Suspense fallback={null}><VocabSizeTest backend={backend} go={setScreen} /></Suspense>}
+        {screen === 'arena' && <Suspense fallback={null}><ArenaPage backend={backend} sub={sub} onSub={setSub} go={setScreen} /></Suspense>}
+        {screen === 'board' && <Suspense fallback={null}><Board backend={backend} go={setScreen} /></Suspense>}
+        {screen === 'friends' && <Suspense fallback={null}><Friends backend={backend} sub={sub} onSub={setSub} openDuel={(id) => (setScreen('arena'), setSub(`duel/${id}`))} /></Suspense>}
+        {screen === 'admin' && user.admin && <Suspense fallback={null}><Admin backend={backend} sub={sub} onSub={setSub} /></Suspense>}
+        {screen === 'settings' && <Settings backend={backend} user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={logout} />}
       </main>
+      {screen !== 'onboard' && <LevelUp backend={backend} screen={screen} />}
+      {tour && screen !== 'onboard' && <GuideTour go={setScreen} onClose={() => setTour(false)} />}
+      {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}><ProfileCard user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}
+      {screen !== 'onboard' && screen !== 'chat' && isMascot(user.settings.mascot) && <Buddy id={user.settings.mascot} settings={user.settings} />}
+      {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} onReview={() => setScreen('vocab')} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
     </div>
     </div>
   )
