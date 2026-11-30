@@ -16,6 +16,7 @@ import { toApiLang, useI18n, type Key } from './i18n'
 import Landing from './Landing'
 import Onboarding from './Onboarding'
 import { markAskGoal, takeAskGoal } from './askGoal'
+import { warmData } from './readCache'
 import GuideTour from './GuideTour'
 import LevelUp from './LevelUp'
 import QuickActions from './QuickActions'
@@ -66,6 +67,8 @@ export default function App() {
 
   const signedInReady = !!user
   useEffect(() => { if (signedInReady) prefetchScreens(!!user?.admin) }, [signedInReady]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = !!backend && !!user?.onboarded
+  useEffect(() => { if (backend && ready) warmData(backend) }, [backend, ready]) // the data of the other pages, fetched in the background (readCache.ts)
 
   // Load the learner once someone is signed in (no server call happens on the login screen).
   useEffect(() => {
