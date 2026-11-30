@@ -10,6 +10,7 @@ import { textFor, type AddChoice } from './addChoice'
 import { senses as splitSenses } from './dictionary'
 import { toBase64 } from './wav'
 import { apiErrorCode, cleanRow } from './wordForm'
+import { withReadCache } from './readCache'
 
 const REVIEW_GOAL = 5 // words a day, as the API's REVIEW_TARGET
 
@@ -688,9 +689,9 @@ export async function detectBackend(): Promise<Backend> {
     const t = setTimeout(() => ctrl.abort(), 2500)
     const r = await fetch(BASE + '/placement/questions', { signal: ctrl.signal })
     clearTimeout(t)
-    if (r.ok) return notifying(apiBackend)
+    if (r.ok) return notifying(withReadCache(apiBackend)) // the reads are kept (readCache.ts); it sits inside notifying so that a change is known to the cache before the page is told to refresh
   } catch {
     /* unreachable */
   }
-  return notifying(createOfflineBackend())
+  return notifying(withReadCache(createOfflineBackend()))
 }
