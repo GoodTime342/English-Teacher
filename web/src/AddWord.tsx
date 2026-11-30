@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Backend } from './backend'
 import { useI18n, type Key } from './i18n'
+import Req, { RequiredNote } from './Req'
 import { nextIndex, splitMatch } from './dictionary'
 import { imageProblem, resizeImage, type ImageProblem } from './image'
 import PictureButton from './PictureButton'
@@ -155,9 +156,9 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureS
   return (
     <form data-add-word onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
       <div className="field" style={{ position: 'relative' }}>
-        <label htmlFor="aw-word">{t('vocab.fWord')}</label>
+        <label htmlFor="aw-word">{t('vocab.fWord')}<Req /></label>
         <input
-          id="aw-word" ref={wordInput} className="input" value={word} maxLength={WORD_MAX} autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus
+          id="aw-word" aria-required="true" ref={wordInput} className="input" value={word} maxLength={WORD_MAX} autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus
           role="combobox" aria-expanded={open} aria-controls="aw-suggest" aria-autocomplete="list" aria-activedescendant={open && active >= 0 ? `aw-opt-${active}` : undefined}
           onChange={(e) => (setWord(e.target.value), setNote(null), setDismissed(false), setActive(-1))}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onKeyDown={onWordKey}
@@ -227,9 +228,11 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureS
             {picture && !uploading && <button type="button" className="btn btn-ghost" data-picture-remove onClick={() => setPicture(null)}>{t('vocab.imageRemove')}</button>}
             {uploading && <span role="status" style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{t('vocab.imageUploading')}</span>}
           </div>
+          <div className="card-meta">{t('upload.hint')}</div>
         </div>
       )}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+        <RequiredNote />
         <button type="submit" className="btn btn-primary" disabled={busy || uploading || !normalizeWord(word)}><i className="ph ph-plus" />{t('vocab.addBtn')}</button>
         {note && <div role={note.kind === 'error' ? 'alert' : 'status'} data-note={note.kind} style={{ fontSize: 13, color: note.kind === 'error' ? 'var(--color-danger)' : 'var(--color-accent-300)' }}>{note.text}</div>}
       </div>

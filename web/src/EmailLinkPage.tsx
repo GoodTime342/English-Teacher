@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { AuthApiError, checkResetLink, resetPassword, verifyEmail } from './auth'
 import Brand from './Brand'
 import { useI18n, type Key } from './i18n'
+import Req from './Req'
 import LangSwitch from './LangSwitch'
 import type { EmailLink } from './route'
 
@@ -63,14 +64,14 @@ export default function EmailLinkPage({ link, onDone }: { link: EmailLink; onDon
             <form onSubmit={save} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <h2 style={{ margin: 0 }}>{t('em.resetTitle')}</h2>
               <div className="field">
-                <label htmlFor="np">{t('em.newPassword')}</label>
+                <label htmlFor="np">{t('em.newPassword')}<Req /></label>
                 <div style={{ position: 'relative' }}>
                   <input id="np" data-link-password className="input" type={show ? 'text' : 'password'} autoComplete="new-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} style={{ paddingRight: 44 }} />
                   <button type="button" className="btn btn-ghost pw-toggle" aria-label={t(show ? 'login.hidePw' : 'login.showPw')} onClick={() => setShow(!show)}><i className={`ph ${show ? 'ph-eye-slash' : 'ph-eye'}`} /></button>
                 </div>
               </div>
               <div className="field">
-                <label htmlFor="np2">{t('em.again')}</label>
+                <label htmlFor="np2">{t('em.again')}<Req /></label>
                 <input id="np2" data-link-again className="input" type={show ? 'text' : 'password'} autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
               </div>
               <div className="card-meta">{t('login.pwHint')}</div>

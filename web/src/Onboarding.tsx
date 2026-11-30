@@ -5,6 +5,7 @@ import GoalPicker from './GoalPicker'
 import { goalText, parseGoal } from './goals'
 import { Pending, useLoad } from './hooks'
 import { useI18n } from './i18n'
+import Req from './Req'
 import LangSwitch from './LangSwitch'
 import type { PlacementResult, User } from './types'
 
@@ -84,8 +85,8 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
           <h6 style={kicker}>{t('ob.welcome')}</h6>
           <h1 style={{ margin: 0 }}>{t('ob.headline')}</h1>
           <div className="field">
-            <label htmlFor="ob-name">{t('ob.nameLabel')}</label>
-            <input id="ob-name" className="input" value={name} onChange={(e) => setName(e.target.value)} style={{ maxWidth: 280 }} />
+            <label htmlFor="ob-name">{t('ob.nameLabel')}<Req /></label>
+            <input id="ob-name" aria-required="true" className="input" value={name} onChange={(e) => setName(e.target.value)} style={{ maxWidth: 280 }} />
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn btn-primary" disabled={!name.trim() || busy} onClick={() => guard(async () => (await backend.updateMe({ name: name.trim() }), setStep(1)))}>

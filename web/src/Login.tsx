@@ -3,6 +3,7 @@ import { authConfig, type AuthConfig } from './auth'
 import EmailForm from './EmailForm'
 import GoogleButton from './GoogleButton'
 import { useI18n, type Key } from './i18n'
+import Req from './Req'
 import LangSwitch from './LangSwitch'
 import Brand from './Brand'
 import { isEmail, nameFromEmail, type MockSession } from './session'
@@ -38,7 +39,7 @@ export default function Login({ onLogin, notice, framed = true, initialMode = 'l
   const switchMode = () => (setMode(mode === 'login' ? 'signup' : 'login'), setErrors({}))
   const field = (id: 'name' | 'email' | 'password', label: Key, input: React.ReactNode) => (
     <div className="field">
-      <label htmlFor={id}>{t(label)}</label>
+      <label htmlFor={id}>{t(label)}<Req /></label>
       {input}
       {errors[id] && <div role="alert" style={{ color: 'var(--color-danger)', fontSize: 12, marginTop: 4 }}>{t(errors[id]!)}</div>}
     </div>

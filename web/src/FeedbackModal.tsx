@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react'
 import type { Backend } from './backend'
 import { useI18n, type Key } from './i18n'
+import Req, { RequiredNote } from './Req'
 import { imageProblem, resizeScreenshot } from './image'
 import { IMAGE_ERRORS } from './AddWord'
 import Modal from './Modal'
@@ -67,7 +68,8 @@ export default function FeedbackModal({ backend, onClose }: { backend: Backend; 
       ) : (
         <div data-feedback-form style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <Segmented label={t('fb.kind')} value={category} onChange={setCategory} options={[{ value: 'bug', label: t('fb.bug') }, { value: 'idea', label: t('fb.idea') }, { value: 'other', label: t('fb.other') }]} />
-          <textarea data-feedback-text value={message} maxLength={MAX_CHARS} rows={5} placeholder={t('fb.placeholder')} aria-label={t('fb.title')} onChange={(e) => setMessage(e.target.value)} onPaste={onPaste} style={{ resize: 'vertical', padding: 10, borderRadius: 12, border: '1px solid var(--color-divider)', background: 'var(--color-surface)', color: 'var(--color-text)', font: 'inherit', fontSize: 14 }} />
+          <label htmlFor="fb-text" style={{ fontSize: 13, fontWeight: 600 }}>{t('fb.message')}<Req /></label>
+          <textarea id="fb-text" aria-required="true" data-feedback-text value={message} maxLength={MAX_CHARS} rows={5} placeholder={t('fb.placeholder')} onChange={(e) => setMessage(e.target.value)} onPaste={onPaste} style={{ resize: 'vertical', padding: 10, borderRadius: 12, border: '1px solid var(--color-divider)', background: 'var(--color-surface)', color: 'var(--color-text)', font: 'inherit', fontSize: 14 }} />
           <div className="card-meta" style={{ alignSelf: 'flex-end' }}>{message.length}/{MAX_CHARS}</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {previews.map((u, i) => (
@@ -80,6 +82,7 @@ export default function FeedbackModal({ backend, onClose }: { backend: Backend; 
             <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => (void add([...(e.target.files ?? [])]), (e.target.value = ''))} />
           </div>
           <div className="card-meta">{t('fb.hint', { n: MAX_IMAGES })}</div>
+          <RequiredNote />
           {error && <div role="alert" data-feedback-error style={{ color: 'var(--color-danger)', fontSize: 13 }}>{t(error)}</div>}
           <button type="button" className="btn btn-primary" data-feedback-send disabled={!ready} onClick={send} style={{ alignSelf: 'flex-start' }}><i className="ph ph-paper-plane-tilt" />{t(busy ? 'fb.sending' : 'fb.send')}</button>
         </div>
