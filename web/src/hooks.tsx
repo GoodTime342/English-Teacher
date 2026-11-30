@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useState, type ReactNode } from 'react'
+import type { Cached } from './readCache'
 import { useI18n } from './i18n'
 
 /** Load async data once (and again on reload). */
@@ -8,12 +9,17 @@ export function useLoad<T>(fn: () => Promise<T>) {
   const [n, setN] = useState(0)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(fn, [n])
-  useEffect(() => {
+  // A layout effect, so that an answer kept from before (see readCache.ts) is on screen in the first paint, with no "loading" in between. The
+  // new answer replaces it when it arrives; if that fails the old one stays (the page worked a moment ago).
+  useLayoutEffect(() => {
     let live = true
     setError('')
-    run().then(
+    const p = run() as Cached<T>
+    const had = !!p.hasCached
+    if (had) setData(p.cached as T)
+    p.then(
       (d) => live && setData(d),
-      (e) => live && setError(String(e.message ?? e)),
+      (e) => live && !had && setError(String(e.message ?? e)),
     )
     return () => {
       live = false
