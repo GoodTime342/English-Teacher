@@ -24,7 +24,7 @@ jobs:
         working-directory: api
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.0  # this action publishes no v10 tag, only full versions
         with:
           version: "0.12.1"
           python-version: "3.13"
