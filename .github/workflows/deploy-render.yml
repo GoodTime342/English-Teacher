@@ -1,0 +1,36 @@
+# Deploys to Render and records it on GitHub's Deployments page (Render does not do that itself).
+# A job with `environment:` makes GitHub list a deployment for it, with its success or failure and a link to the site.
+# One-time setup: Render service -> Settings -> Deploy Hook -> copy the URL -> GitHub repo -> Settings -> Secrets and variables -> Actions ->
+# secret RENDER_DEPLOY_HOOK_URL (and, optionally, a variable SITE_URL with the site's address, shown as the deployment's link).
+# Then turn Auto-Deploy OFF on the Render service, or every push deploys twice.
+name: Deploy to Render
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: deploy-render
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Render (parlavo)
+    runs-on: ubuntu-latest
+    environment:
+      name: render - parlavo
+      url: ${{ vars.SITE_URL }}
+    steps:
+      - name: Ask Render to deploy this commit
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "RENDER_DEPLOY_HOOK_URL is not set"; exit 1; fi
+          # the hook deploys the branch's latest commit; its answer is not printed (the URL is a secret)
+          curl --fail --silent --show-error --max-time 30 -X POST "$HOOK" -o /dev/null
+          echo "Render was asked to deploy ${GITHUB_SHA}"
