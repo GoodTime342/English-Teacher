@@ -247,7 +247,7 @@ Words without a picture can be given one found on the web: `GET /vocab/{id}/pict
 
 ## Filling pictures automatically
 
-`scripts/fill_images.py` gives the shared words a picture without anybody choosing. It uses the same settings as the API (`DATABASE_URL`, the four `R2_*` values, `IMAGE_SEARCH`), so run it where those are set: on your own computer, with them in the local settings file next to `env.example`. Run from `api/`:
+`scripts/fill_images.py` gives the shared words a picture without anybody choosing. It tells things you can photograph from ideas with WordNet, which it downloads to `~/nltk_data` on its first run; without a network it stops and says how to install it. It uses the same settings as the API (`DATABASE_URL`, the four `R2_*` values, `IMAGE_SEARCH`), so run it where those are set: on your own computer, with them in the local settings file next to `env.example`. Run from `api/`:
 
 ```
 uv run python -m scripts.fill_images                  # up to 150 words

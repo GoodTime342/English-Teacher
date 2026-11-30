@@ -13,7 +13,7 @@ from sqlalchemy import exists, select
 from ..models import UserVocab, VocabWord
 from . import image_fetch
 from .image_search import SearchError
-from .picture_pick import MIN_AUTO_SCORE, eligible, eligible_loose, is_concrete, rank
+from .picture_pick import MIN_AUTO_SCORE, eligible, eligible_loose, is_concrete, rank, wordnet_ready
 from .storage import new_shared_key
 
 PARTS_OF_SPEECH = ("noun",)  # only nouns for things (see picture_pick.is_concrete): a photo search for a verb or an idea finds anything
@@ -22,6 +22,10 @@ LENIENT_RETRY_AFTER = timedelta(minutes=10)  # a learner's own run tries again w
 TRIES_PER_WORD = 4  # how many of the good results to try downloading
 SEARCH_SIZE = 20
 MAX_SEARCH_FAILURES = 5  # in a row: something is wrong (no network, the service is down), so stop
+
+
+class WordNetMissing(Exception):
+    """Only things you can photograph were asked for, and WordNet (which tells them apart) could not be loaded or downloaded."""
 
 
 @dataclass
@@ -56,6 +60,8 @@ def pending(db, now: datetime, listed_only: bool = False, word: str | None = Non
 def fill(db, provider, storage, *, limit: int, pause: float = 3.2, listed_only: bool = False, word: str | None = None, dry_run: bool = False, user_id=None, concrete_only: bool = True, on_progress=None,
          allow_private: bool = False, lenient: bool = False, log=print, sleep=time.sleep, now: datetime | None = None) -> Report:
     """Fill up to `limit` words. `pause` seconds between searches keeps under Openverse's 20 a minute."""
+    if concrete_only and not wordnet_ready():
+        raise WordNetMissing()
     now = now or datetime.now(timezone.utc)
     report = Report()
     todo = db.scalars(pending(db, now, listed_only, word, user_id, lenient)).all()
