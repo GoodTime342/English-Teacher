@@ -46,8 +46,13 @@ def main(argv: list[str] | None = None) -> int:
         print("Picture search is off (IMAGE_SEARCH=off).")
         return 2
     print(f"searching with {provider.name}, keeping pictures in the bucket; up to {args.limit} words")
-    with SessionLocal() as db:
-        report = autofill.fill(db, provider, storage, limit=args.limit, pause=args.pause, listed_only=args.listed_only, word=args.word, dry_run=args.dry_run, allow_private=get_settings().image_fetch_allow_private)
+    try:
+        with SessionLocal() as db:
+            report = autofill.fill(db, provider, storage, limit=args.limit, pause=args.pause, listed_only=args.listed_only, word=args.word, dry_run=args.dry_run, allow_private=get_settings().image_fetch_allow_private)
+    except autofill.WordNetMissing:
+        print("WordNet is not installed and could not be downloaded (it tells which words are things you can photograph). "
+              "Connect to the internet, or run: uv run python -c \"import nltk; nltk.download('wordnet')\"")
+        return 2
     print(f"{report.abstract} words passed over (not things you can photograph)")
     print(f"done: {len(report.filled)} {'would be ' if args.dry_run else ''}filled, {len(report.no_match)} with no good match, {len(report.unusable)} that would not download; {report.remaining} words still wait" + (f" (stopped: {report.stopped})" if report.stopped else ""))
     return 0

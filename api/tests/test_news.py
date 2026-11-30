@@ -1,6 +1,7 @@
 """Bilingual reading: the feeds, the text work (paragraphs, level, minutes, words worth learning), the news endpoints and the translation."""
 import json
 from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from types import SimpleNamespace
 
 import httpx
@@ -11,13 +12,19 @@ from app.models import KnownWord, NewsArticle, UserVocab, VocabWord
 from app.services import news, news_feeds, news_text
 from app.services.gemini import GeminiError
 
+def _ago(**delta) -> str:
+    """A feed date (RFC 822) this long before now: the articles must stay younger than news.KEEP_DAYS whenever the tests run."""
+    return format_datetime((datetime.now(timezone.utc) - timedelta(**delta)).replace(microsecond=0))
+
+
+STORY_AT = _ago(days=1)
 PARA = "The city council voted on a new plan to build more homes near the river this year."
 GV = f"""<?xml version="1.0"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/"><channel>
-<item><title>  A   long story </title><link>https://gv.example/a-story/?utm=1#x</link><pubDate>Sun, 25 Oct 2026 16:00:16 +0000</pubDate><dc:creator>Ana</dc:creator><category>Environment</category><category>Brazil</category>
+<item><title>  A   long story </title><link>https://gv.example/a-story/?utm=1#x</link><pubDate>{STORY_AT}</pubDate><dc:creator>Ana</dc:creator><category>Environment</category><category>Brazil</category>
 <content:encoded><![CDATA[<p>{PARA}</p><figure><p>A caption that must not be read aloud by anyone at all</p></figure><p>{PARA} {PARA}</p><p>Read more: elsewhere</p><p>{PARA}</p>]]></content:encoded><media:thumbnail url="https://img.example/a.jpg" /></item>
-<item><title>Old one</title><link>https://gv.example/old/</link><pubDate>Mon, 01 Oct 2026 10:00:00 +0000</pubDate><description>x</description></item></channel></rss>"""
-BBC = """<?xml version="1.0"?><rss version="2.0"><channel><item><title>Storm closes roads</title><link>https://bbc.example/s?at=1</link><pubDate>Mon, 26 Oct 2026 04:41:36 GMT</pubDate><description>Two men were killed by falling trees as the storm hit the coast on Sunday night.</description></item>
-<item><title>No summary</title><link>https://bbc.example/n</link><pubDate>Mon, 26 Oct 2026 04:00:00 GMT</pubDate><description>Hi</description></item></channel></rss>"""
+<item><title>Old one</title><link>https://gv.example/old/</link><pubDate>{_ago(days=5)}</pubDate><description>x</description></item></channel></rss>"""
+BBC = f"""<?xml version="1.0"?><rss version="2.0"><channel><item><title>Storm closes roads</title><link>https://bbc.example/s?at=1</link><pubDate>{_ago(hours=20)}</pubDate><description>Two men were killed by falling trees as the storm hit the coast on Sunday night.</description></item>
+<item><title>No summary</title><link>https://bbc.example/n</link><pubDate>{_ago(hours=21)}</pubDate><description>Hi</description></item></channel></rss>"""
 
 
 # ---- paragraphs, minutes, summaries ----
@@ -85,7 +92,7 @@ def test_a_feed_item_has_its_url_without_tracking_the_body_the_picture_and_the_a
     items = news_feeds.parse_feed(GV, 10)
     assert [i.url for i in items] == ["https://gv.example/a-story/", "https://gv.example/old/"]  # newest first, no ?utm or #
     a = items[0]
-    assert (a.title, a.author, a.image, a.categories) == ("A long story", "Ana", "https://img.example/a.jpg", ["Environment", "Brazil"]) and a.published.year == 2026
+    assert (a.title, a.author, a.image, a.categories) == ("A long story", "Ana", "https://img.example/a.jpg", ["Environment", "Brazil"]) and format_datetime(a.published) == STORY_AT
     assert len(news_feeds.parse_feed(GV, 1)) == 1 and news_feeds.parse_feed(BBC, 10)[0].html.startswith("Two men")
 
 
