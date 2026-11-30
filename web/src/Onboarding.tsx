@@ -9,16 +9,17 @@ import Req from './Req'
 import LangSwitch from './LangSwitch'
 import type { PlacementResult, User } from './types'
 
-type Props = { backend: Backend; user: User; defaultName?: string; onDone: (u: User) => void }
+type Props = { backend: Backend; user: User; defaultName?: string; goalOnly?: boolean; onDone: (u: User) => void }
 
 const col = { display: 'flex', flexDirection: 'column', gap: 16 } as const
 const kicker = { color: 'var(--color-accent)', margin: 0 } as const
 const muted = { color: 'var(--color-neutral-400)', maxWidth: 460 } as const
 
-export default function Onboarding({ backend, user, defaultName = '', onDone }: Props) {
+export default function Onboarding({ backend, user, defaultName = '', goalOnly = false, onDone }: Props) {
   const { t, levelName } = useI18n()
   const guest = !user.account
-  const [step, setStep] = useState(guest ? 1 : 0)
+  const short = guest || goalOnly // only the goal: a guest who replays this, or a guest who has just made an account
+  const [step, setStep] = useState(short ? 1 : 0)
   const [name, setName] = useState(user.name || defaultName)
   const [goals, setGoals] = useState(() => parseGoal(user.goal))
   const [qi, setQi] = useState(0)
@@ -75,7 +76,7 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
         <LangSwitch />
       </div>
       <div style={{ display: 'flex', gap: 6 }}>
-        {(guest ? [1] : [0, 1, 2, 3]).map((i) => (
+        {(short ? [1] : [0, 1, 2, 3]).map((i) => (
           <span key={i} style={{ width: 32, height: 3, borderRadius: 2, background: i <= step ? 'var(--color-accent)' : 'var(--color-neutral-800)' }} />
         ))}
       </div>
@@ -106,6 +107,7 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
             <button className="btn btn-primary" disabled={busy || !goalText(goals)} onClick={() => guard(async () => {
               const goal = goalText(goals)
               if (guest) return finishGuest(goal)
+              if (goalOnly) return onDone(await backend.updateMe({ goal }))
               await backend.updateMe({ goal })
               setQi(0)
               setAnswers([])
@@ -113,8 +115,8 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
             })}>
               {t('common.continue')} {next}
             </button>
-            {!guest && <button className="btn btn-ghost" onClick={back}>{t('common.back')}</button>}
-            <button className="btn btn-ghost" data-skip-goal disabled={busy} onClick={() => guest ? guard(() => finishGuest()) : (setQi(0), setAnswers([]), setStep(2))}>{t('common.skip')}</button>
+            {!short && <button className="btn btn-ghost" onClick={back}>{t('common.back')}</button>}
+            <button className="btn btn-ghost" data-skip-goal disabled={busy} onClick={() => guest ? guard(() => finishGuest()) : goalOnly ? onDone(user) : (setQi(0), setAnswers([]), setStep(2))}>{t('common.skip')}</button>
           </div>
         </div>
       )}
