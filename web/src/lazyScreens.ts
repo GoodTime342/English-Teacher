@@ -5,7 +5,6 @@ import { lazy } from 'react'
 // finds it already here and does not wait.
 const load = {
   admin: () => import('./Admin'),
-  billing: () => import('./Billing'),
   arena: () => import('./Arena'),
   news: () => import('./News'),
   pron: () => import('./Pronunciation'),
@@ -15,7 +14,6 @@ const load = {
 }
 
 export const Admin = lazy(load.admin)
-export const Billing = lazy(load.billing)
 export const ArenaPage = lazy(() => load.arena().then((m) => ({ default: m.default })))
 export const Board = lazy(() => load.arena().then((m) => ({ default: m.Board })))
 export const Friends = lazy(() => load.arena().then((m) => ({ default: m.Friends })))

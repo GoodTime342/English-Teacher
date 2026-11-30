@@ -17,13 +17,6 @@ services:
         sync: false
       - key: ADMIN_EMAILS
         sync: false # Google-verified emails allowed on the admin pages, comma separated
-      # Paying with PayOS (see "Payments" in api/README.md). Without them the Billing page shows prices only.
-      - key: PAYOS_CLIENT_ID
-        sync: false
-      - key: PAYOS_API_KEY
-        sync: false
-      - key: PAYOS_CHECKSUM_KEY
-        sync: false
       - key: GEMINI_API_KEY
         sync: false # optional; without it session analysis uses heuristics
       # The AI teacher service (English Tutor, see TEACHER_ENGINE in api/env.example). legacy = the Gemini teacher; english_tutor also needs the three below.

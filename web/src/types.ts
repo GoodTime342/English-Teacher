@@ -259,10 +259,3 @@ export type BoardInfo = { by: BoardBy; rows: BoardRow[]; last_week?: (ArenaPerso
 export type DuelStep = { done: false; question: DuelQuestionShown; score: number; total: number } | { done: true; duel: ArenaDuel }
 export type DuelAnswerResult = { correct: boolean; answer: number; points: number; score: number; done: boolean; duel?: ArenaDuel }
 export type ArenaInbox = { requests: { friendship: number; name: string }[]; to_play: { id: number; name: string }[]; results: { id: number; name: string; result: 'win' | 'loss' | 'draw' }[] }
-
-/** Paying with PayOS (api/app/routers/billing.py). Amounts are VND. */
-export type OrderStatus = 'pending' | 'paid' | 'cancelled' | 'expired'
-export interface BillingProduct { id: string; kind: 'credits' | 'premium'; name: string; amount: number; credits: number; days: number }
-export interface BillingOrder { code: number; product: string; amount: number; credits: number; premium_days: number; status: OrderStatus; created_at: string; paid_at: string | null }
-export interface BillingInfo { enabled: boolean; account: boolean; credits: number; premium: boolean; premium_until: string | null; products: BillingProduct[]; orders: BillingOrder[] }
-export interface BillingOrderState { order: BillingOrder; credits: number; premium: boolean; premium_until: string | null }
