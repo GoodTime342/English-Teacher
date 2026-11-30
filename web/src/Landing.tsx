@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import Brand from './Brand'
+import { VERSION } from './version'
 import { useI18n, type Key } from './i18n'
 import Login from './Login'
 import Mascot from './Mascot'
@@ -311,7 +312,7 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
       </section>
 
       <footer style={{ maxWidth: 1200, margin: '0 auto', padding: '0 32px 40px', display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', fontSize: 14, color: 'var(--color-neutral-800)' }}>
-        <span>{t('lp.rights')}</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{t('lp.rights')} <span className="ver" title={`Version ${VERSION}`} data-version>v{VERSION}</span></span>
         <div style={{ display: 'flex', gap: 20 }}><a href="#">{t('lp.privacy')}</a><a href="#">{t('lp.terms')}</a><a href="#">{t('lp.contact')}</a></div>
       </footer>
 
