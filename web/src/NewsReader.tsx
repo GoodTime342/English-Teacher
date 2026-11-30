@@ -5,7 +5,6 @@ import { useI18n, type Key } from './i18n'
 import { englishUnder, meaningOf } from './meaning'
 import Modal from './Modal'
 import LookupOnSelect from './LookupOnSelect'
-import { modelName } from './modelName'
 import PronounceButtons from './PronounceButtons'
 import Segmented from './Segmented'
 import type { NewsArticle, NewsWord } from './types'
@@ -129,7 +128,6 @@ export default function NewsReader({ backend, id, onBack, onAddOwn }: { backend:
             {brief ? null : <>{t('news.credit', { source: a.source_name })}{a.author ? ` · ${a.author}` : ''} · </>}
             {a.kind === 'brief' ? (brief ? null : t('news.privateCopy')) : a.license_url ? <a href={a.license_url} target="_blank" rel="noopener noreferrer">{a.license}</a> : a.license}
             {brief ? null : <> · <a href={a.url} target="_blank" rel="noopener noreferrer">{t('news.original')}</a></>}
-            {tr ? <> · {t('news.aiTranslated')}{tr.model && <span data-translated-by={tr.model} title={tr.model}> ({modelName(tr.model)})</span>}</> : ''}
           </div>
         </div>
       </div>

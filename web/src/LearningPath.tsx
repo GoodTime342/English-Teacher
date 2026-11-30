@@ -180,7 +180,6 @@ export default function LearningPath({ backend, user, onStart, go }: { backend: 
         <p data-path-text style={{ margin: 0, fontSize: 15, lineHeight: 1.55, maxWidth: 640 }}>{p.summary}</p>
         {p.coach_note && <p style={{ margin: 0, fontSize: 13, color: 'var(--color-accent-300)' }}>{p.coach_note}</p>}
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span className="tag tag-neutral" data-path-source={p.source}><i className={`ph ${p.source === 'llm' ? 'ph-sparkle' : 'ph-list-checks'}`} style={{ marginRight: 4 }} />{t(p.source === 'llm' ? 'path.byAi' : 'path.byRules')}</span>
           <button type="button" className="btn btn-ghost" data-path-change onClick={() => setEditing(true)}><i className="ph ph-sliders-horizontal" />{t('path.change')}</button>
           <button type="button" className="btn btn-ghost" data-path-remove onClick={remove}><i className="ph ph-trash" />{t('path.remove')}</button>
         </div>

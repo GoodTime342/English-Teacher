@@ -1,16 +1,19 @@
 """Gathering the news, and translating it.
 
 `refresh()` reads every feed (news_feeds.py), keeps the new articles with their level, minutes and the dictionary words they use,
-and drops the old ones. It runs in the background when somebody asks for the news and the last gathering is over 30 minutes old.
+and drops the old ones. Scheduled 3 times a day at 08:00, 14:00, and 20:00 (Asia/Ho_Chi_Minh), and catches up in the background
+if the database is empty or the latest scheduled slot has not been crawled yet.
 `translate()` makes the Vietnamese of an article with Gemini, once, and keeps it for everybody.
 """
 
+import asyncio
 import json
 import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import httpx
 from sqlalchemy import delete, func, select
@@ -24,7 +27,8 @@ from .picture_pick import stem
 
 log = logging.getLogger(__name__)
 
-FRESH = 30 * 60  # seconds before the feeds are read again (when somebody opens the news list: there is no clock)
+CRAWL_HOURS = (8, 14, 20)  # scheduled daily crawl hours in Asia/Ho_Chi_Minh (08:00, 14:00, 20:00)
+CRAWL_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 PRETRANSLATE = 8  # new articles translated ahead of time in one go, newest first
 PRETRANSLATE_EVERY = 300  # seconds between two goes
 FULL_PER_READING = 10  # headline articles whose whole text is read in one reading of the feeds (only with NEWS_FULLTEXT)
@@ -139,14 +143,47 @@ def refresh(client: httpx.Client | None = None, sources=None) -> int:
 _spawn = None  # tests set this to run in the calling thread
 
 
+def latest_crawl_slot(now_utc: datetime | None = None) -> datetime:
+    """Return the most recent scheduled crawl slot (08:00, 14:00, or 20:00 in Asia/Ho_Chi_Minh) at or before `now_utc`, in UTC."""
+    now_local = (now_utc or datetime.now(timezone.utc)).astimezone(CRAWL_TZ)
+    for hour in reversed(CRAWL_HOURS):
+        slot = now_local.replace(hour=hour, minute=0, second=0, microsecond=0)
+        if slot <= now_local:
+            return slot.astimezone(timezone.utc)
+    yesterday_last = (now_local - timedelta(days=1)).replace(hour=CRAWL_HOURS[-1], minute=0, second=0, microsecond=0)
+    return yesterday_last.astimezone(timezone.utc)
+
+
+def next_crawl_slot(now_utc: datetime | None = None) -> datetime:
+    """Return the next scheduled crawl slot strictly after `now_utc`, in UTC."""
+    now_local = (now_utc or datetime.now(timezone.utc)).astimezone(CRAWL_TZ)
+    for hour in CRAWL_HOURS:
+        slot = now_local.replace(hour=hour, minute=0, second=0, microsecond=0)
+        if slot > now_local:
+            return slot.astimezone(timezone.utc)
+    tomorrow_first = (now_local + timedelta(days=1)).replace(hour=CRAWL_HOURS[0], minute=0, second=0, microsecond=0)
+    return tomorrow_first.astimezone(timezone.utc)
+
+
+def seconds_until_next_crawl(now_utc: datetime | None = None) -> float:
+    """Seconds until the next scheduled crawl slot."""
+    ref = now_utc or datetime.now(timezone.utc)
+    return max(1.0, (next_crawl_slot(ref) - ref).total_seconds())
+
+
 def ensure_fresh(db, force: bool = False) -> bool:
-    """Start reading the feeds in the background when there are no articles or the last reading is old. Returns whether one started."""
+    """Start reading the feeds in the background when forced, the database is empty, or the latest scheduled slot has not been crawled yet."""
     with _lock:
         if state["running"]:
             return False
-        empty = db.scalar(select(func.count()).select_from(NewsArticle)) == 0
-        if not force and not empty and time.time() - state["last"] < FRESH:
-            return False
+        if not force:
+            latest_fetched = db.scalar(select(func.max(NewsArticle.fetched_at)))
+            if latest_fetched is not None:
+                if latest_fetched.tzinfo is None:
+                    latest_fetched = latest_fetched.replace(tzinfo=timezone.utc)
+                last_ts = max(state["last"], latest_fetched.timestamp())
+                if last_ts >= latest_crawl_slot().timestamp():
+                    return False
         state.update(running=True)
 
     def work():
@@ -162,6 +199,14 @@ def ensure_fresh(db, force: bool = False) -> bool:
 
     (_spawn or (lambda fn: threading.Thread(target=fn, daemon=True).start()))(work)
     return True
+
+
+async def scheduler_loop() -> None:
+    """Background loop that triggers a news crawl at 08:00, 14:00, and 20:00 (Asia/Ho_Chi_Minh) every day."""
+    while True:
+        await asyncio.sleep(seconds_until_next_crawl())
+        with SessionLocal() as db:
+            ensure_fresh(db, force=True)
 
 
 # ---- the whole text of a big paper's article (only when NEWS_FULLTEXT is on) ----

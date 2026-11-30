@@ -1,3 +1,4 @@
+import asyncio
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -8,6 +9,7 @@ from sqlalchemy import text
 
 from .config import get_settings, on_host
 from .db import SessionLocal, engine
+from .services import news as news_service
 from .services import secret_store
 from .spa import SPAStaticFiles
 from .routers import achievements, admin, arena, assistant, feedback, auth, dashboard, dev_uploads, llm, news, packs, path, pictures, placement, progress, pronunciation, scenarios, sessions, teachers, users, vocab, vocab_test
@@ -17,7 +19,12 @@ async def lifespan(_app: FastAPI):
     """Keys set from the admin keys page replace the environment's, from the first request on."""
     with SessionLocal() as db:
         secret_store.apply_overrides(db)
-    yield
+    news_task = asyncio.create_task(news_service.scheduler_loop())
+    try:
+        yield
+    finally:
+        news_task.cancel()
+        await asyncio.gather(news_task, return_exceptions=True)
 
 
 app = FastAPI(title="Parlavo API", version="0.1.0", lifespan=lifespan)

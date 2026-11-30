@@ -6,6 +6,7 @@ import Buddy from './Buddy'
 import TopBar from './TopBar'
 import { isMascot } from './mascots'
 import Brand from './Brand'
+import { VERSION } from './version'
 import { GROUPS, groupOf, tabsFor } from './navGroups'
 import Segmented from './Segmented'
 import Chat from './Chat'
@@ -193,7 +194,7 @@ export default function App() {
     <div className={`shell${screen === 'chat' ? ' in-chat' : ''}`}>
       {screen !== 'onboard' && (
         <aside>
-          <Brand><LlmDot backend={backend} /></Brand>
+          <Brand onClick={() => (screen === 'home' ? window.location.reload() : (setAddReq(null), setNewsId(null), setScreen('home')))} />
           <nav>
             {GROUPS.filter((g) => g.id !== 'admin' || user.admin).map((g) => (
               <button key={g.id} className={groupOf(screen)?.id === g.id ? 'active' : ''} data-nav={g.id} onClick={() => (setAddReq(null), setNewsId(null), setScreen((g.pages.includes(screen) ? screen : (lastIn.current[g.id] ?? g.pages[0])) as Screen))}>
@@ -201,15 +202,21 @@ export default function App() {
               </button>
             ))}
           </nav>
-          <div className="me">
-            <button type="button" className="me-open" data-me-open aria-label={t('prof.title')} title={t('prof.title')} onClick={() => setProfileOpen(true)}>
-              <Avatar user={user} size={32} frame={user.settings.frame} />
-              <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name || t('common.learner')}</div>
-                <div style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{t('common.levelLabel', { level: user.level })}{backend.offline ? ` · ${t('common.offline')}` : ''}</div>
-              </div>
-            </button>
-            <button className="btn btn-ghost" onClick={logout} aria-label={t('common.logout')} title={t('common.logout')} style={{ padding: 6 }}><i className="ph ph-sign-out" style={{ fontSize: 18 }} /></button>
+          <div className="aside-foot">
+            <div className="me">
+              <button type="button" className="me-open" data-me-open aria-label={t('prof.title')} title={t('prof.title')} onClick={() => setProfileOpen(true)}>
+                <Avatar user={user} size={32} frame={user.settings.frame} />
+                <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                  <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name || t('common.learner')}</div>
+                  <div style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{t('common.levelLabel', { level: user.level })}{backend.offline ? ` · ${t('common.offline')}` : ''}</div>
+                </div>
+              </button>
+              <button className="btn btn-ghost" onClick={logout} aria-label={t('common.logout')} title={t('common.logout')} style={{ padding: 6 }}><i className="ph ph-sign-out" style={{ fontSize: 18 }} /></button>
+            </div>
+            <div className="sidebar-ver">
+              <span className="ver" title={`Version ${VERSION}`} data-version>v{VERSION}</span>
+              <LlmDot backend={backend} />
+            </div>
           </div>
         </aside>
       )}
