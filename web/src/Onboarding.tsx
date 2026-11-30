@@ -16,7 +16,8 @@ const muted = { color: 'var(--color-neutral-400)', maxWidth: 460 } as const
 
 export default function Onboarding({ backend, user, defaultName = '', onDone }: Props) {
   const { t, levelName } = useI18n()
-  const [step, setStep] = useState(0)
+  const guest = !user.account
+  const [step, setStep] = useState(guest ? 1 : 0)
   const [name, setName] = useState(user.name || defaultName)
   const [goals, setGoals] = useState(() => parseGoal(user.goal))
   const [qi, setQi] = useState(0)
@@ -24,7 +25,7 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
   const [result, setResult] = useState<PlacementResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const questions = useLoad(() => backend.placementQuestions())
+  const questions = useLoad(() => (guest ? Promise.resolve([]) : backend.placementQuestions()))
 
   async function guard(fn: () => Promise<void>) {
     setBusy(true)
@@ -58,6 +59,11 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
       setResult(r)
       setStep(3)
     })
+  const finishGuest = async (goal?: string) => {
+    if (goal) await backend.updateMe({ goal })
+    const done = await backend.submitPlacement([])
+    onDone(done.user)
+  }
   const back = () => (step === 2 && qi > 0 ? setQi(qi - 1) : setStep(step - 1))
   const next = <i className="ph ph-arrow-right" />
 
@@ -68,12 +74,12 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
         <LangSwitch />
       </div>
       <div style={{ display: 'flex', gap: 6 }}>
-        {[0, 1, 2, 3].map((i) => (
+        {(guest ? [1] : [0, 1, 2, 3]).map((i) => (
           <span key={i} style={{ width: 32, height: 3, borderRadius: 2, background: i <= step ? 'var(--color-accent)' : 'var(--color-neutral-800)' }} />
         ))}
       </div>
 
-      {step === 0 && (
+      {step === 0 && !guest && (
         <div style={col}>
           <h6 style={kicker}>{t('ob.welcome')}</h6>
           <h1 style={{ margin: 0 }}>{t('ob.headline')}</h1>
@@ -96,11 +102,18 @@ export default function Onboarding({ backend, user, defaultName = '', onDone }: 
           <p style={{ ...muted, margin: 0 }}>{t('goal.many')}</p>
           <GoalPicker value={goals} onChange={setGoals} />
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn btn-primary" disabled={busy || !goalText(goals)} onClick={() => guard(async () => (await backend.updateMe({ goal: goalText(goals) }), setQi(0), setAnswers([]), setStep(2)))}>
+            <button className="btn btn-primary" disabled={busy || !goalText(goals)} onClick={() => guard(async () => {
+              const goal = goalText(goals)
+              if (guest) return finishGuest(goal)
+              await backend.updateMe({ goal })
+              setQi(0)
+              setAnswers([])
+              setStep(2)
+            })}>
               {t('common.continue')} {next}
             </button>
-            <button className="btn btn-ghost" onClick={back}>{t('common.back')}</button>
-            <button className="btn btn-ghost" data-skip-goal disabled={busy} onClick={() => (setQi(0), setAnswers([]), setStep(2))}>{t('common.skip')}</button>
+            {!guest && <button className="btn btn-ghost" onClick={back}>{t('common.back')}</button>}
+            <button className="btn btn-ghost" data-skip-goal disabled={busy} onClick={() => guest ? guard(() => finishGuest()) : (setQi(0), setAnswers([]), setStep(2))}>{t('common.skip')}</button>
           </div>
         </div>
       )}
