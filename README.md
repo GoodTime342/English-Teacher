@@ -60,6 +60,8 @@ cd api && uv run pytest        # API
 cd web && npm test             # quiz and calendar logic (Node's built-in test runner, no extra packages)
 ```
 
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the API tests and the web app's lint, tests and build on every pull request and every push to `dev` and `main`, with the versions of the Dockerfile (Python 3.13, Node 22).
+
 If the API is not reachable the frontend falls back to a built-in **offline demo** (nothing is saved). With no `VITE_BOT_URL` the voice chat runs in **voice demo mode** (browser speech recognition and TTS, canned teacher replies); turn it off in Settings once the Pipecat bot is configured.
 
 ## Layout
