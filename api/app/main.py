@@ -12,7 +12,7 @@ from .db import SessionLocal, engine
 from .services import news as news_service
 from .services import secret_store
 from .spa import SPAStaticFiles
-from .routers import achievements, admin, arena, assistant, feedback, auth, dashboard, dev_uploads, llm, news, packs, path, pictures, placement, progress, pronunciation, scenarios, sessions, teachers, users, vocab, vocab_test
+from .routers import achievements, admin, arena, assistant, billing, feedback, auth, dashboard, dev_uploads, llm, news, packs, path, pictures, placement, progress, pronunciation, scenarios, sessions, teachers, users, vocab, vocab_test
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -44,7 +44,7 @@ def refuse_fake_tokens_on_render(fake_tokens: bool, environ) -> None:
 
 refuse_fake_tokens_on_render(get_settings().google_fake_tokens, os.environ)
 
-for r in (vocab_test.router, path.router, news.router, pronunciation.router, llm.router, assistant.router, auth.router, users.router, placement.router, scenarios.router, dashboard.router, sessions.router, teachers.router, vocab.router, packs.router, pictures.router, progress.router, achievements.router, dev_uploads.router, feedback.router, admin.router, arena.router):
+for r in (vocab_test.router, path.router, news.router, pronunciation.router, llm.router, assistant.router, auth.router, users.router, placement.router, scenarios.router, dashboard.router, sessions.router, teachers.router, vocab.router, packs.router, pictures.router, progress.router, achievements.router, dev_uploads.router, feedback.router, admin.router, arena.router, billing.router):
     app.include_router(r, prefix="/api")
 
 
