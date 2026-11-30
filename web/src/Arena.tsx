@@ -4,6 +4,7 @@ import Avatar from './Avatar'
 import type { Backend } from './backend'
 import { Pending, useLoad } from './hooks'
 import { useI18n, type Key } from './i18n'
+import Req from './Req'
 import Modal from './Modal'
 import Segmented from './Segmented'
 import { speak } from './speech'
@@ -463,7 +464,7 @@ export function Friends({ backend, sub, onSub, openDuel }: { backend: Backend; s
       </div>
 
       <div className="card elev-sm" style={{ padding: 20, gap: 10 }}>
-        <label htmlFor="fr-code" style={{ fontWeight: 500 }}>{t('arena.addTitle')}</label>
+        <label htmlFor="fr-code" style={{ fontWeight: 500 }}>{t('arena.addTitle')}<Req /></label>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input id="fr-code" className="input" data-friend-code value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder={t('arena.codePh')} style={{ flex: 1, minWidth: 180, textTransform: 'uppercase' }} />
           <button type="button" className="btn btn-primary" data-friend-add disabled={busy || !code.trim()} onClick={add}><i className="ph ph-user-plus" />{t('arena.send')}</button>

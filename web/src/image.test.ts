@@ -65,3 +65,10 @@ test('a profile picture keeps the whole cut, up to 1024 px, and is never enlarge
   assert.equal(avatarSide(700), 700)
   assert.equal(avatarSide(0), 1)
 })
+
+test('only PNG, JPEG and WebP up to 15 MB may be uploaded', async () => {
+  const { checkImageFile, IMAGE_INPUT_MAX_BYTES } = await import('./image.ts')
+  for (const type of ['image/png', 'image/jpeg', 'image/webp']) assert.doesNotThrow(() => checkImageFile(new Blob(['x'], { type })), type)
+  for (const type of ['image/gif', 'image/svg+xml', 'image/heic', 'application/pdf', '']) assert.throws(() => checkImageFile(new Blob(['x'], { type })), /image_invalid/, type)
+  assert.throws(() => checkImageFile(new Blob([new Uint8Array(IMAGE_INPUT_MAX_BYTES + 1)], { type: 'image/png' })), /image_too_big/)
+})
