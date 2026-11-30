@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { AuthApiError, forgotPassword, loginWithEmail, registerWithEmail, resendConfirmation, signInProblem, type SignIn } from './auth'
 import { useI18n, type Key } from './i18n'
+import Req from './Req'
 import EmailInput from './EmailInput'
 import { expandEmail } from './gmailHint'
 import { isEmail } from './session'
@@ -80,7 +81,7 @@ export default function EmailForm({ mode, askName = false, canReset = false, onD
 
   const field = (key: 'name' | 'email' | 'password', label: Key, input: React.ReactNode) => (
     <div className="field">
-      <label htmlFor={`${id}-${key}`}>{t(label)}</label>
+      <label htmlFor={`${id}-${key}`}>{t(label)}<Req /></label>
       {input}
       {errors[key] && <div role="alert" data-ef-error={key} style={{ color: 'var(--color-danger)', fontSize: 12, marginTop: 4 }}>{t(errors[key]!)}</div>}
     </div>

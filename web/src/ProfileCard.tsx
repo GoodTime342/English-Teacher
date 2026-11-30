@@ -5,6 +5,7 @@ import { IMAGE_ERRORS } from './AddWord'
 import GoalPicker from './GoalPicker'
 import { goalText, parseGoal } from './goals'
 import { useI18n } from './i18n'
+import Req from './Req'
 import { IMAGE_ACCEPT, checkImageFile, imageProblem, type Crop } from './image'
 import Modal from './Modal'
 import ProfileLook from './ProfileLook'
@@ -101,8 +102,8 @@ export default function ProfileCard({ user, onSave, onAvatar, onSetting }: Props
         </Modal>
       )}
       <div className="field">
-        <label htmlFor="pf-name">{t('prof.name')}</label>
-        <input id="pf-name" className="input" value={name} maxLength={80} autoComplete="name" onChange={(e) => (setName(e.target.value), setNote(null))} />
+        <label htmlFor="pf-name">{t('prof.name')}<Req /></label>
+        <input id="pf-name" aria-required="true" className="input" value={name} maxLength={80} autoComplete="name" onChange={(e) => (setName(e.target.value), setNote(null))} />
       </div>
       <div className="field">
         <label>{t('prof.goal')}</label>

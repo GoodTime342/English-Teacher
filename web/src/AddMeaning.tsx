@@ -4,6 +4,7 @@ import { pickedFor, pictureChoice, posLevelChoice, startDefinition, textFor, toC
 import type { Backend } from './backend'
 import { senses as splitSenses } from './dictionary'
 import { useI18n, type Key } from './i18n'
+import Req from './Req'
 import { imageProblem, resizeImage } from './image'
 import Modal from './Modal'
 import PictureButton from './PictureButton'
@@ -113,7 +114,7 @@ export default function AddMeaning({ backend, entry, only, busy, error, onSave, 
         )}
 
         <div className="field">
-          <label htmlFor="add-def" style={{ fontWeight: 600 }}>{t('addm.definition')}</label>
+          <label htmlFor="add-def" style={{ fontWeight: 600 }}>{t('addm.definition')}{all.length === 0 && <Req />}</label>
           <textarea id="add-def" data-add-definition className="input" rows={3} maxLength={500} value={definition} placeholder={all.length ? '' : t('addm.noMeaning')} onChange={(e) => (setDefinition(e.target.value), setTyped(true))} style={{ borderRadius: 14, padding: 12 }} />
           <div className="card-meta">{t('addm.hint')}</div>
         </div>

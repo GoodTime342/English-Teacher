@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Backend } from './backend'
 import { Pending, useLoad } from './hooks'
 import { useI18n } from './i18n'
+import Req from './Req'
 import Segmented from './Segmented'
 import ShadowModal from './ShadowModal'
 import { BY_LEVEL, SHADOW_LEVELS, cleanSentence, fromWords, type ShadowLevel } from './shadow'
@@ -78,7 +79,7 @@ function Own({ go }: Go) {
   const ok = cleanSentence(text)
   return (
     <div data-shadow-text style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 560 }}>
-      <label htmlFor="shadow-text" style={{ fontSize: 13 }}>{t('pron.textLabel')}</label>
+      <label htmlFor="shadow-text" style={{ fontSize: 13 }}>{t('pron.textLabel')}<Req /></label>
       <textarea id="shadow-text" className="input" value={text} maxLength={160} rows={2} onChange={(e) => setText(e.target.value)} placeholder={t('pron.textPh')} style={{ borderRadius: 18, padding: 12 }} />
       {text.trim() && !ok && <div role="alert" style={{ fontSize: 12, color: 'var(--color-danger)' }}>{t('pron.textBad')}</div>}
       <div style={{ display: 'flex' }}>{ok ? go(ok) : <button className="btn btn-secondary" disabled><i className="ph ph-waveform" />{t('shadow.practise')}</button>}</div>
