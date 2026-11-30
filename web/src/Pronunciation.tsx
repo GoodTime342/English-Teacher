@@ -3,6 +3,7 @@ import type { Backend } from './backend'
 import CoachModal, { band } from './CoachModal'
 import { useLoad, Pending } from './hooks'
 import { useI18n, type Key } from './i18n'
+import Req from './Req'
 import PronounceButtons from './PronounceButtons'
 import Segmented from './Segmented'
 import type { PronProgress, PronResult, PronSound, PronWord } from './types'
@@ -163,7 +164,7 @@ function OwnText({ mic }: { mic: Row['mic'] }) {
   const ok = clean.length > 0 && /^[A-Za-z0-9 ,.'’!?;:-]+$/.test(clean) && /[A-Za-z]/.test(clean)
   return (
     <div data-pron-text style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 560 }}>
-      <label htmlFor="pron-text" style={{ fontSize: 13 }}>{t('pron.textLabel')}</label>
+      <label htmlFor="pron-text" style={{ fontSize: 13 }}>{t('pron.textLabel')}<Req /></label>
       <textarea id="pron-text" className="input" value={text} maxLength={200} rows={2} onChange={(e) => setText(e.target.value)} placeholder={t('pron.textPh')} style={{ borderRadius: 18, padding: 12 }} />
       {clean && !ok && <div role="alert" style={{ fontSize: 12, color: 'var(--color-danger)' }}>{t('pron.textBad')}</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>{ok ? mic(clean) : <button className="btn btn-secondary" disabled><i className="ph ph-microphone" />{t('coach.practise')}</button>}</div>

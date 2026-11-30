@@ -1,6 +1,18 @@
 // Shrinking a picture in the browser before it is uploaded, so a phone photo of 4 MB becomes about 30 KB.
 import { apiErrorCode } from './wordForm.ts'
 
+/** What may be uploaded as a picture (the API accepts exactly these: ALLOWED_TYPES in api/app/services/storage.py). The picker offers only them, and
+ *  a file of another kind that gets in anyway (drag and drop, paste) is refused before anything is done with it. */
+export const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp'
+export const IMAGE_TYPES = IMAGE_ACCEPT.split(',')
+export const IMAGE_INPUT_MAX_BYTES = 15_000_000 // a picked file bigger than this is not even opened (it is shrunk afterwards, so this only stops a huge file)
+
+/** Throws 'image_invalid' (not a PNG, JPEG or WebP) or 'image_too_big' (over 15 MB) for a file that may not be uploaded. */
+export function checkImageFile(file: Blob): void {
+  if (!IMAGE_TYPES.includes(file.type)) throw new Error('image_invalid')
+  if (file.size > IMAGE_INPUT_MAX_BYTES) throw new Error('image_too_big')
+}
+
 export const IMAGE_MAX_SIDE = 480
 export const IMAGE_MAX_BYTES = 150_000 // the same as MAX_IMAGE_BYTES in api/app/services/storage.py
 const FORMATS = ['image/webp', 'image/jpeg'] // what the canvas can write; the API also accepts png
@@ -72,6 +84,7 @@ const encodeSmall = (canvas: HTMLCanvasElement) => encodeBest(canvas, IMAGE_MAX_
 /** A profile picture: the chosen square (the middle one by default) of any picture the browser can open, as sharp as it can be (up to 1024 px,
  *  never enlarged, WebP at the highest quality that fits in 1.5 MB). Throws 'image_unreadable' or 'image_too_big'. */
 export async function resizeSquare(file: Blob, crop: Crop = CENTRED, side = AVATAR_SIDE): Promise<Blob> {
+  checkImageFile(file)
   let bitmap: ImageBitmap
   try {
     bitmap = await createImageBitmap(file)
@@ -97,6 +110,7 @@ export const SHOT_MAX_BYTES = 1_500_000 // under what the server accepts for fee
 
 /** A screenshot for the feedback form: as sharp as it can be (up to 1600 px, never enlarged), at most 1.5 MB. Throws 'image_unreadable' or 'image_too_big'. */
 export async function resizeScreenshot(file: Blob): Promise<Blob> {
+  checkImageFile(file)
   let bitmap: ImageBitmap
   try {
     bitmap = await createImageBitmap(file)
@@ -121,6 +135,7 @@ export async function resizeScreenshot(file: Blob): Promise<Blob> {
 
 /** Any picture the browser can open -> a small WebP (JPEG where WebP cannot be written). Throws 'image_unreadable' or 'image_too_big'. */
 export async function resizeImage(file: Blob): Promise<Blob> {
+  checkImageFile(file)
   let bitmap: ImageBitmap
   try {
     bitmap = await createImageBitmap(file)

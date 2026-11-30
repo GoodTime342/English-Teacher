@@ -15,6 +15,7 @@ import { Admin, ArenaPage, Board, Friends, LearningPath, News, Pronunciation, Sh
 import { toApiLang, useI18n, type Key } from './i18n'
 import Landing from './Landing'
 import Onboarding from './Onboarding'
+import { markAskGoal, takeAskGoal } from './askGoal'
 import GuideTour from './GuideTour'
 import LevelUp from './LevelUp'
 import QuickActions from './QuickActions'
@@ -59,6 +60,7 @@ export default function App() {
   // Demo mode fakes the voice bot; it starts on until VITE_BOT_URL is configured.
   const [demo, setDemo] = useState(!config.botUrl)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [goalOnly, setGoalOnly] = useState(false) // a guest has just made an account: only the goal is asked (a guest is asked nothing)
   const [tour, setTour] = useState(false) // the guided tour: right after onboarding, and from Settings
   const [addReq, setAddReq] = useState<{ word: string; n: number } | null>(null) // a word to put in the add form on the Vocabulary page
 
@@ -71,7 +73,7 @@ export default function App() {
     setBootError('')
     detectBackend()
       .then(async (b) => {
-        const u = await b.me()
+        let u = await b.me()
         if (session.account && !u.account) {
           // signed in with Google here, but the server no longer has the session (it ran out, or was ended elsewhere)
           clearSession()
@@ -79,12 +81,16 @@ export default function App() {
           setNotice('login.expired')
           return
         }
+        // A guest is asked nothing: they go straight in at the lowest level (the same as skipping everything). The goal is asked after they make an account.
+        if (!u.onboarded && !u.account) u = await b.submitPlacement([]).then((r) => r.user, () => u)
+        const ask = !!u.account && u.onboarded && takeAskGoal()
+        setGoalOnly(ask)
         setBackend(b)
         setUser(u)
         const where = parsePath(window.location.pathname) // a reload (or a link) opens the page in the address
         const page = where.page === 'landing' && justSignedIn.current ? 'home' : where.page
         justSignedIn.current = false
-        setScreen(!u.onboarded ? 'onboard' : page === 'admin' && !u.admin ? 'home' : page)
+        setScreen(!u.onboarded || ask ? 'onboard' : page === 'admin' && !u.admin ? 'home' : page)
         setNewsId(u.onboarded ? where.article : null)
         setSub(u.onboarded && !(where.page === 'admin' && !u.admin) ? where.sub : null)
       })
@@ -219,7 +225,7 @@ export default function App() {
         {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
         <VerifyBanner user={user} onUser={setUser} />
         {tabs.length > 0 && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}
-        {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} onDone={(u) => (setUser(u), setScreen('home'), setTour(true))} />}
+        {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} goalOnly={goalOnly} onDone={(u) => (setUser(u), setGoalOnly(false), setScreen('home'), setTour(!goalOnly))} />}
         {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
         {screen === 'path' && <Suspense fallback={null}><LearningPath backend={backend} user={user} onStart={start} go={setScreen} /></Suspense>}
         {screen === 'scen' && <Scenarios backend={backend} onStart={start} />}
@@ -250,7 +256,7 @@ export default function App() {
         {screen === 'board' && <Suspense fallback={null}><Board backend={backend} go={setScreen} /></Suspense>}
         {screen === 'friends' && <Suspense fallback={null}><Friends backend={backend} sub={sub} onSub={setSub} openDuel={(id) => (setScreen('arena'), setSub(`duel/${id}`))} /></Suspense>}
         {screen === 'admin' && user.admin && <Suspense fallback={null}><Admin backend={backend} sub={sub} onSub={setSub} /></Suspense>}
-        {screen === 'settings' && <Settings backend={backend} user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={logout} />}
+        {screen === 'settings' && <Settings backend={backend} user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), markAskGoal(r.user.goal), window.location.reload())} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={logout} />}
       </main>
       {screen !== 'onboard' && <LevelUp backend={backend} screen={screen} />}
       {tour && screen !== 'onboard' && <GuideTour go={setScreen} onClose={() => setTour(false)} />}
