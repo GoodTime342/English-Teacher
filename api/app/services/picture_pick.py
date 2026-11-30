@@ -24,10 +24,42 @@ BAD_TITLE = ("logo", "screenshot", "poster", "album", "cover", "wallpaper", "sta
 CONCRETE_KINDS = {"noun.animal", "noun.food", "noun.plant", "noun.artifact", "noun.body", "noun.object", "noun.substance"}
 
 
+_wordnet: bool | None = None  # whether WordNet's data could be loaded (checked once)
+
+
+def wordnet_ready() -> bool:
+    """Whether WordNet can be used. Its data does not come with the nltk package: it is downloaded the first time (to ~/nltk_data, as
+    scripts/import_vocab does). False when it is missing and cannot be downloaded (no network): without it every noun would look like an
+    idea, so the picture filler must stop and say so instead of passing every word over."""
+    global _wordnet
+    if _wordnet is None:
+        _wordnet = _load_wordnet() or (_download_wordnet() and _load_wordnet())
+    return _wordnet
+
+
+def _load_wordnet() -> bool:
+    try:
+        from nltk.corpus import wordnet as wn
+
+        wn.ensure_loaded()
+        return True
+    except (ImportError, LookupError, OSError):
+        return False
+
+
+def _download_wordnet() -> bool:
+    try:
+        import nltk
+
+        return bool(nltk.download("wordnet", quiet=True))
+    except Exception:  # noqa: BLE001 - no network, a read-only home folder: WordNet is simply not there
+        return False
+
+
 def is_concrete(word: str, pos: str) -> bool:
     """A noun for a thing you can photograph (an animal, food, a plant, an object, a part of the body), going by the kind of its
     first (commonest) meaning in WordNet. Anything else (verbs, adjectives, ideas, acts, people) gets no automatic picture: a
-    photo search for those finds anything that happens to carry the word. False too when WordNet is not available."""
+    photo search for those finds anything that happens to carry the word. False too when WordNet is not available (see wordnet_ready)."""
     if pos != "noun":
         return False
     try:

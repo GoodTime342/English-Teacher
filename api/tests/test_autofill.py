@@ -358,3 +358,17 @@ def test_the_command_runs_and_reports(client, capsys, monkeypatch):
     out = capsys.readouterr().out
     assert "1 words passed over" in out and "done: 1 filled, 1 with no good match, 0 that would not download; 0 words still wait" in out and "filled: penguin (noun)" in out
     assert len(storage.files) == 1
+
+
+def test_without_wordnet_the_command_stops_and_says_so_instead_of_passing_every_word_over(client, capsys, monkeypatch):
+    with SessionLocal() as db:
+        shared(db, "penguin")
+    image_storage.set_storage(Storage())
+    image_search.set_provider(Provider({"penguin": [good("penguin")]}))
+    monkeypatch.setattr(autofill, "wordnet_ready", lambda: False)
+    with SessionLocal() as db, pytest.raises(autofill.WordNetMissing):
+        autofill.fill(db, Provider({}), Storage(), limit=5, pause=0)
+    assert fill_images.main(["--limit", "10", "--pause", "0"]) == 2
+    assert "WordNet is not installed" in capsys.readouterr().out
+    with SessionLocal() as db:  # a learner's own run does not need WordNet
+        autofill.fill(db, Provider({}), Storage(), limit=5, pause=0, concrete_only=False, lenient=True)

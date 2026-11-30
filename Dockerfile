@@ -9,7 +9,8 @@ ARG VITE_BOT_URL
 RUN npm run build
 
 FROM python:3.13-slim
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+# A fixed uv, so two builds of the same commit install the same way (raise it on purpose, together with uv.lock if needed)
+COPY --from=ghcr.io/astral-sh/uv:0.12.1 /uv /usr/local/bin/uv
 WORKDIR /app
 COPY api/pyproject.toml api/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
