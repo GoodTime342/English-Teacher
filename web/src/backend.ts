@@ -180,6 +180,7 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
     method: init.method ?? 'GET',
     headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId() },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    credentials: 'include',
   })
   if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
   if (r.status === 204) return undefined as T

@@ -6,7 +6,6 @@ import Buddy from './Buddy'
 import TopBar from './TopBar'
 import { isMascot } from './mascots'
 import Brand from './Brand'
-import { VERSION } from './version'
 import { GROUPS, groupOf, tabsFor } from './navGroups'
 import Segmented from './Segmented'
 import Chat from './Chat'
@@ -22,7 +21,6 @@ import QuickActions from './QuickActions'
 import { Home, Progress, Scenarios, Settings, Summary, Vocab } from './Screens'
 import { clearSession, getSession, saveSession, type MockSession } from './session'
 import { resizeSquare, type Crop } from './image'
-import LlmDot from './LlmDot'
 import Modal from './Modal'
 import ProfileCard from './ProfileCard'
 import { setPace } from './speech'
@@ -130,8 +128,9 @@ export default function App() {
   }, [savedPace])
 
   const login = (s: MockSession) => (saveSession(s), (justSignedIn.current = true), setSession(s))
-  const logout = () => {
-    if (session?.account || user?.account) signOut().catch(() => undefined) // ends the session on the server and clears its cookie
+  const logout = async () => {
+    // Clear any server cookie even when the local session says guest; a stale account cookie must not win over the next login.
+    await signOut().catch(() => undefined)
     clearSession()
     setSession(null)
     setUser(null)
@@ -213,10 +212,6 @@ export default function App() {
               </button>
               <button className="btn btn-ghost" onClick={logout} aria-label={t('common.logout')} title={t('common.logout')} style={{ padding: 6 }}><i className="ph ph-sign-out" style={{ fontSize: 18 }} /></button>
             </div>
-            <div className="sidebar-ver">
-              <span className="ver" title={`Version ${VERSION}`} data-version>v{VERSION}</span>
-              <LlmDot backend={backend} />
-            </div>
           </div>
         </aside>
       )}
@@ -255,7 +250,7 @@ export default function App() {
         {screen === 'board' && <Suspense fallback={null}><Board backend={backend} go={setScreen} /></Suspense>}
         {screen === 'friends' && <Suspense fallback={null}><Friends backend={backend} sub={sub} onSub={setSub} openDuel={(id) => (setScreen('arena'), setSub(`duel/${id}`))} /></Suspense>}
         {screen === 'admin' && user.admin && <Suspense fallback={null}><Admin backend={backend} sub={sub} onSub={setSub} /></Suspense>}
-        {screen === 'settings' && <Settings user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={logout} />}
+        {screen === 'settings' && <Settings backend={backend} user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), window.location.reload())} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={logout} />}
       </main>
       {screen !== 'onboard' && <LevelUp backend={backend} screen={screen} />}
       {tour && screen !== 'onboard' && <GuideTour go={setScreen} onClose={() => setTour(false)} />}
