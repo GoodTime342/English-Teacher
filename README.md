@@ -90,5 +90,5 @@ A **502** from Render means the container is not answering: check the service **
 - Pipecat bot: lives in the Talkwise-Bot repo (Pipecat on Modal, audio through Daily, speech-to-text from Audio-Engine, Gemini for Emma). Set `VITE_BOT_URL` to the bot's `/start` URL at build time (a URL ending in `/api/offer` selects SmallWebRTC for a local bot instead). Request fields: `level`, `scenario`, `ui_lang` (`en` or `vi`) and `pace` (`slow`, `normal`, `fast`). Still open: text input for typed messages, and the bot's spoken voice (TTS is off for now, so Emma answers in text)
 - Scenarios made by the DailyDialog importer have no Vietnamese text yet and show in English (the importer could draft it)
 - The offline demo still has only 4 placement questions and 6 scenarios
-- Timezone-aware streaks (days are UTC today)
+- Days follow one time zone for the whole app (`APP_TIMEZONE`, Vietnam by default), not each learner's own
 - Scenarios and vocabulary beyond the seed need the importers run against the real database

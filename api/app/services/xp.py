@@ -3,15 +3,16 @@
 Speaking keeps its old rule, worked out from what is already stored: 2 XP a minute spoken and 20 a finished conversation (see
 badges.XP_PER_MINUTE). Everything else is an xp_events row written when it happens: a word reviewed (the first time that day, as for
 the daily goal), a new word learned, a pronunciation or shadowing try that was scored, a duel played and a duel won. Each kind has a
-daily cap, so repeating one thing cannot buy a place on the leaderboard. Weeks start on Monday (UTC, like the rest of the activity).
+daily cap, so repeating one thing cannot buy a place on the leaderboard. Weeks start on Monday (in the app's time zone, see clock.py).
 """
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as Db
 
 from ..models import DailyActivity, Session, User, XpEvent
+from . import clock
 
 XP_PER_MINUTE = 2
 XP_PER_SESSION = 20
@@ -26,7 +27,7 @@ RULES = {
 
 
 def today() -> date:
-    return datetime.now(timezone.utc).date()
+    return clock.today()
 
 
 def week_start(day: date) -> date:
@@ -50,7 +51,7 @@ def _speaking(db: Db, user_ids: list, since: date | None) -> dict:
     done = select(Session.user_id, func.count()).where(Session.user_id.in_(user_ids), Session.status == "done")
     if since:
         secs = secs.where(DailyActivity.day >= since)
-        done = done.where(Session.ended_at >= datetime.combine(since, datetime.min.time(), tzinfo=timezone.utc))
+        done = done.where(Session.ended_at >= clock.day_start(since))
     out = {u: 0 for u in user_ids}
     for u, s in db.execute(secs.group_by(DailyActivity.user_id)):
         out[u] += int(s or 0) // 60 * XP_PER_MINUTE

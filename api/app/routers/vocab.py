@@ -15,7 +15,7 @@ from ..config import get_settings
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
 from ..schemas import CEFR_LEVELS, my_image, word_image, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
-from ..services import activity, image_fetch, meaning_search, picture_job, senses, srs, translate, word_level, xp
+from ..services import activity, clock, image_fetch, meaning_search, picture_job, senses, srs, translate, word_level, xp
 from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
 
@@ -85,7 +85,7 @@ def my_vocab(user: CurrentUser, db: DbDep):
 @router.get("/progress")
 def vocab_progress(user: CurrentUser, db: DbDep):
     """Today's word reviews against the daily goal, the streak of days that reached it, and the last 7 days."""
-    return activity.vocab_progress(db, user, _now().date())
+    return activity.vocab_progress(db, user, clock.today(_now()))
 
 
 @router.get("/schedule")
@@ -99,7 +99,7 @@ def review_schedule(user: CurrentUser, db: DbDep):
         return uv.due_at if uv.due_at.tzinfo else uv.due_at.replace(tzinfo=timezone.utc)
 
     counts = [0] * (srs.MAX_LEVEL + 1)
-    forecast = {(now + timedelta(days=i)).date(): 0 for i in range(7)}
+    forecast = {clock.local_date(now + timedelta(days=i)): 0 for i in range(7)}
     upcoming = []
     due_now = 0
     for uv in rows:
@@ -111,8 +111,8 @@ def review_schedule(user: CurrentUser, db: DbDep):
             due_now += 1
         else:
             upcoming.append(d)
-            if d.date() in forecast:
-                forecast[d.date()] += 1
+            if clock.local_date(d) in forecast:
+                forecast[clock.local_date(d)] += 1
     return {
         "total": len(rows),
         "due_now": due_now,
@@ -386,8 +386,8 @@ def learn_word(word_id: int, body: LearnIn, user: CurrentUser, db: DbDep):
         raise HTTPException(404, "Word is not in your list")
     now = _now()
     if srs.is_new(uv):
-        activity.add_review(db, user, now.date())  # learning a word counts toward the day's goal like a review
-        xp.add(db, user, "learn", now.date())
+        activity.add_review(db, user, clock.local_date(now))  # learning a word counts toward the day's goal like a review
+        xp.add(db, user, "learn", clock.local_date(now))
         srs.start(uv, body.known, now)
         db.commit()
     return vocab_out(uv, srs.is_learned(uv), now)
@@ -400,9 +400,9 @@ def review_word(word_id: int, body: ReviewIn, user: CurrentUser, db: DbDep):
         raise HTTPException(404, "Word is not in your review list")
     now = _now()
     last = uv.last_reviewed
-    if last is None or (last if last.tzinfo else last.replace(tzinfo=timezone.utc)).date() != now.date():
-        activity.add_review(db, user, now.date())  # the first time this word is reviewed today: it counts toward the day's goal
-        xp.add(db, user, "review", now.date())
+    if last is None or clock.local_date(last) != clock.local_date(now):
+        activity.add_review(db, user, clock.local_date(now))  # the first time this word is reviewed today: it counts toward the day's goal
+        xp.add(db, user, "review", clock.local_date(now))
     srs.review(uv, body.grade, now)
     db.commit()
     return vocab_out(uv, srs.is_learned(uv), now)

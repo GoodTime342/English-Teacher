@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     public_url: str = ""
     email_signup: bool = True  # accounts with an email and password (off: the old demo login form shows when Google is not set up)
     session_days: int = 30  # how long a sign-in lasts
+    # Where the app's day begins and ends (services/clock.py): streaks, the daily goal, XP caps, the leaderboard's week. An IANA name.
+    app_timezone: str = "Asia/Ho_Chi_Minh"
     cookie_secure: str = "auto"  # the session cookie's Secure flag: auto (when the request came over https), true or false
     # How many proxies in front of the app each add the address they received to X-Forwarded-For. The sign-in limits count attempts per address:
     # with 0 the first address is used, which a caller can write himself, so a new fake one per request escapes the limit. With 1 (one proxy,

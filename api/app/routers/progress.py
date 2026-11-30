@@ -1,11 +1,10 @@
-from datetime import datetime, timezone
 
 from fastapi import APIRouter
 from sqlalchemy import select
 
 from ..deps import CurrentUser, DbDep
 from ..models import Session
-from ..services import activity
+from ..services import activity, clock
 from ..services.levels import LEVELS
 from ..services.vocab_test import LEVEL_STARTS
 
@@ -16,7 +15,7 @@ FROM = dict(LEVEL_STARTS)  # the vocabulary size where each level starts: the sa
 
 @router.get("/progress")
 def progress(user: CurrentUser, db: DbDep):
-    today = datetime.now(timezone.utc).date()
+    today = clock.today()
     cur = LEVELS.index(user.level)
     levels = [
         {"level": lv, "words_from": FROM[lv], "state": "done" if i < cur else "current" if i == cur else "locked", "percent": user.level_points if i == cur else (100 if i < cur else 0)}

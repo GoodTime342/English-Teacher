@@ -5,7 +5,9 @@ import pytest
 
 from app.db import SessionLocal
 from app.models import VocabWord
+from app.config import get_settings
 from app.routers import vocab
+from app.services import clock as app_clock
 
 
 @pytest.fixture()
@@ -80,7 +82,8 @@ def test_a_word_often_forgotten_waits_less(client, clock):
     assert r["srs_level"] == 4 and due(r) - clock["t"] == timedelta(days=3) * 0.9
 
 
-def test_the_schedule_counts_the_words_by_level_and_forecasts_the_week(client, clock):
+def test_the_schedule_counts_the_words_by_level_and_forecasts_the_week(client, clock, monkeypatch):
+    monkeypatch.setattr(get_settings(), "app_timezone", "Asia/Ho_Chi_Minh")  # 09:00 UTC is 16:00 there: two hours later is still today
     me = enough_words(client)
     ids = [w["id"] for w in me][:4]
     review(client, ids[0], "good")  # level 1, due in 2 hours (today)
@@ -93,7 +96,7 @@ def test_the_schedule_counts_the_words_by_level_and_forecasts_the_week(client, c
     assert [x["wait_hours"] for x in s["levels"]] == [2, 24, 48, 72, 120, 192]
     assert s["new"] == len(me) - 3 and s["due_now"] == 0 and s["learned"] == 1  # new words wait for the learning step: none is due
     f = {x["date"]: x["count"] for x in s["forecast"]}
-    today = clock["t"].date()
+    today = app_clock.local_date(clock["t"])
     assert len(f) == 7 and f[today.isoformat()] == 1 and f[(today + timedelta(days=1)).isoformat()] == 1 and f[(today + timedelta(days=2)).isoformat()] == 1
     assert datetime.fromisoformat(s["next_due_at"]) == clock["t"] + timedelta(hours=2)
 
