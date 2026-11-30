@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './dictionary'
 import { scriptedAssistant, scriptedReply } from './chatReply'
@@ -38,10 +38,6 @@ export interface Backend {
   adminRevealKey(name: string): Promise<{ name: string; value: string }>
   /** Ask Render to redeploy now (a deploy hook), without saving anything. */
   adminRedeploy(): Promise<{ deploy: AdminKeysSaved['deploy'] }>
-  /** Credits and the monthly plan, paid through PayOS: the price list with the learner's balance, starting a payment (the page then goes to `checkout_url`), and one order's state (asks PayOS, so a paid order is settled when the learner comes back). */
-  billing(): Promise<BillingInfo>
-  checkout(product: string): Promise<{ checkout_url: string }>
-  billingOrder(code: number, cancelled?: boolean): Promise<BillingOrderState>
   adminFeedback(status: FeedbackStatus | 'all', offset?: number): Promise<AdminFeedbackPage>
   adminSetFeedback(id: number, status: FeedbackStatus): Promise<void>
   adminDeleteFeedback(id: number): Promise<void>
@@ -222,9 +218,6 @@ export const apiBackend: Backend = {
   adminClearKey: (name) => call(`/admin/keys/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   adminRevealKey: (name) => call(`/admin/keys/${encodeURIComponent(name)}/reveal`, { method: 'POST' }),
   adminRedeploy: () => call('/admin/redeploy', { method: 'POST' }),
-  billing: () => call('/billing'),
-  checkout: (product) => call('/billing/checkout', { method: 'POST', body: { product } }),
-  billingOrder: (code, cancelled) => call(`/billing/orders/${code}${cancelled ? '?cancelled=true' : ''}`),
   adminFeedback: (status, offset = 0) => call(`/admin/feedback?status=${status}&limit=30&offset=${offset}`),
   adminSetFeedback: async (id, status) => void (await call(`/admin/feedback/${id}`, { method: 'PATCH', body: { status } })),
   adminDeleteFeedback: async (id) => void (await call(`/admin/feedback/${id}`, { method: 'DELETE' })),
@@ -411,9 +404,6 @@ export function createOfflineBackend(): Backend {
     adminClearKey: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminRevealKey: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminRedeploy: async () => { throw new Error('403 {"detail":"forbidden"}') },
-    billing: async () => ({ enabled: false, account: false, credits: 0, premium: false, premium_until: null, products: [], orders: [] }), // no server, nothing to buy from
-    checkout: async () => { throw new Error('503 {"detail":"payments_not_set_up"}') },
-    billingOrder: async () => { throw new Error('404 {"detail":"order_not_found"}') },
     adminFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminSetFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminDeleteFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },
