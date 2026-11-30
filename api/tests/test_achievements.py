@@ -1,8 +1,9 @@
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 
 from app.db import SessionLocal
 from app.models import DailyActivity, VocabWord
+from app.services import clock
 from app.services.activity import current_streak, longest_streak
 from app.services.badges import BADGES
 
@@ -15,7 +16,7 @@ CLEAN = [
 
 
 def today() -> date:
-    return datetime.now(timezone.utc).date()
+    return clock.today()  # the app's day, as the streak counts it
 
 
 def add_days(client, offsets_seconds: dict[int, int]) -> None:

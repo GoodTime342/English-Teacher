@@ -11,7 +11,7 @@ from ..config import get_settings
 from ..deps import CurrentUser, DbDep
 from ..models import Message, Scenario, Session, TeacherPersona, VocabWord
 from ..schemas import SessionComplete, SessionCreate, SessionReply, scenario_out, session_out, user_out
-from ..services import activity, analysis, badges, chatbot, learner, english_tutor
+from ..services import activity, analysis, badges, chatbot, clock, learner, english_tutor
 from ..services.levels import apply_session_score
 from .vocab import enroll, visible_to
 
@@ -113,14 +113,14 @@ def complete(session_id: uuid.UUID, body: SessionComplete, user: CurrentUser, db
     s.analysis = result.model_dump()
 
     old, new = apply_session_score(user, result.score) if any(m["role"] == "user" for m in msgs) else (user.level, user.level)
-    activity.add_seconds(db, user, s.ended_at.date(), body.seconds)
+    activity.add_seconds(db, user, clock.local_date(s.ended_at), body.seconds)
 
     # Target words and new words that exist in the vocabulary list join the review queue.
     spellings = {w.lower() for w in s.scenario.targets} | {w.word.lower() for w in result.new_words}
     word_ids = db.scalars(select(VocabWord.id).where(visible_to(user), func.lower(VocabWord.word).in_(spellings))).all()
     enroll(db, user, list(word_ids))
 
-    new_badges = badges.award(db, user, s.ended_at.date())
+    new_badges = badges.award(db, user, clock.local_date(s.ended_at))
 
     db.commit()
     return {**session_out(s), "level_change": {"from": old, "to": new} if old != new else None, "new_badges": new_badges, "user": user_out(user)}

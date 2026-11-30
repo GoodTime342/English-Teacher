@@ -1,12 +1,12 @@
 """Today's word reviews against the daily goal, and the streak of days that reached it."""
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 
 import pytest
 
 from app.db import SessionLocal
 from app.models import DailyActivity, User, VocabWord
 from app.routers import vocab
-from app.services import activity
+from app.services import activity, clock as app_clock
 
 GOAL = activity.REVIEW_TARGET
 TODAY = date(2026, 10, 25)
@@ -72,8 +72,8 @@ def test_the_week_lists_seven_days_ending_today(client):
 @pytest.fixture()
 def clock(monkeypatch):
     """Control what time the API thinks it is."""
-    # today (09:00 UTC), not a fixed date: the dashboard reads the real date, so a fixed one stops agreeing with it the next day
-    now = {"t": datetime.now(timezone.utc).replace(hour=9, minute=0, second=0, microsecond=0)}
+    # 09:00 today in the app's time zone, not a fixed date: the dashboard reads the real date, so a fixed one stops agreeing with it the next day
+    now = {"t": app_clock.day_start(app_clock.today()) + timedelta(hours=9)}
     monkeypatch.setattr(vocab, "_now", lambda: now["t"])
     return now
 

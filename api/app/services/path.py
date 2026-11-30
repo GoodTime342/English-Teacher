@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session as Db
 
 from ..config import get_settings
 from ..models import DailyActivity, LearningPath, PronunciationAttempt, Scenario, Session, User, UserVocab, now
-from . import activity, learner, levels, srs
+from . import activity, clock, learner, levels, srs
 from .gemini import Gemini
 from .pronunciation import BASIC_WORDS
 
@@ -175,7 +175,7 @@ def llm_text(skeleton: list[dict], prof: dict, target: str, minutes: int, ui_lan
 def build(db: Db, user: User, target: str, minutes: int, today: date | None = None) -> tuple[dict, str]:
     """The plan for this learner and who wrote its texts. The stages' levels, weeks and scenarios are always valid: whatever the model
     writes is checked against them, and anything missing is filled from the templates."""
-    today = today or datetime.now(timezone.utc).date()
+    today = today or clock.today()
     ui_lang = (user.settings or {}).get("ui_lang", "English")
     weeks = weeks_for_levels(user, target, minutes, recent_scores(db, user))
     skeleton = [{**w, "candidates": [{"id": s.id, "title": s.title} for s in candidates(db, w["level"])]} for w in weeks]
@@ -235,8 +235,8 @@ def pronunciation_task(db: Db, user: User) -> str:
 def today_tasks(db: Db, user: User, row: LearningPath, today: date | None = None) -> list[dict]:
     """What to do today, in the order to do it, within the minutes given (the first two are always offered). `done` comes from the
     day's activity; reading has no way of being counted, so it is never marked."""
-    today = today or datetime.now(timezone.utc).date()
-    start = datetime.combine(today, datetime.min.time(), tzinfo=timezone.utc)
+    today = today or clock.today()
+    start = clock.day_start(today)
     moment = datetime.now(timezone.utc)
     tasks: list[dict] = []
 

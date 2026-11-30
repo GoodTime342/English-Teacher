@@ -18,7 +18,7 @@ from ..deps import AdminUser, DbDep
 from ..models import AdminAction, AuthSession, DailyActivity, Feedback, User, UserVocab
 from ..schemas import CEFR_LEVELS
 from ..config import get_settings
-from ..services import accounts, deploy_hook, secret_store
+from ..services import accounts, clock, deploy_hook, secret_store
 from ..services.admin import account_kind, is_admin, person
 from ..services.storage import get_storage
 
@@ -31,7 +31,7 @@ def _count(db, query) -> int:
 
 @router.get("/overview")
 def overview(_: AdminUser, db: DbDep):
-    week = date.today() - timedelta(days=6)
+    week = clock.today() - timedelta(days=6)
     joined = datetime.now(timezone.utc) - timedelta(days=7)
     kinds = {"google": 0, "password": 0, "guest": 0}
     for google_sub, password_hash in db.execute(select(User.google_sub, User.password_hash)):
@@ -47,7 +47,7 @@ def overview(_: AdminUser, db: DbDep):
 
 
 def _user_row(u: User, words: int = 0, seen: date | None = None) -> dict:
-    return {**person(u), "id": str(u.id), "joined": u.created_at.date().isoformat() if u.created_at else "", "last_active": seen.isoformat() if seen else "", "words": words,
+    return {**person(u), "id": str(u.id), "joined": clock.local_date(u.created_at).isoformat() if u.created_at else "", "last_active": seen.isoformat() if seen else "", "words": words,
             "disabled": u.disabled_at is not None, "protected": is_admin(u)}  # protected: an admin, whom no admin can change here
 
 

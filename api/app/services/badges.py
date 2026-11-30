@@ -5,13 +5,13 @@ in sync. Only the moment a badge was earned is stored, so earned badges stay ear
 """
 
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session as Db
 
 from ..models import Duel, DuelPlay, Friendship, Session, User, UserBadge, UserVocab
-from . import activity, srs, xp
+from . import activity, clock, srs, xp
 
 XP_PER_MINUTE = xp.XP_PER_MINUTE
 XP_PER_SESSION = xp.XP_PER_SESSION
@@ -79,7 +79,7 @@ def stats(db: Db, user: User, today: date) -> dict:
 
 def award(db: Db, user: User, today: date | None = None) -> list[str]:
     """Record any badge the learner has now earned. Returns the ids that are new. The caller commits."""
-    today = today or datetime.now(timezone.utc).date()
+    today = today or clock.today()
     have = set(db.scalars(select(UserBadge.badge_id).where(UserBadge.user_id == user.id)))
     s = stats(db, user, today)
     new = [b.id for b in BADGES if b.id not in have and s[b.metric] >= b.target]
@@ -91,7 +91,7 @@ def award(db: Db, user: User, today: date | None = None) -> list[str]:
 
 
 def snapshot(db: Db, user: User, today: date | None = None) -> dict:
-    today = today or datetime.now(timezone.utc).date()
+    today = today or clock.today()
     s = stats(db, user, today)
     earned = {b.badge_id: b.earned_at for b in db.scalars(select(UserBadge).where(UserBadge.user_id == user.id))}
     return {

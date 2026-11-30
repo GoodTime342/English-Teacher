@@ -7,7 +7,7 @@ import pytest
 
 from app.db import SessionLocal
 from app.models import PronunciationAttempt, Session, User, UserVocab, VocabWord
-from app.services import assistant, chatbot, learner, path
+from app.services import assistant, chatbot, clock, learner, path
 from tests.test_api import CAFE_MESSAGES
 from tests.test_assistant import FakeGemini
 
@@ -148,5 +148,5 @@ def test_the_teacher_note_is_empty_for_a_new_learner(client):
 def test_the_planner_also_sees_due_words_and_repeated_mistakes(client):
     setup_learner(client)
     with SessionLocal() as db:
-        prof = path.profile(db, me(), datetime.now(timezone.utc).date())
+        prof = path.profile(db, me(), clock.today())
     assert prof["words_due_now"] >= 3 and "mistakes_that_come_back" in prof

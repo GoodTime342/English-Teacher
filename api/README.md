@@ -7,7 +7,7 @@ FastAPI + Postgres (Neon). Identity is an anonymous device id (header `X-Device-
 ```bash
 cd api
 uv sync
-cp env.example <dotenv file>            # name it .env and set DATABASE_URL (Neon connection string)
+cp .env.example <dotenv file>            # name it .env and set DATABASE_URL (Neon connection string)
 uv run alembic upgrade head              # create tables
 uv run python -m scripts.seed            # scenarios, placement questions, a few words
 uv run python -m scripts.import_vocab    # ~9,800 CEFR words with WordNet definitions
@@ -89,7 +89,7 @@ Without `DATABASE_URL` it uses a local SQLite file, which is fine for trying thi
 
 - **Placement:** 25 questions, five each for A1, A2, B1, B2 and C1, easiest first. Walking up from A1, a level is passed with 60% right (3 of 5). The learner starts at the last level they pass before the first they fail, so a lucky guess on a hard level cannot place anyone above a level they failed; failing A1 starts at A1, and C2 is not tested. The response includes `by_level` (right and asked per level). Unanswered questions count as wrong.
 - **Level progress:** a finished session adds `(score - 50) // 5` points (0 to 10). 100 points moves up one level, up to C2.
-- **Streak:** a UTC day counts after 60 seconds of speaking. The current streak ends yesterday if today has no practice yet; the longest streak is kept for badges.
+- **Streak:** a day counts after 60 seconds of speaking. Days begin at midnight in `APP_TIMEZONE` (default `Asia/Ho_Chi_Minh`, see `app/services/clock.py`), for every streak, daily goal, XP cap and the leaderboard's week. The current streak ends yesterday if today has no practice yet; the longest streak is kept for badges.
 - **XP:** 2 per whole minute spoken plus 20 per finished conversation. It is computed from existing data and only ever goes up.
 - **Badges:** first conversation, 10 and 25 conversations, 3, 7 and 30 day streaks (longest streak counts), 30 and 120 minutes spoken, 10 and 50 words learned, and a score of 90 or more. They are checked after each conversation and whenever `/achievements` is read, so existing learners get the ones they already earned. Only the moment a badge was earned is stored (table `user_badges`, migration `0002`), so an earned badge is never lost, for example when a word is later forgotten. Badge names and descriptions live in the frontend (English and Vietnamese); the API sends ids, targets and progress. Adding a badge is one line in `app/services/badges.py`.
 - **Daily goals:** speak for `daily_goal_min` (default 10), review 5 words, finish 1 scenario.
@@ -247,7 +247,7 @@ Words without a picture can be given one found on the web: `GET /vocab/{id}/pict
 
 ## Filling pictures automatically
 
-`scripts/fill_images.py` gives the shared words a picture without anybody choosing. It tells things you can photograph from ideas with WordNet, which it downloads to `~/nltk_data` on its first run; without a network it stops and says how to install it. It uses the same settings as the API (`DATABASE_URL`, the four `R2_*` values, `IMAGE_SEARCH`), so run it where those are set: on your own computer, with them in the local settings file next to `env.example`. Run from `api/`:
+`scripts/fill_images.py` gives the shared words a picture without anybody choosing. It tells things you can photograph from ideas with WordNet, which it downloads to `~/nltk_data` on its first run; without a network it stops and says how to install it. It uses the same settings as the API (`DATABASE_URL`, the four `R2_*` values, `IMAGE_SEARCH`), so run it where those are set: on your own computer, with them in the local settings file next to `.env.example`. Run from `api/`:
 
 ```
 uv run python -m scripts.fill_images                  # up to 150 words

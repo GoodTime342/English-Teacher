@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from ..deps import CurrentUser, DbDep
 from ..models import Scenario, Session, UserVocab
 from ..schemas import scenario_out, user_out
-from ..services import activity, srs
+from ..services import activity, clock, srs
 from ..services.levels import LEVELS
 
 router = APIRouter(tags=["dashboard"])
@@ -17,8 +17,8 @@ REVIEW_TARGET = activity.REVIEW_TARGET
 @router.get("/dashboard")
 def dashboard(user: CurrentUser, db: DbDep):
     now = datetime.now(timezone.utc)
-    today = now.date()
-    start_of_day = datetime.combine(today, datetime.min.time(), tzinfo=timezone.utc)
+    today = clock.local_date(now)
+    start_of_day = clock.day_start(today)
 
     scenarios = sorted(db.scalars(select(Scenario).where(Scenario.active.is_(True))).all(), key=lambda s: (abs(LEVELS.index(s.level) - LEVELS.index(user.level)), s.title))
     recent = [s.scenario_id for s in db.scalars(select(Session).where(Session.user_id == user.id, Session.status == "done").order_by(Session.ended_at.desc()).limit(3)).unique()]

@@ -19,7 +19,7 @@ services:
         sync: false # Google-verified emails allowed on the admin pages, comma separated
       - key: GEMINI_API_KEY
         sync: false # optional; without it session analysis uses heuristics
-      # The AI teacher service (English Tutor, see TEACHER_ENGINE in api/env.example). legacy = the Gemini teacher; english_tutor also needs the three below.
+      # The AI teacher service (English Tutor, see TEACHER_ENGINE in api/.env.example). legacy = the Gemini teacher; english_tutor also needs the three below.
       - key: TEACHER_ENGINE
         value: legacy
       - key: ENGLISH_TUTOR_URL

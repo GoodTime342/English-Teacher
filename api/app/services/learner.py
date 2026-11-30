@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as Db
 
 from ..models import LearningPath, PronunciationAttempt, Session, User, UserBadge, UserVocab
-from . import activity, levels, srs
+from . import activity, clock, levels, srs
 
 MAX_MISTAKES = 6
 MAX_WORDS = 10
@@ -69,7 +69,7 @@ def conversations(db: Db, user: User) -> dict:
     return {
         "finished": total,
         "average_score_last_10": round(sum(scores) / len(scores)) if scores else None,
-        "last": [{"scenario": s.scenario.title, "score": s.score, "date": s.ended_at.date().isoformat() if s.ended_at else None} for s in done[:5]],
+        "last": [{"scenario": s.scenario.title, "score": s.score, "date": clock.local_date(s.ended_at).isoformat() if s.ended_at else None} for s in done[:5]],
         "mistakes_to_fix": mistakes,
     }
 
@@ -108,10 +108,10 @@ def learning_path(db: Db, user: User) -> dict | None:
 def snapshot(db: Db, user: User, now: datetime | None = None) -> dict:
     """Everything about the learner that may be told to the model (see the module note)."""
     now = now or datetime.now(timezone.utc)
-    today: date = now.date()
+    today: date = clock.local_date(now)
     settings = user.settings or {}
     goal_min = activity.daily_goal_min(user)
-    start = datetime.combine(today, datetime.min.time(), tzinfo=timezone.utc)
+    start = clock.day_start(today)
     spoken_today = activity.seconds_on(db, user, today) // 60
     vocab = vocabulary(db, user, now)
     reviewed_today = db.scalar(select(func.count()).select_from(UserVocab).where(UserVocab.user_id == user.id, UserVocab.last_reviewed >= start)) or 0

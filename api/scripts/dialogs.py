@@ -85,7 +85,7 @@ def cmd_draft(count: int, seed: int) -> None:
 
     s = get_settings()
     if not s.gemini_api_key:
-        raise SystemExit("GEMINI_API_KEY is not set (put it in the local settings file next to env.example). Drafting needs the LLM.")
+        raise SystemExit("GEMINI_API_KEY is not set (put it in the local settings file next to .env.example). Drafting needs the LLM.")
     client = Gemini(s.gemini_api_key)
     dialogs = load_dialogs()
     random.Random(seed).shuffle(dialogs)
