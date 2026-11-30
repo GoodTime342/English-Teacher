@@ -4,6 +4,10 @@ Revision ID: 0033
 Revises: 0032
 Create Date: 2026-11-30 12:00:00.000000
 
+Kept on purpose after the payment code was taken out again (PR 135 was merged before review): the deploy may already have run it on the
+database, and a database at a revision the code does not know stops `alembic upgrade head`. It only adds users.credits, users.premium_until
+and the payment_orders and credit_entries tables, which nothing uses until the payment code returns.
+
 """
 from typing import Sequence, Union
 

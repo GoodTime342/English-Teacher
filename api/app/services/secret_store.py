@@ -60,9 +60,6 @@ EDITABLE: dict[str, tuple[str, str]] = {
     "brevo_api_key": ("Email", "Brevo API key"),
     "resend_api_key": ("Email", "Resend API key"),
     "smtp_password": ("Email", "SMTP password"),
-    "payos_client_id": ("Payments (PayOS)", "Client ID"),
-    "payos_api_key": ("Payments (PayOS)", "API key"),
-    "payos_checksum_key": ("Payments (PayOS)", "Checksum key"),
 }
 # Plain settings that may be changed (typed). A setting not listed here or above cannot be touched from the page.
 CONFIG: frozenset[str] = frozenset({
