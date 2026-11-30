@@ -25,14 +25,14 @@ export interface VoiceSession {
 }
 
 /** A bot URL ending in /api/offer is the SmallWebRTC offer endpoint (local bot); anything else is the runner's /start, which hands back a Daily room. */
-const useDaily = () => !!config.botUrl && !/\/api\/offer\/?$/.test(config.botUrl)
+const viaDaily = () => !!config.botUrl && !/\/api\/offer\/?$/.test(config.botUrl)
 
 /** Real backend: the Pipecat bot, over Daily (hosted) or SmallWebRTC (local). */
 export function createPipecatSession(h: VoiceHandlers): VoiceSession {
   const audio = new Audio()
   audio.autoplay = true
   const client = new PipecatClient({
-    transport: useDaily() ? new DailyTransport() : new SmallWebRTCTransport(config.iceServers ? { iceServers: config.iceServers } : undefined),
+    transport: viaDaily() ? new DailyTransport() : new SmallWebRTCTransport(config.iceServers ? { iceServers: config.iceServers } : undefined),
     enableMic: true,
     callbacks: {
       onTransportStateChanged: (s) => {
@@ -66,7 +66,7 @@ export function createPipecatSession(h: VoiceHandlers): VoiceSession {
         const body = mode === 'stt'
           ? { mode, level, ui_lang: uiLang, language: uiLang === 'vi' ? 'auto' : 'en' }
           : { level, scenario: scenario?.id, ui_lang: uiLang, pace: pace.toLowerCase() }
-        if (useDaily()) await client.startBotAndConnect({ endpoint: config.botUrl, requestData: { transport: 'daily', createDailyRoom: true, body } } as never)
+        if (viaDaily()) await client.startBotAndConnect({ endpoint: config.botUrl, requestData: { transport: 'daily', createDailyRoom: true, body } } as never)
         else await client.connect({ webrtcRequestParams: { endpoint: config.botUrl, requestData: body } } as never)
       } catch (e) {
         h.onStatus('error', String(e))
