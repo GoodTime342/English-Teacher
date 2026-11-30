@@ -227,6 +227,7 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureS
             {picture && !uploading && <button type="button" className="btn btn-ghost" data-picture-remove onClick={() => setPicture(null)}>{t('vocab.imageRemove')}</button>}
             {uploading && <span role="status" style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{t('vocab.imageUploading')}</span>}
           </div>
+          <div className="card-meta">{t('upload.hint')}</div>
         </div>
       )}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>

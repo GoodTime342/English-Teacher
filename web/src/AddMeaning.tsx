@@ -128,7 +128,7 @@ export default function AddMeaning({ backend, entry, only, busy, error, onSave, 
             {preview && <img data-add-preview src={preview} alt="" width={44} height={44} referrerPolicy="no-referrer" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 10, background: '#fff' }} />}
             {pic && <button type="button" className="btn btn-ghost" data-add-picture-remove onClick={() => setPic(null)} style={{ padding: '2px 10px', fontSize: 12 }}>{t('addm.removePicture')}</button>}
           </div>
-          <div className="card-meta">{t('addm.pictureHint')}</div>
+          <div className="card-meta">{t('addm.pictureHint')} {t('upload.hint')}</div>
           <div data-add-candidates style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8 }}>
             <PictureButton busy={uploading} onFile={upload}><i className="ph ph-upload-simple" />{t('addm.upload')}</PictureButton>
             {searching && <span role="status" className="card-meta" data-add-searching style={{ alignSelf: 'center' }}>{t('addm.searching')}</span>}

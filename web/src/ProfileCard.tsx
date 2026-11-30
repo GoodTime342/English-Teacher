@@ -5,7 +5,7 @@ import { IMAGE_ERRORS } from './AddWord'
 import GoalPicker from './GoalPicker'
 import { goalText, parseGoal } from './goals'
 import { useI18n } from './i18n'
-import { imageProblem, type Crop } from './image'
+import { IMAGE_ACCEPT, checkImageFile, imageProblem, type Crop } from './image'
 import Modal from './Modal'
 import ProfileLook from './ProfileLook'
 import type { Settings, User } from './types'
@@ -89,7 +89,7 @@ export default function ProfileCard({ user, onSave, onAvatar, onSetting }: Props
             </div>
           )}
           {user.avatars_enabled && (
-            <input ref={file} data-picture-input type="file" accept="image/*" aria-label={t(user.avatar ? 'prof.change' : 'prof.choose')} disabled={photoBusy} tabIndex={-1} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setMenu(false); setPicked(f) } }} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
+            <input ref={file} data-picture-input type="file" accept={IMAGE_ACCEPT} aria-label={t(user.avatar ? 'prof.change' : 'prof.choose')} disabled={photoBusy} tabIndex={-1} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setMenu(false); try { checkImageFile(f); setPicked(f) } catch (err) { setNote({ kind: 'error', text: t(IMAGE_ERRORS[imageProblem(err)]) }) } } }} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
           )}
         </div>
         <div className="card-meta" style={{ maxWidth: 300 }}>{t('prof.photoHint')}</div>
