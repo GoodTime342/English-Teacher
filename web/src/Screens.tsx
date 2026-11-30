@@ -37,6 +37,7 @@ import WordsPanel from './WordsPanel'
 import { useTheme } from './ThemeProvider'
 import { THEME_PREFS } from './theme'
 import { VERSION } from './version'
+import LlmDot from './LlmDot'
 import { PACES, SAMPLE, VOICE_SLOTS, availableSlots, setPace, setVoicePref, slotKey, speak, supported, getVoicePref, useEnglishVoices, DEFAULT_SLOT, type Pace, type VoiceSlot } from './speech'
 import type { MockSession } from './session'
 import { LEVELS, type Level, type Scenario, type SessionResult, type Settings as UserSettings, type User, type VocabWord } from './types'
@@ -450,11 +451,11 @@ export function Progress({ backend }: Common) {
   )
 }
 
-type SettingsProps = { user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onOpenProfile: () => void; onSignedIn: (r: SignIn) => void; replay: () => void; replayTour: () => void; onLogout: () => void }
+type SettingsProps = { backend: Backend; user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onOpenProfile: () => void; onSignedIn: (r: SignIn) => void; replay: () => void; replayTour: () => void; onLogout: () => void }
 
 const GOAL_PRESETS = [5, 10, 15, 20, 30]
 
-export function Settings({ user, session, demo, setDemo, offline, onSetting, onOpenProfile, onSignedIn, replay, replayTour, onLogout }: SettingsProps) {
+export function Settings({ backend, user, session, demo, setDemo, offline, onSetting, onOpenProfile, onSignedIn, replay, replayTour, onLogout }: SettingsProps) {
   const { t } = useI18n()
   const buddy = useBuddyWalk(user.settings, onSetting)
   const lookupFab = useLookupFab()
@@ -546,7 +547,7 @@ export function Settings({ user, session, demo, setDemo, offline, onSetting, onO
         <button className="btn btn-secondary" onClick={replay}>{t('set.retake')}</button>
       </div>
       <SourcesCredits />
-      <p className="card-meta" data-version-note style={{ margin: 0 }}>{t('set.version', { v: VERSION })}</p>
+      <p className="card-meta" data-version-note style={{ display: 'flex', alignItems: 'center', margin: 0 }}>{t('set.version', { v: VERSION })}<LlmDot backend={backend} /></p>
     </div>
   )
 }

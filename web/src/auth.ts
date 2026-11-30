@@ -16,7 +16,7 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
     method: init.method ?? 'GET',
     headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId() },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
-    credentials: 'same-origin',
+    credentials: 'include',
   })
   if (!r.ok) {
     let code = 'failed'
