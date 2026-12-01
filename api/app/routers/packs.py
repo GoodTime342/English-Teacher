@@ -7,7 +7,7 @@ from ..deps import CurrentUser, DbDep
 from ..models import KnownWord, UserVocab, VocabWord
 from ..schemas import dictionary_out
 from ..services import packs, picture_job
-from .vocab import enroll, ensure_starter_words
+from ..services.vocab import enroll, ensure_starter_words
 
 router = APIRouter(prefix="/packs", tags=["packs"])
 

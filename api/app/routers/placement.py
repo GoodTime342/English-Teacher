@@ -5,7 +5,7 @@ from ..deps import CurrentUser, DbDep
 from ..models import PlacementQuestion
 from ..schemas import PlacementSubmit, user_out
 from ..services.levels import LEVEL_NAMES, LEVELS, placement_level
-from .vocab import enroll_for_level
+from ..services.vocab import enroll_for_level
 
 router = APIRouter(prefix="/placement", tags=["placement"])
 

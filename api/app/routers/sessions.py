@@ -13,7 +13,7 @@ from ..models import Message, Scenario, Session, TeacherPersona, VocabWord
 from ..schemas import SessionComplete, SessionCreate, SessionReply, scenario_out, session_out, user_out
 from ..services import activity, analysis, badges, chatbot, clock, learner, english_tutor
 from ..services.levels import apply_session_score
-from .vocab import enroll, visible_to
+from ..services.vocab import enroll, visible_to
 
 log = logging.getLogger(__name__)
 
