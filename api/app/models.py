@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, Uuid, text
+from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, Uuid, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -39,6 +39,8 @@ class User(Base):
     age_band: Mapped[str | None] = mapped_column(String(10), nullable=True)  # under_18 | adult | senior
     gender: Mapped[str | None] = mapped_column(String(10), nullable=True)  # female | male | other
     persona_id: Mapped[str | None] = mapped_column(ForeignKey("teacher_personas.id", ondelete="SET NULL"), nullable=True)  # the teacher this learner chose
+    credits: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # what the learner bought and has not used (see services/billing.py)
+    premium_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # the monthly plan is on until then
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -558,3 +560,35 @@ class LlmJob(Base):
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class PaymentOrder(Base):
+    """One thing a learner is buying through PayOS. Kept when the user is deleted (the money moved all the same)."""
+
+    __tablename__ = "payment_orders"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
+    order_code: Mapped[int] = mapped_column(BigInteger, unique=True, index=True)  # PayOS's number for the payment (we choose it)
+    product: Mapped[str] = mapped_column(String(30))  # a key of billing.PRODUCTS
+    credits: Mapped[int] = mapped_column(Integer, default=0)  # credits it gives
+    premium_days: Mapped[int] = mapped_column(Integer, default=0)  # days of the monthly plan it gives
+    amount: Mapped[int] = mapped_column(Integer)  # VND; what the webhook must say was paid
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | paid | cancelled | expired
+    payment_link_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    checkout_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CreditEntry(Base):
+    """A line in a learner's credit book: + for credits bought, - for credits used. The sum of a learner's lines is User.credits."""
+
+    __tablename__ = "credit_entries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    delta: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(60))  # purchase:<product> | use:<what for> | admin
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("payment_orders.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
