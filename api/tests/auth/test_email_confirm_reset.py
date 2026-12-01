@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.main import app
-from app.models import AuthSession, EmailToken, User
+from app.models import EmailToken, User
 from app.routers import auth as auth_router
 from app.services import auth as auth_service
 from app.services import email_tokens, mailer

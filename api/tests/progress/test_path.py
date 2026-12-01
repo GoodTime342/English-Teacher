@@ -8,7 +8,7 @@ import pytest
 from app.db import SessionLocal
 from app.models import User
 from app.services import gemini as gemini_mod, path
-from tests.test_api import CAFE_MESSAGES
+from tests.general.test_api import CAFE_MESSAGES
 
 
 def put(client, target="C1", minutes=20):

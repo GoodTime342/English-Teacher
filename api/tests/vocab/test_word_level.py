@@ -2,7 +2,7 @@
 from app.db import SessionLocal
 from app.models import VocabWord
 from app.services import vocab_test, word_level
-from tests.test_custom_words import add, my_words
+from tests.vocab.test_custom_words import add, my_words
 
 
 def test_the_rank_gives_the_level_and_a_word_rarer_than_the_list_is_c2():

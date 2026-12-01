@@ -3,7 +3,7 @@ import pytest
 
 from app.services import storage as image_storage
 from app.services.storage import MAX_AVATAR_BYTES, MAX_IMAGE_BYTES
-from tests.test_word_images import FakeStorage
+from tests.pictures.test_word_images import FakeStorage
 
 
 @pytest.fixture()

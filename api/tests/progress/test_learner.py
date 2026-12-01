@@ -8,8 +8,8 @@ import pytest
 from app.db import SessionLocal
 from app.models import PronunciationAttempt, Session, User, UserVocab, VocabWord
 from app.services import assistant, chatbot, clock, learner, path
-from tests.test_api import CAFE_MESSAGES
-from tests.test_assistant import FakeGemini
+from tests.general.test_api import CAFE_MESSAGES
+from tests.assistant.test_assistant import FakeGemini
 
 
 def me():

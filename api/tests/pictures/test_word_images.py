@@ -6,7 +6,7 @@ from app.db import SessionLocal
 from app.models import VocabWord
 from app.services import storage as image_storage
 from app.services.storage import MAX_IMAGE_BYTES, MemoryStorage, R2Storage
-from tests.test_custom_words import add, bulk, my_words
+from tests.vocab.test_custom_words import add, bulk, my_words
 
 
 class FakeStorage:

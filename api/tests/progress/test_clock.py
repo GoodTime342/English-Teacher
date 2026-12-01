@@ -6,7 +6,7 @@ import pytest
 from app.config import get_settings
 from app.routers import vocab
 from app.services import clock
-from tests.test_srs import enough_words, review
+from tests.vocab.test_srs import enough_words, review
 
 
 @pytest.fixture()
