@@ -20,7 +20,7 @@ export const GROUPS: NavGroup[] = [
   { id: 'speak', icon: 'ph-chats-circle', label: 'nav.speak', pages: ['scen', 'chat', 'summary', 'pron', 'shadow'], tabs: [{ page: 'scen', label: 'nav.scenarios' }, { page: 'pron', label: 'nav.pron' }, { page: 'shadow', label: 'nav.shadow' }] },
   { id: 'arena', icon: 'ph-sword', label: 'nav.arena', pages: ['arena', 'board', 'friends'], tabs: [{ page: 'arena', label: 'nav.duels' }, { page: 'board', label: 'nav.board' }, { page: 'friends', label: 'nav.friends' }] },
   { id: 'news', icon: 'ph-newspaper', label: 'nav.news', pages: ['news'], tabs: [] },
-  { id: 'settings', icon: 'ph-gear', label: 'nav.settings', pages: ['settings', 'billing'], tabs: [{ page: 'settings', label: 'nav.settings' }, { page: 'billing', label: 'nav.billing' }] },
+  { id: 'settings', icon: 'ph-gear', label: 'nav.settings', pages: ['settings', 'billing'], tabs: [] },
   { id: 'admin', icon: 'ph-shield-check', label: 'nav.admin', pages: ['admin'], tabs: [] }, // shown to admins only
 ]
 
