@@ -11,18 +11,18 @@ const ROWS: { id: keyof Limits; label: Key; minutes?: boolean }[] = [
 ]
 
 /** Today's use of the free plan against its limits: a line and a bar for speaking time, pronunciation tries and assistant messages. */
-export default function UsageBars({ limits }: { limits: Limits }) {
+export default function UsageBars({ limits, compact = false }: { limits: Limits; compact?: boolean }) {
   const { t } = useI18n()
   return (
-    <div data-free-use style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div data-free-use style={compact ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '8px 16px' } : { display: 'flex', flexDirection: 'column', gap: 10 }}>
       {ROWS.map((row) => {
         const { used, limit } = limits[row.id]
         const full = used >= limit
         const show = (n: number) => (row.minutes ? Math.floor(n / 60) : n)
         return (
           <div key={row.id} data-use={row.id}>
-            <div style={{ fontSize: 13, color: full ? 'var(--color-danger)' : undefined }}>{t(row.label, { used: show(used), limit: show(limit) })}</div>
-            <div role="progressbar" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(used, limit)} style={{ height: 6, borderRadius: 3, background: 'var(--color-divider)', marginTop: 4, overflow: 'hidden' }}>
+            <div style={{ fontSize: compact ? 12 : 13, color: full ? 'var(--color-danger)' : undefined }}>{t(row.label, { used: show(used), limit: show(limit) })}</div>
+            <div role="progressbar" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(used, limit)} style={{ height: compact ? 4 : 6, borderRadius: 3, background: 'var(--color-divider)', marginTop: 4, overflow: 'hidden' }}>
               <div style={{ height: '100%', width: `${Math.min(100, (used / limit) * 100)}%`, background: full ? 'var(--color-danger)' : 'var(--color-accent)' }} />
             </div>
           </div>

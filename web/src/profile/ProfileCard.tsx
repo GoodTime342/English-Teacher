@@ -79,7 +79,7 @@ export default function ProfileCard({ backend, onPremium, user, onSave, onAvatar
             <Avatar user={user} size={72} frame={user.settings.frame} />
           </button>
           {menu && (
-            <div className="card elev-md" role="menu" data-avatar-menu style={{ position: 'absolute', top: 80, left: 0, zIndex: 5, padding: 6, gap: 2, width: 190 }}>
+            <div className="card elev-md" role="menu" data-avatar-menu style={{ position: 'absolute', top: 80, left: 0, zIndex: 5, padding: 6, gap: 2, width: 230 }}>
               {user.avatar && <button type="button" role="menuitem" className="btn btn-ghost" data-avatar-view style={item} onClick={() => (setMenu(false), setZoom(true))}><i className="ph ph-magnifying-glass-plus" />{t('prof.view')}</button>}
               {user.avatars_enabled ? (
                 <>
@@ -89,13 +89,14 @@ export default function ProfileCard({ backend, onPremium, user, onSave, onAvatar
               ) : (
                 <span data-no-photo style={{ fontSize: 12, color: 'var(--color-neutral-400)', padding: '6px 10px' }}>{t('prof.noPhoto')}</span>
               )}
+              {user.avatars_enabled && <span data-photo-hint className="card-meta" style={{ padding: '6px 10px 4px', borderTop: '1px solid var(--color-divider)', marginTop: 4, lineHeight: 1.4 }}>{t('prof.photoHint')}</span>}
             </div>
           )}
           {user.avatars_enabled && (
             <input ref={file} data-picture-input type="file" accept={IMAGE_ACCEPT} aria-label={t(user.avatar ? 'prof.change' : 'prof.choose')} disabled={photoBusy} tabIndex={-1} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setMenu(false); try { checkImageFile(f); setPicked(f) } catch (err) { setNote({ kind: 'error', text: t(IMAGE_ERRORS[imageProblem(err)]) }) } } }} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
           )}
         </div>
-        <div className="card-meta" style={{ maxWidth: 300 }}>{t('prof.photoHint')}</div>
+        <PlanUsage backend={backend} onPremium={onPremium} />
       </div>
       {picked && <AvatarCrop file={picked} busy={photoBusy} onCancel={() => setPicked(null)} onSave={(crop) => photo(picked, crop).then(() => setPicked(null))} />}
       {zoom && user.avatar && (
@@ -115,7 +116,6 @@ export default function ProfileCard({ backend, onPremium, user, onSave, onAvatar
         <button type="submit" className="btn btn-primary" disabled={busy || !changed}>{t('prof.save')}</button>
         {note && <div role={note.kind === 'error' ? 'alert' : 'status'} data-profile-note={note.kind} style={{ fontSize: 13, color: note.kind === 'error' ? 'var(--color-danger)' : 'var(--color-accent-300)' }}>{note.text}</div>}
       </div>
-      <PlanUsage backend={backend} onPremium={onPremium} />
       <div style={{ borderTop: '1px solid var(--color-divider)', paddingTop: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 500, marginBottom: 12 }}>{t('look.title')}</div>
         <ProfileLook user={user} onSetting={onSetting} />
