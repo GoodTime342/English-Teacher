@@ -32,6 +32,7 @@ export type User = {
   persona_id?: string | null // the teacher picked last time (picked first again)
   avatar?: string | null // where to fetch the profile picture, if there is one
   avatars_enabled?: boolean // whether pictures can be kept (the image bucket is set up)
+  premium?: boolean // a Premium plan is running: the four Premium buddies and the gold frame can be picked
   admin?: boolean // may open the admin pages (a Google account listed in ADMIN_EMAILS on the server)
   account?: { provider: 'google' | 'password'; email: string | null; verified?: boolean } | null // set when signed in to an account; null for a guest. email null: a password account whose address went to its owner
   settings: Settings

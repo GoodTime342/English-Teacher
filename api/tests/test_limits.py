@@ -85,3 +85,22 @@ def test_pronunciation_limit_stops_the_try_before_any_ai_call(client, monkeypatc
     set_usage(client, "pron", limits.FREE["pron"])
     r = client.post("/api/pronunciation/assess", json={"target": "hello", "audio": "AAAAAAAAAAAA"})
     assert r.status_code == 402 and r.json()["detail"] == "free_limit_pron"
+
+
+def test_premium_buddies_and_frame_are_for_premium(client):
+    client.get("/api/users/me")
+    assert client.patch("/api/users/me", json={"settings": {"mascot": "pip", "frame": "sunny"}}).status_code == 200  # free ones
+    for patch in ({"mascot": "olu"}, {"mascot": "hedgy"}, {"frame": "gold"}):
+        r = client.patch("/api/users/me", json={"settings": patch})
+        assert r.status_code == 402 and r.json()["detail"] == "premium_required_look"
+    make_premium(client)
+    me = client.patch("/api/users/me", json={"settings": {"mascot": "fenn", "frame": "gold"}}).json()
+    assert me["premium"] is True and me["settings"]["mascot"] == "fenn" and me["settings"]["frame"] == "gold"
+    with SessionLocal() as db:  # Premium runs out: what was picked is kept, but nothing of it is shown
+        u = db.get(User, uuid.UUID(me["id"]))
+        u.premium_until = now() - timedelta(days=1)
+        db.commit()
+    me = client.get("/api/users/me").json()
+    assert me["premium"] is False and me["settings"]["mascot"] == "" and me["settings"]["frame"] == ""
+    make_premium(client)
+    assert client.get("/api/users/me").json()["settings"]["mascot"] == "fenn"  # and comes back on renewal

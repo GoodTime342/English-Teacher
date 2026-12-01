@@ -10,6 +10,9 @@ import type { BillingOrderState, BillingProduct } from '../types'
 const A = 'var(--color-accent)'
 const MUTED = 'var(--color-neutral-400)'
 
+/** What the transfer says (PayOS shows it as the content of the payment): the learner can match a payment in the bank app with it. */
+const transferNote = (code: number) => `Parlavo ${code}`
+
 const RECHECK_MS = 4000
 const RECHECKS = 5 // a webhook or the bank can be a few seconds behind the learner's tab
 
@@ -66,7 +69,10 @@ export default function Billing({ backend }: { backend: Backend }) {
 
   if (!info.data) return <Pending error={info.error} reload={info.reload} />
   const b = info.data
-  const date = (d: string) => new Date(d).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-GB')
+  const loc = lang === 'vi' ? 'vi-VN' : 'en-GB'
+  const when = (d: string) => new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(d) ? d : `${d}Z`) // a time the server gave without a zone is UTC
+  const date = (d: string) => when(d).toLocaleDateString(loc)
+  const dateTime = (d: string) => when(d).toLocaleString(loc, { dateStyle: 'short', timeStyle: 'medium' })
   const plan = b.products[0]
   const canPay = b.enabled && b.account
   const status = back?.kind === 'state' ? back.state.order.status : null
@@ -82,7 +88,12 @@ export default function Billing({ backend }: { backend: Backend }) {
       {back && (
         <div className="card elev-sm" role="status" data-billing-result style={{ padding: 16, gap: 8 }}>
           {back.kind === 'checking' && <span>{t('bill.checking')}</span>}
-          {status === 'paid' && <strong style={{ color: A }}>{t('bill.paid')}</strong>}
+          {status === 'paid' && back.kind === 'state' && (
+            <>
+              <strong style={{ color: A }}>{t('bill.paid')}</strong>
+              <span style={{ color: MUTED }} data-paid-ref>{t('bill.ref')}: <b>{transferNote(back.state.order.code)}</b>{back.state.order.paid_at ? ` · ${dateTime(back.state.order.paid_at)}` : ''}</span>
+            </>
+          )}
           {status === 'cancelled' && <span>{t('bill.cancelled')}</span>}
           {status === 'expired' && <span>{t('bill.expired')}</span>}
           {status === 'pending' && (
@@ -127,13 +138,22 @@ export default function Billing({ backend }: { backend: Backend }) {
         <h3 style={{ margin: 0 }}>{t('bill.history')}</h3>
         {b.orders.length === 0 && <p style={{ color: MUTED, margin: 0 }}>{t('bill.noHistory')}</p>}
         {b.orders.length > 0 && (
-          <table>
+          <table data-payments>
+            <thead>
+              <tr style={{ color: MUTED, textAlign: 'left' }}>
+                <th>{t('bill.col.what')}</th>
+                <th>{t('bill.col.amount')}</th>
+                <th>{t('bill.col.ref')}</th>
+                <th>{t('bill.col.time')}</th>
+              </tr>
+            </thead>
             <tbody>
               {b.orders.map((o) => (
                 <tr key={o.code}>
                   <td>{t('bill.days', { n: o.premium_days })}</td>
                   <td>{vnd(o.amount)}</td>
-                  <td style={{ color: MUTED }}>{o.paid_at ? date(o.paid_at) : ''}</td>
+                  <td data-order-ref style={{ fontVariantNumeric: 'tabular-nums' }}>{transferNote(o.code)}</td>
+                  <td style={{ color: MUTED }}>{o.paid_at ? dateTime(o.paid_at) : ''}</td>
                 </tr>
               ))}
             </tbody>

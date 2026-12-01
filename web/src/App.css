@@ -195,6 +195,11 @@ aside nav button.active { background: var(--color-accent-900); color: var(--colo
 .frame-sky { background: linear-gradient(135deg, #6cc3ee, #3b7fd6); }
 .frame-rainbow { background: conic-gradient(#f2645a, #f6c453, #8cc863, #5bb8e8, #9a78e0, #f2645a); }
 .frame-dashed { border: 2px dashed var(--color-accent); background: transparent; }
+.avatar-frame { position: relative; }
+.frame-gold { background: linear-gradient(115deg, #b9741c, #ffe08a, #c67139, #fff3c4, #b9741c); background-size: 300% 100%; animation: gold-shift 5s linear infinite; box-shadow: 0 0 10px color-mix(in srgb, #f6c453 55%, transparent); }
+.frame-crown { position: absolute; top: -26%; left: 50%; transform: translateX(-50%) rotate(-8deg); color: #e8962e; filter: drop-shadow(0 1px 0 #fff7ea); pointer-events: none; }
+@keyframes gold-shift { 0% { background-position: 0% 0; } 100% { background-position: 300% 0; } }
+@media (prefers-reduced-motion: reduce) { .frame-gold { animation: none; } }
 .avatar-frame .avatar { box-shadow: 0 0 0 2px var(--color-bg); }
 .frame-dashed .avatar { box-shadow: none; }
 

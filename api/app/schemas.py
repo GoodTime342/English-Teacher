@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .models import Scenario, Session, TeacherPersona, User, UserVocab
-from .services import admin as admin_service, mailer, senses, srs, word_level
+from .services import admin as admin_service, billing, mailer, senses, srs, word_level
 from .services.levels import LEVEL_NAMES, next_level
 from .services.storage import get_storage
 
@@ -141,7 +141,11 @@ REVIEW_LIMITS = {"rev_new_limit": (0, 200), "rev_limit": (1, 500)}
 REVIEW_DEFAULTS = {"rev_new_limit": 20, "rev_limit": 100, "rev_random": False, "rev_auto_speak": False, "rev_show_image": True, "rev_show_english": True, "rev_show_example": True}
 # The study buddies and picture frames a learner can pick ("" = none). Keep in step with web/src/profile/mascots.ts.
 MASCOTS = ("pip", "olu", "fenn", "tilly", "hedgy")
-FRAMES = ("sunny", "leaf", "berry", "sky", "rainbow", "dashed")
+FRAMES = ("sunny", "leaf", "berry", "sky", "rainbow", "dashed", "gold")
+# Premium keeps four buddies and the gold frame for itself; pip and the other frames are free. A learner whose Premium ran out keeps what they
+# picked in their settings (it comes back if they renew) but is shown, and shows others, none of it (see user_out).
+PREMIUM_MASCOTS = ("olu", "fenn", "tilly", "hedgy")
+PREMIUM_FRAMES = ("gold",)
 
 
 def avatar_url(u: User) -> str | None:
@@ -150,7 +154,19 @@ def avatar_url(u: User) -> str | None:
     return storage.view_url(u.avatar_key) if u.avatar_key and storage is not None else None
 
 
+def _look_settings(u: User, premium: bool) -> dict:
+    settings = {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": "", "mascot_on": True, "frame": "", "news_topics": [], **REVIEW_DEFAULTS, **{k: v for k, v in (u.settings or {}).items() if not k.startswith("_")}}
+    if not premium:
+        if settings.get("mascot") in PREMIUM_MASCOTS:
+            settings["mascot"] = ""
+        if settings.get("frame") in PREMIUM_FRAMES:
+            settings["frame"] = ""
+    return settings
+
+
 def user_out(u: User) -> dict:
+    premium = billing.is_premium(u)
+    settings = _look_settings(u, premium)
     return {
         "id": str(u.id),
         "name": u.name,
@@ -166,7 +182,8 @@ def user_out(u: User) -> dict:
         "account": {"provider": "google", "email": u.email, "verified": True} if u.google_sub else {"provider": "password", "email": u.email, "verified": u.email_verified_at is not None or not mailer.enabled()} if u.password_hash else None,
         "avatars_enabled": get_storage() is not None,
         "admin": admin_service.is_admin(u),
-        "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": "", "mascot_on": True, "frame": "", "news_topics": [], **REVIEW_DEFAULTS, **{k: v for k, v in (u.settings or {}).items() if not k.startswith("_")}},
+        "premium": premium,
+        "settings": settings,
     }
 
 
