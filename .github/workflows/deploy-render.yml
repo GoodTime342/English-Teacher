@@ -1,27 +1,30 @@
 # Deploys to Render and records it on GitHub's Deployments page (Render does not do that itself).
 # A job with `environment:` makes GitHub list a deployment for it, with its success or failure and a link to the site.
+#
+# When: CI (.github/workflows/ci.yml) calls it after the tests of a push to main have passed, so a commit that breaks them is never
+# deployed. "Run workflow" on the Actions page deploys by hand (the latest commit of the branch picked there, without the tests).
+# Which commit: exactly the one that was tested (the hook's `ref` parameter), not whatever main has become in the meantime.
+#
 # One-time setup: Render service -> Settings -> Deploy Hook -> copy the URL -> GitHub repo -> Settings -> Secrets and variables -> Actions ->
 # secret RENDER_DEPLOY_HOOK_URL (and, optionally, a variable SITE_URL with the site's address, shown as the deployment's link).
-# Then turn Auto-Deploy OFF on the Render service, or every push deploys twice.
+# Auto-Deploy on the Render service must stay OFF (deploying a given commit through the hook turns it off), or a push deploys before its tests.
 name: Deploy to Render
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
   deployments: write
 
-concurrency:
-  group: deploy-render
-  cancel-in-progress: false
-
 jobs:
   deploy:
     name: Render (parlavo)
     runs-on: ubuntu-latest
+    concurrency:  # one deploy at a time; a second one waits instead of cancelling the first
+      group: deploy-render
+      cancel-in-progress: false
     environment:
       name: render - parlavo
       url: ${{ vars.SITE_URL }}
@@ -29,8 +32,10 @@ jobs:
       - name: Ask Render to deploy this commit
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          SHA: ${{ github.sha }}
         run: |
           if [ -z "$HOOK" ]; then echo "RENDER_DEPLOY_HOOK_URL is not set"; exit 1; fi
-          # the hook deploys the branch's latest commit; its answer is not printed (the URL is a secret)
-          curl --fail --silent --show-error --max-time 30 -X POST "$HOOK" -o /dev/null
-          echo "Render was asked to deploy ${GITHUB_SHA}"
+          case "$HOOK" in *\?*) sep='&' ;; *) sep='?' ;; esac
+          # the answer is not printed (the URL is a secret); 404 means Render does not know this commit
+          curl --fail --silent --show-error --max-time 30 -X POST "${HOOK}${sep}ref=${SHA}" -o /dev/null
+          echo "Render was asked to deploy ${SHA}"

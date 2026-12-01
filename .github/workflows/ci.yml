@@ -1,11 +1,12 @@
-# Runs the tests of the API and the web app on every pull request and on every push to dev and main.
+# Runs the tests of the API and the web app on every pull request and on every push to main; a push to main whose tests pass is then
+# deployed to Render (deploy-render.yml), so main is what the site runs.
 # The versions match the Dockerfile: Python 3.13 and uv 0.12.1 for the API, Node 22 for the web app.
 name: CI
 
 on:
   pull_request:
   push:
-    branches: [dev, main]
+    branches: [main]
 
 permissions:
   contents: read
@@ -56,3 +57,13 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build  # tsc -b and vite build, as the Dockerfile does
+
+  deploy:
+    name: Deploy
+    needs: [api, web]  # only once both have passed
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/deploy-render.yml
+    secrets: inherit
