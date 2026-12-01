@@ -26,6 +26,7 @@ from urllib.parse import urlparse
 import threading
 import time
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from cryptography.fernet import Fernet, InvalidToken
 from pydantic import TypeAdapter, ValidationError
@@ -65,8 +66,24 @@ EDITABLE: dict[str, tuple[str, str]] = {
 CONFIG: frozenset[str] = frozenset({
     "analysis_model", "news_models", "news_fast_models", "news_fulltext", "image_search", "word_image_sets",
     "email_provider", "email_from", "email_from_name", "email_signup", "teacher_engine", "english_tutor_default_persona",
-    "english_tutor_url",
+    "english_tutor_url", "forwarded_hops", "app_timezone",
 })
+
+
+def _is_zone(name: str) -> bool:
+    try:
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        return False
+    return True
+
+
+# A value of the right type that still makes no sense is refused too: a time zone that does not exist would count days in UTC without a
+# word, and a FORWARDED_HOPS out of range would make every sign-in share one address (or let a caller pick his own).
+CHECKS: dict[str, object] = {
+    "forwarded_hops": lambda v: 0 <= v <= 10,
+    "app_timezone": _is_zone,
+}
 # Settings that say WHERE keys are sent. Changing one needs those keys typed again in the same save: whoever knows them may point them
 # anywhere, but a hijacked admin session (which does not know them) cannot redirect the keys already in use to a server of its own.
 SENDS_KEYS: dict[str, tuple[str, ...]] = {"english_tutor_url": ("english_tutor_api_key", "english_tutor_token_secret")}
@@ -164,9 +181,13 @@ def _check_url(value: str) -> None:
 
 def _coerce(field: str, value: str):
     try:
-        return TypeAdapter(Settings.model_fields[field].annotation).validate_python(value)
+        typed = TypeAdapter(Settings.model_fields[field].annotation).validate_python(value)
     except ValidationError:
         raise ValueError("invalid_value") from None
+    check = CHECKS.get(field)
+    if check is not None and not check(typed):  # type: ignore[operator]
+        raise ValueError("invalid_value")
+    return typed
 
 
 def _revert_added(settings: Settings, field: str) -> None:

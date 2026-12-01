@@ -79,13 +79,15 @@ class Settings(BaseSettings):
     public_url: str = ""
     email_signup: bool = True  # accounts with an email and password (off: the old demo login form shows when Google is not set up)
     session_days: int = 30  # how long a sign-in lasts
-    # Where the app's day begins and ends (services/clock.py): streaks, the daily goal, XP caps, the leaderboard's week. An IANA name.
+    # Where the app's day begins and ends (services/clock.py): streaks, the daily goal, XP caps, the leaderboard's week. An IANA name. Also on /env.
     app_timezone: str = "Asia/Ho_Chi_Minh"
     cookie_secure: str = "auto"  # the session cookie's Secure flag: auto (when the request came over https), true or false
     # How many proxies in front of the app each add the address they received to X-Forwarded-For. The sign-in limits count attempts per address:
     # with 0 the first address is used, which a caller can write himself, so a new fake one per request escapes the limit. With 1 (one proxy,
     # like Railway) the last address is used, with 2 the one before it, and so on: the proxies write those, not the caller. Set it only after
-    # checking what your host sends, since a number that is too small makes everybody share one address.
+    # checking what your host sends, since a number that is too small makes everybody share one address. Render (behind Cloudflare) needs 3:
+    # the caller, Cloudflare and Render's own balancer each add one (checked on parlavo.onrender.com, December 2026). If many people are
+    # suddenly refused at sign-in together, check this first. It can be changed on the keys page (/env) without a redeploy.
     forwarded_hops: int = 0
     # Finding a picture for a word on the web (services/image_search.py). "auto": every search that is set up (Google, Pexels,
     # Pixabay) and Openverse last. "off" turns it off. It also needs the picture storage above.

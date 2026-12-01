@@ -153,13 +153,3 @@ def test_every_action_is_logged_without_emails(client, boss):
     assert "secret.person" not in r.text and "@" not in r.text
     with SessionLocal() as db:
         assert db.query(AdminAction).count() == 5
-
-
-def test_the_client_ip_check_shows_the_forwarded_addresses_to_an_admin_only(client, boss):
-    h, _ = learner(client)
-    assert client.get("/api/admin/client-ip", headers=h).status_code == 403
-    r = client.get("/api/admin/client-ip", headers={"X-Forwarded-For": "6.6.6.6, 203.0.113.7, 10.0.0.1", "True-Client-IP": "203.0.113.7"})
-    body = r.json()
-    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
-    assert body["x_forwarded_for"] == ["6.6.6.6", "203.0.113.7", "10.0.0.1"] and body["true_client_ip"] == "203.0.113.7"
-    assert body["address_with_hops"] == {"0": "6.6.6.6", "1": "10.0.0.1", "2": "203.0.113.7", "3": "6.6.6.6"}

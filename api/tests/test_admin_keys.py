@@ -530,3 +530,16 @@ def test_a_hijacked_session_cannot_read_the_keys_and_send_them_to_its_own_server
     r = client.put("/api/admin/keys", json={"values": {"ENGLISH_TUTOR_URL": "https://evil.example.org"}})  # step 2 without them
     assert r.status_code == 422 and r.json()["detail"] == "url_needs_keys"
     assert get_settings().english_tutor_url == "https://tutor.example.com"
+
+
+def test_forwarded_hops_and_the_time_zone_can_be_set_on_the_page_and_nonsense_is_refused(client, boss, master):
+    settings = get_settings()
+    r = client.put("/api/admin/keys", json={"values": {"FORWARDED_HOPS": "3", "APP_TIMEZONE": "Asia/Bangkok"}})
+    assert r.status_code == 200
+    assert settings.forwarded_hops == 3 and settings.app_timezone == "Asia/Bangkok"  # applied at once, typed
+    for name, value in (("FORWARDED_HOPS", "-1"), ("FORWARDED_HOPS", "11"), ("FORWARDED_HOPS", "two"), ("APP_TIMEZONE", "Not/A_Zone")):
+        r = client.put("/api/admin/keys", json={"values": {name: value}})
+        assert r.status_code == 422 and r.json() == {"detail": "invalid_value", "name": name}
+    assert settings.forwarded_hops == 3
+    client.delete("/api/admin/keys/FORWARDED_HOPS")
+    assert settings.forwarded_hops == 0  # back to the environment's
