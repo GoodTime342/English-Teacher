@@ -6,7 +6,7 @@ import { isEmail } from './session'
 import type { User } from './types'
 
 /** A line above the page for an account made with an email and password whose address was never confirmed: a link was sent, it can be sent again,
- *  and a wrong address (a typo) can be changed. It is not shown when mail is not set up on the server (the account then counts as confirmed). */
+ *  and a wrong address (a typo) can be changed. An account whose address went to its real owner (POST /auth/reset) has none: it is asked for one. It is not shown when mail is not set up on the server (the account then counts as confirmed). */
 export default function VerifyBanner({ user, onUser }: { user: User; onUser: (u: User) => void }) {
   const { t, lang } = useI18n()
   const [sent, setSent] = useState(false)
@@ -49,12 +49,12 @@ export default function VerifyBanner({ user, onUser }: { user: User; onUser: (u:
 
   return (
     <div data-verify-banner role="status" className="card verify-banner" style={{ flexDirection: 'column', gap: 8, padding: '10px 14px', marginBottom: 16, borderRadius: 14, border: '1px solid var(--color-accent)', fontSize: 14, lineHeight: 1.45 }}>
-      <div>{sent ? t('em.bannerSent', { email: account.email }) : t('em.bannerText', { email: account.email })}</div>
-      {changing ? (
+      <div>{!account.email ? t('em.bannerLost') : sent ? t('em.bannerSent', { email: account.email }) : t('em.bannerText', { email: account.email })}</div>
+      {changing || !account.email ? (
         <form onSubmit={change} noValidate style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <input data-banner-email className="input" type="email" autoComplete="email" autoFocus value={email} placeholder={t('em.changeLabel')} aria-label={t('em.changeLabel')} onChange={(e) => setEmail(e.target.value)} style={{ flex: '1 1 220px', maxWidth: 320 }} />
           <button type="submit" className="btn btn-primary" data-banner-save disabled={busy}>{t('em.changeSave')}</button>
-          <button type="button" className="btn btn-ghost" onClick={() => (setChanging(false), setProblem(null))}>{t('em.changeCancel')}</button>
+          {account.email && <button type="button" className="btn btn-ghost" onClick={() => (setChanging(false), setProblem(null))}>{t('em.changeCancel')}</button>}
         </form>
       ) : (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
