@@ -9,7 +9,7 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
@@ -269,3 +269,21 @@ def redeploy(admin: AdminUser, db: DbDep, response: Response):
     db.add(AdminAction(admin_ref=str(admin.id)[:8], action="redeploy", target_ref="", detail=result))
     db.commit()
     return {"deploy": result}
+
+
+# TEMPORARY: remove once FORWARDED_HOPS is set. Shows which address headers the host's proxies add, so the right FORWARDED_HOPS can be
+# read off instead of guessed: open it once normally and once with a made-up X-Forwarded-For, and see which entry stays your real address.
+@router.get("/client-ip")
+def client_ip(request: Request, _: AdminUser, response: Response):
+    _no_store(response)
+    parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+    return {
+        "x_forwarded_for": parts,
+        "true_client_ip": request.headers.get("true-client-ip"),
+        "cf_connecting_ip": request.headers.get("cf-connecting-ip"),
+        "x_real_ip": request.headers.get("x-real-ip"),
+        "peer": request.client.host if request.client else None,
+        "forwarded_hops": get_settings().forwarded_hops,
+        # what the sign-in limit would count as the caller's address with each setting (0 = the first entry)
+        "address_with_hops": {str(h): (parts[-h] if h else parts[0]) for h in range(len(parts) + 1)} if parts else {},
+    }
