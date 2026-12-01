@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useLatest } from '../ui/hooks'
 import type { Backend } from '../backend'
 import { normalizeQuery } from './dictionary'
 import type { DictionaryWord } from '../types'
@@ -6,36 +7,36 @@ import type { DictionaryWord } from '../types'
 type Options = { limit: number; minChars?: number; debounceMs?: number; byWord?: boolean }
 type State = { items: DictionaryWord[]; total: number; matched: 'word' | 'meaning'; loading: boolean; failed: boolean }
 const EMPTY: State = { items: [], total: 0, matched: 'word', loading: false, failed: false }
+type Answer = State & { key: string } // what the last answer was for: a search is loading until its own answer is in
 
 /** Search the app dictionary as the learner types: waits a moment after the last key, ignores answers that arrive late,
  *  and can load the next page of the same search. `refresh` asks again (after a word was added, to update "in my list"). */
 export function useDictionarySearch(backend: Backend, query: string, { limit, minChars = 1, debounceMs = 200, byWord = false }: Options) {
   const q = normalizeQuery(query)
-  const [state, setState] = useState<State>(EMPTY)
+  const [answer, setState] = useState<Answer>({ ...EMPTY, key: '' })
   const [again, setAgain] = useState(0)
-  const latest = useRef(q) // the search the page is waiting for: older answers are dropped
-  latest.current = q
+  const latest = useLatest(q) // the search the page is waiting for: older answers are dropped
+  const short = q.length < minChars
+  const key = `${q}|${limit}|${byWord}|${again}`
+  // Too short: nothing. Otherwise the last answer, still shown (and marked loading) while the one for a new search is on its way.
+  const state: State = short ? EMPTY : { ...answer, loading: answer.key !== key }
 
   useEffect(() => {
-    if (q.length < minChars) {
-      setState(EMPTY)
-      return
-    }
-    setState((s) => ({ ...s, loading: true }))
+    if (short) return
     const timer = setTimeout(() => {
       backend.searchDictionary(q, limit, 0, byWord).then(
-        (page) => latest.current === q && setState({ items: page.items, total: page.total, matched: page.matched ?? 'word', loading: false, failed: false }),
-        () => latest.current === q && setState({ ...EMPTY, failed: true }),
+        (page) => latest.current === q && setState({ items: page.items, total: page.total, matched: page.matched ?? 'word', loading: false, failed: false, key }),
+        () => latest.current === q && setState({ ...EMPTY, failed: true, key }),
       )
     }, debounceMs)
     return () => clearTimeout(timer)
-  }, [backend, q, limit, minChars, debounceMs, again, byWord])
+  }, [backend, q, limit, short, debounceMs, byWord, latest, key])
 
   const more = useCallback(async () => {
     const page = await backend.searchDictionary(q, limit, byWord ? new Set(state.items.map((w) => w.word)).size : state.items.length, byWord)
     if (latest.current !== q) return
     setState((s) => ({ ...s, items: [...s.items, ...page.items.filter((n) => !s.items.some((o) => o.id === n.id))], total: page.total }))
-  }, [backend, q, limit, state.items, byWord])
+  }, [backend, q, limit, state.items, byWord, latest])
 
   const refresh = useCallback(() => setAgain((n) => n + 1), [])
   /** Mark one word as now in the learner's list without asking again. */

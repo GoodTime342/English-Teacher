@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNow } from '../ui/hooks'
 import { config } from '../config'
 import { speak, stopSpeaking } from '../audio/speech'
 import { createPipecatSession, type VoiceSession, type VoiceStatus } from '../audio/voice'
@@ -15,6 +16,7 @@ type Turn = { who: 'me' | 'ai'; text: string }
 /** The chatbot assistant inside the round chat button: ask about an English word, grammar, how to say something, or just chat.
  *  The conversation stays while the page is open (it is kept by the parent, so closing the pop-up does not lose it). */
 export default function AssistantChat({ backend, turns, setTurns, chatId, setChatId }: { backend: Backend; turns: Turn[]; setTurns: (f: (t: Turn[]) => Turn[]) => void; chatId: string | null; setChatId: (id: string | null) => void }) {
+  const now = useNow()
   const { t, locale } = useI18n()
   const [talking, setTalking] = useState(false) // her answer has just appeared
   const [showHistory, setShowHistory] = useState(false)
@@ -169,7 +171,7 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
             <button type="button" className="btn btn-ghost" data-asst-open onClick={() => resume(c.id)} style={{ flex: 1, minWidth: 0, justifyContent: 'flex-start', textAlign: 'left', padding: '6px 8px', boxShadow: c.id === chatId ? 'inset 0 0 0 1.5px var(--color-accent)' : undefined }}>
               <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, gap: 2 }}>
                 <span style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.title}</span>
-                <span className="card-meta" style={{ fontSize: 11 }}>{shortAgo(c.updated_at, Date.now(), locale)} · {t('asst.msgs', { n: c.messages })}</span>
+                <span className="card-meta" style={{ fontSize: 11 }}>{shortAgo(c.updated_at, now, locale)} · {t('asst.msgs', { n: c.messages })}</span>
               </span>
             </button>
             <button type="button" className="btn btn-ghost" data-asst-delete aria-label={t('asst.delete')} title={t('asst.delete')} onClick={() => forget(c.id)} style={{ padding: 6 }}><i className="ph ph-trash" /></button>

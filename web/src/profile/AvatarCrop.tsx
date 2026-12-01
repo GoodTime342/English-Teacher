@@ -19,6 +19,7 @@ export default function AvatarCrop({ file, busy, onCancel, onSave }: { file: Fil
 
   useEffect(() => {
     const u = URL.createObjectURL(file)
+    // eslint-disable-next-line react/set-state-in-effect -- the object URL is made here and freed in the cleanup, so it never leaks
     setUrl(u)
     return () => URL.revokeObjectURL(u)
   }, [file])

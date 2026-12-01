@@ -1,5 +1,5 @@
 import type { Backend } from '../backend'
-import { useLoad } from '../ui/hooks'
+import { useLoad, useNow } from '../ui/hooks'
 import { Pending } from '../ui/Pending'
 import { useI18n, type Key } from '../i18n'
 import { useWait } from './useWait'
@@ -12,12 +12,13 @@ export default function SrsPlan({ backend, onReview }: { backend: Backend; onRev
   const { t, locale } = useI18n()
   const wait = useWait()
   const s = useLoad(() => backend.vocabSchedule())
+  const now = useNow()
   if (!s.data) return <Pending error={s.error} reload={s.reload} />
   const d = s.data
   const maxLevel = Math.max(1, ...d.levels.map((l) => l.count))
   const maxDay = Math.max(1, ...d.forecast.map((f) => f.count))
   const day = (iso: string, i: number) => (i === 0 ? t('srs.today') : i === 1 ? t('srs.tomorrow') : new Date(iso + 'T12:00:00').toLocaleDateString(locale, { weekday: 'short' }))
-  const next = d.next_due_at ? Math.max(1, Math.round((new Date(d.next_due_at).getTime() - Date.now()) / 60000)) : null
+  const next = d.next_due_at ? Math.max(1, Math.round((new Date(d.next_due_at).getTime() - now) / 60000)) : null
 
   return (
     <div data-srs-plan style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

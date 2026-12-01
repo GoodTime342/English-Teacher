@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLatest } from '../ui/hooks'
 import { useI18n, type Key } from '../i18n'
 import type { PageId } from '../shell/navGroups'
 import { placeCard, type Box } from './tourPlace'
@@ -29,13 +30,12 @@ export default function GuideTour({ go, onClose }: { go: (page: PageId) => void;
   const step = TOUR[i]
   const last = i === TOUR.length - 1
 
-  const goTo = useRef(go)
-  goTo.current = go
-  const close = useCallback(() => (goTo.current('home'), onClose()), [onClose])
+  const goTo = useLatest(go)
+  const close = useCallback(() => (goTo.current('home'), onClose()), [goTo, onClose])
 
   useEffect(() => {
     if (step.page) goTo.current(step.page)
-  }, [step])
+  }, [step, goTo])
 
   // Find the target once the page has drawn it (a few frames after the page changed), and follow it when the window changes.
   useLayoutEffect(() => {

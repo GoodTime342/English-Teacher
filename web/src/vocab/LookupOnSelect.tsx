@@ -29,18 +29,19 @@ async function find(backend: Backend, text: string): Promise<Found> {
  *  own wording, level, picture). A word that is not there can be added as the learner's own. */
 function WordLookup({ backend, text, onText, onAddOwn, onClose }: { backend: Backend; text: string; onText: (t: string) => void; onAddOwn: (word: string) => void; onClose: () => void }) {
   const { t } = useI18n()
-  const [found, setFound] = useState<Found | null>(null)
+  const [answer, setAnswer] = useState<{ key: string; found: Found } | null>(null)
   const [again, setAgain] = useState(0)
   const [dialog, setDialog] = useState<DictionaryWord | null>(null)
   const [busy, setBusy] = useState(false)
   const [saveError, setSaveError] = useState<Key | null>(null)
 
+  const key = `${again}|${text}`
+  const found = answer?.key === key ? answer.found : null // null: still looking (for this text)
   useEffect(() => {
     let alive = true
-    setFound(null)
-    find(backend, text).then((r) => alive && setFound(r), () => alive && setFound('failed'))
+    find(backend, text).then((r) => alive && setAnswer({ key, found: r }), () => alive && setAnswer({ key, found: 'failed' }))
     return () => { alive = false }
-  }, [backend, text, again])
+  }, [backend, text, key])
 
   async function save(choice: AddChoice) {
     if (!dialog) return

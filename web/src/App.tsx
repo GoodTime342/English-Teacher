@@ -40,7 +40,7 @@ export default function App() {
   const [session, setSession] = useState<MockSession | null>(getSession)
   const [backend, setBackend] = useState<Backend | null>(null)
   const [user, setUser] = useState<User | null>(null)
-  const [bootError, setBootError] = useState('')
+  const [bootFail, setBootFail] = useState<{ boot: number; session: unknown; msg: string } | null>(null)
   const [notice, setNotice] = useState<Key | null>(null) // shown on the sign-in screen (the session ended)
   const [boot, setBoot] = useState(0)
   const [link, setLink] = useState(() => emailLinkOf(window.location.pathname, window.location.search)) // opened from a link in an email (see EmailLinkPage.tsx)
@@ -70,10 +70,11 @@ export default function App() {
   const ready = !!backend && !!user?.onboarded
   useEffect(() => { if (backend && ready) warmData(backend) }, [backend, ready]) // the data of the other pages, fetched in the background (readCache.ts)
 
+  // why loading the learner failed, for this attempt only: a retry or another sign-in shows "loading" again
+  const bootError = bootFail && bootFail.boot === boot && bootFail.session === session ? bootFail.msg : ''
   // Load the learner once someone is signed in (no server call happens on the login screen).
   useEffect(() => {
     if (!session) return
-    setBootError('')
     detectBackend()
       .then(async (b) => {
         let u = await b.me()
@@ -97,8 +98,8 @@ export default function App() {
         setNewsId(u.onboarded ? where.article : null)
         setSub(u.onboarded && !(where.page === 'admin' && !u.admin) ? where.sub : null)
       })
-      .catch((e) => setBootError(String(e.message ?? e)))
-  }, [boot, session])
+      .catch((e) => setBootFail({ boot, session, msg: String(e.message ?? e) }))
+  }, [boot, session, setScreen])
 
   // The address follows the page (each page is a step in the browser's history), and the back and forward buttons change the page.
   useEffect(() => {
@@ -121,7 +122,7 @@ export default function App() {
     }
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
-  }, [])
+  }, [setScreen])
 
   // Keep the API's copy of the interface language equal to this device's, so session feedback is written in it.
   useEffect(() => {

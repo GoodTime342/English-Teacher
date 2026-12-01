@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useLatest } from './hooks'
 import { useI18n } from '../i18n'
 
 const open: symbol[] = [] // the pop-ups showing, the last one on top: Escape closes only that one
@@ -7,8 +8,7 @@ const open: symbol[] = [] // the pop-ups showing, the last one on top: Escape cl
 export default function Modal({ title, onClose, children, width = 560 }: { title: string; onClose: () => void; children: ReactNode; width?: number }) {
   const { t } = useI18n()
   const close = useRef<HTMLButtonElement>(null)
-  const latest = useRef(onClose)
-  latest.current = onClose
+  const latest = useLatest(onClose)
   useEffect(() => {
     const me = Symbol()
     open.push(me)
@@ -22,7 +22,7 @@ export default function Modal({ title, onClose, children, width = 560 }: { title
       window.removeEventListener('keydown', onKey)
       document.body.style.overflow = was
     }
-  }, [])
+  }, [latest])
   return (
     <div className="modal-scrim" data-modal onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="card elev-md modal-box" role="dialog" aria-modal="true" aria-label={title} style={{ maxWidth: width }}>
