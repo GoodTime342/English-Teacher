@@ -266,5 +266,5 @@ export type OrderStatus = 'pending' | 'paid' | 'cancelled' | 'expired'
 export interface BillingProduct { id: string; name: string; amount: number; days: number }
 export interface BillingOrder { code: number; product: string; amount: number; premium_days: number; status: OrderStatus; created_at: string; paid_at: string | null }
 export type FreeUse = { used: number; limit: number }
-export interface BillingInfo { enabled: boolean; account: boolean; premium: boolean; premium_until: string | null; limits: { speak: FreeUse; pron: FreeUse; assistant: FreeUse } | null; products: BillingProduct[]; orders: BillingOrder[] }
+export interface BillingInfo { enabled: boolean; account: boolean; premium: boolean; premium_until: string | null; limits: { speak: FreeUse; pron: FreeUse; assistant: FreeUse; newword: FreeUse } | null; products: BillingProduct[]; orders: BillingOrder[] }
 export interface BillingOrderState { order: BillingOrder; premium: boolean; premium_until: string | null }

@@ -37,6 +37,8 @@ export const vi: Record<Key, string> = {
   'bill.col.amount': 'Số tiền',
   'bill.col.ref': 'Nội dung chuyển khoản (khớp với app ngân hàng)',
   'bill.col.time': 'Thời gian thanh toán',
+  'bill.use.newword': 'Từ mới đã học: {used} / {limit}',
+  'bill.limit.newword': 'Bạn đã học hết số từ mới miễn phí hôm nay.',
   'bill.kicker': 'Premium',
   'bill.title': 'Gói Premium',
   'bill.sub': 'Đăng ký gói tháng để dùng mọi tính năng AI không giới hạn.',

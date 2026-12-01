@@ -7,6 +7,7 @@ const ROWS: { id: keyof Limits; label: Key; minutes?: boolean }[] = [
   { id: 'speak', label: 'bill.use.speak', minutes: true },
   { id: 'pron', label: 'bill.use.pron' },
   { id: 'assistant', label: 'bill.use.assistant' },
+  { id: 'newword', label: 'bill.use.newword' },
 ]
 
 /** Today's use of the free plan against its limits: a line and a bar for speaking time, pronunciation tries and assistant messages. */

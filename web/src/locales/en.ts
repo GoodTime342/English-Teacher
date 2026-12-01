@@ -36,6 +36,8 @@ export const en = {
   'bill.col.amount': 'Amount',
   'bill.col.ref': 'Transfer note (matches your bank app)',
   'bill.col.time': 'Paid at',
+  'bill.use.newword': 'New words learned: {used} / {limit}',
+  'bill.limit.newword': 'You learned today\'s free new words.',
   'bill.kicker': 'Premium',
   'bill.title': 'Premium plan',
   'bill.sub': 'Take the monthly plan to use every AI feature without limit.',

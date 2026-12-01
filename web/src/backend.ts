@@ -192,7 +192,7 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
   })
   if (!r.ok) {
     const text = (await r.text()).slice(0, 200)
-    const free = r.status === 402 ? (/free_limit_(speak|pron|assistant)/.exec(text) ?? (text.includes('premium_required_look') ? [0, 'look'] : null)) : null
+    const free = r.status === 402 ? (/free_limit_(speak|pron|assistant|newword)/.exec(text) ?? (text.includes('premium_required_look') ? [0, 'look'] : null)) : null
     if (free) window.dispatchEvent(new CustomEvent(FREE_LIMIT_EVENT, { detail: free[1] })) // the page offers Premium whichever screen asked
     throw new Error(`${r.status} ${text}`)
   }

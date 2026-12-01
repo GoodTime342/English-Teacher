@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { FREE_LIMIT_EVENT } from '../backend'
 import { useI18n, type Key } from '../i18n'
 
-const WHAT: Record<string, Key> = { speak: 'bill.limit.speak', pron: 'bill.limit.pron', assistant: 'bill.limit.assistant', look: 'bill.limit.look' }
+const WHAT: Record<string, Key> = { speak: 'bill.limit.speak', pron: 'bill.limit.pron', assistant: 'bill.limit.assistant', newword: 'bill.limit.newword', look: 'bill.limit.look' }
 
 /** A small card that offers Premium when the server refuses a free learner (402 free_limit_<kind>), whichever screen asked. */
 export default function FreeLimitNotice({ onUpgrade }: { onUpgrade: () => void }) {

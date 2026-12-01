@@ -104,3 +104,29 @@ def test_premium_buddies_and_frame_are_for_premium(client):
     assert me["premium"] is False and me["settings"]["mascot"] == "" and me["settings"]["frame"] == ""
     make_premium(client)
     assert client.get("/api/users/me").json()["settings"]["mascot"] == "fenn"  # and comes back on renewal
+
+
+def test_free_learner_is_shown_only_the_new_words_the_day_allows(client):
+    client.get("/api/users/me")
+    first = client.get("/api/vocab/learn?limit=50").json()
+    assert first["free_left"] == limits.FREE["newword"] and len(first["words"]) <= limits.FREE["newword"]
+    learned = first["words"][:2]
+    for w in learned:
+        assert client.post(f"/api/vocab/{w['id']}/learn", json={}).status_code == 200
+        assert client.post(f"/api/vocab/{w['id']}/learn", json={}).status_code == 200  # again: no longer new, not counted twice
+    after = client.get("/api/vocab/learn?limit=50").json()
+    assert after["free_left"] == limits.FREE["newword"] - len(learned)
+    assert client.get("/api/billing").json()["limits"]["newword"] == {"used": len(learned), "limit": limits.FREE["newword"]}
+
+
+def test_new_word_limit_is_refused_and_premium_has_none(client):
+    client.get("/api/users/me")
+    ids = [w["id"] for w in client.get("/api/vocab/learn?limit=50").json()["words"]]
+    assert ids, "the starter words are waiting"
+    set_usage(client, "newword", limits.FREE["newword"])
+    r = client.post(f"/api/vocab/{ids[0]}/learn", json={})
+    assert r.status_code == 402 and r.json()["detail"] == "free_limit_newword"
+    assert client.get("/api/vocab/learn").status_code == 402
+    make_premium(client)
+    assert client.post(f"/api/vocab/{ids[0]}/learn", json={}).status_code == 200
+    assert client.get("/api/vocab/learn").json()["free_left"] is None
