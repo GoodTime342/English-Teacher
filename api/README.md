@@ -123,7 +123,7 @@ Both live in `app/seed_data.py` and are written to the database by `scripts/seed
 
 The same image runs on Railway. Put the service in the region of the database (Neon is in Singapore) and it is as fast as it gets.
 
-1. **New project, Deploy from GitHub repo**, pick `English-Teacher`, branch `dev`. Railway finds the root `Dockerfile` by itself.
+1. **New project, Deploy from GitHub repo**, pick `English-Teacher`, branch `main`. Railway finds the root `Dockerfile` by itself.
 2. Service **Settings**: **Region: Southeast Asia (Singapore)**; **Networking, Generate Domain** (the public address); optionally **Healthcheck Path** `/health`.
 3. **Variables** (the RAW editor takes one `NAME=value` per line): `DATABASE_URL`, `SECRETS_MASTER_KEY` (the **same** as before, or the keys saved on the `/env` page cannot be read), `ADMIN_EMAILS`, `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, the `R2_*` ones, `TEACHER_ENGINE` and `ENGLISH_TUTOR_*`, and `VITE_BOT_URL` **before the first build** (the page is built with it).
 4. `PUBLIC_URL`: the address of the site (the generated domain, later your own). The links in emails use it; without it they use `RAILWAY_PUBLIC_DOMAIN`.

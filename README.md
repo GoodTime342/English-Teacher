@@ -60,7 +60,7 @@ cd api && uv run pytest        # API
 cd web && npm test             # quiz and calendar logic (Node's built-in test runner, no extra packages)
 ```
 
-GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the API tests and the web app's lint, tests and build on every pull request and every push to `dev` and `main`, with the versions of the Dockerfile (Python 3.13, Node 22).
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the API tests and the web app's lint, tests and build on every pull request and every push to `main`, with the versions of the Dockerfile (Python 3.13, Node 22). A push to `main` whose tests pass is then deployed (see below).
 
 If the API is not reachable the frontend falls back to a built-in **offline demo** (nothing is saved). With no `VITE_BOT_URL` the voice chat runs in **voice demo mode** (browser speech recognition and TTS, canned teacher replies); turn it off in Settings once the Pipecat bot is configured.
 
@@ -79,9 +79,11 @@ The app shows its version in small type next to the logo (and at the bottom of S
 
 `render.yaml` defines one Docker service, `talkwise`. The root `Dockerfile` builds the Vite app and bakes it into the FastAPI image, so the page and `/api` share one origin (no CORS, no second service).
 
-1. In Render choose **New → Blueprint**, pick this repo and the branch you want (`dev` or `main`), and apply `render.yaml`.
+1. In Render choose **New → Blueprint**, pick this repo and the branch `main`, and apply `render.yaml`.
 2. Set `DATABASE_URL` (the Neon connection string). `GEMINI_API_KEY` is optional.
 3. Open the service URL. The container runs the migrations and seed on every start. Import the vocabulary once from your machine: `cd api && uv run python -m scripts.import_vocab` (it uses the `DATABASE_URL` in `api/.env`).
+
+**How it deploys.** Work happens on a branch made from `main` and comes back through a pull request; there is no other long-lived branch. Each push to `main` runs CI, and only when the API and web jobs pass does it ask Render, through the deploy hook, to deploy that exact commit ([.github/workflows/deploy-render.yml](.github/workflows/deploy-render.yml)); each deploy is listed on the repository's Deployments page. For that, **Auto-Deploy must be off** on the Render service (it would deploy every push before its tests), and the hook's URL is the Actions secret `RENDER_DEPLOY_HOOK_URL`. *Run workflow* on that workflow redeploys by hand.
 
 A **502** from Render means the container is not answering: check the service **Logs**. The usual causes are a missing or wrong `DATABASE_URL`, or the free instance still waking up (wait about a minute).
 
