@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNow } from '../ui/hooks'
 import type { Backend } from '../backend'
 import { formsMap, pieces, shortAgo } from './highlight'
 import { useI18n, type Key } from '../i18n'
@@ -17,10 +18,11 @@ type Mode = 'en' | 'both' | 'vi'
 export default function NewsReader({ backend, id, onBack, onAddOwn }: { backend: Backend; id: number; onBack: () => void; onAddOwn: (word: string) => void }) {
   const { t, locale } = useI18n()
   const [a, setA] = useState<NewsArticle | null>(null)
+  const now = useNow()
   const [failed, setFailed] = useState(false)
   const [mode, setMode] = useState<Mode>('en')
   const [asked, setAsked] = useState(false) // a translation was asked for in this visit
-  const [error, setError] = useState('')
+  const [ownError, setError] = useState('') // what went wrong with something the learner did here
   const [word, setWord] = useState<NewsWord | null>(null)
   const [added, setAdded] = useState<Set<number>>(new Set())
 
@@ -33,9 +35,8 @@ export default function NewsReader({ backend, id, onBack, onAddOwn }: { backend:
     const every = window.setInterval(() => load(), 2500)
     return () => window.clearInterval(every)
   }, [a, load])
-  useEffect(() => {
-    if (a?.translation_error && asked) setError(t('news.errTranslate'))
-  }, [a?.translation_error, asked, t])
+  // the server could not translate it: said once the learner has asked for the translation in this visit
+  const error = ownError || (a?.translation_error && asked ? t('news.errTranslate') : '')
 
   const forms = useMemo(() => formsMap(a?.suggested ?? []), [a])
   const byId = useMemo(() => new Map((a?.suggested ?? []).map((w) => [w.id, w])), [a])
@@ -93,7 +94,7 @@ export default function NewsReader({ backend, id, onBack, onAddOwn }: { backend:
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <span className="tag tag-neutral" data-reader-level>{a.level}</span>
           <span className="card-meta" data-reader-minutes>{t('news.min', { n: a.minutes })} · {t('news.words', { n: a.words })}</span>
-          <span className="card-meta">{a.source_name} · {shortAgo(a.published_at, Date.now(), locale)}</span>
+          <span className="card-meta">{a.source_name} · {shortAgo(a.published_at, now, locale)}</span>
         </div>
         <h1 data-reader-title style={{ margin: 0, fontSize: 30, lineHeight: 1.2 }}>{title}</h1>
         {mode === 'both' && tr && <div data-reader-title-vi style={{ fontSize: 18, color: 'var(--color-accent-300)' }}>{tr.title}</div>}

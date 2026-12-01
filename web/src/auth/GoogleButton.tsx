@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLatest } from '../ui/hooks'
 import { fetchNonce, signInProblem, signInWithGoogle, type SignIn } from './auth'
 import { loadGoogle } from './google'
 import { useI18n, type Key } from '../i18n'
@@ -12,8 +13,7 @@ export default function GoogleButton({ clientId, onSignedIn }: { clientId: strin
   const [state, setState] = useState<'loading' | 'ready' | 'blocked'>('loading')
   const [problem, setProblem] = useState<Key | null>(null)
   const [again, setAgain] = useState(0) // a new nonce and a new button, after a sign-in that did not work
-  const done = useRef(onSignedIn)
-  done.current = onSignedIn
+  const done = useLatest(onSignedIn)
 
   useEffect(() => {
     let live = true
@@ -47,7 +47,7 @@ export default function GoogleButton({ clientId, onSignedIn }: { clientId: strin
     return () => {
       live = false
     }
-  }, [clientId, theme, lang, again])
+  }, [clientId, theme, lang, again, done])
 
   return (
     <div data-google style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>

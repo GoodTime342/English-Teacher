@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { VOCAB_CHANGED, type Backend } from '../backend'
-import { useLoad } from '../ui/hooks'
+import { useLatest, useLoad, useNow } from '../ui/hooks'
 import { Pending } from '../ui/Pending'
 import { useI18n, type Key } from '../i18n'
 import LangSwitch from '../ui/LangSwitch'
@@ -78,9 +78,10 @@ type Common = { backend: Backend }
 export function Home({ backend, onStart, goScen, goPath, go, onAddOwn }: Common & { onStart: (s: Scenario) => void; goScen: () => void; goPath: () => void; go: (to: PathGo) => void; onAddOwn: (word: string) => void }) {
   const { t, locale, scenario } = useI18n()
   const { data, error, reload } = useLoad(() => backend.dashboard())
+  const nowMs = useNow()
   if (!data) return <Pending error={error} reload={reload} />
   const { user, next, recommended, streak, words_learned, daily } = data
-  const now = new Date()
+  const now = new Date(nowMs)
   const hour = now.getHours()
   const greet = t(greetKey(hour))
   const nextShown = next && scenario(next)
@@ -282,13 +283,12 @@ export function Vocab({ backend, addWord, settings, onSetting, sub, onSub }: Com
   const chooseMode = (m: Mode) => { setReviewMode(m); setReviewN((n) => n + 1); try { localStorage.setItem('talkwise.reviewMode', m) } catch { /* not remembered */ } }
   const [srsNote, setSrsNote] = useState<{ word: string; level: number; minutes: number } | null>(null) // what the last grade did: the new level and the wait
   const [finding, setFinding] = useState<{ id: number; word: string } | null>(null) // the word a picture is being searched for
-  const refresh = useRef(reload) // always the latest reload, for the listener below
-  refresh.current = reload
+  const refresh = useLatest(reload) // always the latest reload, for the listener below
   useEffect(() => {
     const again = () => refresh.current()
     window.addEventListener(VOCAB_CHANGED, again)
     return () => window.removeEventListener(VOCAB_CHANGED, again)
-  }, [])
+  }, [refresh])
   const [prefill] = useState(addWord ?? { word: '', n: 0 }) // a word typed in the dictionary that is not in it: starts the add form
   const wait = useWait()
   if (!data) return <Pending error={error} reload={reload} />

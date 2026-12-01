@@ -70,7 +70,10 @@ function Feedbacks({ backend }: { backend: Backend }) {
       setFailed(true)
     }
   }, [backend, status])
-  useEffect(() => { setItems([]); setPage(null); void load(0) }, [load])
+  // eslint-disable-next-line react/set-state-in-effect -- loading the notes when the page opens or the filter changes: what an effect is for
+  useEffect(() => { void load(0) }, [load])
+  // a new filter starts from an empty list (not the old filter's notes) while its own notes load
+  const filter = (to: FeedbackStatus | 'all') => { setItems([]); setPage(null); setStatus(to) }
 
   async function mark(f: AdminFeedback, to: FeedbackStatus) {
     try {
@@ -94,7 +97,7 @@ function Feedbacks({ backend }: { backend: Backend }) {
   const opts: { value: FeedbackStatus | 'all'; label: string }[] = [{ value: 'new', label: `${t('adm.sNew')}${c ? ` (${c.new})` : ''}` }, { value: 'read', label: `${t('adm.sRead')}${c ? ` (${c.read})` : ''}` }, { value: 'done', label: `${t('adm.sDone')}${c ? ` (${c.done})` : ''}` }, { value: 'all', label: t('adm.sAll') }]
   return (
     <div data-admin-feedback style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <Segmented label={t('adm.feedback')} value={status} onChange={setStatus} options={opts} />
+      <Segmented label={t('adm.feedback')} value={status} onChange={filter} options={opts} />
       {failed && <p role="alert" style={{ color: 'var(--color-danger)' }}>{t('adm.failed')}</p>}
       {page && items.length === 0 && !failed && <p className="card-meta" data-admin-empty>{t('adm.noFeedback')}</p>}
       {items.map((f) => (

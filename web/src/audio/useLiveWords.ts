@@ -18,9 +18,8 @@ export const liveSupported = (): boolean => typeof window !== 'undefined' && !!(
 /** While `active`, how many words of `target` the learner has said so far, from the browser's speech recognition as they speak. It only
  *  drives the green words (the score is the AI's, from the recording): where recognition is not available, or fails, it stays at 0. */
 export function useLiveWords(target: string, active: boolean): number {
-  const [n, setN] = useState(0)
+  const [heard, setHeard] = useState<{ target: string; n: number } | null>(null) // null between runs: a new run starts from 0
   useEffect(() => {
-    setN(0)
     const w = window as unknown as { SpeechRecognition?: Ctor; webkitSpeechRecognition?: Ctor }
     const Rec = w.SpeechRecognition ?? w.webkitSpeechRecognition
     if (!active || !Rec) return
@@ -33,7 +32,7 @@ export function useLiveWords(target: string, active: boolean): number {
       rec.interimResults = true
       rec.onresult = (e) => {
         const said = Array.from(e.results).map((r) => r[0]?.transcript ?? '').join(' ')
-        setN(matchedCount(words, said.split(/\s+/)))
+        setHeard({ target, n: matchedCount(words, said.split(/\s+/)) })
       }
       rec.onerror = () => undefined // no permission, no network: the words simply stay as they are
       rec.start()
@@ -42,7 +41,8 @@ export function useLiveWords(target: string, active: boolean): number {
     }
     return () => {
       try { rec?.abort() } catch { /* already stopped */ }
+      setHeard(null)
     }
   }, [target, active])
-  return n
+  return active && heard?.target === target ? heard.n : 0
 }

@@ -41,6 +41,7 @@ export default function PictureSearch({ backend, word, onClose, onChosen }: { ba
   }, [backend, word.id])
 
   useEffect(() => {
+    // eslint-disable-next-line react/set-state-in-effect -- the first search, when the pop-up opens: loading data is what an effect is for
     search('')
   }, [search])
   useEffect(() => {
