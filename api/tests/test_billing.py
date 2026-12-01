@@ -52,7 +52,9 @@ def user_row(client):
         return db.get(User, __import__("uuid").UUID(me["id"]))
 
 
-def test_price_list_needs_no_payos(client):
+def test_price_list_needs_no_payos(client, monkeypatch):
+    for k in ("payos_client_id", "payos_api_key", "payos_checksum_key"):
+        monkeypatch.setattr(get_settings(), k, None)  # a machine that has its own keys must not change the answer
     r = client.get("/api/billing")
     assert r.status_code == 200
     body = r.json()

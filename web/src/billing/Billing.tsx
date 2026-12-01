@@ -103,6 +103,15 @@ export default function Billing({ backend }: { backend: Backend }) {
         <div style={{ fontWeight: 600, marginTop: 8 }}>{b.premium && b.premium_until ? t('bill.premiumOn', { date: date(b.premium_until) }) : t('bill.premiumOff')}</div>
       </div>
 
+      {b.limits && (
+        <div className="card elev-sm" style={{ padding: 16, gap: 6, maxWidth: 480 }} data-free-use>
+          <div className="card-kicker">{t('bill.freeToday')}</div>
+          <div>{t('bill.use.speak', { used: Math.floor(b.limits.speak.used / 60), limit: Math.floor(b.limits.speak.limit / 60) })}</div>
+          <div>{t('bill.use.pron', { used: b.limits.pron.used, limit: b.limits.pron.limit })}</div>
+          <div>{t('bill.use.assistant', { used: b.limits.assistant.used, limit: b.limits.assistant.limit })}</div>
+        </div>
+      )}
+
       {plan && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="card elev-sm" style={{ padding: 16, gap: 8, maxWidth: 480 }} data-product={plan.id}>

@@ -227,6 +227,18 @@ class DailyActivity(Base):
     reviews: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # words reviewed for the first time that day
 
 
+class DailyUsage(Base):
+    """How many times a learner used a costly AI feature on a day (kind: pron | assistant), to hold the free plan to its daily limit
+    (services/limits.py). Speaking time is not here: it is DailyActivity.seconds."""
+
+    __tablename__ = "daily_usage"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class LearningPath(Base):
     """A learner's personal path: the level they want, the minutes a day they give, and the plan written for them (stages with the
     scenarios to do). What is done and what is due today is worked out from their activity each time, so it is not stored."""

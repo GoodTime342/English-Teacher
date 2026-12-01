@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Response
 from ..deps import CurrentUser, DbDep
 from ..schemas import AssistantReply, AssistantSpeech, iso
 from ..config import get_settings
-from ..services import assistant, assistant_history, learner, speech
+from ..services import assistant, assistant_history, learner, limits, speech
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
@@ -28,6 +28,7 @@ def chat(body: AssistantReply, user: CurrentUser, db: DbDep):
     `chat_id` names, or in a new one; the answer says which (`chat_id`)."""
     if body.messages[-1].role != "user":
         raise HTTPException(422, "The last message must be the learner's")
+    limits.check(db, user, "assistant")
     limit, window = REPLY_LIMIT
     now = time.monotonic()
     q = _hits[user.id]
@@ -38,6 +39,7 @@ def chat(body: AssistantReply, user: CurrentUser, db: DbDep):
     q.append(now)
     turns = [m.model_dump() for m in body.messages]
     text, source = assistant.reply(db, user.level, (user.settings or {}).get("ui_lang", "English"), turns, learner.summary(db, user))
+    limits.use(db, user, "assistant")
     saved = assistant_history.save(db, user, body.chat_id, turns, text)
     return {"reply": text, "source": source, "chat_id": str(saved.id)}
 

@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 
 from ..deps import CurrentUser, DbDep
 from ..models import PaymentOrder, now
-from ..services import billing, mailer, payos
+from ..services import billing, limits, mailer, payos
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 
@@ -43,6 +43,7 @@ def overview(user: CurrentUser, db: DbDep):
         "account": _is_account(user),  # a guest has nothing to keep a payment against: it must sign up first
         "premium": billing.is_premium(user),
         "premium_until": user.premium_until,
+        "limits": limits.overview(db, user),  # today's free use against the free limits; null for Premium
         "products": [{"id": p.id, "name": p.name, "amount": p.amount, "days": p.days} for p in billing.PRODUCTS],
         "orders": [order_out(o) for o in recent],
     }

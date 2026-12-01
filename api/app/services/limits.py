@@ -1,0 +1,50 @@
+"""What the free plan allows each day, and holding learners to it. Premium (services/billing.is_premium) has no limit.
+
+Three costly features are limited: speaking with the teacher (seconds, from DailyActivity, so a conversation that has ended counts for the
+time it really took), the pronunciation coach (tries) and the chat assistant (messages). A limit is checked BEFORE the feature runs and
+refuses with 402 `free_limit_<kind>`; the page then offers Premium. The day is the app's own day (services/clock).
+
+A conversation already open is not cut off when the minutes run out: the limit stops the next one from starting.
+To change what the free plan gives, change FREE below.
+"""
+from fastapi import HTTPException
+from sqlalchemy.orm import Session as Db
+
+from ..models import DailyActivity, DailyUsage, User
+from . import billing, clock
+
+FREE = {"speak": 5 * 60, "pron": 5, "assistant": 10}  # speak in seconds; the others in uses per day
+
+
+def _used(db: Db, user: User, kind: str) -> int:
+    day = clock.today()
+    if kind == "speak":
+        row = db.get(DailyActivity, (user.id, day))
+        return row.seconds if row else 0
+    row = db.get(DailyUsage, (user.id, day, kind))
+    return row.count if row else 0
+
+
+def check(db: Db, user: User, kind: str) -> None:
+    """Refuse (402) when a free learner has used the day's share of `kind`. Premium learners always pass."""
+    if billing.is_premium(user):
+        return
+    if _used(db, user, kind) >= FREE[kind]:
+        raise HTTPException(402, f"free_limit_{kind}")
+
+
+def use(db: Db, user: User, kind: str) -> None:
+    """Count one use of `kind` (pron, assistant) today. Not committed: the caller commits with what it saves."""
+    day = clock.today()
+    row = db.get(DailyUsage, (user.id, day, kind))
+    if row is None:
+        db.add(DailyUsage(user_id=user.id, day=day, kind=kind, count=1))
+    else:
+        row.count += 1
+
+
+def overview(db: Db, user: User) -> dict | None:
+    """Today's use against the free limits, for the Premium page; None for a Premium learner."""
+    if billing.is_premium(user):
+        return None
+    return {k: {"used": _used(db, user, k), "limit": v} for k, v in FREE.items()}

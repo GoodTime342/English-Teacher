@@ -13,6 +13,7 @@ import { config } from './config'
 import { Pending } from './ui/Pending'
 import { Admin, ArenaPage, Billing, Board, Friends, LearningPath, News, Pronunciation, Shadowing, VocabSizeTest, prefetchScreens } from './shell/lazyScreens'
 import { toApiLang, useI18n, type Key } from './i18n'
+import FreeLimitNotice from './billing/FreeLimitNotice'
 import Landing from './onboarding/Landing'
 import Onboarding from './onboarding/Onboarding'
 import { markAskGoal, takeAskGoal } from './auth/askGoal'
@@ -228,6 +229,7 @@ export default function App() {
       <main>
         {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
         <VerifyBanner user={user} onUser={setUser} />
+        <FreeLimitNotice onUpgrade={() => setScreen('billing')} />
         {tabs.length > 0 && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}
         {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} goalOnly={goalOnly} onDone={(u) => (setUser(u), setGoalOnly(false), setScreen('home'), setTour(!goalOnly))} />}
         {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}

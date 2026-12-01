@@ -1,0 +1,87 @@
+"""The free plan's daily limits: speaking time, pronunciation tries and assistant messages. Premium has none."""
+import uuid
+from datetime import timedelta
+
+from app.db import SessionLocal
+from app.models import DailyActivity, DailyUsage, User, now
+from app.services import clock, limits
+
+
+def me_row(client):
+    with SessionLocal() as db:
+        return db.get(User, uuid.UUID(client.get("/api/users/me").json()["id"]))
+
+
+def set_usage(client, kind, value):
+    day = clock.today()
+    u = me_row(client)
+    with SessionLocal() as db:
+        if kind == "speak":
+            row = db.get(DailyActivity, (u.id, day))
+            if row is None:
+                db.add(DailyActivity(user_id=u.id, day=day, seconds=value))
+            else:
+                row.seconds = value
+        else:
+            db.merge(DailyUsage(user_id=u.id, day=day, kind=kind, count=value))
+        db.commit()
+
+
+def make_premium(client):
+    u = me_row(client)
+    with SessionLocal() as db:
+        db.get(User, u.id).premium_until = now() + timedelta(days=5)
+        db.commit()
+
+
+def first_scenario_id(client):
+    return client.get("/api/scenarios").json()[0]["id"]
+
+
+def test_free_learner_cannot_start_a_conversation_after_the_minutes_are_used(client):
+    sid = first_scenario_id(client)
+    assert client.post("/api/sessions", json={"scenario_id": sid}).status_code == 201
+    set_usage(client, "speak", limits.FREE["speak"])
+    r = client.post("/api/sessions", json={"scenario_id": sid})
+    assert r.status_code == 402 and r.json()["detail"] == "free_limit_speak"
+
+
+def test_premium_learner_has_no_limit(client):
+    sid = first_scenario_id(client)
+    set_usage(client, "speak", limits.FREE["speak"] * 10)
+    make_premium(client)
+    assert client.post("/api/sessions", json={"scenario_id": sid}).status_code == 201
+
+
+def test_assistant_limit_counts_each_message(client, monkeypatch):
+    from app.routers import assistant as router
+    monkeypatch.setattr(router.assistant, "reply", lambda *a, **k: ("hi", "rules"))
+    router._hits.clear()
+    body = {"messages": [{"role": "user", "text": "hello"}]}
+    set_usage(client, "assistant", limits.FREE["assistant"] - 1)
+    assert client.post("/api/assistant/chat", json=body).status_code == 200  # the last one of the day
+    r = client.post("/api/assistant/chat", json=body)
+    assert r.status_code == 402 and r.json()["detail"] == "free_limit_assistant"
+
+
+def test_overview_in_the_billing_page(client):
+    client.get("/api/users/me")
+    set_usage(client, "pron", 2)
+    lim = client.get("/api/billing").json()["limits"]
+    assert lim["pron"] == {"used": 2, "limit": limits.FREE["pron"]} and lim["speak"]["limit"] == 300
+    make_premium(client)
+    assert client.get("/api/billing").json()["limits"] is None
+
+
+def test_pronunciation_limit_stops_the_try_before_any_ai_call(client, monkeypatch):
+    from app.routers import pronunciation as router
+    monkeypatch.setattr(router.pronunciation, "check_audio", lambda audio: None)
+
+    def never(*a, **k):
+        raise AssertionError("the AI must not be called past the limit")
+
+    monkeypatch.setattr(router.pronunciation, "assess", never)
+    router._hits.clear()
+    set_usage(client, "pron", limits.FREE["pron"])
+    r = client.post("/api/pronunciation/assess", json={"target": "hello", "audio": "AAAAAAAAAAAA"})
+    assert r.status_code == 402 and r.json()["detail"] == "free_limit_pron"

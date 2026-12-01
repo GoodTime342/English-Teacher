@@ -180,6 +180,9 @@ let memoryId: string | undefined
 
 export const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api'
 
+/** Fired when the server says the free plan's limit for today is used (402 free_limit_<kind>); billing/FreeLimitNotice listens. */
+export const FREE_LIMIT_EVENT = 'parlavo:free-limit'
+
 async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const r = await fetch(BASE + path, {
     method: init.method ?? 'GET',
@@ -187,7 +190,12 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     credentials: 'include',
   })
-  if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
+  if (!r.ok) {
+    const text = (await r.text()).slice(0, 200)
+    const free = r.status === 402 ? /free_limit_(speak|pron|assistant)/.exec(text) : null
+    if (free) window.dispatchEvent(new CustomEvent(FREE_LIMIT_EVENT, { detail: free[1] })) // the page offers Premium whichever screen asked
+    throw new Error(`${r.status} ${text}`)
+  }
   if (r.status === 204) return undefined as T
   return (await r.json()) as T
 }
@@ -412,7 +420,7 @@ export function createOfflineBackend(): Backend {
     adminClearKey: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminRevealKey: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminRedeploy: async () => { throw new Error('403 {"detail":"forbidden"}') },
-    billing: async () => ({ enabled: false, account: false, premium: false, premium_until: null, products: [], orders: [] }), // no server, nothing to buy from
+    billing: async () => ({ enabled: false, account: false, premium: false, premium_until: null, limits: null, products: [], orders: [] }), // no server, nothing to buy from
     checkout: async () => { throw new Error('503 {"detail":"payments_not_set_up"}') },
     billingOrder: async () => { throw new Error('404 {"detail":"order_not_found"}') },
     adminFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },
