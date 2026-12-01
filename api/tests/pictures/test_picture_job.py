@@ -5,11 +5,10 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.db import SessionLocal
-from app.models import User, UserVocab, VocabWord
+from app.models import UserVocab, VocabWord
 from app.services import autofill, image_search, picture_job
 from app.services import storage as image_storage
-from tests.test_autofill import Provider, Storage, cand, good, png, shared  # the same fakes as the filler's own tests
-from app.services.image_fetch import FetchError
+from tests.pictures.test_autofill import Provider, Storage, cand, good, png, shared  # the same fakes as the filler's own tests
 
 
 @pytest.fixture()

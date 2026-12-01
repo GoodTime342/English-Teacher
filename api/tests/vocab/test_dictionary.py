@@ -1,7 +1,7 @@
 """The app dictionary (shared words, searchable by everyone) versus a learner's own list."""
 from app.db import SessionLocal
 from app.models import VocabWord
-from tests.test_custom_words import add, my_words
+from tests.vocab.test_custom_words import add, my_words
 
 
 def make(*specs):

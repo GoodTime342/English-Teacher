@@ -15,7 +15,7 @@ from app.services import storage as image_storage
 from app.services.image_fetch import FetchError
 from app.services.image_search import Candidate, Chain, GoogleCSE, Openverse, Pexels, Pixabay, SearchError, auto_query
 from app.services.storage import MAX_IMAGE_BYTES
-from tests.test_custom_words import add, my_words
+from tests.vocab.test_custom_words import add
 
 
 def png(size=(2000, 1500), color=(200, 60, 60), mode="RGB") -> bytes:
@@ -452,7 +452,7 @@ def test_picking_a_picture_downloads_shrinks_stores_and_attaches_it(client, sear
     assert search_on.downloads == ["https://img.example.com/1.jpg"]
     (name, (data, ctype)), = search_on.files.items()
     uid = client.get("/api/users/me").json()["id"]
-    assert name.startswith("words/shared/") and name.endswith(".webp") and ctype == "image/webp"  # a shared word's picture is in nobody's folder
+    assert name.startswith("words/shared/") and uid not in name and name.endswith(".webp") and ctype == "image/webp"  # a shared word's picture is in nobody's folder
     assert Image.open(BytesIO(data)).format == "WEBP" and Image.open(BytesIO(data)).size == (480, 320) and len(data) <= MAX_IMAGE_BYTES
     assert body["image"] == f"https://bucket.test/{name}?view" and body["image_credit"] == "Found on example.com" and body["custom"] is False
     assert {w["word"]: w for w in client.get("/api/vocab").json()["words"]}[word["word"]]["image"] == body["image"]

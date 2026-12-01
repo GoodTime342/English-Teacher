@@ -112,7 +112,7 @@ Both live in `app/seed_data.py` and are written to the database by `scripts/seed
 
 - **Scenario:** `id` (a slug), `title`, `level`, `minutes`, `description`, `goal`, `opener` (the teacher's first line), exactly four distinct `targets`, and the Vietnamese `title_vi`, `description_vi`, `goal_vi`. The API sends the Vietnamese text as `i18n.vi`; a scenario without it shows in English. The opener and targets are the English being practised, so they are never translated. There are 20 scenarios from A1 to C2.
 - **Placement question:** `position`, `level`, `prompt`, four `options` and the index of the right `answer`. Keep five per level, in order from easiest to hardest, and spread the right answers over the four positions.
-- `tests/test_content.py` checks all of this (unique slugs, four distinct targets, real Vietnamese text, five questions per level, no repeated options, right answers not always in one position), so a mistake fails a test instead of reaching learners. Migration `0003` added the Vietnamese columns and the question level.
+- `tests/general/test_content.py` checks all of this (unique slugs, four distinct targets, real Vietnamese text, five questions per level, no repeated options, right answers not always in one position), so a mistake fails a test instead of reaching learners. Migration `0003` added the Vietnamese columns and the question level.
 
 ## Data importers
 

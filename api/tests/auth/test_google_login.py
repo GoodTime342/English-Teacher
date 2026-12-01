@@ -17,7 +17,7 @@ from google.auth.exceptions import TransportError
 from app.config import get_settings
 from app.db import SessionLocal
 from app.main import app, refuse_fake_tokens_on_render
-from app.models import AuthNonce, AuthSession, User, VocabWord
+from app.models import AuthNonce, AuthSession, User
 from app.routers import auth as auth_router
 from app.services import auth as auth_service
 

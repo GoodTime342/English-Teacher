@@ -9,9 +9,9 @@ from starlette.requests import Request
 from app.routers import auth, pronunciation as pron_router
 from app.services import image_fetch, news_fetch, pronunciation
 from app.services.gemini import GeminiError
-from tests.test_add_box_extras import add, mine, word
-from tests.test_picture_search import PUBLIC, png, search_on  # noqa: F401
-from tests.test_pronunciation import b64, wav
+from tests.vocab.test_add_box_extras import add, mine, word
+from tests.pictures.test_picture_search import PUBLIC, png, search_on  # noqa: F401
+from tests.assistant.test_pronunciation import b64, wav
 
 
 # ---- the learner's picture and a refused request ----

@@ -2,7 +2,6 @@
 import uuid
 from datetime import date, datetime, timezone
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -11,7 +10,7 @@ from app.main import app
 from app.models import AdminAction, AuthSession, DailyActivity, Feedback, Session, User, UserVocab, VocabWord
 from app.services import storage as image_storage
 from app.services.storage import MemoryStorage
-from tests.test_admin import boss, other_learner, send  # noqa: F401  (the fixture and helpers of the admin tests)
+from tests.admin.test_admin import boss, other_learner, send  # noqa: F401  (the fixture and helpers of the admin tests)
 
 
 def learner(client, device="other-device-0002", name="An Nguyen", email="an@example.com"):

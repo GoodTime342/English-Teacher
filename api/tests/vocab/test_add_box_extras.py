@@ -1,10 +1,9 @@
 """The add box: the part of speech and level the learner gives a word, and a picture of their own (uploaded or found on the web)."""
 
-import pytest
 
 from app.db import SessionLocal
-from app.models import UserVocab, VocabWord
-from tests.test_picture_search import png, search_on  # noqa: F401 - the fixture: a fake place to keep pictures and a fake web search
+from app.models import VocabWord
+from tests.pictures.test_picture_search import png, search_on  # noqa: F401 - the fixture: a fake place to keep pictures and a fake web search
 
 BASE = {"senses": None, "definition": None, "example": None}
 
