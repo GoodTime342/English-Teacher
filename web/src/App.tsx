@@ -220,7 +220,6 @@ export default function App() {
                   <div style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{t('common.levelLabel', { level: user.level })}{backend.offline ? ` · ${t('common.offline')}` : ''}</div>
                 </div>
               </button>
-              <button type="button" className="btn btn-ghost" data-premium-open aria-label={t('nav.billing')} title={t('nav.billing')} onClick={() => (setAddReq(null), setNewsId(null), setScreen('billing'))} style={{ padding: 6, color: 'var(--color-accent)', background: screen === 'billing' ? 'color-mix(in srgb, var(--color-accent) 14%, transparent)' : undefined }}><i className="ph ph-crown" style={{ fontSize: 18 }} /></button>
               <button className="btn btn-ghost" onClick={logout} aria-label={t('common.logout')} title={t('common.logout')} style={{ padding: 6 }}><i className="ph ph-sign-out" style={{ fontSize: 18 }} /></button>
             </div>
           </div>
