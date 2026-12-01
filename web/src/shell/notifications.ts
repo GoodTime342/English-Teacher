@@ -2,7 +2,7 @@
 // is tested on its own (notifications.test.ts); TopBar.tsx shows it.
 import type { ArenaInbox, PictureProgress, VocabProgress } from '../types'
 
-export type Screen = 'home' | 'vocab' | 'settings' | 'arena' | 'friends'
+export type Screen = 'home' | 'vocab' | 'settings' | 'arena' | 'friends' | 'billing'
 /** A notification: `id` is what "read" is remembered by (it contains the day for the ones that come back each day), `text` is its
  *  text in the translations and `n` fills it in. */
 export type Notice = { id: string; text: 'notif.pictures' | 'notif.picturesDone' | 'notif.due' | 'notif.goalTodo' | 'notif.goalDone' | 'notif.streakRisk' | 'notif.streak' | 'notif.buddy' | 'notif.friendReq' | 'notif.duelToPlay' | 'notif.duelWin' | 'notif.duelLoss' | 'notif.duelDraw'; n?: number; of?: number; name?: string; to: Screen }
