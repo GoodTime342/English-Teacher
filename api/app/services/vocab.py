@@ -6,8 +6,8 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import case, func, or_, select
 
 from ..models import User, UserVocab, VocabWord
-from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, dictionary_out
-from . import clock, meaning_search, srs, translate, word_level
+from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, dictionary_out, my_image, vocab_out
+from . import clock, meaning_search, picture_job, senses, srs, translate, word_level
 from .storage import get_storage, verify_upload
 
 STARTER_WORDS = 20
@@ -247,3 +247,46 @@ def search(db, user: User, q: str, limit: int, offset: int, by_word: bool) -> di
         if w.level and (w.word not in best or word_level.ORDER.index(w.level) < word_level.ORDER.index(best[w.word])):
             best[w.word] = w.level
     return {"total": total, "matched": matched, "items": [dictionary_out(w, w.id in mine, mine.get(w.id), (best[w.word],) if w.word in best else ()) for w in rows]}
+
+
+def keep_from_dictionary(db, user: User, row: VocabWord, now: datetime, *, chosen: bool = False, pos: str | None = None, level: str | None = None,
+                         kept: list[int] | None = None, definition: str | None = None, example: str | None = None,
+                         new_image: tuple[str, str | None] | None = None, remove_image: bool = False) -> dict:
+    """Put a word of the app dictionary into the learner's list, or change their choice for it (POST /vocab/dictionary/{id}, which has
+    checked the values). Without `chosen` all its meanings are kept. With it: the meanings `kept`, the learner's own `definition`,
+    `example`, `pos` and `level` (each kept only when it differs from the dictionary's), and a picture of theirs (`new_image`, its key
+    and credit) or `remove_image`. A picture it replaces is deleted once the change is saved. `already` says nothing changed."""
+    total = len(senses.split(row.definition_vi))
+    stale_image: str | None = None
+    ensure_starter_words(db, user)
+    before = db.get(UserVocab, (user.id, row.id))
+    had = None if before is None else (before.senses, before.my_definition, before.my_example, before.my_pos, before.my_level, before.my_image_key)
+    enroll(db, user, [row.id])
+    db.flush()
+    uv = db.get(UserVocab, (user.id, row.id))
+    if chosen:
+        uv.my_pos = pos if pos and pos != row.pos else None
+        uv.my_level = level if level and level != row.level else None
+        old_image = uv.my_image_key
+        if new_image is not None:
+            uv.my_image_key, uv.my_image_credit = new_image
+        elif remove_image:
+            uv.my_image_key = uv.my_image_credit = None
+        if old_image and old_image != uv.my_image_key:
+            stale_image = old_image  # replaced or taken away
+        uv.senses = senses.pick(kept, total)
+        shown = senses.chosen(row.definition_vi, uv.senses) or row.definition  # what the dictionary itself would show for this choice
+        text, example = (definition or "").strip(), (example or "").strip()
+        uv.my_definition = text if text and text != shown else None
+        uv.my_example = example if example and example != row.example else None
+    elif before is None:
+        uv.senses = uv.my_definition = uv.my_example = None
+    mine = {"senses": uv.senses, "definition": uv.my_definition, "example": uv.my_example, "pos": uv.my_pos, "level": uv.my_level, "image": my_image(uv), "image_credit": uv.my_image_credit if uv.my_image_key else None}
+    already = before is not None and had == (uv.senses, uv.my_definition, uv.my_example, uv.my_pos, uv.my_level, uv.my_image_key)
+    out = vocab_out(uv, srs.is_learned(uv), now)
+    db.commit()
+    if stale_image and get_storage() is not None:
+        get_storage().delete(stale_image)
+    if before is None and new_image is None:
+        picture_job.kick(user.id)  # a picture for the new word, in the background
+    return {"word": out, "already": already, "mine": mine}

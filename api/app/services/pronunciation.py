@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..config import get_settings
 from . import ipa
-from .gemini import Gemini, GeminiError
+from .gemini import Gemini
 
 MAX_TARGET = 200  # characters in what the learner practises
 MAX_AUDIO = 1_500_000  # bytes of WAV (about 45 s at 16 kHz mono 16 bit)
