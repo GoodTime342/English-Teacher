@@ -67,7 +67,7 @@ If the API is not reachable the frontend falls back to a built-in **offline demo
 ## Layout
 
 - `web/src/backend.ts` is the typed API client plus the offline fallback; `voice.ts` is the Pipecat client (and a mock)
-- `web/src/Chat.tsx`, `Screens.tsx`, `Onboarding.tsx`, `App.tsx` are the UI; `organic.css` is the design system
+- `web/src/chat/Chat.tsx`, `Screens.tsx`, `Onboarding.tsx`, `App.tsx` are the UI; `organic.css` is the design system
 - `api/app/` is the FastAPI app (`routers/`, `services/` for the rules, `models.py`); `api/alembic/` has migrations; `api/scripts/` has the seed and importers
 - `render.yaml` and the root `Dockerfile` are ready for Render
 

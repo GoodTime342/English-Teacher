@@ -139,7 +139,7 @@ ALLOWED_SETTINGS = {
 }
 REVIEW_LIMITS = {"rev_new_limit": (0, 200), "rev_limit": (1, 500)}
 REVIEW_DEFAULTS = {"rev_new_limit": 20, "rev_limit": 100, "rev_random": False, "rev_auto_speak": False, "rev_show_image": True, "rev_show_english": True, "rev_show_example": True}
-# The study buddies and picture frames a learner can pick ("" = none). Keep in step with web/src/mascots.ts.
+# The study buddies and picture frames a learner can pick ("" = none). Keep in step with web/src/profile/mascots.ts.
 MASCOTS = ("pip", "olu", "fenn", "tilly", "hedgy")
 FRAMES = ("sunny", "leaf", "berry", "sky", "rainbow", "dashed")
 

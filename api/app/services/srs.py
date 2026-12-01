@@ -9,7 +9,7 @@ again. Remembering moves the word up a level (the wait grows); forgetting drops 
 
 The grades: again (forgot), hard (remembered with effort: stays on its level), good (up one level), easy (up two). A word the learner
 has often forgotten (`lapses`) comes back a little sooner: the wait is cut by 10% for each lapse, down to 60%, from level 2 up.
-The same table is in web/src/srs.ts (for the previews on the buttons); keep them in step.
+The same table is in web/src/vocab/srs.ts (for the previews on the buttons); keep them in step.
 """
 
 from datetime import datetime, timedelta
