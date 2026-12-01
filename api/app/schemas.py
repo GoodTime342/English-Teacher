@@ -80,7 +80,7 @@ MAX_TEXT = 300  # meaning and example
 
 
 class WordCreate(BaseModel):
-    """A word the learner adds. pos and level are required; they are checked (and tidied) in routers/vocab.py."""
+    """A word the learner adds. pos and level are required; they are checked (and tidied) in services/vocab.py."""
 
     word: str = Field(min_length=1, max_length=80)
     pos: str = Field(max_length=30)

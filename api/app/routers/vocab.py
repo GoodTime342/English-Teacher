@@ -8,61 +8,21 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import func, select
 
 from . import pictures
 from ..config import get_settings
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
-from ..schemas import CEFR_LEVELS, my_image, word_image, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, dictionary_out, is_auto_image, vocab_out
-from ..services import activity, clock, image_fetch, meaning_search, picture_job, senses, srs, translate, word_level, xp
+from ..schemas import CEFR_LEVELS, my_image, word_image, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, is_auto_image, vocab_out
+from ..services import activity, clock, image_fetch, picture_job, senses, srs, translate, vocab, xp
 from ..services.image_search import search_available
-from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key, verify_upload
+from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/vocab", tags=["vocab"])
 
-STARTER_WORDS = 20
 PICTURE_DAYS = 3  # "recently added", for the picture progress
-MAX_OWN_WORDS = 300  # per learner; keeps a careless client from filling the table
-
-
-def visible_to(user: User):
-    """Words a learner may see: the shared list and their own."""
-    return or_(VocabWord.user_id.is_(None), VocabWord.user_id == user.id)
-
-
-def enroll(db, user: User, word_ids: list[int]) -> int:
-    """Put words into the learner's review queue (due now). Returns how many were new."""
-    have = set(db.scalars(select(UserVocab.word_id).where(UserVocab.user_id == user.id, UserVocab.word_id.in_(word_ids))))
-    added = 0
-    for wid in word_ids:
-        if wid not in have:
-            db.add(UserVocab(user_id=user.id, word_id=wid, due_at=datetime.now(timezone.utc), added_at=datetime.now(timezone.utc)))
-            added += 1
-    return added
-
-
-def enroll_for_level(db, user: User, n: int = STARTER_WORDS) -> int:
-    enrolled = select(UserVocab.word_id).where(UserVocab.user_id == user.id)
-    ids = db.scalars(select(VocabWord.id).where(VocabWord.user_id.is_(None), VocabWord.level == user.level, VocabWord.id.not_in(enrolled)).order_by(VocabWord.id).limit(n)).all()
-    return enroll(db, user, list(ids))
-
-
-STARTERS_KEY = "_starters_given"  # in the user settings; the leading underscore keeps it out of what the API shows
-
-
-def ensure_starter_words(db, user: User) -> None:
-    """A new learner gets the starter words for their level, once (also when their first word is one they add). A learner who later
-    removes words, even all of them, does not get them back: that is remembered in the profile, so an emptied list stays empty."""
-    settings = user.settings or {}
-    if settings.get(STARTERS_KEY):
-        return
-    if db.scalar(select(func.count()).select_from(UserVocab).where(UserVocab.user_id == user.id)) == 0:
-        enroll_for_level(db, user)
-    user.settings = {**settings, STARTERS_KEY: True}
-    db.add(user)
-    db.commit()
 
 
 def _now() -> datetime:
@@ -75,7 +35,7 @@ def _rows(db, user: User) -> list[UserVocab]:
 
 @router.get("")
 def my_vocab(user: CurrentUser, db: DbDep):
-    ensure_starter_words(db, user)
+    vocab.ensure_starter_words(db, user)
     now = _now()
     rows = _rows(db, user)
     words = [vocab_out(uv, srs.is_learned(uv), now) for uv in rows]
@@ -90,38 +50,8 @@ def vocab_progress(user: CurrentUser, db: DbDep):
 
 @router.get("/schedule")
 def review_schedule(user: CurrentUser, db: DbDep):
-    """Where the learner's words are in the six memory levels and when they come due: `{total, due_now, new, learned, levels: [{level,
-    wait_hours, count}], forecast: [{date, count}] (today's rest, then each of the next 6 days), next_due_at}`."""
-    now = _now()
-    rows = _rows(db, user)
-
-    def due(uv):
-        return uv.due_at if uv.due_at.tzinfo else uv.due_at.replace(tzinfo=timezone.utc)
-
-    counts = [0] * (srs.MAX_LEVEL + 1)
-    forecast = {clock.local_date(now + timedelta(days=i)): 0 for i in range(7)}
-    upcoming = []
-    due_now = 0
-    for uv in rows:
-        counts[min(uv.level or 0, srs.MAX_LEVEL)] += 1
-        d = due(uv)
-        if srs.is_new(uv):
-            continue  # waits for the learning step, not for a review
-        if d <= now:
-            due_now += 1
-        else:
-            upcoming.append(d)
-            if clock.local_date(d) in forecast:
-                forecast[clock.local_date(d)] += 1
-    return {
-        "total": len(rows),
-        "due_now": due_now,
-        "new": counts[0],
-        "learned": sum(1 for uv in rows if srs.is_learned(uv)),
-        "levels": [{"level": i, "wait_hours": srs.WAIT_HOURS[i - 1], "count": counts[i]} for i in range(1, srs.MAX_LEVEL + 1)],
-        "forecast": [{"date": d.isoformat(), "count": n} for d, n in forecast.items()],
-        "next_due_at": min(upcoming).isoformat() if upcoming else None,
-    }
+    """Where the learner's words are in the six memory levels and when they come due (services/vocab.py, schedule)."""
+    return vocab.schedule(_rows(db, user), _now())
 
 
 @router.get("/pictures")
@@ -166,76 +96,16 @@ def find_pictures(user: CurrentUser, db: DbDep):
 @router.get("/review")
 def review_queue(user: CurrentUser, db: DbDep, limit: int = 20):
     """Cards due now, oldest first."""
-    ensure_starter_words(db, user)
+    vocab.ensure_starter_words(db, user)
     now = _now()
     rows = [uv for uv in _rows(db, user) if not srs.is_new(uv) and (uv.due_at if uv.due_at.tzinfo else uv.due_at.replace(tzinfo=timezone.utc)) <= now]
     return [vocab_out(uv, srs.is_learned(uv), now) for uv in rows[: max(1, min(limit, 100))]]
 
 
-def _dictionary_by_word(db, q: str, limit: int, offset: int):
-    """The search with one entry per word: `limit` and `offset` count words, and every part of speech of a word comes with it."""
-    shared = VocabWord.user_id.is_(None)
-    if not q:
-        return db.scalar(select(func.count(func.distinct(VocabWord.word))).where(shared)), []
-    match = VocabWord.word.startswith(q, autoescape=True)
-    best = func.min(case((VocabWord.level == "", "~"), else_=VocabWord.level)).label("best")  # the easiest level of the word's entries; no level sorts last
-    words = select(VocabWord.word, best).where(shared, match).group_by(VocabWord.word)
-    total = db.scalar(select(func.count()).select_from(words.subquery()))
-    page = [w for w, _b in db.execute(words.order_by((VocabWord.word == q).desc(), best, VocabWord.word).offset(offset).limit(limit))]
-    rows = db.scalars(select(VocabWord).where(shared, VocabWord.word.in_(page)).order_by((VocabWord.level == "").asc(), VocabWord.level, VocabWord.pos, VocabWord.id)).all()
-    order = {w: i for i, w in enumerate(page)}
-    return total, sorted(rows, key=lambda r: order[r.word])  # a stable sort: each word's entries keep their order
-
-
-def _dictionary_by_meaning(db, q: str, limit: int, offset: int):
-    """The search by Vietnamese meaning, one entry per English word like `_dictionary_by_word`: the words whose meanings have `q` in them,
-    ranked by meaning_search.order. `limit` and `offset` count words."""
-    shared = VocabWord.user_id.is_(None)
-    found = db.execute(select(VocabWord.word, VocabWord.level, VocabWord.definition_vi).where(shared, func.lower(VocabWord.definition_vi).contains(q, autoescape=True)).limit(meaning_search.CANDIDATES)).all()
-    ranked = meaning_search.order([(w, lv, vi) for w, lv, vi in found], q)
-    page = ranked[offset : offset + limit]
-    rows = db.scalars(select(VocabWord).where(shared, VocabWord.word.in_(page)).order_by((VocabWord.level == "").asc(), VocabWord.level, VocabWord.pos, VocabWord.id)).all()
-    place = {w: i for i, w in enumerate(page)}
-    return len(ranked), sorted(rows, key=lambda r: place[r.word])
-
-
 @router.get("/dictionary")
 def search_dictionary(user: CurrentUser, db: DbDep, q: str = Query("", max_length=80), limit: int = Query(8, ge=1, le=50), offset: int = Query(0, ge=0, le=10_000), by_word: bool = Query(False)):
-    """Search the app dictionary: the shared word list, which every learner sees and none can change. Words that start with
-    `q`, the exact word first, then the more common (lower level) ones, and last the words with no level. Each says whether it is already in the learner's own
-    list. A learner's own words are never part of it. With no `q` only the size of the dictionary is returned.
-    With `by_word` the search is by word, not by entry: `total`, `limit` and `offset` count words, and `items` holds all the entries
-    (parts of speech) of those words, together. With `by_word`, a Vietnamese `q` (one with an accented letter) is searched in the Vietnamese
-    meanings instead, and so is any `q` that no English word starts with: `matched` says which it was, "word" or "meaning"."""
-    q = " ".join(q.split()).lower()
-    matched = "word"
-    if by_word:
-        if q and meaning_search.is_vietnamese(q):  # Vietnamese typed: the English words whose meaning it is
-            total, rows = _dictionary_by_meaning(db, q, limit, offset)
-            matched = "meaning"
-        else:
-            total, rows = _dictionary_by_word(db, q, limit, offset)
-            if q and total == 0:  # no English word starts with it: it may be Vietnamese written without accents or a phrase
-                total, rows = _dictionary_by_meaning(db, q, limit, offset)
-                matched = "meaning" if total else "word"
-    else:
-        base = select(VocabWord).where(VocabWord.user_id.is_(None))
-        if not q:
-            return {"total": db.scalar(select(func.count()).select_from(base.subquery())), "items": []}
-        base = base.where(VocabWord.word.startswith(q, autoescape=True))
-        total = db.scalar(select(func.count()).select_from(base.subquery()))
-        rows = db.scalars(base.order_by((VocabWord.word == q).desc(), (VocabWord.level == "").asc(), VocabWord.level, VocabWord.word, VocabWord.pos).offset(offset).limit(limit)).all()  # rated words before the ones with no CEFR level
-    translate.for_search(db, user.id, rows)  # their Vietnamese meanings, made once and kept
-    storage = get_storage()
-    mine = {
-        r[0]: {"senses": r[1], "definition": r[2], "example": r[3], "pos": r[4], "level": r[5], "image": storage.view_url(r[6]) if r[6] and storage is not None else None, "image_credit": r[7]}
-        for r in db.execute(select(UserVocab.word_id, UserVocab.senses, UserVocab.my_definition, UserVocab.my_example, UserVocab.my_pos, UserVocab.my_level, UserVocab.my_image_key, UserVocab.my_image_credit).where(UserVocab.user_id == user.id, UserVocab.word_id.in_([w.id for w in rows]))).all()
-    }
-    best = {}  # the lowest level any entry of a word has, for the entries of it that have none
-    for w in rows:
-        if w.level and (w.word not in best or word_level.ORDER.index(w.level) < word_level.ORDER.index(best[w.word])):
-            best[w.word] = w.level
-    return {"total": total, "matched": matched, "items": [dictionary_out(w, w.id in mine, mine.get(w.id), (best[w.word],) if w.word in best else ()) for w in rows]}
+    """Search the app dictionary, the shared word list (services/vocab.py, search)."""
+    return vocab.search(db, user, q, limit, offset, by_word)
 
 
 class SuggestIn(BaseModel):
@@ -311,8 +181,8 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
             raise HTTPException(422, "image_invalid")
         if body.image_key:
             try:
-                check_image_key(user, body.image_key)
-            except WordError as e:
+                vocab.check_image_key(user, body.image_key)
+            except vocab.WordError as e:
                 raise HTTPException(503 if e.code == "images_disabled" else 422, e.code)
             new_image = (body.image_key, None)
         elif body.image_url:
@@ -329,10 +199,10 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
             name = new_key(user.id, "image/webp")
             storage.put(name, webp, "image/webp")
             new_image = (name, (body.image_credit or "").strip()[:400] or None)
-    ensure_starter_words(db, user)
+    vocab.ensure_starter_words(db, user)
     before = db.get(UserVocab, (user.id, row.id))
     had = None if before is None else (before.senses, before.my_definition, before.my_example, before.my_pos, before.my_level, before.my_image_key)
-    enroll(db, user, [row.id])
+    vocab.enroll(db, user, [row.id])
     db.flush()
     uv = db.get(UserVocab, (user.id, row.id))
     if body is not None:
@@ -366,7 +236,7 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
 @router.get("/learn")
 def learn_queue(user: CurrentUser, db: DbDep, limit: int = Query(20, ge=1, le=100)):
     """The new words waiting for the learning step, the ones added first first: `{total, words}` (`words` is at most `limit`)."""
-    ensure_starter_words(db, user)
+    vocab.ensure_starter_words(db, user)
     now = _now()
     waiting = [uv for uv in _rows(db, user) if srs.is_new(uv)]
     waiting.sort(key=lambda uv: (uv.added_at is None, uv.added_at.timestamp() if uv.added_at else 0, uv.word_id))
@@ -414,94 +284,23 @@ def add_words(body: VocabAdd, user: CurrentUser, db: DbDep):
     ids = set(body.word_ids)
     missing: list[str] = []
     for w in body.words:
-        found = db.scalars(select(VocabWord.id).where(visible_to(user), func.lower(VocabWord.word) == w.strip().lower())).all()
+        found = db.scalars(select(VocabWord.id).where(vocab.visible_to(user), func.lower(VocabWord.word) == w.strip().lower())).all()
         if found:
             ids.update(found)
         else:
             missing.append(w)
-    existing = set(db.scalars(select(VocabWord.id).where(visible_to(user), VocabWord.id.in_(ids))))
-    added = enroll(db, user, sorted(existing))
+    existing = set(db.scalars(select(VocabWord.id).where(vocab.visible_to(user), VocabWord.id.in_(ids))))
+    added = vocab.enroll(db, user, sorted(existing))
     db.commit()
     return {"added": added, "unknown": missing, "unknown_ids": sorted(ids - existing)}
-
-
-class WordError(Exception):
-    """Why a word could not be added; the code is what the page turns into a message."""
-
-    def __init__(self, code: str):
-        super().__init__(code)
-        self.code = code
-
-
-def clean_row(raw: dict) -> dict:
-    """Tidy one submitted word (spaces, case, pos aliases like "adj") or raise WordError."""
-
-    def text(key: str) -> str:
-        v = raw.get(key)
-        return "" if v is None else str(v).strip()
-
-    word = " ".join(text("word").split()).lower()
-    if not word or len(word) > 80 or not re.match(WORD_PATTERN, word):
-        raise WordError("word_invalid")
-    pos = text("pos").lower().rstrip(".")
-    pos = POS_ALIASES.get(pos, pos)
-    if pos not in POS_LIST:
-        raise WordError("pos_invalid")
-    level = text("level").upper()
-    if level not in CEFR_LEVELS:
-        raise WordError("level_invalid")
-    definition, example = text("definition"), text("example")
-    if len(definition) > MAX_TEXT or len(example) > MAX_TEXT:
-        raise WordError("text_too_long")
-    image = text("image")
-    if image and (len(image) > 500 or not re.fullmatch(r"https://\S+", image)):
-        raise WordError("image_invalid")
-    return {"word": word, "pos": pos, "level": level, "definition": definition, "example": example, "image_key": text("image_key") or None, "image_url": image or None}
-
-
-def check_image_key(user: User, image_key: str) -> None:
-    """A picture the learner uploaded: it must be in their own folder, exist, and be a small image. Else WordError."""
-    storage = get_storage()
-    if storage is None:
-        raise WordError("images_disabled")
-    problem = verify_upload(storage, user.id, image_key, "words")
-    if problem:
-        raise WordError(problem)
-
-
-def add_word(db, user: User, row: dict) -> tuple[VocabWord, bool]:
-    """Add a cleaned word to the learner's list. Returns (word, True) when it was already in the shared list and was
-    only added to their review, (word, False) when it is a new word of their own."""
-    ensure_starter_words(db, user)
-    if row["image_key"]:
-        check_image_key(user, row["image_key"])
-    have = select(UserVocab.word_id).where(UserVocab.user_id == user.id)
-    same = (func.lower(VocabWord.word) == row["word"]) & (VocabWord.pos == row["pos"])
-    if db.scalar(select(VocabWord.id).where(VocabWord.id.in_(have), same)) is not None:
-        raise WordError("already_in_list")
-    shared = db.scalar(select(VocabWord).where(VocabWord.user_id.is_(None), same).order_by(VocabWord.id))
-    if shared is not None:
-        if row["image_key"]:  # the shared word keeps its own picture, so the one just uploaded is not needed
-            get_storage().delete(row["image_key"])
-        enroll(db, user, [shared.id])
-        db.flush()
-        return shared, True
-    if db.scalar(select(func.count()).select_from(VocabWord).where(VocabWord.user_id == user.id)) >= MAX_OWN_WORDS:
-        raise WordError("too_many_words")
-    word = VocabWord(user_id=user.id, **row)
-    db.add(word)
-    db.flush()
-    enroll(db, user, [word.id])
-    db.flush()
-    return word, False
 
 
 @router.post("/words")
 def create_word(body: WordCreate, user: CurrentUser, db: DbDep):
     """A learner adds a word of their own (private to them). A word the shared list already has is just added to their review."""
     try:
-        word, shared = add_word(db, user, clean_row(body.model_dump()))
-    except WordError as e:
+        word, shared = vocab.add_word(db, user, vocab.clean_row(body.model_dump()))
+    except vocab.WordError as e:
         raise HTTPException(409 if e.code in ("already_in_list", "too_many_words") else 503 if e.code == "images_disabled" else 422, e.code)
     out = vocab_out(db.get(UserVocab, (user.id, word.id)), False, _now())
     db.commit()
@@ -515,8 +314,8 @@ def import_words(body: WordImport, user: CurrentUser, db: DbDep):
     skipped: list[dict] = []
     for i, raw in enumerate(body.rows, start=1):
         try:
-            _, shared = add_word(db, user, clean_row(raw))
-        except WordError as e:
+            _, shared = vocab.add_word(db, user, vocab.clean_row(raw))
+        except vocab.WordError as e:
             skipped.append({"row": i, "word": str(raw.get("word") or "")[:80], "reason": e.code})
             continue
         existing += shared
@@ -560,32 +359,8 @@ class WordsRemove(BaseModel):
 
 @router.post("/remove")
 def remove_words(body: WordsRemove, user: CurrentUser, db: DbDep):
-    """Take many words out of the learner's list at once (what DELETE /vocab/{id} does for one): the words of the app dictionary only
-    leave the list, the words the learner added are deleted. An id that is not on their list is skipped; the answer says how many went."""
-    ids = set(body.ids)
-    rows = db.scalars(select(VocabWord).where(VocabWord.id.in_(ids), or_(VocabWord.user_id.is_(None), VocabWord.user_id == user.id))).all()
-    listed = {uv.word_id: uv for uv in db.scalars(select(UserVocab).where(UserVocab.user_id == user.id, UserVocab.word_id.in_(ids)))}
-    removed, images = 0, []
-    for row in rows:
-        uv = listed.get(row.id)
-        if row.user_id is None:
-            if uv is None:
-                continue  # a word of the dictionary that was never on their list
-            if uv.my_image_key:
-                images.append(uv.my_image_key)  # the learner's own picture goes with the word
-            db.delete(uv)
-        else:
-            if uv is not None:
-                db.delete(uv)
-            if row.image_key:
-                images.append(row.image_key)
-            db.delete(row)
-        removed += 1
-    db.commit()
-    if images and get_storage() is not None:
-        for key in images:
-            get_storage().delete(key)
-    return {"removed": removed}
+    """Take many words out of the learner's list at once (what DELETE /vocab/{id} does for one); the answer says how many went."""
+    return {"removed": vocab.remove(db, user, set(body.ids))}
 
 
 @router.post("/images")
@@ -618,8 +393,8 @@ def set_word_image(word_id: int, body: ImageAttach, user: CurrentUser, db: DbDep
     """Step 2: attach an uploaded picture to a word the learner added (replacing its old one)."""
     row = _own_word(db, user, word_id)
     try:
-        check_image_key(user, body.image_key)
-    except WordError as e:
+        vocab.check_image_key(user, body.image_key)
+    except vocab.WordError as e:
         raise HTTPException(503 if e.code == "images_disabled" else 422, e.code)
     old = row.image_key
     row.image_key, row.image_url = body.image_key, None

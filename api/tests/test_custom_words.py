@@ -101,7 +101,7 @@ def test_a_word_you_added_is_deleted(client):
 
 
 def test_a_limit_per_learner(client, monkeypatch):
-    from app.routers import vocab
+    from app.services import vocab
     monkeypatch.setattr(vocab, "MAX_OWN_WORDS", 2)
     assert add(client, word="one").status_code == 200 and add(client, word="two").status_code == 200
     r = add(client, word="three")
@@ -155,7 +155,7 @@ def test_import_adds_the_good_rows_and_reports_the_rest(client):
 
 
 def test_import_respects_the_limit_and_the_size_of_a_file(client, monkeypatch):
-    from app.routers import vocab
+    from app.services import vocab
     monkeypatch.setattr(vocab, "MAX_OWN_WORDS", 2)
     r = bulk(client, [{"word": w, "pos": "noun", "level": "A1"} for w in ["one", "two", "three", "four"]]).json()
     assert r["added"] == 2 and [s["reason"] for s in r["skipped"]] == ["too_many_words", "too_many_words"]
