@@ -16,7 +16,9 @@ export default function UsageBars({ limits, compact = false }: { limits: Limits;
   return (
     <div data-free-use style={compact ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '8px 16px' } : { display: 'flex', flexDirection: 'column', gap: 10 }}>
       {ROWS.map((row) => {
-        const { used, limit } = limits[row.id]
+        const use = limits[row.id] as Limits[keyof Limits] | undefined
+        if (!use) return null // a server that does not count this yet (an older one during a deploy): leave the line out, never break the page
+        const { used, limit } = use
         const full = used >= limit
         const show = (n: number) => (row.minutes ? Math.floor(n / 60) : n)
         return (
