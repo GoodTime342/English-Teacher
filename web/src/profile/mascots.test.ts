@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bounds, buddyWalks, FRAMES, isFrame, isMascot, MASCOTS, nextSpot, spikes, walkSeconds, WALK_SPEED, type Area } from './mascots.ts'
+import { bounds, buddyWalks, FRAMES, isFrame, isMascot, MASCOTS, needsPremium, nextSpot, spikes, walkSeconds, WALK_SPEED, type Area } from './mascots.ts'
 
 const area: Area = { width: 1000, height: 700, size: 64, top: 80, right: 100, bottom: 120, left: 240 }
 
@@ -55,4 +55,10 @@ test('the buddy walks by the account setting on a wide screen, and only when tur
   assert.equal(buddyWalks(false, false, true), false)
   assert.equal(buddyWalks(true, true, false), false) // phones: off by default, whatever the account says
   assert.equal(buddyWalks(true, false, true), true) // until turned on for this device
+})
+
+test('four buddies and the gold frame are Premium; pip and the other frames are free', () => {
+  assert.deepEqual(MASCOTS.filter((m) => needsPremium('mascot', m)), ['olu', 'fenn', 'tilly', 'hedgy'])
+  assert.deepEqual(FRAMES.filter((f) => needsPremium('frame', f)), ['gold'])
+  assert.equal(needsPremium('mascot', ''), false)
 })

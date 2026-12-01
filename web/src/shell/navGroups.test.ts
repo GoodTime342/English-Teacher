@@ -28,5 +28,6 @@ test('tabs show on the pages that are tabs, not in a conversation or its summary
   assert.deepEqual(tabsFor('vocab').map((t) => t.page), ['vocab', 'vtest'])
   assert.equal(groupOf('vtest')?.id, 'vocab')
   assert.deepEqual(tabsFor('settings'), [])
+  assert.equal(groupOf('billing')?.id, 'settings') // reached from the crown beside the profile, but it still lights Settings
   assert.deepEqual(tabsFor('friends').map((t) => t.page), ['arena', 'board', 'friends'])
 })

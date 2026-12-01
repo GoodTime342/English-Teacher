@@ -70,6 +70,9 @@ export default function TopBar({ backend, hasMascot, arenaOn, goto }: { backend:
   return (
     <div className="topbar" data-topbar ref={box}>
       <PictureRunChip backend={backend} onOpen={() => setPics(true)} />
+      <button type="button" className="topbar-btn topbar-premium" data-top-premium aria-label={t('nav.billing')} title={t('nav.billing')} onClick={() => goto('billing')}>
+        <i className="ph ph-crown" />
+      </button>
       <button type="button" className="topbar-btn" data-top-lang={lang} aria-label={t('top.lang')} title={t('top.lang')} onClick={() => setLang(lang === 'en' ? 'vi' : 'en')}>
         <i className="ph ph-translate" />
         <span className="topbar-code">{lang.toUpperCase()}</span>

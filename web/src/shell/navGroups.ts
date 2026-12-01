@@ -1,6 +1,6 @@
 // The side menu has six entries; some hold several pages, shown as tabs at the top of the page. Pure, so it is tested on its own.
 
-export const SCREENS = ['home', 'path', 'scen', 'chat', 'summary', 'vocab', 'pron', 'shadow', 'news', 'progress', 'vtest', 'arena', 'board', 'friends', 'settings', 'admin'] as const
+export const SCREENS = ['home', 'path', 'scen', 'chat', 'summary', 'vocab', 'pron', 'shadow', 'news', 'progress', 'vtest', 'arena', 'board', 'friends', 'settings', 'billing', 'admin'] as const
 export type PageId = (typeof SCREENS)[number]
 
 export type NavGroup = {
@@ -20,7 +20,7 @@ export const GROUPS: NavGroup[] = [
   { id: 'speak', icon: 'ph-chats-circle', label: 'nav.speak', pages: ['scen', 'chat', 'summary', 'pron', 'shadow'], tabs: [{ page: 'scen', label: 'nav.scenarios' }, { page: 'pron', label: 'nav.pron' }, { page: 'shadow', label: 'nav.shadow' }] },
   { id: 'arena', icon: 'ph-sword', label: 'nav.arena', pages: ['arena', 'board', 'friends'], tabs: [{ page: 'arena', label: 'nav.duels' }, { page: 'board', label: 'nav.board' }, { page: 'friends', label: 'nav.friends' }] },
   { id: 'news', icon: 'ph-newspaper', label: 'nav.news', pages: ['news'], tabs: [] },
-  { id: 'settings', icon: 'ph-gear', label: 'nav.settings', pages: ['settings'], tabs: [] },
+  { id: 'settings', icon: 'ph-gear', label: 'nav.settings', pages: ['settings', 'billing'], tabs: [] },
   { id: 'admin', icon: 'ph-shield-check', label: 'nav.admin', pages: ['admin'], tabs: [] }, // shown to admins only
 ]
 

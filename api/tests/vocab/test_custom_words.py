@@ -29,7 +29,7 @@ def test_add_a_word_with_pos_level_meaning_and_example(client):
     assert w["definition"] == "finding good things by chance" and w["example"] == "It was pure serendipity."
     assert my_words(client)["serendipity"]["custom"] is True
     assert client.get("/api/vocab/review").json() == []  # not reviewed until the learning step is done
-    assert "serendipity" in [x["word"] for x in client.get("/api/vocab/learn", params={"limit": 100}).json()["words"]]
+    assert my_words(client)["serendipity"]["status"] == "new"  # waits for the learning step (the free plan shows only a few of the waiting words a day)
 
 
 def test_pos_and_level_are_required_and_checked(client):

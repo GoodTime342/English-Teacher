@@ -15,7 +15,7 @@ from ..config import get_settings
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
 from ..schemas import CEFR_LEVELS, word_image, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, is_auto_image, vocab_out
-from ..services import activity, clock, image_fetch, picture_job, senses, srs, translate, vocab, xp
+from ..services import activity, clock, image_fetch, limits, picture_job, senses, srs, translate, vocab, xp
 from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key
 
@@ -211,7 +211,12 @@ def learn_queue(user: CurrentUser, db: DbDep, limit: int = Query(20, ge=1, le=10
     now = _now()
     waiting = [uv for uv in _rows(db, user) if srs.is_new(uv)]
     waiting.sort(key=lambda uv: (uv.added_at is None, uv.added_at.timestamp() if uv.added_at else 0, uv.word_id))
-    return {"total": len(waiting), "words": [vocab_out(uv, False, now) for uv in waiting[:limit]]}
+    left = limits.remaining(db, user, "newword")  # the free plan learns a few new words a day: the page is shown only that many, so no exercise is wasted
+    if left is not None:
+        if waiting and left == 0:
+            raise HTTPException(402, "free_limit_newword")
+        limit = min(limit, left)
+    return {"total": len(waiting), "words": [vocab_out(uv, False, now) for uv in waiting[:limit]], "free_left": left}
 
 
 class LearnIn(BaseModel):
@@ -227,6 +232,8 @@ def learn_word(word_id: int, body: LearnIn, user: CurrentUser, db: DbDep):
         raise HTTPException(404, "Word is not in your list")
     now = _now()
     if srs.is_new(uv):
+        limits.check(db, user, "newword")
+        limits.use(db, user, "newword")
         activity.add_review(db, user, clock.local_date(now))  # learning a word counts toward the day's goal like a review
         xp.add(db, user, "learn", clock.local_date(now))
         srs.start(uv, body.known, now)

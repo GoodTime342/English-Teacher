@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './vocab/dictionary'
 import { scriptedAssistant, scriptedReply } from './chat/chatReply'
@@ -39,6 +39,10 @@ export interface Backend {
   adminRevealKey(name: string): Promise<{ name: string; value: string }>
   /** Ask Render to redeploy now (a deploy hook), without saving anything. */
   adminRedeploy(): Promise<{ deploy: AdminKeysSaved['deploy'] }>
+  /** Credits and the monthly plan, paid through PayOS: the price list with the learner's balance, starting a payment (the page then goes to `checkout_url`), and one order's state (asks PayOS, so a paid order is settled when the learner comes back). */
+  billing(): Promise<BillingInfo>
+  checkout(product: string): Promise<{ checkout_url: string }>
+  billingOrder(code: number, cancelled?: boolean): Promise<BillingOrderState>
   adminFeedback(status: FeedbackStatus | 'all', offset?: number): Promise<AdminFeedbackPage>
   adminSetFeedback(id: number, status: FeedbackStatus): Promise<void>
   adminDeleteFeedback(id: number): Promise<void>
@@ -182,6 +186,9 @@ let memoryId: string | undefined
 
 export const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api'
 
+/** Fired when the server says the free plan's limit for today is used (402 free_limit_<kind>); billing/FreeLimitNotice listens. */
+export const FREE_LIMIT_EVENT = 'parlavo:free-limit'
+
 async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const r = await fetch(BASE + path, {
     method: init.method ?? 'GET',
@@ -189,7 +196,12 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     credentials: 'include',
   })
-  if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
+  if (!r.ok) {
+    const text = (await r.text()).slice(0, 200)
+    const free = r.status === 402 ? (/free_limit_(speak|pron|assistant|newword)/.exec(text) ?? (text.includes('premium_required_look') ? [0, 'look'] : null)) : null
+    if (free) window.dispatchEvent(new CustomEvent(FREE_LIMIT_EVENT, { detail: free[1] })) // the page offers Premium whichever screen asked
+    throw new Error(`${r.status} ${text}`)
+  }
   if (r.status === 204) return undefined as T
   return (await r.json()) as T
 }
@@ -225,6 +237,9 @@ export const apiBackend: Backend = {
   adminClearKey: (name) => call(`/admin/keys/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   adminRevealKey: (name) => call(`/admin/keys/${encodeURIComponent(name)}/reveal`, { method: 'POST' }),
   adminRedeploy: () => call('/admin/redeploy', { method: 'POST' }),
+  billing: () => call('/billing'),
+  checkout: (product) => call('/billing/checkout', { method: 'POST', body: { product } }),
+  billingOrder: (code, cancelled) => call(`/billing/orders/${code}${cancelled ? '?cancelled=true' : ''}`),
   adminFeedback: (status, offset = 0) => call(`/admin/feedback?status=${status}&limit=30&offset=${offset}`),
   adminSetFeedback: async (id, status) => void (await call(`/admin/feedback/${id}`, { method: 'PATCH', body: { status } })),
   adminDeleteFeedback: async (id) => void (await call(`/admin/feedback/${id}`, { method: 'DELETE' })),
@@ -347,7 +362,7 @@ export function createOfflineBackend(): Backend {
   const mineOf = new Map<number, { senses: number[] | null; definition: string | null; example: string | null }>() // what the demo's learner chose when adding a dictionary word
   const chats = new Map<string, AssistantChat>() // the demo's saved assistant conversations, the one used last at the end
   let chatSeq = 0
-  let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, account: null, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English', mascot: 'pip', mascot_on: true, frame: '', news_topics: [], rev_new_limit: 20, rev_limit: 100, rev_random: false, rev_auto_speak: false, rev_show_image: true, rev_show_english: true, rev_show_example: true } }
+  let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, premium: false, account: null, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English', mascot: 'pip', mascot_on: true, frame: '', news_topics: [], rev_new_limit: 20, rev_limit: 100, rev_random: false, rev_auto_speak: false, rev_show_image: true, rev_show_english: true, rev_show_example: true } }
   const names: Record<string, string> = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient' }
   const setLevel = (l: Level) => {
     const i = LEVELS.indexOf(l)
@@ -418,6 +433,9 @@ export function createOfflineBackend(): Backend {
     adminClearKey: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminRevealKey: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminRedeploy: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    billing: async () => ({ enabled: false, account: false, premium: false, premium_until: null, limits: null, products: [], orders: [] }), // no server, nothing to buy from
+    checkout: async () => { throw new Error('503 {"detail":"payments_not_set_up"}') },
+    billingOrder: async () => { throw new Error('404 {"detail":"order_not_found"}') },
     adminFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminSetFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminDeleteFeedback: async () => { throw new Error('403 {"detail":"forbidden"}') },

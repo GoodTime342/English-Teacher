@@ -2,11 +2,16 @@ import Avatar from './Avatar'
 import { useI18n, type Key } from '../i18n'
 import Mascot from './Mascot'
 import { useBuddyWalk } from './useBuddyWalk'
-import { FRAMES, isFrame, isMascot, MASCOTS } from './mascots'
+import { FREE_LIMIT_EVENT } from '../backend'
+import { FRAMES, isFrame, isMascot, MASCOTS, needsPremium } from './mascots'
 import type { Settings, User } from '../types'
 
 type Patch = Partial<Pick<Settings, 'mascot' | 'mascot_on' | 'frame'>>
 type Props = { user: User; onSetting: (patch: Patch) => void }
+
+/** A Premium pick by a learner without Premium is not saved: the page offers Premium instead (the same notice as a used-up free limit). */
+const offerPremium = () => window.dispatchEvent(new CustomEvent(FREE_LIMIT_EVENT, { detail: 'look' }))
+const Lock = () => <i className="ph ph-crown" aria-hidden style={{ position: 'absolute', top: 6, right: 6, fontSize: 14, color: 'var(--color-accent)' }} />
 
 /** The frame for the profile picture. A choice applies at once. */
 export function FramePicker({ user, onSetting }: Props) {
@@ -17,7 +22,8 @@ export function FramePicker({ user, onSetting }: Props) {
       <div style={{ fontSize: 13, fontWeight: 500 }}>{t('look.frame')}</div>
       <div className="look-grid" role="group" aria-label={t('look.frame')}>
         {['', ...FRAMES].map((f) => (
-          <button key={f || 'none'} type="button" className="look-pick" data-frame-pick={f || 'none'} aria-pressed={(isFrame(frame) ? frame : '') === f} onClick={() => onSetting({ frame: f })}>
+          <button key={f || 'none'} type="button" className="look-pick" data-frame-pick={f || 'none'} aria-pressed={(isFrame(frame) ? frame : '') === f} onClick={() => (needsPremium('frame', f) && !user.premium ? offerPremium() : onSetting({ frame: f }))} style={{ position: 'relative' }}>
+            {needsPremium('frame', f) && !user.premium && <Lock />}
             <Avatar user={user} size={52} frame={f} />
             {t(`look.frame.${f || 'none'}` as Key)}
           </button>
@@ -43,7 +49,8 @@ export function BuddyPicker({ user, onSetting }: Props) {
             {t('look.mascot.none')}
           </button>
           {MASCOTS.map((m) => (
-            <button key={m} type="button" className="look-pick" data-mascot-pick={m} aria-pressed={picked === m} onClick={() => (onSetting({ mascot: m, mascot_on: true }), narrow && set(true))}>
+            <button key={m} type="button" className="look-pick" data-mascot-pick={m} aria-pressed={picked === m} onClick={() => (needsPremium('mascot', m) && !user.premium ? offerPremium() : (onSetting({ mascot: m, mascot_on: true }), narrow && set(true)))} style={{ position: 'relative' }}>
+              {needsPremium('mascot', m) && !user.premium && <Lock />}
               <Mascot id={m} size={52} />
               <span>{t(`mascot.${m}.n` as Key)}</span>
               <span className="card-meta" style={{ lineHeight: 1.3 }}>{t(`mascot.${m}.t` as Key)}</span>

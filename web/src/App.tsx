@@ -13,9 +13,10 @@ import Segmented from './ui/Segmented'
 import Chat from './chat/Chat'
 import { config } from './config'
 import { Pending } from './ui/Pending'
-import { Admin, ArenaPage, Board, Friends, LearningPath, News, Pronunciation, Shadowing, VocabSizeTest, prefetchScreens } from './shell/lazyScreens'
+import { Admin, ArenaPage, Billing, Board, Friends, LearningPath, News, Pronunciation, Shadowing, VocabSizeTest, prefetchScreens } from './shell/lazyScreens'
 import { setBuddyName } from './buddyState.ts'
 import { toApiLang, useI18n, type Key } from './i18n'
+import FreeLimitNotice from './billing/FreeLimitNotice'
 import Landing from './onboarding/Landing'
 import Onboarding from './onboarding/Onboarding'
 import { markAskGoal, takeAskGoal } from './auth/askGoal'
@@ -238,6 +239,7 @@ export default function App() {
       <main>
         {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} arenaOn={!!user.settings.arena_on} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
         <VerifyBanner user={user} onUser={setUser} />
+        <FreeLimitNotice onUpgrade={() => setScreen('billing')} />
         {tabs.length > 0 && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}
         {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} goalOnly={goalOnly} onDone={(u) => (setUser(u), setGoalOnly(false), setScreen('home'), setTour(!goalOnly))} />}
         {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
@@ -269,6 +271,7 @@ export default function App() {
         {screen === 'arena' && user.settings.arena_on && <Suspense fallback={null}><ArenaPage backend={backend} sub={sub} onSub={setSub} go={setScreen} /></Suspense>}
         {screen === 'board' && user.settings.arena_on && <Suspense fallback={null}><Board backend={backend} go={setScreen} /></Suspense>}
         {screen === 'friends' && user.settings.arena_on && <Suspense fallback={null}><Friends backend={backend} sub={sub} onSub={setSub} openDuel={(id) => (setScreen('arena'), setSub(`duel/${id}`))} /></Suspense>}
+        {screen === 'billing' && <Suspense fallback={null}><Billing backend={backend} /></Suspense>}
         {screen === 'admin' && user.admin && <Suspense fallback={null}><Admin backend={backend} sub={sub} onSub={setSub} /></Suspense>}
         {screen === 'settings' && <Settings backend={backend} user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={onSignedIn} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={requestLogout} />}
       </main>
@@ -283,7 +286,7 @@ export default function App() {
             <button type="button" className="btn btn-primary" data-profile-signup onClick={() => (setProfileOpen(false), setScreen('settings'), window.setTimeout(() => document.querySelector('[data-settings-signup]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150))} style={{ alignSelf: 'flex-start' }}>{t('prof.guestCta')}</button>
           </div>
         )}
-        <ProfileCard user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} />
+        <ProfileCard backend={backend} onPremium={() => (setProfileOpen(false), setScreen('billing'))} user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} />
       </Modal>}
       {screen !== 'onboard' && screen !== 'chat' && isMascot(user.settings.mascot) && <Buddy id={user.settings.mascot} settings={user.settings} />}
       {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} user={user} demo={demo} onReview={() => setScreen('vocab')} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}

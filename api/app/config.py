@@ -123,6 +123,11 @@ class Settings(BaseSettings):
     english_tutor_api_key: str | None = None  # English Tutor's ENGLISH_TUTOR_BACKEND_API_KEY
     english_tutor_token_secret: str | None = None  # English Tutor's ENGLISH_TUTOR_TOKEN_SECRET: signs the learner tokens
     english_tutor_default_persona: str = "lan"  # the teacher of a learner who has not chosen one
+    # Paying with PayOS (payos.vn, services/payos.py): the three values of a payment channel (my.payos.vn -> the channel -> API keys). Without all three
+    # the billing page shows the prices but cannot start a payment. The webhook to register at PayOS is {PUBLIC_URL}/api/billing/webhook.
+    payos_client_id: str | None = None
+    payos_api_key: str | None = None
+    payos_checksum_key: str | None = None  # signs what we send and checks what PayOS sends back: a payment is believed only if this matches
 
     @property
     def english_tutor_on(self) -> bool:

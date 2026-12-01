@@ -1,7 +1,7 @@
 // The address of each page, so that a reload stays on the page and the browser's back button goes to the page before. Pure, so it is
 // tested on its own (route.test.ts). The pages themselves are chosen in App.tsx; this only maps them to paths and back.
 
-export type Page = 'landing' | 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'shadow' | 'news' | 'progress' | 'vtest' | 'arena' | 'board' | 'friends' | 'settings' | 'admin'
+export type Page = 'landing' | 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'shadow' | 'news' | 'progress' | 'vtest' | 'arena' | 'board' | 'friends' | 'settings' | 'billing' | 'admin'
 
 const PATH: Record<Page, string> = {
   landing: '/', // the page about Talkwise, for everybody (a signed-in learner gets a button into the app)
@@ -21,6 +21,7 @@ const PATH: Record<Page, string> = {
   board: '/leaderboard',
   friends: '/friends',
   settings: '/settings',
+  billing: '/billing', // credits and the monthly plan; PayOS sends the learner back here (?order=<code>)
   admin: '/admin',
 }
 
