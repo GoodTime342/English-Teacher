@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Avatar from './Avatar'
 import AvatarCrop from './AvatarCrop'
-import { IMAGE_ERRORS } from './AddWord'
+import { IMAGE_ERRORS } from './imageErrors'
 import GoalPicker from './GoalPicker'
 import { goalText, parseGoal } from './goals'
 import { useI18n } from './i18n'

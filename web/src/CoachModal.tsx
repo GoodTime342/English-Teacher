@@ -9,9 +9,8 @@ import { NOTHING, progressAt, splitWords, wavSpan, wordAtChar, wordTimes, type P
 import { MAX_SECONDS, useRecorder } from './useRecorder'
 import { useLiveWords } from './useLiveWords'
 import { recordingToWav } from './wav'
+import { band } from './scoreBand'
 
-/** A colour for a score: green from 85, the accent from 70, amber from 50, red below. */
-export const band = (score: number) => (score >= 85 ? '#2e9e5b' : score >= 70 ? 'var(--color-accent)' : score >= 50 ? '#c8902a' : 'var(--color-danger)')
 
 const ERRORS: Record<string, Key> = { ai_off: 'coach.errOff', ai_failed: 'coach.errFailed', rate_limited: 'coach.errRate', too_long: 'coach.errLong', empty: 'coach.errEmpty', not_wav: 'coach.errFailed', target_invalid: 'coach.errTarget' }
 

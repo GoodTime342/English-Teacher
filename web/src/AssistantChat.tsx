@@ -24,7 +24,7 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
   const [waiting, setWaiting] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
-  useEffect(() => { box.current && (box.current.scrollTop = box.current.scrollHeight) }, [turns, waiting, live])
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [turns, waiting, live])
   useEffect(() => input.current?.focus(), [])
 
   // Voice: the Pipecat bot only listens (mode 'stt'); what it heard goes through the same send() as typed text, so the
@@ -147,7 +147,10 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
   async function forget(id: string) {
     await backend.deleteAssistantChat(id).catch(() => undefined)
     setHistory((h) => (h ?? []).filter((x) => x.id !== id))
-    if (id === chatId) (setTurns(() => []), setChatId(null))
+    if (id === chatId) {
+      setTurns(() => [])
+      setChatId(null)
+    }
   }
   const fresh = () => (setTurns(() => []), setChatId(null), setShowHistory(false))
 

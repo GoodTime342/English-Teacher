@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Backend } from './backend'
-import { Pending, useLoad } from './hooks'
+import { useLoad } from './hooks'
+import { Pending } from './Pending'
 import { useI18n } from './i18n'
 import Req from './Req'
 import Segmented from './Segmented'

@@ -23,7 +23,11 @@ export function loadGoogle(timeoutMs = 10000): Promise<Id> {
     const timer = setTimeout(() => (loading = null, reject(new Error('timeout'))), timeoutMs)
     s.onload = () => {
       clearTimeout(timer)
-      window.google?.accounts.id ? resolve(window.google.accounts.id) : (loading = null, reject(new Error('missing')))
+      if (window.google?.accounts.id) resolve(window.google.accounts.id)
+      else {
+        loading = null
+        reject(new Error('missing'))
+      }
     }
     s.onerror = () => (clearTimeout(timer), (loading = null), s.remove(), reject(new Error('blocked')))
     document.head.appendChild(s)

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fetchNonce, signInProblem, signInWithGoogle, type SignIn } from './auth'
 import { loadGoogle } from './google'
 import { useI18n, type Key } from './i18n'
-import { useTheme } from './ThemeProvider'
+import { useTheme } from './themeContext'
 
 /** Google's "Continue with Google" button. A credential it hands back goes to our API; `onSignedIn` gets the result. */
 export default function GoogleButton({ clientId, onSignedIn }: { clientId: string; onSignedIn: (r: SignIn) => void }) {

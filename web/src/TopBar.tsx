@@ -6,7 +6,7 @@ import FindPictures from './FindPictures'
 import Modal from './Modal'
 import PictureRunChip from './PictureRunChip'
 import { buildNotices, localDay, markRead, readIds, unread, type Notice, type Screen } from './notifications'
-import { useTheme } from './ThemeProvider'
+import { useTheme } from './themeContext'
 import type { ArenaInbox, PictureProgress, VocabProgress } from './types'
 
 type Open = null | 'notif'

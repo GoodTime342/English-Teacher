@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { IMAGE_ERRORS } from './AddWord'
+import { IMAGE_ERRORS } from './imageErrors'
 import { useI18n, type Key } from './i18n'
 import { imageProblem } from './image'
 import { englishUnder, meaningOf } from './meaning'

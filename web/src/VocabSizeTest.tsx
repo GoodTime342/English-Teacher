@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Backend } from './backend'
-import { useLoad, Pending } from './hooks'
+import { useLoad } from './hooks'
+import { Pending } from './Pending'
 import { useI18n, type Key } from './i18n'
 import { meaningOf } from './meaning'
 import type { DictionaryWord, VocabTestDone, VocabTestInfo, VocabTestResult } from './types'
@@ -111,7 +112,7 @@ export default function VocabTest({ backend, go }: { backend: Backend; go: (to: 
   const [error, setError] = useState(false)
   const [quick, setQuick] = useState(false) // the short test, chosen on the intro
 
-  const toggle = (w: string) => setTicked((s) => { const n = new Set(s); n.has(w) ? n.delete(w) : n.add(w); return n })
+  const toggle = (w: string) => setTicked((s) => { const n = new Set(s); if (n.has(w)) n.delete(w); else n.add(w); return n })
   const run = async (job: () => Promise<void>) => {
     setBusy(true)
     setError(false)

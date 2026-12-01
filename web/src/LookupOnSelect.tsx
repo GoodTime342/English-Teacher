@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import AddMeaning, { addProblem } from './AddMeaning'
+import AddMeaning from './AddMeaning'
+import { addProblem } from './addProblem'
 import type { AddChoice } from './addChoice'
 import type { Backend } from './backend'
 import { groupByWord, senses, type WordGroup } from './dictionary'

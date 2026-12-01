@@ -4,7 +4,7 @@ import { useI18n, type Key } from './i18n'
 import { pictureProblem, type PictureProblem } from './image'
 import type { PictureCandidate, PictureSource, VocabWord } from './types'
 
-export const PICTURE_ERRORS: Record<PictureProblem, Key> = {
+const PICTURE_ERRORS: Record<PictureProblem, Key> = {
   search_quota: 'pic.errQuota', search_failed: 'pic.errSearch', rate_limited: 'pic.errRate', picture_search_off: 'pic.errOff', has_picture: 'pic.errHas',
   fetch_blocked: 'pic.errFetch', fetch_failed: 'pic.errFetch', fetch_not_image: 'pic.errFetch', fetch_too_big: 'pic.errFetch', no_picture_found: 'pic.errNone',
 }

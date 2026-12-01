@@ -1,5 +1,6 @@
 import { dayLevel, layoutCalendar } from './calendarLayout'
-import { useI18n, type Key } from './i18n'
+import { useI18n } from './i18n'
+import { useBadgeText } from './useBadgeText'
 import { XpBar } from './Arena'
 import type { Achievements } from './types'
 
@@ -19,16 +20,6 @@ const ICONS: Record<string, string> = {
   duel_streak_5: 'ph-flame',
   friends_5: 'ph-users-three',
   duel_perfect: 'ph-crosshair',
-}
-
-/** Translated badge text. A badge the app has no text for yet shows its id rather than a raw key. */
-export function useBadgeText() {
-  const { t } = useI18n()
-  return (id: string, part: 'name' | 'desc') => {
-    const key = `badge.${id}.${part}` as Key
-    const text = t(key)
-    return text === key ? id.replace(/_/g, ' ') : text
-  }
 }
 
 /** Streaks, XP and a calendar of the last 12 weeks (weeks run Monday to Sunday, newest on the right). */

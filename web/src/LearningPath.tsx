@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Backend } from './backend'
-import { useLoad, Pending } from './hooks'
+import { useLoad } from './hooks'
+import { Pending } from './Pending'
 import { useI18n, type Key } from './i18n'
 import { MINUTE_CHOICES, targetsAbove } from './pathPlan'
 import type { LearningPath as Path, Level, PathStage, PathTask, Scenario, User } from './types'
@@ -27,7 +28,7 @@ export function TaskRow({ task, title, onGo }: { task: PathTask; title: string; 
 }
 
 /** What a task is called, in the interface language (the speaking task uses the scenario's own translated title when it is known). */
-export function useTaskTitle(scenarios: Scenario[]) {
+function useTaskTitle(scenarios: Scenario[]) {
   const { t, scenario } = useI18n()
   return (task: PathTask) => {
     if (task.kind === 'review') return t('path.t.review', { n: task.target })
@@ -39,7 +40,7 @@ export function useTaskTitle(scenarios: Scenario[]) {
 }
 
 /** Make the task start: open the scenario, or the page for the other kinds. */
-export function useGoTask(scenarios: Scenario[], onStart: (s: Scenario) => void, go: (to: PathGo) => void) {
+function useGoTask(scenarios: Scenario[], onStart: (s: Scenario) => void, go: (to: PathGo) => void) {
   return (task: PathTask) => {
     if (task.kind === 'speak') {
       const s = scenarios.find((x) => x.id === task.scenario_id)

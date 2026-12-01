@@ -1,19 +1,11 @@
 import type { Backend } from './backend'
-import { useLoad, Pending } from './hooks'
+import { useLoad } from './hooks'
+import { Pending } from './Pending'
 import { useI18n, type Key } from './i18n'
-import { waitParts } from './srs'
+import { useWait } from './useWait'
 
 /** The colour of each memory level in the chart: red for the weakest to blue for the deepest. */
 const COLORS = ['#e5604d', '#ee8a3d', '#e6b422', '#8bc34a', '#2e9e5b', '#4a56e2']
-
-/** The wait of a level as words ("2 hours", "1 day"). */
-export function useWait() {
-  const { t } = useI18n()
-  return (minutes: number) => {
-    const w = waitParts(minutes)
-    return t(`srs.${w.unit}` as Key, { n: w.n })
-  }
-}
 
 /** The review plan: where the words are in the six memory levels, what comes due in the next days, and how the schedule works. */
 export default function SrsPlan({ backend, onReview }: { backend: Backend; onReview: () => void }) {
