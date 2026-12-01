@@ -8,15 +8,17 @@ import { useI18n } from '../i18n'
 import Req from '../ui/Req'
 import { IMAGE_ACCEPT, checkImageFile, imageProblem, type Crop } from '../pictures/image'
 import Modal from '../ui/Modal'
+import PlanUsage from '../billing/PlanUsage'
 import ProfileLook from './ProfileLook'
+import type { Backend } from '../backend'
 import type { Settings, User } from '../types'
 
 type Note = { kind: 'ok' | 'error'; text: string }
-type Props = { user: User; onSave: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null, crop?: Crop) => Promise<void>; onSetting: (patch: Partial<Pick<Settings, 'mascot' | 'mascot_on' | 'frame'>>) => void }
+type Props = { backend: Backend; onPremium: () => void; user: User; onSave: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null, crop?: Crop) => Promise<void>; onSetting: (patch: Partial<Pick<Settings, 'mascot' | 'mascot_on' | 'frame'>>) => void }
 
 /** Everything about the learner's own profile, in one pop-up: the picture (click it: look at it closely, change it or take it
  *  off), name, learning goal, and the frame and study buddy. Name and goal are saved with the button; frame and buddy at once. */
-export default function ProfileCard({ user, onSave, onAvatar, onSetting }: Props) {
+export default function ProfileCard({ backend, onPremium, user, onSave, onAvatar, onSetting }: Props) {
   const { t } = useI18n()
   const [name, setName] = useState(user.name)
   const [goals, setGoals] = useState(() => parseGoal(user.goal))
@@ -113,6 +115,7 @@ export default function ProfileCard({ user, onSave, onAvatar, onSetting }: Props
         <button type="submit" className="btn btn-primary" disabled={busy || !changed}>{t('prof.save')}</button>
         {note && <div role={note.kind === 'error' ? 'alert' : 'status'} data-profile-note={note.kind} style={{ fontSize: 13, color: note.kind === 'error' ? 'var(--color-danger)' : 'var(--color-accent-300)' }}>{note.text}</div>}
       </div>
+      <PlanUsage backend={backend} onPremium={onPremium} />
       <div style={{ borderTop: '1px solid var(--color-divider)', paddingTop: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 500, marginBottom: 12 }}>{t('look.title')}</div>
         <ProfileLook user={user} onSetting={onSetting} />

@@ -4,6 +4,7 @@ import { apiErrorCode } from '../vocab/wordForm'
 import { Pending } from '../ui/Pending'
 import { useLoad } from '../ui/hooks'
 import { returnedOrder, vnd } from './billingUi'
+import UsageBars from './UsageBars'
 import { useI18n, type Key } from '../i18n'
 import type { BillingOrderState, BillingProduct } from '../types'
 
@@ -115,11 +116,9 @@ export default function Billing({ backend }: { backend: Backend }) {
       </div>
 
       {b.limits && (
-        <div className="card elev-sm" style={{ padding: 16, gap: 6, maxWidth: 480 }} data-free-use>
+        <div className="card elev-sm" style={{ padding: 16, gap: 10, maxWidth: 480 }}>
           <div className="card-kicker">{t('bill.freeToday')}</div>
-          <div>{t('bill.use.speak', { used: Math.floor(b.limits.speak.used / 60), limit: Math.floor(b.limits.speak.limit / 60) })}</div>
-          <div>{t('bill.use.pron', { used: b.limits.pron.used, limit: b.limits.pron.limit })}</div>
-          <div>{t('bill.use.assistant', { used: b.limits.assistant.used, limit: b.limits.assistant.limit })}</div>
+          <UsageBars limits={b.limits} />
         </div>
       )}
 

@@ -267,7 +267,7 @@ export default function App() {
       </main>
       {screen !== 'onboard' && <LevelUp backend={backend} screen={screen} />}
       {tour && screen !== 'onboard' && <GuideTour go={setScreen} onClose={() => setTour(false)} />}
-      {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}><ProfileCard user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}
+      {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}><ProfileCard backend={backend} onPremium={() => (setProfileOpen(false), setScreen('billing'))} user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}
       {screen !== 'onboard' && screen !== 'chat' && isMascot(user.settings.mascot) && <Buddy id={user.settings.mascot} settings={user.settings} />}
       {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} onReview={() => setScreen('vocab')} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
     </div>
