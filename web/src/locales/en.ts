@@ -273,6 +273,7 @@ export const en = {
   'goal.media.t': 'Films, music and books',
   'goal.media.d': 'Understand them without subtitles or a translation',
   'goal.many': 'Pick as many as you like, or write your own.',
+  'goal.choose': 'Choose your goals',
   'goal.otherLabel': 'Another reason',
   'goal.otherPh': 'Something else? Write it here (optional)',
   // home

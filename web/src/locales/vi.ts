@@ -272,6 +272,7 @@ export const vi: Record<Key, string> = {
   'goal.media.t': 'Phim, nhạc và sách',
   'goal.media.d': 'Hiểu mà không cần phụ đề hay bản dịch',
   'goal.many': 'Chọn bao nhiêu cũng được, hoặc tự viết mục đích của bạn.',
+  'goal.choose': 'Chọn mục tiêu',
   'goal.otherLabel': 'Mục đích khác',
   'goal.otherPh': 'Mục đích khác? Viết vào đây (không bắt buộc)',
   'greet.morning': 'Chào buổi sáng',
