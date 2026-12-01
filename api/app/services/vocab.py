@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import case, func, or_, select
 
 from ..models import User, UserVocab, VocabWord
+from ..starter_words import STARTER_LIST
 from ..schemas import CEFR_LEVELS, MAX_TEXT, POS_ALIASES, POS_LIST, WORD_PATTERN, dictionary_out, my_image, vocab_out
 from . import clock, meaning_search, picture_job, senses, srs, translate, word_level
 from .storage import get_storage, verify_upload
@@ -30,7 +31,26 @@ def enroll(db, user: User, word_ids: list[int]) -> int:
     return added
 
 
+def curated_starters(db) -> list[int]:
+    """The ids of the hand-written starter words (app/starter_words.py), made right in the shared list: a word that is there already gets
+    the written meaning, example and level (the bulk import may hold a rare sense of it), a missing one is added."""
+    ids = []
+    for w in STARTER_LIST:
+        row = db.scalar(select(VocabWord).where(VocabWord.user_id.is_(None), VocabWord.word == w["word"], VocabWord.pos == w["pos"]))
+        if row is None:
+            row = VocabWord(user_id=None, word=w["word"], pos=w["pos"], level=w["level"])
+            db.add(row)
+        row.level, row.definition, row.definition_vi, row.example = w["level"], w["definition"], w["definition_vi"], w["example"]
+        row.level_ai = None
+        row.phonetic = row.phonetic or w["phonetic"]
+        db.flush()
+        ids.append(row.id)
+    return ids
+
+
 def enroll_for_level(db, user: User, n: int = STARTER_WORDS) -> int:
+    if user.level in ("A1", "A2", "B1"):
+        return enroll(db, user, curated_starters(db)[:n])  # beginners: the written list, the same for all of them
     enrolled = select(UserVocab.word_id).where(UserVocab.user_id == user.id)
     ids = db.scalars(select(VocabWord.id).where(VocabWord.user_id.is_(None), VocabWord.level == user.level, VocabWord.id.not_in(enrolled)).order_by(VocabWord.id).limit(n)).all()
     return enroll(db, user, list(ids))

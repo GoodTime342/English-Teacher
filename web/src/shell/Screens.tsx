@@ -23,7 +23,6 @@ import SourcesCredits from '../ui/SourcesCredits'
 import PictureSearch from '../pictures/PictureSearch'
 import WordList from '../vocab/WordList'
 import { resizeImage } from '../pictures/image'
-import FindPictures from '../pictures/FindPictures'
 import { isMascot } from '../profile/mascots'
 import SrsPlan from '../vocab/SrsPlan'
 import { useWait } from '../vocab/useWait'
@@ -41,7 +40,7 @@ import { useTheme } from '../ui/themeContext'
 import { THEME_PREFS } from '../ui/theme'
 import { VERSION } from '../version'
 import LlmDot from '../ui/LlmDot'
-import { PACES, SAMPLE, VOICE_SLOTS, availableSlots, setPace, setVoicePref, slotKey, speak, supported, getVoicePref, useEnglishVoices, DEFAULT_SLOT, type Pace, type VoiceSlot } from '../audio/speech'
+import { PACES, sample, VOICE_SLOTS, availableSlots, setPace, setVoicePref, slotKey, speak, supported, getVoicePref, useEnglishVoices, useHostedSlots, DEFAULT_SLOT, type Pace, type VoiceSlot } from '../audio/speech'
 import type { MockSession } from '../auth/session'
 import { LEVELS, type Level, type Scenario, type SessionResult, type Settings as UserSettings, type User, type VocabWord } from '../types'
 import { levelText, levelTitle } from '../vocab/levelText'
@@ -87,13 +86,15 @@ export function Home({ backend, onStart, goScen, goPath, go, onAddOwn }: Common 
   const nextShown = next && scenario(next)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-      <div>
-        <h6 style={{ color: A, margin: '0 0 8px' }}>{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</h6>
-        <h1 style={{ margin: 0 }}>{greet}, {user.name || t('greet.there')}.</h1>
-      </div>
-      <div className="card elev-sm" data-home-search style={{ padding: 18, gap: 10 }}>
-        <div className="card-kicker">{t('home.lookup')}</div>
-        <DictionaryTab backend={backend} onAdded={() => undefined} onAddOwn={onAddOwn} />
+      <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <div className="card elev-sm" data-home-search style={{ padding: 18, gap: 10, flex: '1 1 420px', minWidth: 0 }}>
+          <div className="card-kicker">{t('home.lookup')}</div>
+          <DictionaryTab backend={backend} onAdded={() => undefined} onAddOwn={onAddOwn} />
+        </div>
+        <div data-home-greeting style={{ flex: '0 1 auto', marginLeft: 'auto', textAlign: 'right' }}>
+          <h6 style={{ color: A, margin: '0 0 6px' }}>{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</h6>
+          <h1 style={{ margin: 0, fontSize: 28 }}>{greet}, {user.name || t('greet.there')}.</h1>
+        </div>
       </div>
       <PathToday backend={backend} onStart={onStart} go={go} goPath={goPath} />
       <div className="grid2">
@@ -361,10 +362,9 @@ export function Vocab({ backend, addWord, settings, onSetting, sub, onSub }: Com
       )}
       {view === 'plan' && <SrsPlan backend={backend} onReview={() => (setView('cards'), setQueue(null), reload())} />}
       {view === 'sets' && <WordPacks backend={backend} packId={packOf(sub)} onPack={(id) => onSub(subForPack(id))} onAdded={() => (setQueue(null), reload())} />}
-      {view === 'list' && <FindPictures backend={backend} />}
       {view === 'list' && <WordList words={words} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} onFind={(w) => setFinding(w)} onRemove={removeWord} onRemoveMany={removeWords} onPicture={changePicture} />}
       {view === 'learn' && <Learn backend={backend} prefs={prefs} onExit={() => (setView('home'), setQueue(null), reload())} />}
-      {view === 'home' && <VocabHome words={words} due={dueNow.length} session={sessionQueue(dueNow, prefs).length} waiting={waitingNew.length} learnSession={Math.min(prefs.newLimit, waitingNew.length)} onReview={() => (setQueue(sessionQueue(dueNow, prefs)), setSrsNote(null), setReviewN((n) => n + 1), setView('cards'))} onOpen={setView} />}
+      {view === 'home' && <VocabHome backend={backend} words={words} due={dueNow.length} session={sessionQueue(dueNow, prefs).length} waiting={waitingNew.length} onPack={(id) => onSub(subForPack(id))} onReview={() => (setQueue(sessionQueue(dueNow, prefs)), setSrsNote(null), setReviewN((n) => n + 1), setView('cards'))} onOpen={setView} />}
       {view === 'settings' && <ReviewSettings prefs={prefs} onSetting={onSetting} />}
       {view === 'cards' && <div style={{ alignSelf: 'flex-start' }}><Segmented label={t('rev.mode')} value={reviewMode} onChange={chooseMode} options={[{ value: 'auto', label: t('rev.auto') }, { value: 'choice', label: t('rev.choice') }, { value: 'type', label: t('rev.type') }]} /></div>}
       {view === 'cards' && (
@@ -471,7 +471,8 @@ export function Settings({ backend, user, session, demo, setDemo, offline, onSet
   const s = user.settings
   const voices = useEnglishVoices()
   const [slot, setSlot] = useState<VoiceSlot>(getVoicePref() ?? DEFAULT_SLOT)
-  const slots = availableSlots(voices)
+  const hostedVoices = useHostedSlots()
+  const slots = { ...availableSlots(voices), ...Object.fromEntries(Object.entries(hostedVoices).filter(([, on]) => on)) } // the server's voices count too
   const pace = (PACES as string[]).includes(s.pace) ? (s.pace as Pace) : 'Normal'
   // A saved goal that is not one of the presets (set elsewhere) stays selectable.
   const goals = [...new Set([...GOAL_PRESETS, s.daily_goal_min])].sort((a, b) => a - b)
@@ -479,12 +480,12 @@ export function Settings({ backend, user, session, demo, setDemo, offline, onSet
   const choosePace = (p: Pace) => {
     setPace(p) // apply before the preview so the sample is read at the new pace
     onSetting({ pace: p })
-    speak(SAMPLE)
+    speak(sample())
   }
   const chooseVoice = (s: VoiceSlot) => {
     setSlot(s)
     setVoicePref(s)
-    speak(SAMPLE)
+    speak(sample())
   }
   const toggle = (on: boolean, flip: () => void, label: string) => (
     <button className="togglerow" onClick={flip} aria-label={label} aria-pressed={on}>
@@ -509,16 +510,16 @@ export function Settings({ backend, user, session, demo, setDemo, offline, onSet
           </div>
           {googleId && (
             <div data-settings-google>
-              <GoogleButton clientId={googleId} onSignedIn={onSignedIn} />
+              <GoogleButton clientId={googleId} claimGuest onSignedIn={onSignedIn} />
               <div className="divider" style={{ marginTop: 12 }}><span>{t('login.orEmail')}</span></div>
             </div>
           )}
-          <EmailForm mode="signup" onDone={onSignedIn} />
+          <EmailForm mode="signup" claimGuest onDone={onSignedIn} />
         </div>
       )}
       <div className="card elev-sm" style={{ padding: '6px 16px', gap: 0 }}>
         {row(t('set.account'), user.account?.provider === 'google' ? t('set.googleAs', { email: user.account.email ?? '' }) : user.account ? t('set.signedInAs', { email: user.account.email ?? '' }) : session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
-        {!user.account && googleId && !offline && !auth?.password_login && <div data-settings-google>{row(t('set.googleTitle'), t('set.googleSub'), <GoogleButton clientId={googleId} onSignedIn={onSignedIn} />)}</div>}
+        {!user.account && googleId && !offline && !auth?.password_login && <div data-settings-google>{row(t('set.googleTitle'), t('set.googleSub'), <GoogleButton clientId={googleId} claimGuest onSignedIn={onSignedIn} />)}</div>}
         {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
         {row(t('set.theme'), t('set.themeSub'), <Segmented label={t('set.theme')} value={pref} onChange={setPref} options={THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}` as Key) }))} />)}
         {row(t('set.teacher'), t('set.teacherSub'), <span className="tag tag-neutral">{t('set.teacherVal')}</span>)}
@@ -541,7 +542,8 @@ export function Settings({ backend, user, session, demo, setDemo, offline, onSet
         {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => onSetting({ fix_on: !s.fix_on }), t('set.liveCorr')))}
         {row(t('look.walk'), isMascot(s.mascot) ? t(buddy.narrow ? 'look.walkPhone' : 'look.walkSub') : t('set.buddyPick'), <span data-settings-buddy style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && buddy.on, () => buddy.set(!buddy.on), t('look.walk'))}</span>)}
         {row(t('set.lookupFab'), t('set.lookupFabSub'), <span data-settings-lookup>{toggle(lookupFab, () => setLookupFab(!lookupFab), t('set.lookupFab'))}</span>)}
-        {!offline && row(t('set.board'), t('set.boardSub'), <span data-settings-board>{toggle(!s.board_hidden, () => onSetting({ board_hidden: !s.board_hidden }), t('set.board'))}</span>)}
+        {!offline && row(t('set.arena'), t('set.arenaSub'), <span data-settings-arena>{toggle(!!s.arena_on, () => onSetting({ arena_on: !s.arena_on }), t('set.arena'))}</span>)}
+        {!offline && s.arena_on && row(t('set.board'), t('set.boardSub'), <span data-settings-board>{toggle(!s.board_hidden, () => onSetting({ board_hidden: !s.board_hidden }), t('set.board'))}</span>)}
         {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
       </div>
       {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('set.offline')}</p>}
@@ -549,7 +551,7 @@ export function Settings({ backend, user, session, demo, setDemo, offline, onSet
         <button className="btn btn-secondary" data-replay-tour onClick={replayTour}><i className="ph ph-compass" />{t('set.tour')}</button>
         <button className="btn btn-secondary" onClick={replay}>{t('set.retake')}</button>
       </div>
-      <SourcesCredits />
+      {user.admin && <SourcesCredits />}
       <p className="card-meta" data-version-note style={{ display: 'flex', alignItems: 'center', margin: 0 }}>{t('set.version', { v: VERSION })}<LlmDot backend={backend} /></p>
     </div>
   )

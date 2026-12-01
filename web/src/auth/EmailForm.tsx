@@ -9,7 +9,7 @@ import { isEmail } from './session'
 type Errors = Partial<Record<'name' | 'email' | 'password', Key>>
 
 /** Sign in with an email and password, or make an account. A guest who signs up keeps their progress. `onDone` gets the API's answer. */
-export default function EmailForm({ mode, askName = false, canReset = false, onDone }: { mode: 'login' | 'signup'; askName?: boolean; canReset?: boolean; onDone: (r: SignIn) => void }) {
+export default function EmailForm({ mode, askName = false, canReset = false, claimGuest = false, onDone }: { mode: 'login' | 'signup'; askName?: boolean; canReset?: boolean; /** the guest profile of this device becomes the account (a guest saving their progress); else a new account */ claimGuest?: boolean; onDone: (r: SignIn) => void }) {
   const { t, lang } = useI18n()
   const id = useId()
   const [name, setName] = useState('')
@@ -40,7 +40,7 @@ export default function EmailForm({ mode, askName = false, canReset = false, onD
     if (Object.keys(next).length) return
     setBusy(true)
     try {
-      onDone(await (signup ? registerWithEmail(address, password, name.trim(), lang) : loginWithEmail(address, password)))
+      onDone(await (signup ? registerWithEmail(address, password, name.trim(), lang, claimGuest) : loginWithEmail(address, password)))
     } catch (err) {
       setUnconfirmed(err instanceof AuthApiError && err.code === 'email_unconfirmed')
       setProblem(signInProblem(err))

@@ -169,7 +169,7 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
     new_image: tuple[str, str | None] | None = None  # the key of the learner's new picture, and its credit
     if body is not None:
         pos = POS_ALIASES.get((body.pos or "").strip().lower(), (body.pos or "").strip().lower()) or None
-        if pos and pos not in POS_LIST:
+        if pos and pos not in POS_LIST and pos != "unclassified":  # "unclassified": the learner does not want a part of speech on it
             raise HTTPException(422, "pos_invalid")
         level = (body.level or "").strip().upper() or None
         if level and level not in CEFR_LEVELS:

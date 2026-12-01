@@ -4,18 +4,19 @@ import { config } from '../config'
 import { speak, stopSpeaking } from '../audio/speech'
 import { createPipecatSession, type VoiceSession, type VoiceStatus } from '../audio/voice'
 import type { Backend } from '../backend'
-import { EmmaFace } from './Emma'
-import { emmaMode, talkMs } from './emmaMode'
+import Mascot from '../profile/Mascot'
+import type { MascotId } from '../profile/mascots'
+import { talkMs } from './emmaMode'
 import { NOTHING_SAID, isHerVoice, shouldInterrupt, type Said } from '../audio/echoGuard'
 import { shortAgo } from '../news/highlight'
-import { useI18n } from '../i18n'
+import { useI18n, type Key } from '../i18n'
 import type { AssistantChatSummary } from '../types'
 
 type Turn = { who: 'me' | 'ai'; text: string }
 
 /** The chatbot assistant inside the round chat button: ask about an English word, grammar, how to say something, or just chat.
  *  The conversation stays while the page is open (it is kept by the parent, so closing the pop-up does not lose it). */
-export default function AssistantChat({ backend, turns, setTurns, chatId, setChatId }: { backend: Backend; turns: Turn[]; setTurns: (f: (t: Turn[]) => Turn[]) => void; chatId: string | null; setChatId: (id: string | null) => void }) {
+export default function AssistantChat({ backend, buddy, turns, setTurns, chatId, setChatId }: { backend: Backend; buddy: MascotId; turns: Turn[]; setTurns: (f: (t: Turn[]) => Turn[]) => void; chatId: string | null; setChatId: (id: string | null) => void }) {
   const now = useNow()
   const { t, locale } = useI18n()
   const [talking, setTalking] = useState(false) // her answer has just appeared
@@ -184,12 +185,12 @@ export default function AssistantChat({ backend, turns, setTurns, chatId, setCha
   return (
     <div data-assistant style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
-        <span style={{ marginRight: 'auto' }}><EmmaFace mode={emmaMode({ talking, thinking: waiting, listening: draft.length > 0 || live.length > 0 })} size={32} /></span>
+        <span style={{ marginRight: 'auto' }}><Mascot id={buddy} size={40} moving={talking} /></span>
         <button type="button" className="btn btn-ghost" data-asst-history-open onClick={openHistory} style={{ padding: '2px 8px', fontSize: 12 }}><i className="ph ph-clock-counter-clockwise" />{t('asst.history')}</button>
         {turns.length > 0 && <button type="button" className="btn btn-ghost" data-asst-new-chat onClick={fresh} style={{ padding: '2px 8px', fontSize: 12 }}><i className="ph ph-plus" />{t('asst.new')}</button>}
       </div>
       <div ref={box} data-asst-msgs style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 'min(58vh, 520px)', minHeight: 'min(260px, 40vh)', overflowY: 'auto' }}>
-        <div data-asst-turn="ai" className="bubble" style={{ alignSelf: 'flex-start', background: 'var(--color-neutral-800)', maxWidth: '88%', fontSize: 14 }}>{t('asst.hello')}</div>
+        <div data-asst-turn="ai" className="bubble" style={{ alignSelf: 'flex-start', background: 'var(--color-neutral-800)', maxWidth: '88%', fontSize: 14 }}>{t('asst.hello', { name: t(`mascot.${buddy}.n` as Key).split(' ')[0] })}</div>
         {turns.map((m, i) => (
           <div key={i} data-asst-turn={m.who} className="bubble" style={{ alignSelf: m.who === 'me' ? 'flex-end' : 'flex-start', background: m.who === 'me' ? 'var(--color-accent-800)' : 'var(--color-neutral-800)', maxWidth: '88%', fontSize: 14, overflowWrap: 'anywhere' }}>{m.text}</div>
         ))}

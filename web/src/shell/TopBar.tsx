@@ -13,7 +13,7 @@ type Open = null | 'notif'
 
 /** Three round buttons at the top right of the page: the interface language (one tap switches it), light / dark and notifications
  *  (a bell with the number not yet seen). The notification panel closes with Escape or a click anywhere else. */
-export default function TopBar({ backend, hasMascot, goto }: { backend: Backend; hasMascot: boolean; goto: (s: Screen) => void }) {
+export default function TopBar({ backend, hasMascot, arenaOn, goto }: { backend: Backend; hasMascot: boolean; arenaOn: boolean; goto: (s: Screen) => void }) {
   const { t, lang, setLang } = useI18n()
   const { theme, setPref } = useTheme()
   const [open, setOpen] = useState<Open>(null)
@@ -29,8 +29,8 @@ export default function TopBar({ backend, hasMascot, goto }: { backend: Backend;
     backend.vocabProgress().then(setProgress, () => undefined)
     backend.vocab().then((v) => setDue(v.due_now), () => undefined)
     backend.vocabPictures().then(setPictures, () => undefined)
-    backend.arenaInbox().then(setArena, () => undefined)
-  }, [backend])
+    if (arenaOn) backend.arenaInbox().then(setArena, () => undefined) // the Arena is off: nothing to ask
+  }, [backend, arenaOn])
   useEffect(() => {
     load()
     window.addEventListener(VOCAB_CHANGED, load) // a word was reviewed, added or removed
@@ -55,7 +55,7 @@ export default function TopBar({ backend, hasMascot, goto }: { backend: Backend;
     }
   }, [open])
 
-  const notices = buildNotices({ progress, due, hasMascot, day: localDay(), pictures, arena })
+  const notices = buildNotices({ progress, due, hasMascot, day: localDay(), pictures, arena: arenaOn ? arena : null })
   const fresh = unread(notices, read).length
 
   const toggle = (which: Exclude<Open, null>) => {

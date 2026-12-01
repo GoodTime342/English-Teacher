@@ -6,10 +6,13 @@ import { useI18n, type Key } from '../i18n'
 import { englishUnder, meaningOf } from '../vocab/meaning'
 import Modal from '../ui/Modal'
 import LookupOnSelect from '../vocab/LookupOnSelect'
+import AddMeaning from '../vocab/AddMeaning'
+import { addProblem } from '../vocab/addProblem'
+import type { AddChoice } from '../vocab/addChoice'
 import PronounceButtons from '../audio/PronounceButtons'
 import Segmented from '../ui/Segmented'
 import type { NewsArticle, NewsWord } from '../types'
-import { POS_LIST } from '../vocab/wordForm'
+import { POS_LIST, apiErrorCode } from '../vocab/wordForm'
 
 type Mode = 'en' | 'both' | 'vi'
 
@@ -25,6 +28,9 @@ export default function NewsReader({ backend, id, onBack, onAddOwn }: { backend:
   const [ownError, setError] = useState('') // what went wrong with something the learner did here
   const [word, setWord] = useState<NewsWord | null>(null)
   const [added, setAdded] = useState<Set<number>>(new Set())
+  const [dialog, setDialog] = useState<NewsWord | null>(null) // the add box for the word tapped
+  const [busy, setBusy] = useState(false)
+  const [saveError, setSaveError] = useState<Key | null>(null)
 
   const load = useCallback(() => backend.newsArticle(id).then((x) => (setA(x), x), () => (setFailed(true), null)), [backend, id])
   useEffect(() => { load().then((x) => x && setMode(x.translation ? 'both' : 'en')) }, [load])
@@ -64,6 +70,21 @@ export default function NewsReader({ backend, id, onBack, onAddOwn }: { backend:
       setAdded((s) => new Set(s).add(w.id))
     } catch {
       setError(t('vocab.errGeneric'))
+    }
+  }
+  /** Save what the learner chose in the add box (meanings to keep, own wording, level, picture), as in the dictionary. */
+  async function save(choice: AddChoice) {
+    if (!dialog) return
+    setBusy(true)
+    setSaveError(null)
+    try {
+      await backend.addDictionaryWord(dialog.id, choice)
+      setAdded((s) => new Set(s).add(dialog.id))
+      setDialog(null)
+    } catch (err) {
+      setSaveError(addProblem(apiErrorCode(err)))
+    } finally {
+      setBusy(false)
     }
   }
   const addAll = async () => { for (const w of a?.suggested ?? []) if (!w.in_my_list && !added.has(w.id)) await add(w) }
@@ -140,10 +161,11 @@ export default function NewsReader({ backend, id, onBack, onAddOwn }: { backend:
             {meaningOf(word) && <div style={{ fontSize: 15 }}>{meaningOf(word)}</div>}
             {englishUnder(word) && <div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{englishUnder(word)}</div>}
             {word.example && <div style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>“{word.example}”</div>}
-            {word.in_my_list || added.has(word.id) ? <span className="tag tag-neutral" style={{ alignSelf: 'flex-start' }}><i className="ph ph-check" style={{ marginRight: 4 }} />{t('dict.inList')}</span> : <button className="btn btn-primary" data-pop-add onClick={() => add(word)} style={{ alignSelf: 'flex-start' }}><i className="ph ph-plus" />{t('dict.add')}</button>}
+            {word.in_my_list || added.has(word.id) ? <span className="tag tag-neutral" style={{ alignSelf: 'flex-start' }}><i className="ph ph-check" style={{ marginRight: 4 }} />{t('dict.inList')}</span> : <button className="btn btn-primary" data-pop-add onClick={() => (setSaveError(null), setDialog(word))} style={{ alignSelf: 'flex-start' }}><i className="ph ph-plus" />{t('dict.add')}</button>}
           </div>
         </Modal>
       )}
+      {dialog && <AddMeaning key={dialog.id} backend={backend} entry={dialog} busy={busy} error={saveError} onSave={save} onClose={() => setDialog(null)} />}
     </div>
     </LookupOnSelect>
   )

@@ -45,8 +45,8 @@ export async function authConfig(): Promise<AuthConfig> {
 }
 
 export const fetchNonce = async () => (await call<{ nonce: string }>('/auth/nonce')).nonce
-export const signInWithGoogle = (credential: string) => call<SignIn>('/auth/google', { method: 'POST', body: { credential } })
-export const registerWithEmail = (email: string, password: string, name = '', lang: Lang = 'en') => call<SignIn>('/auth/register', { method: 'POST', body: { email, password, name, lang } })
+export const signInWithGoogle = (credential: string, claimGuest = false) => call<SignIn>('/auth/google', { method: 'POST', body: { credential, claim_guest: claimGuest } })
+export const registerWithEmail = (email: string, password: string, name = '', lang: Lang = 'en', claimGuest = false) => call<SignIn>('/auth/register', { method: 'POST', body: { email, password, name, lang, claim_guest: claimGuest } })
 export const loginWithEmail = (email: string, password: string) => call<SignIn>('/auth/login', { method: 'POST', body: { email, password } })
 export const signOut = () => call<void>('/auth/logout', { method: 'POST' })
 

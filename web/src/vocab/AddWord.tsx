@@ -11,6 +11,7 @@ import { LEVELS, type DictionaryWord, type Level } from '../types'
 import { useDictionarySearch } from './useDictionary'
 import { POS_LIST, WORD_MAX, apiErrorCode, checkWord, normalizeWord } from './wordForm'
 import { levelText, levelTitle } from './levelText'
+import { isMascot } from '../profile/mascots'
 
 const API_ERRORS: Record<string, Key> = { word_invalid: 'vocab.errLetters', pos_invalid: 'vocab.errPos', level_invalid: 'vocab.errGeneric', already_in_list: 'vocab.errDup', too_many_words: 'vocab.errLimit', image_invalid: 'vocab.errImage', image_too_big: 'vocab.errImageBig', images_disabled: 'vocab.errImagesOff' }
 const PROBLEMS: Record<string, Key> = { empty: 'vocab.errEmpty', long: 'vocab.errLong', letters: 'vocab.errLetters' }
@@ -19,8 +20,10 @@ type Note = { kind: 'ok' | 'error'; text: string }
 type Picture = { imageKey: string; preview: string } // imageKey is the name the picture has in storage
 
 /** One word of the learner's own: the word, its part of speech and level, and optionally a meaning, an example and a picture. */
-export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureSearch, initialWord, onAdded }: { backend: Backend; defaultLevel: Level; imagesEnabled: boolean; pictureSearch: boolean; initialWord?: string; onAdded: () => void }) {
+export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureSearch, initialWord, buddy, onAdded }: { backend: Backend; defaultLevel: Level; imagesEnabled: boolean; pictureSearch: boolean; initialWord?: string; buddy?: string; onAdded: () => void }) {
   const { t } = useI18n()
+  // the study buddy the learner keeps (Pip, Olu...) writes the meaning; without one it is "the AI"
+  const buddyName = isMascot(buddy) ? t(`mascot.${buddy}.n` as Key).split(' ')[0] : ''
   const [word, setWord] = useState(initialWord ?? '')
   const [focused, setFocused] = useState(false)
   const [dismissed, setDismissed] = useState(false) // Escape closes the suggestions until the next key
@@ -101,14 +104,14 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureS
    *  empty (the learner's own text stays), and says so: they can change it. `quiet`: on adding, with no messages (the form is going). */
   async function suggest(quiet = false): Promise<{ pos: string; meaning: string; example: string } | null> {
     if (checkWord(word)) return null
-    if (!quiet) { setSuggesting(true); setNote({ kind: 'ok', text: t('ai.writing') }) }
+    if (!quiet) { setSuggesting(true); setNote({ kind: 'ok', text: buddyName ? t('ai.writingBuddy', { name: buddyName }) : t('ai.writing') }) }
     try {
       const r = await backend.suggestWord(normalizeWord(word))
       if (!r.meaning && !r.pos) { if (!quiet) setNote({ kind: 'error', text: t('ai.unknown') }); return null }
       setPos((p) => p || r.pos)
       setMeaning((m) => m || r.meaning)
       setExample((x) => x || r.example)
-      if (!quiet) setNote({ kind: 'ok', text: t('ai.filled') })
+      if (!quiet) setNote({ kind: 'ok', text: buddyName ? t('ai.filledBuddy', { name: buddyName }) : t('ai.filled') })
       return r
     } catch (err) {
       if (!quiet) setNote({ kind: 'error', text: t(apiErrorCode(err) === 'ai_off' ? 'ai.off' : apiErrorCode(err) === 'rate_limited' ? 'ai.rate' : 'ai.failed') })
@@ -205,7 +208,7 @@ export default function AddWord({ backend, defaultLevel, imagesEnabled, pictureS
       </div>
       <div className="field">
         <label htmlFor="aw-meaning" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>{t('vocab.fMeaning')}
-          <button type="button" className="btn btn-ghost" data-ai-fill disabled={suggesting || !!checkWord(word)} onClick={() => void suggest()} style={{ padding: '2px 10px', fontSize: 12 }}><i className="ph ph-sparkle" />{t(suggesting ? 'ai.writing' : 'ai.fill')}</button>
+          <button type="button" className="btn btn-ghost" data-ai-fill disabled={suggesting || !!checkWord(word)} onClick={() => void suggest()} style={{ padding: '2px 10px', fontSize: 12 }}><i className="ph ph-sparkle" />{suggesting ? (buddyName ? t('ai.writingBuddy', { name: buddyName }) : t('ai.writing')) : buddyName ? t('ai.fillBuddy', { name: buddyName }) : t('ai.fill')}</button>
         </label>
         <input id="aw-meaning" className="input" value={meaning} maxLength={300} onChange={(e) => setMeaning(e.target.value)} />
       </div>

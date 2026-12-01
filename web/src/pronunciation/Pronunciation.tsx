@@ -10,9 +10,10 @@ import PronounceButtons from '../audio/PronounceButtons'
 import Segmented from '../ui/Segmented'
 import type { PronProgress, PronResult, PronSound, PronWord } from '../types'
 import { levelText, levelTitle } from '../vocab/levelText'
+import Pagination from '../ui/Pagination'
+import { DEFAULT_PAGE_SIZE, clampPage, pageSlice } from '../ui/pageMath'
 
 type Tab = 'mine' | 'sounds' | 'basic' | 'text'
-const SHOWN = 40
 
 /** The AI Pronunciation Coach: pick something to say (a word of your list, a sound of English, a hard word, or your own sentence),
  *  say it, and get it scored in detail. */
@@ -73,10 +74,12 @@ function MyWords({ backend, badge, mic }: { backend: Backend } & Row) {
   const { t } = useI18n()
   const list = useLoad(() => backend.vocab())
   const [q, setQ] = useState('')
-  const [more, setMore] = useState(SHOWN)
+  const [page, setPage] = useState(1)
+  const [size, setSize] = useState(DEFAULT_PAGE_SIZE)
   const [ipa, setIpa] = useState<Record<string, string | null>>({})
-  const words = useMemo(() => (list.data?.words ?? []).filter((w) => !w.custom || /^[A-Za-z' -]+$/.test(w.word)).filter((w) => w.word.toLowerCase().includes(q.trim().toLowerCase())), [list.data, q])
-  const visible = words.slice(0, more)
+  const words = useMemo(() => (list.data?.words ?? []).filter((w) => !w.custom || /^[A-Za-z' -]+$/.test(w.word)).filter((w) => w.word.toLowerCase().includes(q.trim().toLowerCase())).filter((w, i, all) => all.findIndex((x) => x.word.toLowerCase() === w.word.toLowerCase()) === i), [list.data, q]) // a word once, whatever its parts of speech
+  const current = clampPage(page, words.length, size)
+  const visible = useMemo(() => pageSlice(words, current, size), [words, current, size])
   useEffect(() => {
     const need = visible.map((w) => w.word).filter((w) => !(w in ipa))
     if (need.length) backend.pronIpa(need.slice(0, 60)).then((m) => setIpa((cur) => ({ ...cur, ...m })), () => undefined)
@@ -84,7 +87,7 @@ function MyWords({ backend, badge, mic }: { backend: Backend } & Row) {
   if (!list.data) return <Pending error={list.error} reload={list.reload} />
   return (
     <div data-pron-mine style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <input className="input" type="search" value={q} onChange={(e) => (setQ(e.target.value), setMore(SHOWN))} placeholder={t('pron.searchMine')} aria-label={t('pron.searchMine')} style={{ maxWidth: 320 }} />
+      <input className="input" type="search" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} placeholder={t('pron.searchMine')} aria-label={t('pron.searchMine')} style={{ maxWidth: 320 }} />
       {words.length === 0 && <div className="card-meta">{t('pron.emptyMine')}</div>}
       <div className="card elev-sm" style={{ padding: '4px 16px', gap: 0 }}>
         {visible.map((w) => row(`${w.word}|${w.pos}`, <>
@@ -94,7 +97,7 @@ function MyWords({ backend, badge, mic }: { backend: Backend } & Row) {
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>{badge(w.word)}{mic(w.word)}</span>
         </>))}
       </div>
-      {words.length > more && <div><button className="btn btn-ghost" data-pron-more onClick={() => setMore(more + SHOWN)}>{t('pron.more', { n: words.length - more })}</button></div>}
+      <Pagination page={current} total={words.length} size={size} onPage={setPage} onSize={(n) => (setSize(n), setPage(1))} />
     </div>
   )
 }

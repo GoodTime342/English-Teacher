@@ -1,0 +1,27 @@
+"""The 20 words every new learner (A1 to B1) starts with: common, useful, A2 to B1, one clear meaning each.
+Written by hand, not taken from the bulk dictionary: its first entries for a level are in alphabetical order and some meanings are
+rare ones. Vietnamese meanings are separated by "; " when there are several; a meaning itself contains no semicolon.
+"""
+
+STARTER_LIST = [
+    {"word": 'decide', "pos": 'verb', "level": 'A2', "phonetic": '/dɪˈsaɪd/', "definition": 'to choose something after thinking about it', "definition_vi": 'quyết định', "example": 'We decided to take the train instead of the bus.'},
+    {"word": 'prefer', "pos": 'verb', "level": 'A2', "phonetic": '/prɪˈfɜː/', "definition": 'to like one thing or person better than another', "definition_vi": 'thích hơn, ưa hơn', "example": 'I prefer tea to coffee.'},
+    {"word": 'receive', "pos": 'verb', "level": 'A2', "phonetic": '/rɪˈsiːv/', "definition": 'to get something that someone gives or sends to you', "definition_vi": 'nhận được (thư, quà, tin nhắn)', "example": 'Did you receive my email yesterday?'},
+    {"word": 'arrange', "pos": 'verb', "level": 'B1', "phonetic": '/əˈreɪndʒ/', "definition": 'to plan or organise something so that it can happen', "definition_vi": 'sắp xếp, lên kế hoạch (cuộc hẹn, chuyến đi)', "example": 'Can you arrange a meeting for Monday morning?'},
+    {"word": 'suggest', "pos": 'verb', "level": 'B1', "phonetic": '/səˈdʒest/', "definition": 'to tell someone your idea about what they could do', "definition_vi": 'đề nghị, gợi ý', "example": 'I suggest we leave early to avoid the traffic.'},
+    {"word": 'recommend', "pos": 'verb', "level": 'B1', "phonetic": '/ˌrekəˈmend/', "definition": 'to say that something or someone is good and worth choosing', "definition_vi": 'giới thiệu, khuyên dùng', "example": 'Can you recommend a good restaurant near here?'},
+    {"word": 'improve', "pos": 'verb', "level": 'B1', "phonetic": '/ɪmˈpruːv/', "definition": 'to become better, or to make something better', "definition_vi": 'cải thiện, làm cho tốt hơn', "example": 'She practises every day to improve her English.'},
+    {"word": 'achieve', "pos": 'verb', "level": 'B1', "phonetic": '/əˈtʃiːv/', "definition": 'to succeed in doing or getting something you wanted, usually after hard work', "definition_vi": 'đạt được (mục tiêu, kết quả)', "example": 'He worked hard and achieved his goal.'},
+    {"word": 'experience', "pos": 'noun', "level": 'B1', "phonetic": '/ɪkˈspɪəriəns/', "definition": 'knowledge or skill that you get from doing something for a long time', "definition_vi": 'kinh nghiệm', "example": 'She has five years of experience in teaching.'},
+    {"word": 'opportunity', "pos": 'noun', "level": 'B1', "phonetic": '/ˌɒpəˈtjuːnəti/', "definition": 'a chance to do something good or useful', "definition_vi": 'cơ hội', "example": 'Living abroad is a great opportunity to learn a language.'},
+    {"word": 'advantage', "pos": 'noun', "level": 'B1', "phonetic": '/ədˈvɑːntɪdʒ/', "definition": 'something good that makes a person or thing better than others', "definition_vi": 'lợi thế, ưu điểm', "example": 'Speaking two languages is a big advantage when you look for a job.'},
+    {"word": 'environment', "pos": 'noun', "level": 'B1', "phonetic": '/ɪnˈvaɪrənmənt/', "definition": 'the air, water and land around us, where people, animals and plants live', "definition_vi": 'môi trường', "example": 'Plastic bags are bad for the environment.'},
+    {"word": 'appointment', "pos": 'noun', "level": 'A2', "phonetic": '/əˈpɔɪntmənt/', "definition": 'an arrangement to meet someone at a particular time, for example a doctor', "definition_vi": 'cuộc hẹn', "example": "I have a dentist appointment at three o'clock."},
+    {"word": 'situation', "pos": 'noun', "level": 'B1', "phonetic": '/ˌsɪtʃuˈeɪʃn/', "definition": 'the things that are happening in a particular place or at a particular time', "definition_vi": 'tình huống, tình hình', "example": 'It is a difficult situation, but we can solve it.'},
+    {"word": 'comfortable', "pos": 'adjective', "level": 'A2', "phonetic": '/ˈkʌmftəbl/', "definition": 'making you feel relaxed, with no pain or worry', "definition_vi": 'thoải mái, dễ chịu', "example": 'This sofa is very comfortable.'},
+    {"word": 'available', "pos": 'adjective', "level": 'B1', "phonetic": '/əˈveɪləbl/', "definition": 'possible to get, buy or use, or free to talk or meet', "definition_vi": 'có sẵn, rảnh (có thể gặp hoặc làm việc)', "example": 'Is the doctor available on Friday?'},
+    {"word": 'common', "pos": 'adjective', "level": 'B1', "phonetic": '/ˈkɒmən/', "definition": 'happening often or found in many places', "definition_vi": 'phổ biến, thường gặp', "example": 'Smith is a very common name in England.'},
+    {"word": 'careful', "pos": 'adjective', "level": 'A2', "phonetic": '/ˈkeəfl/', "definition": 'thinking about what you do so that you do not make mistakes or have an accident', "definition_vi": 'cẩn thận', "example": 'Be careful with that hot cup!'},
+    {"word": 'actually', "pos": 'adverb', "level": 'B1', "phonetic": '/ˈæktʃuəli/', "definition": 'used to say what is really true, or to correct something', "definition_vi": 'thực ra, thật ra', "example": 'I thought it would be difficult, but it was actually easy.'},
+    {"word": 'especially', "pos": 'adverb', "level": 'B1', "phonetic": '/ɪˈspeʃəli/', "definition": 'more than others, or more than usual', "definition_vi": 'đặc biệt là, nhất là', "example": 'I love fruit, especially mangoes.'},
+]

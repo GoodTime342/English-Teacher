@@ -154,7 +154,8 @@ def test_a_word_added_from_the_dictionary_gets_its_picture_without_pressing_the_
         wid = shared(db, "penguin")
     assert env.client.post(f"/api/vocab/dictionary/{wid}").status_code == 200
     s = env.status()
-    assert (s["running"], s["total"], s["found"]) == (False, 1, 1)
+    # the learner also got the 20 starter words (none of them has a picture to find in this test), so the run covers them too
+    assert (s["running"], s["found"]) == (False, 1)
     with SessionLocal() as db:
         assert db.get(VocabWord, wid).image_key
 

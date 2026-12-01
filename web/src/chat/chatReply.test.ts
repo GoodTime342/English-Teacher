@@ -23,7 +23,7 @@ test('no English asks to repeat, and a scenario without lines still answers', ()
 })
 
 test('the offline assistant greets, thanks and says what it needs', () => {
-  assert.match(scriptedAssistant('Hello!'), /^Hello! I'm Emma/)
+  assert.match(scriptedAssistant('Hello!'), /^Hello! I'm Pip/)
   assert.match(scriptedAssistant('thanks'), /^You're welcome/)
   assert.match(scriptedAssistant('what does rude mean'), /Connect to the server/)
 })

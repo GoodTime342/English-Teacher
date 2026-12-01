@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import { en } from './locales/en'
 import { vi } from './locales/vi'
+import { buddyName } from './buddyState.ts'
 import type { Level, Scenario } from './types'
 
 export type Lang = 'en' | 'vi'
@@ -38,8 +39,8 @@ export type I18n = {
   levelName: (l: Level) => string
 }
 
-/** The text of `key` in `lang` (English when it has none), with {name} filled from `vars`. */
-export const translate = (lang: Lang, key: Key, vars?: Vars) => (DICT[lang][key] ?? en[key] ?? key).replace(/\{(\w+)\}/g, (_, k: string) => String(vars?.[k] ?? `{${k}}`))
+/** The text of `key` in `lang` (English when it has none), with {name} filled from `vars` and {buddy} from the learner's buddy. */
+export const translate = (lang: Lang, key: Key, vars?: Vars) => (DICT[lang][key] ?? en[key] ?? key).replace(/\{(\w+)\}/g, (_, k: string) => (k === 'buddy' ? buddyName() : String(vars?.[k] ?? `{${k}}`)))
 
 export const Ctx = createContext<I18n | null>(null)
 

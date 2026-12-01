@@ -26,9 +26,9 @@ def patch(client, **kw):
     return client.patch("/api/users/me", json={"settings": kw})
 
 
-def test_a_new_profile_has_no_buddy_and_no_frame_but_the_buddy_is_allowed_to_walk(client):
+def test_a_new_profile_has_the_default_buddy_and_no_frame_and_the_buddy_is_allowed_to_walk(client):
     s = settings(client)
-    assert s["mascot"] == "" and s["frame"] == "" and s["mascot_on"] is True
+    assert s["mascot"] == "pip" and s["frame"] == "" and s["mascot_on"] is True
 
 
 @pytest.mark.parametrize("m", MASCOTS)
@@ -68,4 +68,4 @@ def test_the_picks_do_not_disturb_the_other_settings_or_other_learners(client):
     s = settings(client)
     assert s["pace"] == "Fast" and s["fix_on"] is True and s["daily_goal_min"] == 10
     client.headers["X-Device-Id"] = "someone-else-0001"
-    assert settings(client)["mascot"] == ""
+    assert settings(client)["mascot"] == "pip"  # the default, not fenn

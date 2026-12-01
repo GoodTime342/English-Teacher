@@ -91,9 +91,9 @@ export function parseWordFile(name: string, text: string): ParsedFile {
 }
 
 export const TEMPLATE_CSV = [
-  'word,pos,level,definition,example',
-  'serendipity,noun,C1,finding good things by chance,It was pure serendipity.',
-  '"ice cream",noun,A1,"a cold, sweet food",I love ice cream.',
-  'reluctant,adjective,B2,not willing to do something,She was reluctant to leave.',
+  'word;pos;level;definition;example',
+  'serendipity;noun;C1;finding good things by chance;It was pure serendipity.',
+  'ice cream;noun;A1;a cold, sweet food;I love ice cream.',
+  'reluctant;adjective;B2;not willing to do something;She was reluctant to leave.',
   '',
 ].join('\n')

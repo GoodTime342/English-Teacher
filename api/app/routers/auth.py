@@ -35,6 +35,7 @@ class Register(BaseModel):
     password: str = Field(max_length=256)  # the real limits are in services/passwords.py, which answers with a reason
     name: str = Field(default="", max_length=80)
     lang: Literal["en", "vi"] = "en"  # the language of the confirmation email
+    claim_guest: bool = False  # the guest profile of this device becomes the account (a guest saving their progress); else a new, empty account
 
 
 class PasswordLogin(BaseModel):
@@ -72,6 +73,7 @@ class ChangeEmail(BaseModel):
 
 class GoogleLogin(BaseModel):
     credential: str = Field(min_length=20, max_length=4096)  # a Google ID token (a JWT)
+    claim_guest: bool = False  # the guest profile of this device becomes the account (a guest saving their progress); else a new, empty account
 
 
 def _client(request: Request) -> str:
@@ -151,7 +153,7 @@ def google(body: GoogleLogin, request: Request, response: Response, db: DbDep):
     if cookie:
         current = auth.user_for_token(db, cookie)
         auth.end_session(db, cookie)  # signing in again replaces the session
-    guest = None if current is not None else db.scalar(select(User).where(User.device_id == device))  # only a guest can become the account
+    guest = None if current is not None or not body.claim_guest else db.scalar(select(User).where(User.device_id == device))  # only a guest who asked can become the account
     try:
         user, how = auth.user_for_identity(db, ident, guest)
         db.commit()
@@ -186,7 +188,7 @@ def register(body: Register, request: Request, response: Response, db: DbDep, ba
         raise HTTPException(409, "already_signed_in")
     try:
         email = auth.normalise_email(body.email)
-        guest = db.scalar(select(User).where(User.device_id == device))
+        guest = db.scalar(select(User).where(User.device_id == device)) if body.claim_guest else None  # signing up on the login screen makes a new account
         user, how = auth.register_user(db, email, body.password, body.name, guest)
         db.commit()
     except auth.AuthError as e:

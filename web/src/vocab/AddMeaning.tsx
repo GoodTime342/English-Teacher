@@ -17,12 +17,12 @@ const THUMBS = 8 // the pictures shown from the search
 /** Adding a word to the learner's own list after looking at it: the dictionary's meaning may not be what they meant, so they choose which
  *  meanings to keep, can change the definition, the example, the part of speech and the level, and give the word a picture (found on the
  *  web or their own). `only` is the meaning whose + was pressed. */
-export default function AddMeaning({ backend, entry, only, busy, error, onSave, onClose }: { backend: Backend; entry: DictionaryWord; only?: number; busy: boolean; error: Key | null; onSave: (c: AddChoice) => void; onClose: () => void }) {
+export default function AddMeaning({ backend, entry, only, english, busy, error, onSave, onClose }: { backend: Backend; entry: DictionaryWord; only?: number; english?: boolean; busy: boolean; error: Key | null; onSave: (c: AddChoice) => void; onClose: () => void }) {
   const { t } = useI18n()
   const all = splitSenses(entry.definition_vi)
   const [picked, setPicked] = useState<number[]>(() => pickedFor(entry, only))
-  const [definition, setDefinition] = useState(() => startDefinition(entry, only))
-  const [typed, setTyped] = useState(() => !!entry.my_definition && only === undefined) // the learner's own words: the picks stop rewriting the box
+  const [definition, setDefinition] = useState(() => (english && entry.definition ? entry.definition : startDefinition(entry, only)))
+  const [typed, setTyped] = useState(() => (!!entry.my_definition && only === undefined) || !!english) // the learner's own words: the picks stop rewriting the box
   const [example, setExample] = useState(() => entry.my_example || entry.example)
   const [pos, setPos] = useState(() => entry.my_pos || entry.pos)
   const [level, setLevel] = useState(() => entry.my_level || entry.level)
@@ -68,7 +68,7 @@ export default function AddMeaning({ backend, entry, only, busy, error, onSave, 
   const shown = (found ?? []).filter((c) => !broken.has(c.url))
   const chosenUrl = pic?.kind === 'web' ? pic.url : null
   const preview = pic ? (pic.kind === 'web' ? pic.thumb : pic.preview) : null
-  const posOptions = (POS_LIST as readonly string[]).includes(entry.pos) || !entry.pos ? POS_LIST : [...POS_LIST, entry.pos]
+  const posOptions = (POS_LIST as readonly string[]).includes(entry.pos) || !entry.pos || entry.pos === 'unclassified' ? POS_LIST : [...POS_LIST, entry.pos]
   const save = () => onSave({ ...toChoice(all, picked, definition, example), ...posLevelChoice(entry, pos, level), ...pictureChoice(pic, !!entry.my_image) })
 
   return (
@@ -78,22 +78,6 @@ export default function AddMeaning({ backend, entry, only, busy, error, onSave, 
           <span data-add-word style={{ fontSize: 26, fontWeight: 500 }}>{entry.word}</span>
           {entry.phonetic && <span className="card-meta">{entry.phonetic}</span>}
           <PronounceButtons word={entry.word} />
-        </div>
-
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <div className="field" style={{ flex: '1 1 160px' }}>
-            <label htmlFor="am-pos" style={{ fontWeight: 600 }}>{t('addm.pos')}</label>
-            <select id="am-pos" data-add-pos className="input" value={pos} onChange={(e) => setPos(e.target.value)}>
-              {posOptions.map((p) => <option key={p} value={p}>{(POS_LIST as readonly string[]).includes(p) ? t(`pos.${p}` as Key) : p}</option>)}
-            </select>
-          </div>
-          <div className="field" style={{ flex: '1 1 120px' }}>
-            <label htmlFor="am-level" style={{ fontWeight: 600 }}>{t('addm.level')}</label>
-            <select id="am-level" data-add-level className="input" value={level} onChange={(e) => setLevel(e.target.value)}>
-              <option value="">{t('addm.levelNone')}</option>
-              {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
-            </select>
-          </div>
         </div>
 
         {all.length > 0 && (
@@ -114,9 +98,19 @@ export default function AddMeaning({ backend, entry, only, busy, error, onSave, 
         )}
 
         <div className="field">
-          <label htmlFor="add-def" style={{ fontWeight: 600 }}>{t('addm.definition')}{all.length === 0 && <Req />}</label>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
+            <label htmlFor="add-def" style={{ fontWeight: 600 }}>{t('addm.definition')}{all.length === 0 && <Req />}</label>
+            <select id="am-pos" data-add-pos className="input" aria-label={t('addm.pos')} value={pos} onChange={(e) => setPos(e.target.value)} style={{ width: 'auto', minHeight: 32, padding: '2px 36px 2px 12px', fontSize: 13, color: pos ? undefined : 'var(--color-neutral-400)' }}>
+              {!pos && <option value="">{t('addm.pos')}</option>}
+              {posOptions.map((p) => <option key={p} value={p}>{(POS_LIST as readonly string[]).includes(p) ? t(`pos.${p}` as Key) : p}</option>)}
+              <option value="unclassified">{t('addm.unclassified')}</option>
+            </select>
+            <select id="am-level" data-add-level className="input" aria-label={t('addm.level')} value={level} onChange={(e) => setLevel(e.target.value)} style={{ width: 'auto', minHeight: 32, padding: '2px 36px 2px 12px', fontSize: 13, color: level ? undefined : 'var(--color-neutral-400)' }}>
+              <option value="">{t('addm.level')}</option>
+              {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+            </select>
+          </div>
           <textarea id="add-def" data-add-definition className="input" rows={3} maxLength={500} value={definition} placeholder={all.length ? '' : t('addm.noMeaning')} onChange={(e) => (setDefinition(e.target.value), setTyped(true))} style={{ borderRadius: 14, padding: 12 }} />
-          <div className="card-meta">{t('addm.hint')}</div>
         </div>
         <div className="field">
           <label htmlFor="add-ex" style={{ fontWeight: 600 }}>{t('addm.example')}</label>
@@ -129,7 +123,6 @@ export default function AddMeaning({ backend, entry, only, busy, error, onSave, 
             {preview && <img data-add-preview src={preview} alt="" width={44} height={44} referrerPolicy="no-referrer" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 10, background: '#fff' }} />}
             {pic && <button type="button" className="btn btn-ghost" data-add-picture-remove onClick={() => setPic(null)} style={{ padding: '2px 10px', fontSize: 12 }}>{t('addm.removePicture')}</button>}
           </div>
-          <div className="card-meta">{t('addm.pictureHint')} {t('upload.hint')}</div>
           <div data-add-candidates style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8 }}>
             <PictureButton busy={uploading} onFile={upload}><i className="ph ph-upload-simple" />{t('addm.upload')}</PictureButton>
             {searching && <span role="status" className="card-meta" data-add-searching style={{ alignSelf: 'center' }}>{t('addm.searching')}</span>}

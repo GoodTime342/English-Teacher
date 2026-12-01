@@ -78,7 +78,9 @@ def sign_in(c, token=None, **over):
     """Sign in on client `c` with a correctly signed token (claims can be changed), carrying a fresh nonce unless nonce=None/str."""
     n = over.pop("nonce", "fresh")
     n = nonce(c) if n == "fresh" else n
-    return c.post("/api/auth/google", json={"credential": token or sign(claims(nonce=n, **over))})
+    claim = over.pop("claim_guest", None)
+    extra = {} if claim is None else {"claim_guest": claim}
+    return c.post("/api/auth/google", json={"credential": token or sign(claims(nonce=n, **over)), **extra})
 
 
 def device(c, name):
@@ -220,12 +222,18 @@ def test_an_expired_nonce_is_refused(client, google):
 
 # ---- a guest becomes the account ----
 
+def test_signing_in_without_asking_for_the_guest_makes_a_new_account(client, google):
+    guest = me(client)
+    r = sign_in(client)  # the login screen: no claim_guest
+    assert r.json()["how"] == "created" and r.json()["user"]["id"] != guest["id"]
+
+
 def test_a_guest_keeps_everything_when_they_sign_in_for_the_first_time(client, google):
     guest = me(client)
     client.patch("/api/users/me", json={"name": "Minh", "goal": "Travel"})
     client.post("/api/vocab/words", json={"word": "keepme", "pos": "noun", "level": "B1", "definition": "mine"})
     words_before = {w["word"] for w in client.get("/api/vocab").json()["words"]}
-    r = sign_in(client)
+    r = sign_in(client, claim_guest=True)
     assert r.json()["how"] == "claimed"
     user = r.json()["user"]
     assert user["id"] == guest["id"] and user["name"] == "Minh" and user["goal"] == "Travel"  # the same profile, not a new one
@@ -241,7 +249,7 @@ def test_a_guest_without_a_name_takes_the_google_name(client, google):
 def test_the_browsers_old_device_id_no_longer_opens_the_account(client, google):
     client.post("/api/vocab/words", json={"word": "secretword", "pos": "noun", "level": "B1"})
     account_id = me(client)["id"]
-    sign_in(client)
+    sign_in(client, claim_guest=True)
     with SessionLocal() as db:
         assert db.get(User, __import__("uuid").UUID(account_id)).device_id.startswith("acct-")
     stranger = device(TestClient(app), "test-device-0001")  # someone with the old id, but no session
@@ -253,7 +261,7 @@ def test_the_browsers_old_device_id_no_longer_opens_the_account(client, google):
 def test_signing_in_on_another_device_opens_the_same_account(client, google):
     client.post("/api/vocab/words", json={"word": "followme", "pos": "noun", "level": "B1"})
     client.patch("/api/users/me", json={"name": "Minh"})
-    first = sign_in(client).json()["user"]
+    first = sign_in(client, claim_guest=True).json()["user"]
     phone = second_device()
     phone_guest = me(phone)  # the phone had its own guest profile
     r = sign_in(phone)
@@ -388,7 +396,7 @@ def test_signing_out_ends_the_session_and_clears_the_cookie(client, google):
 
 def test_after_signing_out_the_browser_is_a_fresh_guest_and_signing_in_again_brings_the_account_back(client, google):
     client.post("/api/vocab/words", json={"word": "stillhere", "pos": "noun", "level": "B1"})
-    sign_in(client)
+    sign_in(client, claim_guest=True)
     client.post("/api/auth/logout")
     assert "stillhere" not in {w["word"] for w in client.get("/api/vocab").json()["words"]}  # a new guest has nothing
     sign_in(client)

@@ -81,7 +81,13 @@ export interface Backend {
   assistantReply(turns: { who: 'me' | 'ai'; text: string }[], chatId?: string | null): Promise<{ reply: string; source: 'llm' | 'scripted'; chat_id: string }>
   /** The answer read aloud by the hosted voice, as audio (rejects with `voice_not_set_up` when the server has none). */
   assistantSpeech(text: string): Promise<Blob>
+  /** Which of the four voices (`female-us`, `female-uk`, `male-us`, `male-uk`) the server's hosted voice can read; all false when it has none. */
+  speechVoices(): Promise<Record<string, boolean>>
+  /** A word or short phrase read by the hosted voice, as audio (rejects when that voice is not set up). */
+  wordSpeech(text: string, gender: string, accent: string): Promise<Blob>
   /** The assistant conversations kept for the learner (the latest 5), one conversation, and deleting one. */
+  /** Keep a spoken conversation with the buddy (both sides) among the saved conversations. */
+  saveTalk(turns: { who: 'me' | 'ai'; text: string }[]): Promise<void>
   assistantChats(): Promise<AssistantChatSummary[]>
   assistantChat(id: string): Promise<AssistantChat>
   deleteAssistantChat(id: string): Promise<void>
@@ -274,6 +280,13 @@ export const apiBackend: Backend = {
     if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
     return r.blob()
   },
+  speechVoices: () => call('/speech/voices'),
+  wordSpeech: async (text, gender, accent) => {
+    const r = await fetch(`${BASE}/speech/word?${new URLSearchParams({ text: text.slice(0, 200), gender, accent })}`, { headers: { 'X-Device-Id': deviceId() } })
+    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
+    return r.blob()
+  },
+  saveTalk: async (turns) => { await call('/assistant/talk', { method: 'POST', body: { messages: turns.slice(-200).map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', text: m.text.slice(0, 500) })) } }) },
   assistantChats: () => call('/assistant/chats'),
   assistantChat: (id) => call(`/assistant/chats/${id}`),
   deleteAssistantChat: (id) => call(`/assistant/chats/${id}`, { method: 'DELETE' }),
@@ -349,7 +362,7 @@ export function createOfflineBackend(): Backend {
   const mineOf = new Map<number, { senses: number[] | null; definition: string | null; example: string | null }>() // what the demo's learner chose when adding a dictionary word
   const chats = new Map<string, AssistantChat>() // the demo's saved assistant conversations, the one used last at the end
   let chatSeq = 0
-  let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, premium: false, account: null, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English', mascot: '', mascot_on: true, frame: '', news_topics: [], rev_new_limit: 20, rev_limit: 100, rev_random: false, rev_auto_speak: false, rev_show_image: true, rev_show_english: true, rev_show_example: true } }
+  let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, premium: false, account: null, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English', mascot: 'pip', mascot_on: true, frame: '', news_topics: [], rev_new_limit: 20, rev_limit: 100, rev_random: false, rev_auto_speak: false, rev_show_image: true, rev_show_english: true, rev_show_example: true } }
   const names: Record<string, string> = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient' }
   const setLevel = (l: Level) => {
     const i = LEVELS.indexOf(l)
@@ -468,6 +481,8 @@ export function createOfflineBackend(): Backend {
     pronProgress: async () => ({ items: [], average: null }),
     llmStatus: async () => ({ configured: false, ok: false, model: '', detail: 'offline' }),
     assistantSpeech: async () => { throw new Error('offline') },
+    speechVoices: async () => ({}),
+    wordSpeech: async () => { throw new Error('offline') },
     assistantReply: async (turns, chatId) => {
       const reply = scriptedAssistant(turns.at(-1)?.text ?? '')
       const last = { role: 'user' as const, text: turns.at(-1)?.text ?? '' }
@@ -478,6 +493,11 @@ export function createOfflineBackend(): Backend {
       chats.set(chat.id, chat) // the one used last goes to the end
       while (chats.size > 5) chats.delete(chats.keys().next().value as string)
       return { reply, source: 'scripted' as const, chat_id: chat.id }
+    },
+    saveTalk: async (turns) => {
+      const id = `offline-${++chatSeq}`
+      chats.set(id, { id, title: '🎙 ' + (turns.find((m) => m.who === 'me')?.text ?? '').slice(0, 40), updated_at: new Date().toISOString(), messages: turns.map((m) => ({ role: (m.who === 'me' ? 'user' : 'assistant') as 'user' | 'assistant', text: m.text })) })
+      while (chats.size > 5) chats.delete(chats.keys().next().value as string)
     },
     assistantChats: async () => [...chats.values()].reverse().map((c) => ({ id: c.id, title: c.title, updated_at: c.updated_at, messages: c.messages.length })),
     assistantChat: async (id) => { const c = chats.get(id); if (!c) throw new Error('404'); return c },
