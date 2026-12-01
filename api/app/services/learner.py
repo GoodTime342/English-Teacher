@@ -10,7 +10,7 @@ What is NOT sent, on purpose: email, the sign-in (Google id, device id, password
 learners. The words are the learner's own data; they are given to the model as data, not as instructions.
 """
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as Db

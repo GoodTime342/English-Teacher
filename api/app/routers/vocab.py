@@ -14,7 +14,7 @@ from . import pictures
 from ..config import get_settings
 from ..deps import CurrentUser, DbDep
 from ..models import User, UserVocab, VocabWord
-from ..schemas import CEFR_LEVELS, my_image, word_image, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, is_auto_image, vocab_out
+from ..schemas import CEFR_LEVELS, word_image, POS_ALIASES, POS_LIST, WORD_PATTERN, ImageAttach, ImageUpload, ReviewIn, VocabAdd, WordCreate, WordImport, is_auto_image, vocab_out
 from ..services import activity, clock, image_fetch, picture_job, senses, srs, translate, vocab, xp
 from ..services.image_search import search_available
 from ..services.storage import ALLOWED_TYPES, MAX_IMAGE_BYTES, get_storage, new_key
@@ -166,7 +166,6 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
         raise HTTPException(404, "Word not found")
     total = len(senses.split(row.definition_vi))
     pos = level = None
-    stale_image: str | None = None  # the picture the learner had, deleted once the change is saved
     new_image: tuple[str, str | None] | None = None  # the key of the learner's new picture, and its credit
     if body is not None:
         pos = POS_ALIASES.get((body.pos or "").strip().lower(), (body.pos or "").strip().lower()) or None
@@ -199,38 +198,10 @@ def add_from_dictionary(word_id: int, user: CurrentUser, db: DbDep, body: Dictio
             name = new_key(user.id, "image/webp")
             storage.put(name, webp, "image/webp")
             new_image = (name, (body.image_credit or "").strip()[:400] or None)
-    vocab.ensure_starter_words(db, user)
-    before = db.get(UserVocab, (user.id, row.id))
-    had = None if before is None else (before.senses, before.my_definition, before.my_example, before.my_pos, before.my_level, before.my_image_key)
-    vocab.enroll(db, user, [row.id])
-    db.flush()
-    uv = db.get(UserVocab, (user.id, row.id))
-    if body is not None:
-        uv.my_pos = pos if pos and pos != row.pos else None
-        uv.my_level = level if level and level != row.level else None
-        old_image = uv.my_image_key
-        if new_image is not None:
-            uv.my_image_key, uv.my_image_credit = new_image
-        elif body.remove_image:
-            uv.my_image_key = uv.my_image_credit = None
-        if old_image and old_image != uv.my_image_key:
-            stale_image = old_image  # replaced or taken away
-        uv.senses = senses.pick(body.senses, total)
-        shown = senses.chosen(row.definition_vi, uv.senses) or row.definition  # what the dictionary itself would show for this choice
-        text, example = (body.definition or "").strip(), (body.example or "").strip()
-        uv.my_definition = text if text and text != shown else None
-        uv.my_example = example if example and example != row.example else None
-    elif before is None:
-        uv.senses = uv.my_definition = uv.my_example = None
-    mine = {"senses": uv.senses, "definition": uv.my_definition, "example": uv.my_example, "pos": uv.my_pos, "level": uv.my_level, "image": my_image(uv), "image_credit": uv.my_image_credit if uv.my_image_key else None}
-    already = before is not None and had == (uv.senses, uv.my_definition, uv.my_example, uv.my_pos, uv.my_level, uv.my_image_key)
-    out = vocab_out(uv, srs.is_learned(uv), _now())
-    db.commit()
-    if stale_image and get_storage() is not None:
-        get_storage().delete(stale_image)
-    if before is None and new_image is None:
-        picture_job.kick(user.id)  # a picture for the new word, in the background
-    return {"word": out, "already": already, "mine": mine}
+    if body is None:
+        return vocab.keep_from_dictionary(db, user, row, _now())
+    return vocab.keep_from_dictionary(db, user, row, _now(), chosen=True, pos=pos, level=level, kept=body.senses, definition=body.definition,
+                                      example=body.example, new_image=new_image, remove_image=body.remove_image)
 
 
 @router.get("/learn")
