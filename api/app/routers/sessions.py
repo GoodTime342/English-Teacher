@@ -11,7 +11,7 @@ from ..config import get_settings
 from ..deps import CurrentUser, DbDep
 from ..models import Message, Scenario, Session, TeacherPersona, VocabWord
 from ..schemas import SessionComplete, SessionCreate, SessionReply, scenario_out, session_out, user_out
-from ..services import activity, analysis, badges, chatbot, clock, learner, english_tutor
+from ..services import activity, analysis, badges, chatbot, clock, learner, limits, english_tutor
 from ..services.levels import apply_session_score
 from ..services.vocab import enroll, visible_to
 
@@ -37,6 +37,7 @@ def start(body: SessionCreate, user: CurrentUser, db: DbDep):
     sc = db.get(Scenario, body.scenario_id)
     if sc is None or not sc.active:
         raise HTTPException(404, "Scenario not found")
+    limits.check(db, user, "speak")
     if get_settings().english_tutor_on:
         if body.persona_id is not None:
             teacher = db.get(TeacherPersona, body.persona_id)

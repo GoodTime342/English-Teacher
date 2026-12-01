@@ -4,8 +4,13 @@
 export const MASCOTS = ['pip', 'olu', 'fenn', 'tilly', 'hedgy'] as const
 export type MascotId = (typeof MASCOTS)[number]
 
-export const FRAMES = ['sunny', 'leaf', 'berry', 'sky', 'rainbow', 'dashed'] as const
+export const FRAMES = ['sunny', 'leaf', 'berry', 'sky', 'rainbow', 'dashed', 'gold'] as const
 export type FrameId = (typeof FRAMES)[number]
+
+/** What only Premium can pick (the same lists as PREMIUM_MASCOTS and PREMIUM_FRAMES in api/app/schemas.py): pip and the other frames are free. */
+export const PREMIUM_MASCOTS: readonly string[] = ['olu', 'fenn', 'tilly', 'hedgy']
+export const PREMIUM_FRAMES: readonly string[] = ['gold']
+export const needsPremium = (kind: 'mascot' | 'frame', id: string) => (kind === 'mascot' ? PREMIUM_MASCOTS : PREMIUM_FRAMES).includes(id)
 
 export const isMascot = (v: unknown): v is MascotId => typeof v === 'string' && (MASCOTS as readonly string[]).includes(v)
 export const isFrame = (v: unknown): v is FrameId => typeof v === 'string' && (FRAMES as readonly string[]).includes(v)

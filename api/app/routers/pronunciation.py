@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 
 from ..deps import CurrentUser, DbDep
 from ..models import PronunciationAttempt
-from ..services import ipa, pronunciation, xp
+from ..services import ipa, limits, pronunciation, xp
 from ..services.gemini import GeminiError
 
 router = APIRouter(prefix="/pronunciation", tags=["pronunciation"])
@@ -72,6 +72,7 @@ def assess(body: AssessIn, user: CurrentUser, db: DbDep):
         raise HTTPException(422, "not_wav")
     except pronunciation.AudioProblem as e:
         raise HTTPException(422, e.code)
+    limits.check(db, user, "pron")
     limit, window = ASSESS_LIMIT
     now = time.monotonic()
     q = _hits[user.id]
@@ -89,6 +90,7 @@ def assess(body: AssessIn, user: CurrentUser, db: DbDep):
     kind = "sentence" if len(target.split()) > 1 else "word"
     db.add(PronunciationAttempt(user_id=user.id, target=target, kind=kind, score=result.overall, detail=result.model_dump()))
     xp.add(db, user, "pron")  # a scored try, in the coach or in shadowing
+    limits.use(db, user, "pron")
     db.commit()
     row = next(iter(_progress_rows(db, user, [target.lower()])), None)
     return {"assessment": result.model_dump(), "best": int(row[1]) if row else result.overall, "tries": int(row[2]) if row else 1}

@@ -32,6 +32,7 @@ export type User = {
   persona_id?: string | null // the teacher picked last time (picked first again)
   avatar?: string | null // where to fetch the profile picture, if there is one
   avatars_enabled?: boolean // whether pictures can be kept (the image bucket is set up)
+  premium?: boolean // a Premium plan is running: the four Premium buddies and the gold frame can be picked
   admin?: boolean // may open the admin pages (a Google account listed in ADMIN_EMAILS on the server)
   account?: { provider: 'google' | 'password'; email: string | null; verified?: boolean } | null // set when signed in to an account; null for a guest. email null: a password account whose address went to its owner
   settings: Settings
@@ -259,3 +260,11 @@ export type BoardInfo = { by: BoardBy; rows: BoardRow[]; last_week?: (ArenaPerso
 export type DuelStep = { done: false; question: DuelQuestionShown; score: number; total: number } | { done: true; duel: ArenaDuel }
 export type DuelAnswerResult = { correct: boolean; answer: number; points: number; score: number; done: boolean; duel?: ArenaDuel }
 export type ArenaInbox = { requests: { friendship: number; name: string }[]; to_play: { id: number; name: string }[]; results: { id: number; name: string; result: 'win' | 'loss' | 'draw' }[] }
+
+/** Paying with PayOS (api/app/routers/billing.py). Amounts are VND. */
+export type OrderStatus = 'pending' | 'paid' | 'cancelled' | 'expired'
+export interface BillingProduct { id: string; name: string; amount: number; days: number }
+export interface BillingOrder { code: number; product: string; amount: number; premium_days: number; status: OrderStatus; created_at: string; paid_at: string | null }
+export type FreeUse = { used: number; limit: number }
+export interface BillingInfo { enabled: boolean; account: boolean; premium: boolean; premium_until: string | null; limits: { speak: FreeUse; pron: FreeUse; assistant: FreeUse; newword: FreeUse } | null; products: BillingProduct[]; orders: BillingOrder[] }
+export interface BillingOrderState { order: BillingOrder; premium: boolean; premium_until: string | null }

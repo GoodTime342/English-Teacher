@@ -2,7 +2,8 @@ from fastapi import APIRouter, HTTPException
 
 from ..deps import CurrentUser, DbDep
 from ..services.news_feeds import TOPIC_IDS
-from ..schemas import ALLOWED_SETTINGS, FRAMES, MASCOTS, REVIEW_LIMITS, ImageAttach, ImageUpload, UserPatch, user_out
+from ..services import billing
+from ..schemas import ALLOWED_SETTINGS, FRAMES, MASCOTS, PREMIUM_FRAMES, PREMIUM_MASCOTS, REVIEW_LIMITS, ImageAttach, ImageUpload, UserPatch, user_out
 from ..services.storage import ALLOWED_TYPES, MAX_AVATAR_BYTES, get_storage, new_key, verify_upload
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -38,6 +39,8 @@ def patch_me(body: UserPatch, user: CurrentUser, db: DbDep):
                 raise HTTPException(422, f"mascot must be empty or one of {MASCOTS}")
             if key == "frame" and value and value not in FRAMES:
                 raise HTTPException(422, f"frame must be empty or one of {FRAMES}")
+            if (key == "mascot" and value in PREMIUM_MASCOTS or key == "frame" and value in PREMIUM_FRAMES) and not billing.is_premium(user):
+                raise HTTPException(402, "premium_required_look")
             if key == "news_topics":
                 if len(value) > len(TOPIC_IDS) or any(not isinstance(x, str) or x not in TOPIC_IDS for x in value):
                     raise HTTPException(422, f"news_topics must be topics of {TOPIC_IDS}")

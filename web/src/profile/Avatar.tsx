@@ -17,5 +17,10 @@ export default function Avatar({ user, size = 36, frame }: { user: Pick<User, 'n
       <div data-avatar-initials className="avatar" style={box}>{(user.name || '?').trim().slice(0, 2).toUpperCase()}</div>
     )
   if (!ring) return picture
-  return <span data-frame={frame} className={`avatar-frame frame-${frame}`} style={{ width: size, height: size, padding: frame === 'dashed' ? Math.max(0, ring - 2) : ring }}>{picture}</span>
+  return (
+    <span data-frame={frame} className={`avatar-frame frame-${frame}`} style={{ width: size, height: size, padding: frame === 'dashed' ? Math.max(0, ring - 2) : ring }}>
+      {picture}
+      {frame === 'gold' && size >= 28 && <i className="ph ph-crown frame-crown" style={{ fontSize: Math.round(size * 0.34) }} />}
+    </span>
+  )
 }

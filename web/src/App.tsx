@@ -11,8 +11,9 @@ import Segmented from './ui/Segmented'
 import Chat from './chat/Chat'
 import { config } from './config'
 import { Pending } from './ui/Pending'
-import { Admin, ArenaPage, Board, Friends, LearningPath, News, Pronunciation, Shadowing, VocabSizeTest, prefetchScreens } from './shell/lazyScreens'
+import { Admin, ArenaPage, Billing, Board, Friends, LearningPath, News, Pronunciation, Shadowing, VocabSizeTest, prefetchScreens } from './shell/lazyScreens'
 import { toApiLang, useI18n, type Key } from './i18n'
+import FreeLimitNotice from './billing/FreeLimitNotice'
 import Landing from './onboarding/Landing'
 import Onboarding from './onboarding/Onboarding'
 import { markAskGoal, takeAskGoal } from './auth/askGoal'
@@ -228,6 +229,7 @@ export default function App() {
       <main>
         {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
         <VerifyBanner user={user} onUser={setUser} />
+        <FreeLimitNotice onUpgrade={() => setScreen('billing')} />
         {tabs.length > 0 && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}
         {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} goalOnly={goalOnly} onDone={(u) => (setUser(u), setGoalOnly(false), setScreen('home'), setTour(!goalOnly))} />}
         {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
@@ -259,12 +261,13 @@ export default function App() {
         {screen === 'arena' && <Suspense fallback={null}><ArenaPage backend={backend} sub={sub} onSub={setSub} go={setScreen} /></Suspense>}
         {screen === 'board' && <Suspense fallback={null}><Board backend={backend} go={setScreen} /></Suspense>}
         {screen === 'friends' && <Suspense fallback={null}><Friends backend={backend} sub={sub} onSub={setSub} openDuel={(id) => (setScreen('arena'), setSub(`duel/${id}`))} /></Suspense>}
+        {screen === 'billing' && <Suspense fallback={null}><Billing backend={backend} /></Suspense>}
         {screen === 'admin' && user.admin && <Suspense fallback={null}><Admin backend={backend} sub={sub} onSub={setSub} /></Suspense>}
         {screen === 'settings' && <Settings backend={backend} user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), markAskGoal(r.user.goal), window.location.reload())} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={logout} />}
       </main>
       {screen !== 'onboard' && <LevelUp backend={backend} screen={screen} />}
       {tour && screen !== 'onboard' && <GuideTour go={setScreen} onClose={() => setTour(false)} />}
-      {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}><ProfileCard user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}
+      {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}><ProfileCard backend={backend} onPremium={() => (setProfileOpen(false), setScreen('billing'))} user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}
       {screen !== 'onboard' && screen !== 'chat' && isMascot(user.settings.mascot) && <Buddy id={user.settings.mascot} settings={user.settings} />}
       {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} onReview={() => setScreen('vocab')} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
     </div>

@@ -8,15 +8,17 @@ import { useI18n } from '../i18n'
 import Req from '../ui/Req'
 import { IMAGE_ACCEPT, checkImageFile, imageProblem, type Crop } from '../pictures/image'
 import Modal from '../ui/Modal'
+import PlanUsage from '../billing/PlanUsage'
 import ProfileLook from './ProfileLook'
+import type { Backend } from '../backend'
 import type { Settings, User } from '../types'
 
 type Note = { kind: 'ok' | 'error'; text: string }
-type Props = { user: User; onSave: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null, crop?: Crop) => Promise<void>; onSetting: (patch: Partial<Pick<Settings, 'mascot' | 'mascot_on' | 'frame'>>) => void }
+type Props = { backend: Backend; onPremium: () => void; user: User; onSave: (patch: { name: string; goal: string }) => Promise<void>; onAvatar: (file: File | null, crop?: Crop) => Promise<void>; onSetting: (patch: Partial<Pick<Settings, 'mascot' | 'mascot_on' | 'frame'>>) => void }
 
 /** Everything about the learner's own profile, in one pop-up: the picture (click it: look at it closely, change it or take it
  *  off), name, learning goal, and the frame and study buddy. Name and goal are saved with the button; frame and buddy at once. */
-export default function ProfileCard({ user, onSave, onAvatar, onSetting }: Props) {
+export default function ProfileCard({ backend, onPremium, user, onSave, onAvatar, onSetting }: Props) {
   const { t } = useI18n()
   const [name, setName] = useState(user.name)
   const [goals, setGoals] = useState(() => parseGoal(user.goal))
@@ -77,7 +79,7 @@ export default function ProfileCard({ user, onSave, onAvatar, onSetting }: Props
             <Avatar user={user} size={72} frame={user.settings.frame} />
           </button>
           {menu && (
-            <div className="card elev-md" role="menu" data-avatar-menu style={{ position: 'absolute', top: 80, left: 0, zIndex: 5, padding: 6, gap: 2, width: 190 }}>
+            <div className="card elev-md" role="menu" data-avatar-menu style={{ position: 'absolute', top: 80, left: 0, zIndex: 5, padding: 6, gap: 2, width: 230 }}>
               {user.avatar && <button type="button" role="menuitem" className="btn btn-ghost" data-avatar-view style={item} onClick={() => (setMenu(false), setZoom(true))}><i className="ph ph-magnifying-glass-plus" />{t('prof.view')}</button>}
               {user.avatars_enabled ? (
                 <>
@@ -87,13 +89,14 @@ export default function ProfileCard({ user, onSave, onAvatar, onSetting }: Props
               ) : (
                 <span data-no-photo style={{ fontSize: 12, color: 'var(--color-neutral-400)', padding: '6px 10px' }}>{t('prof.noPhoto')}</span>
               )}
+              {user.avatars_enabled && <span data-photo-hint className="card-meta" style={{ padding: '6px 10px 4px', borderTop: '1px solid var(--color-divider)', marginTop: 4, lineHeight: 1.4 }}>{t('prof.photoHint')}</span>}
             </div>
           )}
           {user.avatars_enabled && (
             <input ref={file} data-picture-input type="file" accept={IMAGE_ACCEPT} aria-label={t(user.avatar ? 'prof.change' : 'prof.choose')} disabled={photoBusy} tabIndex={-1} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setMenu(false); try { checkImageFile(f); setPicked(f) } catch (err) { setNote({ kind: 'error', text: t(IMAGE_ERRORS[imageProblem(err)]) }) } } }} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
           )}
         </div>
-        <div className="card-meta" style={{ maxWidth: 300 }}>{t('prof.photoHint')}</div>
+        <PlanUsage backend={backend} onPremium={onPremium} />
       </div>
       {picked && <AvatarCrop file={picked} busy={photoBusy} onCancel={() => setPicked(null)} onSave={(crop) => photo(picked, crop).then(() => setPicked(null))} />}
       {zoom && user.avatar && (

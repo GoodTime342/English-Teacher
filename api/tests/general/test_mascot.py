@@ -1,7 +1,21 @@
 """The study buddy and picture frame a learner picks (settings `mascot`, `mascot_on`, `frame`)."""
+import uuid
+from datetime import timedelta
+
 import pytest
 
+from app.db import SessionLocal
+from app.models import User, now
 from app.schemas import FRAMES, MASCOTS
+
+
+@pytest.fixture(autouse=True)
+def premium(client):
+    """Four buddies and the gold frame are Premium's (tests/test_limits.py covers that); here every learner has Premium so all of them can be picked."""
+    me = client.get("/api/users/me").json()
+    with SessionLocal() as db:
+        db.get(User, uuid.UUID(me["id"])).premium_until = now() + timedelta(days=30)
+        db.commit()
 
 
 def settings(client):
@@ -34,7 +48,7 @@ def test_empty_means_none_and_clears_the_choice(client):
     assert r.status_code == 200 and r.json()["settings"]["mascot"] == "" and r.json()["settings"]["frame"] == ""
 
 
-@pytest.mark.parametrize("bad", [{"mascot": "dragon"}, {"mascot": "PIP"}, {"mascot": 3}, {"frame": "gold"}, {"frame": True}, {"mascot_on": "yes"}, {"mascot_on": 1}])
+@pytest.mark.parametrize("bad", [{"mascot": "dragon"}, {"mascot": "PIP"}, {"mascot": 3}, {"frame": "silver"}, {"frame": True}, {"mascot_on": "yes"}, {"mascot_on": 1}])
 def test_unknown_values_are_refused_and_change_nothing(client, bad):
     patch(client, mascot="olu", frame="sky")
     assert patch(client, **bad).status_code == 422
