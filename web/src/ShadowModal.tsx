@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Backend } from './backend'
-import { band } from './CoachModal'
+import { band } from './scoreBand'
 import { useI18n, type Key } from './i18n'
 import KaraokeText from './KaraokeText'
 import { NOTHING, splitWords, wordAtChar, type Progress } from './karaoke'

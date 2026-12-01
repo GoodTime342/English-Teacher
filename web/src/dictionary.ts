@@ -13,6 +13,7 @@ export function splitMatch(word: string, query: string): [string, string] {
 }
 
 /** Does the text have a letter English does not use (an accented Vietnamese letter, đ)? Such a search is looked up in the Vietnamese meanings. */
+// eslint-disable-next-line no-control-regex -- the range \u0000-\u007f is ASCII on purpose: a letter outside it means Vietnamese
 export const isVietnamese = (text: string): boolean => /[^\u0000-\u007f\s\d\p{P}]/u.test(text) && /\p{L}/u.test(text)
 
 /** A text cut into the pieces that are the searched text (`hit`) and those that are not, to highlight what matched. */

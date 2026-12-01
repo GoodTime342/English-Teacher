@@ -30,7 +30,7 @@ export default function Learn({ backend, prefs, onExit }: { backend: Backend; pr
   useEffect(() => {
     let live = true
     backend.learnQueue(prefs.newLimit).then(
-      (q) => { if (live) (setWords(prefs.random ? shuffled(q.words) : q.words), setTotal(q.total), setDone(0)) },
+      (q) => { if (live) { setWords(prefs.random ? shuffled(q.words) : q.words); setTotal(q.total); setDone(0) } },
       () => { if (live) setWords([]) },
     )
     return () => { live = false }

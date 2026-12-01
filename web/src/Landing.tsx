@@ -8,7 +8,7 @@ import { MASCOTS, type MascotId } from './mascots'
 import Modal from './Modal'
 import { authDialogOf } from './route'
 import type { MockSession } from './session'
-import { useTheme } from './ThemeProvider'
+import { useTheme } from './themeContext'
 import './landing.css'
 
 type Line = { who: 'ai' | 'me'; text: string; fix?: string; talk?: number }
@@ -93,7 +93,10 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
   const open = (m: 'login' | 'signup') => () => {
     if (signedIn) return onOpen?.() // a learner who is signed in goes into the app
     setDialog(m)
-    if (window.location.pathname === '/') (window.history.pushState(null, '', `/${m}`), (pushed.current = true))
+    if (window.location.pathname === '/') {
+      window.history.pushState(null, '', `/${m}`)
+      pushed.current = true
+    }
   }
   const close = () => {
     setDialog(null)

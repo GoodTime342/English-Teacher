@@ -3,8 +3,9 @@ import type { Backend } from './backend'
 import { useI18n, type Key } from './i18n'
 import Req, { RequiredNote } from './Req'
 import { nextIndex, splitMatch } from './dictionary'
-import { imageProblem, resizeImage, type ImageProblem } from './image'
+import { imageProblem, resizeImage } from './image'
 import PictureButton from './PictureButton'
+import { IMAGE_ERRORS } from './imageErrors'
 import { meaningOf } from './meaning'
 import { LEVELS, type DictionaryWord, type Level } from './types'
 import { useDictionarySearch } from './useDictionary'
@@ -13,7 +14,6 @@ import { levelText, levelTitle } from './levelText'
 
 const API_ERRORS: Record<string, Key> = { word_invalid: 'vocab.errLetters', pos_invalid: 'vocab.errPos', level_invalid: 'vocab.errGeneric', already_in_list: 'vocab.errDup', too_many_words: 'vocab.errLimit', image_invalid: 'vocab.errImage', image_too_big: 'vocab.errImageBig', images_disabled: 'vocab.errImagesOff' }
 const PROBLEMS: Record<string, Key> = { empty: 'vocab.errEmpty', long: 'vocab.errLong', letters: 'vocab.errLetters' }
-export const IMAGE_ERRORS: Record<ImageProblem, Key> = { image_unreadable: 'vocab.errImage', image_invalid: 'vocab.errImage', image_too_big: 'vocab.errImageBig', images_disabled: 'vocab.errImagesOff', upload_failed: 'vocab.errImageUpload' }
 
 type Note = { kind: 'ok' | 'error'; text: string }
 type Picture = { imageKey: string; preview: string } // imageKey is the name the picture has in storage

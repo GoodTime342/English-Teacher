@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { IMAGE_ERRORS } from './AddWord'
+import { IMAGE_ERRORS } from './imageErrors'
 import { pickedFor, pictureChoice, posLevelChoice, startDefinition, textFor, toChoice, type AddChoice, type Pic } from './addChoice'
 import type { Backend } from './backend'
 import { senses as splitSenses } from './dictionary'
@@ -154,15 +154,5 @@ export default function AddMeaning({ backend, entry, only, busy, error, onSave, 
       </div>
     </Modal>
   )
-}
-
-/** The message for an add that failed: a picture that could not be kept says so, anything else is a plain failure. */
-export function addProblem(code: string | null | undefined): Key {
-  if (!code) return 'vocab.errGeneric'
-  if (code.startsWith('fetch_')) return 'pic.errFetch'
-  if (code === 'images_disabled') return 'vocab.errImagesOff'
-  if (code === 'rate_limited') return 'pic.errRate'
-  if (code === 'image_invalid' || code === 'image_too_big') return 'vocab.errImage'
-  return 'vocab.errGeneric'
 }
 

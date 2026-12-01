@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import Emma, { EmmaFace, useLook } from './Emma'
+import Emma, { EmmaFace } from './Emma'
+import { useLook } from './useLook'
 import { emmaMode, newTargetHits, talkMs, type EmmaMode } from './emmaMode'
 import type { Backend } from './backend'
 import { scriptedReply } from './chatReply'
@@ -59,7 +60,7 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
   const startedAt = useRef(Date.now())
   const box = useRef<HTMLDivElement>(null)
   convo.current = messages
-  useEffect(() => { box.current && (box.current.scrollTop = box.current.scrollHeight) }, [messages, interim, thinking])
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [messages, interim, thinking])
   useEffect(() => () => (session.current?.disconnect(), stopSpeaking(), tutorAbort.current?.abort()), [])
   const gone = useRef(false)
   useEffect(() => {
@@ -180,7 +181,10 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
   function sayReply(reply: string) {
     if (!reply) return
     if (readAloud) speak(reply, { onstart: () => setReplyTalking(true), onend: () => setReplyTalking(false) })
-    else (setReplyTalking(true), timers.current.push(window.setTimeout(() => setReplyTalking(false), talkMs(reply))))
+    else {
+      setReplyTalking(true)
+      timers.current.push(window.setTimeout(() => setReplyTalking(false), talkMs(reply)))
+    }
   }
 
   async function sendText() {

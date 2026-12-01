@@ -1,8 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { THEME_COLOR, THEME_STORAGE_KEY, parsePref, resolveTheme, type Theme, type ThemePref } from './theme'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { THEME_COLOR, THEME_STORAGE_KEY, parsePref, resolveTheme, type ThemePref } from './theme'
+import { Ctx } from './themeContext'
 
-type ThemeCtx = { pref: ThemePref; theme: Theme; setPref: (p: ThemePref) => void }
-const Ctx = createContext<ThemeCtx | null>(null)
 
 function storedPref(): ThemePref {
   try {
@@ -44,10 +43,4 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({ pref, theme, setPref }), [pref, theme, setPref])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
-}
-
-export function useTheme(): ThemeCtx {
-  const v = useContext(Ctx)
-  if (!v) throw new Error('useTheme must be used inside <ThemeProvider>')
-  return v
 }

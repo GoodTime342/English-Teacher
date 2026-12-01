@@ -6,7 +6,7 @@ import { placeCard, type Box } from './tourPlace'
 type Step = { id: string; page?: PageId; target?: string; title: Key; text: Key }
 
 // The places a new learner needs first; the rest they find on their own, or ask Emma (the last step points at her button).
-export const TOUR: Step[] = [
+const TOUR: Step[] = [
   { id: 'hi', page: 'home', title: 'tour.hiT', text: 'tour.hi' },
   { id: 'speak', page: 'scen', target: '[data-nav="speak"]', title: 'tour.speakT', text: 'tour.speak' },
   { id: 'vocab', page: 'vocab', target: '[data-nav="vocab"]', title: 'tour.vocabT', text: 'tour.vocab' },

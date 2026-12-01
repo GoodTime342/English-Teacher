@@ -3,7 +3,7 @@ import type { Backend } from './backend'
 import { useI18n, type Key } from './i18n'
 import Req, { RequiredNote } from './Req'
 import { imageProblem, resizeScreenshot } from './image'
-import { IMAGE_ERRORS } from './AddWord'
+import { IMAGE_ERRORS } from './imageErrors'
 import Modal from './Modal'
 import Segmented from './Segmented'
 import { VERSION } from './version'
@@ -40,7 +40,10 @@ export default function FeedbackModal({ backend, onClose }: { backend: Backend; 
   }
   const onPaste = (e: ClipboardEvent) => {
     const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'))
-    if (files.length) (e.preventDefault(), void add(files))
+    if (files.length) {
+      e.preventDefault()
+      void add(files)
+    }
   }
 
   async function send() {

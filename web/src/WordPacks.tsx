@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Backend } from './backend'
-import { useLoad, Pending } from './hooks'
+import { useLoad } from './hooks'
+import { Pending } from './Pending'
 import { useI18n, type Key } from './i18n'
 import Modal from './Modal'
 import PronounceButtons from './PronounceButtons'
@@ -43,7 +44,11 @@ export default function WordPacks({ backend, packId, onPack, onAdded }: { backen
   const shown = card?.pack.id
   useEffect(() => {
     if (packId && shown !== packId) void run(() => backend.pack(packId))
-    if (!packId && shown) (setCard(null), setUndo(null), list.reload())
+    if (!packId && shown) {
+      setCard(null)
+      setUndo(null)
+      list.reload()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [packId])
   const add = (c: PackCard) => run(() => backend.packAdd(c.pack.id, c.word!.id), () => (setUndo(null), onAdded()))

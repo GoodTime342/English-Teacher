@@ -559,7 +559,10 @@ export function createOfflineBackend(): Backend {
       let hits = all
         .filter((d) => (vietnamese ? byMeaning(d) : d.word.startsWith(n)))
         .sort((a, b) => Number(b.word === n) - Number(a.word === n) || a.level.localeCompare(b.level) || a.word.localeCompare(b.word) || a.pos.localeCompare(b.pos))
-      if (byWord && !hits.length && !vietnamese) (hits = all.filter(byMeaning), matched = hits.length ? 'meaning' : 'word') // no English word starts with it: maybe Vietnamese without accents
+      if (byWord && !hits.length && !vietnamese) { // no English word starts with it: maybe Vietnamese without accents
+        hits = all.filter(byMeaning)
+        matched = hits.length ? 'meaning' : 'word'
+      }
       const page = byWord ? hits.filter((d) => [...new Set(hits.map((h) => h.word))].slice(offset, offset + limit).includes(d.word)) : hits.slice(offset, offset + limit)
       return { total: byWord ? new Set(hits.map((h) => h.word)).size : hits.length, matched, items: page.map((d) => ({ id: d.id, word: d.word, pos: d.pos, level: d.level as Level, phonetic: 'phonetic' in d ? d.phonetic : null, definition: d.definition, definition_vi: 'definition_vi' in d ? d.definition_vi : null, example: d.example, image: null, in_my_list: words.has(d.id), my_senses: mineOf.get(d.id)?.senses ?? null, my_definition: mineOf.get(d.id)?.definition ?? null, my_example: mineOf.get(d.id)?.example ?? null })) }
     },

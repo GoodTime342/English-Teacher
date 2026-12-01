@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Backend } from './backend'
-import AddMeaning, { addProblem } from './AddMeaning'
+import AddMeaning from './AddMeaning'
+import { addProblem } from './addProblem'
 import type { AddChoice } from './addChoice'
 import { groupByWord, highlight, isVietnamese, senses, splitMatch } from './dictionary'
 import { useI18n, type Key } from './i18n'
