@@ -205,6 +205,20 @@ def register_user(db, email: str, password: str, name: str, guest: User | None) 
     return user, "created"
 
 
+def take_address(db, holder: User, password: str) -> User:
+    """The owner of an address has proved it (they opened a reset link sent there), but the account holding it never confirmed it: somebody
+    typed it by mistake, or took it on purpose so the owner could not sign up. The address moves to a new, confirmed account of the owner with
+    this password; the holder keeps its progress and its sign-ins, without the address (it can give its own one, see /auth/change-email).
+    Nobody's progress is handed to a stranger, and an address cannot be held by someone who cannot read its mail."""
+    email = holder.email_key
+    holder.email, holder.email_key = None, None
+    db.flush()  # the address is free before the new account takes it (one account per address)
+    owner = User(device_id=account_device_id(), email=email, email_key=email, password_hash=hash_password(password),
+                 email_verified_at=datetime.now(timezone.utc))
+    db.add(owner)
+    return owner
+
+
 def user_for_password(db, email: str, password: str) -> User | None:
     """The account these credentials open, or None. An unknown address costs the same time as a wrong password."""
     user = db.scalar(select(User).where(User.email_key == email))

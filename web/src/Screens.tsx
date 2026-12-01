@@ -514,7 +514,7 @@ export function Settings({ backend, user, session, demo, setDemo, offline, onSet
         </div>
       )}
       <div className="card elev-sm" style={{ padding: '6px 16px', gap: 0 }}>
-        {row(t('set.account'), user.account?.provider === 'google' ? t('set.googleAs', { email: user.account.email }) : user.account ? t('set.signedInAs', { email: user.account.email }) : session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
+        {row(t('set.account'), user.account?.provider === 'google' ? t('set.googleAs', { email: user.account.email ?? '' }) : user.account ? t('set.signedInAs', { email: user.account.email ?? '' }) : session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
         {!user.account && googleId && !offline && !auth?.password_login && <div data-settings-google>{row(t('set.googleTitle'), t('set.googleSub'), <GoogleButton clientId={googleId} onSignedIn={onSignedIn} />)}</div>}
         {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
         {row(t('set.theme'), t('set.themeSub'), <Segmented label={t('set.theme')} value={pref} onChange={setPref} options={THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}` as Key) }))} />)}

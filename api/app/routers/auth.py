@@ -318,7 +318,7 @@ def change_email(body: ChangeEmail, request: Request, db: DbDep, background: Bac
 
 @router.post("/forgot")
 def forgot_password(body: Forgot, request: Request, db: DbDep, background: BackgroundTasks):
-    """Send a link to choose a new password, if the address belongs to an account with a password whose address was confirmed; to an address whose
+    """Send a link to choose a new password, if the address belongs to an account with a password; to an address whose
     account signs in with Google, a note saying so (there is no password to reset). The answer is the same whatever the address, so nobody can
     find out who has an account here: the mail goes only to the owner of the address."""
     _limit(request)
@@ -337,8 +337,9 @@ def forgot_password(body: Forgot, request: Request, db: DbDep, background: Backg
         return {"ok": True}  # nothing more is sent, and nothing is said about it
     asked.append(now)
     user = db.scalar(select(User).where(User.email_key == email))
-    # only a confirmed address: a link sent to an address nobody confirmed could hand the account to a stranger who typed or owns it
-    if user is not None and user.password_hash and user.email_verified_at is not None:
+    # also an address nobody confirmed: its owner may be the one asking, kept out by an account somebody else made with it. Opening the link
+    # then gives the owner a new account with the address, never the account that held it (see reset_password).
+    if user is not None and user.password_hash:
         try:
             token = email_tokens.issue(db, user, "reset", email)
             background.add_task(_deliver, mailer.compose("reset", email, f"{mailer.public_url()}/reset?token={token}", user.name, body.lang))
@@ -360,8 +361,9 @@ def check_reset_link(body: TokenIn, request: Request, db: DbDep):
 
 @router.post("/reset")
 def reset_password(body: Reset, request: Request, db: DbDep):
-    """Choose a new password with the link from the email. Every sign-in of the account ends, so whoever had the old password is out. The
-    owner of the address has just shown they own it, so the address counts as confirmed."""
+    """Choose a new password with the link from the email. Every sign-in of the account ends, so whoever had the old password is out.
+    The owner of the address has just shown they own it. If the account had confirmed it, the password changes; if not, the account is not
+    theirs to take: the address (with the new password) moves to a new account of theirs, and the old one keeps its progress (auth.take_address)."""
     _limit(request)
     if password_problem(body.password):
         raise HTTPException(422, "weak_password")
@@ -372,9 +374,11 @@ def reset_password(body: Reset, request: Request, db: DbDep):
     if password_problem(body.password, user.email_key or ""):
         db.rollback()
         raise HTTPException(422, "weak_password")
-    user.password_hash = hash_password(body.password)
     if user.email_verified_at is None:
-        user.email_verified_at = datetime.now(timezone.utc)
+        auth.take_address(db, user, body.password)
+        db.commit()
+        return {"ok": True}
+    user.password_hash = hash_password(body.password)
     db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
     db.commit()
     return {"ok": True}

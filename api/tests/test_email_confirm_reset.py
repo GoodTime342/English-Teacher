@@ -145,13 +145,10 @@ def test_a_wrong_address_can_be_changed_and_is_confirmed_again(client, outbox):
     assert post(client, "change-email", email="again@example.com").json()["detail"] == "already_confirmed"
 
 
-def test_forgot_password_sends_a_link_only_for_a_confirmed_address_and_says_the_same_to_everybody(client, outbox):
+def test_forgot_password_sends_a_link_to_the_address_and_says_the_same_to_everybody(client, outbox):
     register(client)
-    before = len(outbox.sent)
-    anyone = other_device("seventh-device-0007")
-    assert post(anyone, "forgot", email="lan@example.com").json() == {"ok": True}
-    assert len(outbox.sent) == before  # not confirmed: nothing is sent to an address nobody has proved is theirs
     confirm(client, outbox)
+    anyone = other_device("seventh-device-0007")
     before = len(outbox.sent)
     for email in ("nobody@example.com", "not an email", "lan@example.com"):
         r = post(anyone, "forgot", email=email, lang="vi")
@@ -335,3 +332,32 @@ def test_the_html_mail_has_a_logo_one_button_and_the_link_as_text(monkeypatch):
     assert m.html.count('href="https://talkwise.example/verify?token=abc"') == 2  # the button, and the link written out for a mail program that hides buttons
     assert "Confirm my email" in m.html and "Hi Lan," in m.html and "<script" not in m.html.lower()
     assert m.text.count("https://talkwise.example/verify?token=abc") == 1
+
+
+def test_an_address_taken_by_an_account_that_never_confirmed_it_goes_back_to_its_owner(client, outbox):
+    """Somebody signs up with Lan's address (by mistake, or to keep her out). Lan cannot sign up, but "forgot password" mails her a link: opening it
+    gives HER a new confirmed account with the address. The other account keeps its progress and its sign-in, never Lan's address."""
+    squatter = client
+    assert register(squatter).status_code == 200
+    squatter_id = squatter.get("/api/users/me").json()["id"]
+    lan = other_device("lan-device-0011")
+    assert register(lan).json()["detail"] == "email_taken"
+    post(lan, "forgot", email="lan@example.com")
+    assert "/reset?token=" in outbox.sent[-1].text and outbox.sent[-1].to == "lan@example.com"
+    assert post(lan, "reset", token=outbox.token(), password=NEW).json() == {"ok": True}
+
+    r = post(lan, "login", email="lan@example.com", password=NEW)
+    assert r.status_code == 200 and r.json()["user"]["id"] != squatter_id and r.json()["user"]["account"]["verified"] is True
+    assert post(other_device("x-device-0012"), "login", email="lan@example.com", password=PASSWORD).status_code == 401
+    me = squatter.get("/api/users/me").json()
+    assert me["id"] == squatter_id and me["account"] == {"provider": "password", "email": None, "verified": False}  # still signed in, without the address
+    assert post(squatter, "change-email", email="lan@example.com").json()["detail"] == "email_taken"  # and cannot take it back
+
+
+def test_an_old_confirmation_link_does_nothing_once_the_address_has_gone_to_its_owner(client, outbox):
+    register(client)
+    first_link = outbox.token()
+    lan = other_device("lan-device-0013")
+    post(lan, "forgot", email="lan@example.com")
+    post(lan, "reset", token=outbox.token(), password=NEW)
+    assert post(client, "verify", token=first_link).json()["detail"] == "invalid_token"
