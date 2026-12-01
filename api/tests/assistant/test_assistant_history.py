@@ -93,3 +93,11 @@ def test_long_titles_are_cut_and_an_unknown_id_is_a_404(client):
 def test_times_say_they_are_utc(client):
     say(client, "hi")
     assert client.get("/api/assistant/chats").json()[0]["updated_at"].endswith("+00:00")
+
+
+def test_a_spoken_conversation_is_kept_with_both_sides(client):
+    r = client.post("/api/assistant/talk", json={"messages": [{"role": "user", "text": "Can you hear me?"}, {"role": "assistant", "text": "Yes, loud and clear!"}]})
+    assert r.status_code == 200, r.text
+    saved = client.get(f"/api/assistant/chats/{r.json()['chat_id']}").json()
+    assert saved["messages"][1]["text"] == "Yes, loud and clear!"
+    assert client.get("/api/assistant/chats").json()[0]["title"].startswith("🎙")

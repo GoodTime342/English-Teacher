@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Backend } from '../backend'
 import { VOCAB_CHANGED } from '../backend'
 import AssistantChat from '../chat/AssistantChat'
+import TalkModal from '../chat/TalkModal'
+import { isMascot } from '../profile/mascots'
 import FeedbackModal from './FeedbackModal'
 import LookupModal from '../vocab/LookupModal'
 import { useLookupFab } from '../vocab/lookupFab'
 import { useI18n } from '../i18n'
-import type { VocabProgress } from '../types'
+import type { User, VocabProgress } from '../types'
 import WordsPanel from '../vocab/WordsPanel'
 
 const RING = 2 * Math.PI * 19
@@ -15,12 +17,13 @@ type Open = null | 'chat' | 'streak'
 
 /** Three small round buttons at the bottom right of every screen but the chat: the chatbot assistant, today's vocabulary
  *  goal with the streak flame, and add a word. */
-export default function QuickActions({ backend, onReview, onAddOwn }: { backend: Backend; onReview: () => void; onAddOwn: (word: string) => void }) {
+export default function QuickActions({ backend, user, demo, onReview, onAddOwn }: { backend: Backend; user: User; demo: boolean; onReview: () => void; onAddOwn: (word: string) => void }) {
   const { t, locale } = useI18n()
   const [open, setOpen] = useState<Open>(null)
   const [adding, setAdding] = useState(false)
   const [looking, setLooking] = useState(false)
   const [feedback, setFeedback] = useState(false)
+  const [talking, setTalking] = useState(false) // the big window to talk out loud with the study buddy
   const showLookup = useLookupFab()
   const [progress, setProgress] = useState<VocabProgress | null>(null)
   const [flags, setFlags] = useState({ images: false, search: false }) // what the add form can do, asked when it opens
@@ -88,9 +91,13 @@ export default function QuickActions({ backend, onReview, onAddOwn }: { backend:
           {open === 'chat' && (
             <div className="fab-pop card elev-md" role="dialog" aria-label={t('fab.chatTitle')} data-fab-pop="chat">
               <strong style={{ fontSize: 15 }}>{t('fab.chatTitle')}</strong>
-              <AssistantChat backend={backend} turns={turns} setTurns={setTurns} chatId={chatId} setChatId={setChatId} />
+              <AssistantChat backend={backend} buddy={isMascot(user.settings.mascot) ? user.settings.mascot : 'pip'} turns={turns} setTurns={setTurns} chatId={chatId} setChatId={setChatId} />
             </div>
           )}
+        </div>
+
+        <div className="fab-item">
+          <button className="fab" data-fab="talk" aria-label={t('fab.talk')} title={t('fab.talk')} onClick={() => (setOpen(null), setTalking(true))}><i className="ph ph-microphone" /></button>
         </div>
 
         <div className="fab-item">
@@ -132,6 +139,7 @@ export default function QuickActions({ backend, onReview, onAddOwn }: { backend:
         </div>
       </div>
 
+      {talking && <TalkModal backend={backend} user={user} demo={demo} onClose={() => setTalking(false)} />}
       {feedback && <FeedbackModal backend={backend} onClose={() => setFeedback(false)} />}
       {looking && <LookupModal backend={backend} onAddOwn={onAddOwn} onClose={() => setLooking(false)} />}
 

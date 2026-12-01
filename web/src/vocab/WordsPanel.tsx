@@ -14,18 +14,19 @@ export default function WordsPanel({ backend, imagesEnabled, pictureSearch, init
     <div className="card elev-sm" data-words-panel style={{ padding: 18, gap: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
         <div>
-          <div style={{ fontSize: 15, fontWeight: 500 }}>{t('vocab.addTitle')}</div>
-          <div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{t('vocab.addSub')}</div>
+          <div style={{ fontSize: 15, fontWeight: 500 }}>{t(initialWord ? 'vocab.addTitle' : 'vocab.addListTitle')}</div>
+          <div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{t(initialWord ? 'vocab.addSub' : 'vocab.addListSub')}</div>
         </div>
         <button type="button" className="btn btn-ghost" onClick={onClose}>{t('vocab.addClose')}</button>
       </div>
-      <div className="words-split">
-        <AddWord backend={backend} defaultLevel={defaultLevel} imagesEnabled={imagesEnabled} pictureSearch={pictureSearch} initialWord={initialWord} onAdded={onAdded} />
+      {!initialWord && <ImportWords backend={backend} onAdded={onAdded} />}
+      {initialWord && <div className="words-split">
+        <AddWord backend={backend} defaultLevel={defaultLevel} imagesEnabled={imagesEnabled} pictureSearch={pictureSearch} initialWord={initialWord} buddy={me.data?.settings.mascot} onAdded={onAdded} />
         <div className="words-split-side">
           <div style={{ fontSize: 14, fontWeight: 500 }}>{t('imp.title')}</div>
           <ImportWords backend={backend} onAdded={onAdded} />
         </div>
-      </div>
+      </div>}
     </div>
   )
 }

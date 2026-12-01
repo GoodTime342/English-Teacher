@@ -1,3 +1,4 @@
+import { buddyName } from '../buddyState.ts'
 // The teacher's next line when the server's answer is not available (no connection, or the demo without the API): the same
 // scripted teacher as api/app/services/chatbot.py `scripted`. Pure, so it is tested (chatReply.test.ts).
 import type { ChatMsg, Scenario } from '../types'
@@ -22,6 +23,6 @@ export function scriptedAssistant(text: string): string {
   const low = text.toLowerCase()
   if (/\b(thank you|thanks)\b/.test(low)) return "You're welcome! Ask me anything about English."
   if (/\bhow are you\b/.test(low)) return "I'm doing well, thank you! How is your English practice going today?"
-  if (/^\W*(hi|hello|hey)\b/.test(low)) return "Hello! I'm Emma. What would you like to know about English today?"
+  if (/^\W*(hi|hello|hey)\b/.test(low)) return `Hello! I'm ${buddyName()}. What would you like to know about English today?`
   return 'I can chat a little here. Connect to the server and I can also explain words and answer grammar questions.'
 }

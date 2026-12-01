@@ -49,12 +49,21 @@ def user_row(**where):
 
 # ---- registering from a guest profile ----
 
+def test_signing_up_without_asking_for_the_guest_makes_a_new_empty_account(client):
+    guest = me(client)
+    client.post("/api/vocab/words", json={"word": "stayhere", "pos": "noun", "level": "B1", "definition": "mine"})
+    r = register(client)  # the login screen: no claim_guest
+    assert r.status_code == 200 and r.json()["how"] == "created"
+    assert r.json()["user"]["id"] != guest["id"]
+    assert "stayhere" not in words(client)  # the guest's words stay with the guest
+
+
 def test_a_guest_keeps_everything_when_they_register(client):
     guest = me(client)
     client.patch("/api/users/me", json={"name": "Minh", "goal": "Travel"})
     client.post("/api/vocab/words", json={"word": "keepme", "pos": "noun", "level": "B1", "definition": "mine"})
     before = words(client)
-    r = register(client)
+    r = register(client, claim_guest=True)
     assert r.status_code == 200 and r.json()["how"] == "claimed"
     user = r.json()["user"]
     assert user["id"] == guest["id"] and user["name"] == "Minh" and user["goal"] == "Travel"  # the same profile, not a new one
@@ -69,7 +78,7 @@ def test_a_guest_without_a_name_takes_the_name_given(client):
 
 def test_the_browsers_old_device_id_no_longer_opens_the_account(client):
     guest = me(client)
-    register(client)
+    register(client, claim_guest=True)
     other = other_device("test-device-0001")  # the id the guest used to have
     assert me(other)["id"] != guest["id"] and me(other)["account"] is None
 

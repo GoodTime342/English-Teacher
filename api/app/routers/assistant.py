@@ -6,7 +6,7 @@ from datetime import timezone
 from fastapi import APIRouter, HTTPException, Response
 
 from ..deps import CurrentUser, DbDep
-from ..schemas import AssistantReply, AssistantSpeech, iso
+from ..schemas import AssistantReply, AssistantSpeech, TalkSave, iso
 from ..config import get_settings
 from ..services import assistant, assistant_history, learner, speech
 
@@ -40,6 +40,13 @@ def chat(body: AssistantReply, user: CurrentUser, db: DbDep):
     text, source = assistant.reply(db, user.level, (user.settings or {}).get("ui_lang", "English"), turns, learner.summary(db, user))
     saved = assistant_history.save(db, user, body.chat_id, turns, text)
     return {"reply": text, "source": source, "chat_id": str(saved.id)}
+
+
+@router.post("/talk")
+def save_talk(body: TalkSave, user: CurrentUser, db: DbDep):
+    """Keep what was said in a spoken conversation with the buddy, so it can be read again with the chat conversations."""
+    c = assistant_history.save_talk(db, user, [m.model_dump() for m in body.messages])
+    return {"chat_id": str(c.id)}
 
 
 @router.post("/speech")

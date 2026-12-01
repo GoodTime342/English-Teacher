@@ -1,3 +1,4 @@
+from sqlalchemy import select
 import uuid
 from datetime import date, timedelta
 
@@ -123,9 +124,11 @@ def test_words_badge_counts_learned_words_and_is_kept(client):
     with SessionLocal() as db:
         db.add_all([VocabWord(word=f"testword{i}", pos="noun", level="B1", definition="d", example="e") for i in range(12)])
         db.commit()
-    words = client.get("/api/vocab").json()["words"]
-    ids = [w["id"] for w in words if w["word"].startswith("testword")][:10]
+    with SessionLocal() as db:
+        ids = [i for (i,) in db.execute(select(VocabWord.id).where(VocabWord.word.like("testword%")).order_by(VocabWord.id)).all()][:10]
     assert len(ids) == 10
+    for wid in ids:  # the learner puts them on their list (the starter words are a written list, not these)
+        assert client.post(f"/api/vocab/dictionary/{wid}").status_code == 200
     for wid in ids:
         for _ in range(3):  # three good reviews in a row counts as learned
             client.post(f"/api/vocab/{wid}/review", json={"grade": "good"})

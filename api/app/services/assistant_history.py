@@ -27,6 +27,18 @@ def get(db: Db, user: User, chat_id: uuid.UUID) -> AssistantChat | None:
     return chat if chat is not None and chat.user_id == user.id else None  # somebody else's is the same as none
 
 
+def save_talk(db: Db, user: User, turns: list[dict]) -> AssistantChat:
+    """Keep a spoken conversation (both sides) as a new saved conversation, marked with a microphone in its title."""
+    first = next((t["text"] for t in turns if t["role"] == "user"), turns[0]["text"])
+    chat = AssistantChat(user_id=user.id, title="🎙 " + title_of(first), messages=list(turns)[-MAX_MESSAGES:], created_at=now(), updated_at=now())
+    db.add(chat)
+    db.flush()
+    for old in listing(db, user)[MAX_CHATS:]:
+        db.delete(old)
+    db.commit()
+    return chat
+
+
 def save(db: Db, user: User, chat_id: uuid.UUID | None, turns: list[dict], reply: str) -> AssistantChat:
     """Keep this exchange. With the id of one of the learner's conversations the learner's newest line and the reply are added to it;
     without one (or with an id that is not theirs) a new conversation is started from `turns` and the reply, and the oldest saved

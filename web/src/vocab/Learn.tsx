@@ -3,21 +3,33 @@ import type { Backend } from '../backend'
 import { useI18n, type Key } from '../i18n'
 import { englishUnder, meaningOf } from './meaning'
 import PronounceButtons from '../audio/PronounceButtons'
-import { gapExample, shuffled, splitExample, typedRight, WRONG_BEFORE_ANSWER, type Stage } from './learnStep'
+import { gapExample, shuffled, splitExample, typedRight, WRONG_BEFORE_ANSWER } from './learnStep'
 import { hint } from './reviewQuestion'
 import type { ReviewPrefs } from './reviewQueue'
 import { speak } from '../audio/speech'
 import type { VocabWord } from '../types'
 
-/** The learning step: a new word is looked at first (skip it, learn it, or say you know it), then learned with two exercises (write the word
- *  once; fill the word in from its meaning), and only then does it enter the review levels. The words of one go are the first `prefs.newLimit`
- *  waiting (shuffled when "random" is on in the review settings). */
+/** Words chosen before the exercises start: the learner goes through the new words one by one (skip or learn) until this many are chosen. */
+export const LEARN_BATCH = 10
+const KBD = { marginLeft: 8, padding: '0 6px', border: '1px solid currentColor', borderRadius: 6, fontSize: 12, opacity: 0.6, fontFamily: 'inherit' } as const
+const CARD_HEIGHT = 400 // the word card is always this tall (longer ones scroll), so Skip and Learn stay where the pointer is
+
+/** `choose`: look at a word and skip it or learn it. Then, for the whole batch at once: `copy` (write each word once), then `recall` (fill each
+ *  word in from its meaning). `show` is the answer to a word that was not remembered: it is written once more, then the recall goes on. */
+type Phase = 'choose' | 'copy' | 'recall' | 'show'
+
+/** The learning step: new words are looked at one by one (skip or learn); once ten are chosen (or none are left) the chosen ones are written
+ *  once each, then filled in each from its meaning, and only then do they enter the review levels. The words offered are the first
+ *  `prefs.newLimit` waiting (shuffled when "random" is on in the review settings). */
 export default function Learn({ backend, prefs, onExit }: { backend: Backend; prefs: ReviewPrefs; onExit: () => void }) {
   const { t } = useI18n()
-  const [words, setWords] = useState<VocabWord[] | null>(null)
+  const [words, setWords] = useState<VocabWord[] | null>(null) // the new words still to look at
   const [total, setTotal] = useState(0) // new words waiting when the step began
-  const [done, setDone] = useState(0) // words finished (learned or known) in this go
-  const [stage, setStage] = useState<Stage>('intro')
+  const [picked, setPicked] = useState<VocabWord[]>([]) // the words chosen with Learn
+  const [phase, setPhase] = useState<Phase>('choose')
+  const [at, setAt] = useState(0) // the chosen word the exercise is on
+  const [done, setDone] = useState(0) // words learned in this go
+  const [finished, setFinished] = useState(false)
   const [typed, setTyped] = useState('')
   const [wrong, setWrong] = useState(0)
   const [more, setMore] = useState(false) // see an example in the recall exercise
@@ -30,61 +42,105 @@ export default function Learn({ backend, prefs, onExit }: { backend: Backend; pr
   useEffect(() => {
     let live = true
     backend.learnQueue(prefs.newLimit).then(
-      (q) => { if (live) { setWords(prefs.random ? shuffled(q.words) : q.words); setTotal(q.total); setDone(0) } },
+      (q) => { if (live) { setWords(prefs.random ? shuffled(q.words) : q.words); setTotal(q.total); setPicked([]); setPhase('choose'); setAt(0); setDone(0); setFinished(false) } },
       () => { if (live) setWords([]) },
     )
     return () => { live = false }
   }, [backend, prefs.newLimit, prefs.random, round])
 
-  const card = words?.[0]
-  const reset = (to: Stage) => (setStage(to), setTyped(''), setWrong(0), setMore(false), setHinted(false), setError(null))
-  const next = () => (setWords((w) => (w ?? []).slice(1)), reset('intro'))
-  useEffect(() => { if (card && stage === 'intro' && prefs.autoSpeak) speak(card.word) }, [card?.id, stage]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (stage !== 'intro') input.current?.focus() }, [stage, card?.id])
+  // the words the recall exercise can ask about: those with a meaning or an example to go on
+  const recallList = useMemo(() => picked.filter((w) => meaningOf(w) || w.example), [picked])
+  const target = Math.min(LEARN_BATCH, prefs.newLimit, total)
+  const card = phase === 'choose' ? words?.[0] : phase === 'copy' ? picked[at] : recallList[at]
 
-  const size = useMemo(() => Math.min(prefs.newLimit, total), [prefs.newLimit, total])
+  const clear = () => (setTyped(''), setWrong(0), setMore(false), setHinted(false), setError(null))
+  useEffect(() => { if (phase === 'choose' && card && prefs.autoSpeak) speak(card.word) }, [card?.id, phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (phase !== 'choose') input.current?.focus() }, [phase, at])
+  // Left arrow skips the word, right arrow learns it (not while typing, and a held key does not run through the words)
+  useEffect(() => {
+    if (phase !== 'choose' || !card) return
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return
+      const t = ev.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+      if (ev.code === 'ArrowLeft') { ev.preventDefault(); skip() }
+      else if (ev.code === 'ArrowRight') { ev.preventDefault(); learn() }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }) // runs again after each render: skip() and learn() use the latest words
 
-  async function finish(known: boolean) {
-    if (!card) return
+  function startExercises(list: VocabWord[]) {
+    clear()
+    if (!list.length) return setFinished(true)
+    setPicked(list)
+    setAt(0)
+    setPhase('copy')
+  }
+  function skip() {
+    const rest = (words ?? []).slice(1)
+    setWords(rest)
+    if (!rest.length) startExercises(picked)
+  }
+  function learn() {
+    if (!words?.length) return
+    const list = [...picked, words[0]]
+    const rest = words.slice(1)
+    setWords(rest)
+    setPicked(list)
+    if (list.length >= target || !rest.length) startExercises(list)
+  }
+  async function finish() {
     setBusy(true)
     setError(null)
     try {
-      await backend.learnWord(card.id, known)
-      setDone((n) => n + 1)
-      next()
+      await Promise.all(picked.map((w) => backend.learnWord(w.id, false)))
+      setDone(picked.length)
+      setFinished(true)
     } catch {
       setError('ln.errSave')
     } finally {
       setBusy(false)
     }
   }
+  const toRecall = () => (recallList.length ? (clear(), setAt(0), setPhase('recall')) : void finish()) // nothing to recall them from: writing them once was the exercise
   const check = () => {
-    if (!card || !typed.trim()) return
-    if (stage === 'copy') return !typedRight(typed, card.word) ? setError('ln.wrong') : meaningOf(card) || card.example ? reset('recall') : void finish(false) // nothing to recall it from: writing it once is the exercise
-    if (typedRight(typed, card.word)) return void finish(false)
+    if (!card || !typed.trim() || busy) return
+    const right = typedRight(typed, card.word)
+    if (phase === 'copy') {
+      if (!right) return setError('ln.wrong')
+      return at + 1 < picked.length ? (clear(), setAt(at + 1)) : toRecall()
+    }
+    if (phase === 'show') return right ? (clear(), setPhase('recall')) : setError('ln.wrong')
+    if (right) return at + 1 < recallList.length ? (clear(), setAt(at + 1)) : void finish()
     setWrong((n) => n + 1)
     setTyped('')
     setError('ln.wrong')
   }
   const onKey = (e: React.KeyboardEvent) => { if (e.code === 'Enter') { e.preventDefault(); check() } }
 
+  const title =
+    phase === 'choose' ? t('ln.title', { done: picked.length, total: target })
+    : phase === 'copy' ? t('ln.stepCopy', { n: at + 1, total: picked.length })
+    : t('ln.stepRecall', { n: at + 1, total: recallList.length })
   const header = (
     <div data-learn-header style={{ display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'space-between' }}>
       <button type="button" className="btn btn-ghost" data-learn-exit aria-label={t('ln.exit')} onClick={onExit} style={{ padding: 8 }}><i className="ph ph-x" style={{ fontSize: 20 }} /></button>
-      <strong data-learn-title style={{ fontSize: 15, textAlign: 'center' }}>{t('ln.title', { done, total: size })}</strong>
+      <strong data-learn-title style={{ fontSize: 15, textAlign: 'center' }}>{title}</strong>
       <span style={{ width: 36 }} />
     </div>
   )
 
   if (!words) return <div data-learn>{header}<p className="card-meta">{t('common.loading')}</p></div>
 
-  if (!card) {
+  if (finished || !card) {
     return (
       <div data-learn data-learn-finished style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 560 }}>
         {header}
         <div className="card elev-md" style={{ padding: 24, gap: 12 }}>
           <div style={{ fontSize: 20, fontWeight: 500 }}><i className="ph ph-check-circle" style={{ color: 'var(--color-accent)', marginRight: 8 }} />{t(done > 0 ? 'ln.finished' : 'ln.empty')}</div>
           {done > 0 && <div className="card-meta">{t('ln.finishedSub', { n: done })}</div>}
+          {error && <div role="alert" data-learn-error style={{ color: 'var(--color-danger)', fontSize: 13 }}>{t(error)}</div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {total > done && <button type="button" className="btn btn-primary" data-learn-more onClick={() => (setWords(null), setRound((r) => r + 1))}>{t('ln.keep', { n: total - done })}</button>}
             <button type="button" className="btn btn-secondary" data-learn-back onClick={onExit}>{t('ln.back')}</button>
@@ -100,11 +156,11 @@ export default function Learn({ backend, prefs, onExit }: { backend: Backend; pr
   const alert = error && <div role="alert" data-learn-error style={{ color: 'var(--color-danger)', fontSize: 13 }}>{t(error)}</div>
 
   return (
-    <div data-learn data-learn-stage={stage} data-learn-word={card.word} data-learn-id={card.id} style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 560 }}>
+    <div data-learn data-learn-stage={phase} data-learn-word={card.word} data-learn-id={card.id} style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 560 }}>
       {header}
 
-      {stage === 'intro' && (
-        <div className="card elev-md" style={{ padding: 22, gap: 12 }}>
+      {phase === 'choose' && (
+        <div className="card elev-md" data-learn-card style={{ padding: 22, gap: 12, height: CARD_HEIGHT, overflowY: 'auto' }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             {card.level && <span className="tag tag-neutral">{card.level}</span>}
             <span className="tag tag-neutral">{card.pos}</span>
@@ -118,11 +174,10 @@ export default function Learn({ backend, prefs, onExit }: { backend: Backend; pr
           <div style={{ fontSize: 17, lineHeight: 1.4 }}>{meaning || t('vocab.noDef')}</div>
           {prefs.showEnglish && englishUnder(card) && <div className="card-meta">{englishUnder(card)}</div>}
           {prefs.showExample && example && <div style={{ fontSize: 14, color: 'var(--color-accent-300)', lineHeight: 1.5 }}>{example}</div>}
-          {alert}
         </div>
       )}
 
-      {stage === 'copy' && (
+      {(phase === 'copy' || phase === 'show') && (
         <div className="card elev-md" style={{ padding: 22, gap: 12 }}>
           <div style={{ fontSize: 16, fontWeight: 500 }}>{t('ln.copyTitle')}</div>
           <div className="card-meta">{t('ln.copySub')}</div>
@@ -132,14 +187,14 @@ export default function Learn({ backend, prefs, onExit }: { backend: Backend; pr
           </div>
           <div>{t('ln.answer')} <strong data-learn-answer style={{ fontSize: 24, color: 'var(--color-accent)' }}>{card.word}</strong></div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input ref={input} data-learn-input className="input" autoCapitalize="none" autoComplete="off" spellCheck={false} value={typed} placeholder={t('ln.copyPlaceholder')} aria-label={t('ln.copyTitle')} onChange={(e) => (setTyped(e.target.value), setError(null))} onKeyDown={onKey} style={{ flex: '1 1 220px' }} />
+            <input ref={input} data-learn-input className="input" autoCapitalize="none" autoComplete="off" spellCheck={false} value={typed} placeholder={t('ln.copyPlaceholder')} aria-label={t('ln.copyTitle')} onChange={(e) => (setTyped(e.target.value), setError(null))} onKeyDown={onKey} style={{ flex: 1, minWidth: 160 }} />
             <button type="button" className="btn btn-primary" data-learn-check disabled={!typed.trim()} onClick={check}>{t('ln.done')}</button>
           </div>
           {alert}
         </div>
       )}
 
-      {stage === 'recall' && (
+      {phase === 'recall' && (
         <div className="card elev-md" style={{ padding: 22, gap: 12 }}>
           <div style={{ fontSize: 16, fontWeight: 500 }}>{t('ln.recallTitle')}</div>
           <div className="card" style={{ padding: 14, gap: 8, background: 'var(--color-neutral-900)' }}>
@@ -149,23 +204,22 @@ export default function Learn({ backend, prefs, onExit }: { backend: Backend; pr
           {more && gapExample(card.word, card.example) && <div data-learn-example style={{ fontSize: 14, color: 'var(--color-accent-300)' }}>“{gapExample(card.word, card.example)}”</div>}
           {hinted && <div data-hint style={{ fontSize: 18, letterSpacing: '.08em', fontFamily: 'monospace' }}>{hint(card.word)}</div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input ref={input} data-learn-input className="input" autoCapitalize="none" autoComplete="off" spellCheck={false} value={typed} placeholder={t('ln.yourAnswer')} aria-label={t('ln.recallTitle')} onChange={(e) => (setTyped(e.target.value), setError(null))} onKeyDown={onKey} style={{ flex: '1 1 220px' }} />
+            <input ref={input} data-learn-input className="input" autoCapitalize="none" autoComplete="off" spellCheck={false} value={typed} placeholder={t('ln.yourAnswer')} aria-label={t('ln.recallTitle')} onChange={(e) => (setTyped(e.target.value), setError(null))} onKeyDown={onKey} style={{ flex: 1, minWidth: 160 }} />
             <button type="button" className="btn btn-primary" data-learn-check disabled={busy || !typed.trim()} onClick={check}>{t('rev.check')}</button>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {!hinted && <button type="button" className="btn btn-ghost" data-learn-hint onClick={() => (setHinted(true), input.current?.focus())}><i className="ph ph-lightbulb" />{t('rev.hint')}</button>}
             {!more && gapExample(card.word, card.example) && <button type="button" className="btn btn-ghost" data-learn-more-info onClick={() => setMore(true)}>{t('ln.more')}</button>}
-            {wrong >= WRONG_BEFORE_ANSWER && <button type="button" className="btn btn-secondary" data-learn-show onClick={() => reset('copy')}>{t('ln.showAnswer')}</button>}
+            {wrong >= WRONG_BEFORE_ANSWER && <button type="button" className="btn btn-secondary" data-learn-show onClick={() => (clear(), setPhase('show'))}>{t('ln.showAnswer')}</button>}
           </div>
           {alert}
         </div>
       )}
 
-      {stage === 'intro' && (
-        <div data-learn-actions style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-          <button type="button" className="btn btn-secondary" data-learn-skip disabled={busy} onClick={next}><i className="ph ph-x" />{t('ln.skip')}</button>
-          <button type="button" className="btn btn-primary" data-learn-start disabled={busy} onClick={() => reset('copy')}><i className="ph ph-target" />{t('ln.learn')}</button>
-          <button type="button" className="btn btn-secondary" data-learn-know disabled={busy} onClick={() => void finish(true)} style={{ color: '#2e9e5b' }}><i className="ph ph-check" />{t('ln.know')}</button>
+      {phase === 'choose' && (
+        <div data-learn-actions style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <button type="button" className="btn btn-secondary" data-learn-skip onClick={skip}><i className="ph ph-x" />{t('ln.skip')}<kbd aria-hidden style={KBD}>←</kbd></button>
+          <button type="button" className="btn btn-primary" data-learn-start onClick={learn}><i className="ph ph-target" />{t('ln.learn')}<kbd aria-hidden style={KBD}>→</kbd></button>
         </div>
       )}
     </div>

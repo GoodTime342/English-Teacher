@@ -29,8 +29,9 @@ log = logging.getLogger(__name__)
 
 CRAWL_HOURS = (8, 14, 20)  # scheduled daily crawl hours in Asia/Ho_Chi_Minh (08:00, 14:00, 20:00)
 CRAWL_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
-PRETRANSLATE = 8  # new articles translated ahead of time in one go, newest first
-PRETRANSLATE_EVERY = 300  # seconds between two goes
+PRETRANSLATE_WINDOW = 60  # the newest articles that are all translated ahead of time (every one the reader can see in the list)
+PRETRANSLATE_WORKERS = 3  # articles translated at the same time
+PRETRANSLATE_EVERY = 300  # seconds between two goes (also how often a forgotten or failed one is tried again)
 FULL_PER_READING = 10  # headline articles whose whole text is read in one reading of the feeds (only with NEWS_FULLTEXT)
 KEEP_DAYS = 14
 KEEP_MAX = 400
@@ -201,10 +202,22 @@ def ensure_fresh(db, force: bool = False) -> bool:
     return True
 
 
+def _catch_up() -> None:
+    with SessionLocal() as db:
+        ensure_translations(db)
+
+
 async def scheduler_loop() -> None:
-    """Background loop that triggers a news crawl at 08:00, 14:00, and 20:00 (Asia/Ho_Chi_Minh) every day."""
+    """Background loop that triggers a news crawl at 08:00, 14:00, and 20:00 (Asia/Ho_Chi_Minh) every day, and in between, every few
+    minutes, translates what is still without Vietnamese (so a reader never waits for the AI, whether or not anybody opened the list)."""
+    await asyncio.to_thread(_catch_up)  # at start: what was left undone before
     while True:
-        await asyncio.sleep(seconds_until_next_crawl())
+        wait = seconds_until_next_crawl()
+        if wait > PRETRANSLATE_EVERY:
+            await asyncio.sleep(PRETRANSLATE_EVERY)
+            await asyncio.to_thread(_catch_up)
+            continue
+        await asyncio.sleep(wait)
         with SessionLocal() as db:
             ensure_fresh(db, force=True)
 
@@ -379,24 +392,33 @@ def start_translation(article_id: int) -> bool:
 
 
 def pretranslate(limit: int | None = None) -> int:
-    """Translate the newest articles that have no Vietnamese yet, one after another, so a reader finds them already done instead of
-    waiting for the AI. Stops at the first failure (a busy or out-of-quota model must not be hammered). Returns how many were done."""
+    """Translate every one of the newest articles that has no Vietnamese yet (headline-only ones too: their title and summary), a few at a
+    time, newest first, so a reader finds them done instead of waiting for the AI. After a failure no more are started (a busy or
+    out-of-quota model must not be hammered); they are tried again later. Returns how many were done."""
     if not get_settings().gemini_api_key:
         return 0
-    done = 0
     with SessionLocal() as db:
-        todo = [a.id for a in db.scalars(select(NewsArticle).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(60)) if a.body and not covers(a)][: limit or PRETRANSLATE]
-    for article_id in todo:
+        todo = [a.id for a in db.scalars(select(NewsArticle).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(PRETRANSLATE_WINDOW)) if not covers(a)]
+    if limit:
+        todo = todo[:limit]
+    failed = threading.Event()
+
+    def one(article_id: int) -> bool:
+        if failed.is_set():
+            return False
         with _lock:
             if article_id in _translating:
-                continue  # a reader asked for it a moment ago: it is being done, fast
+                return False  # a reader asked for it a moment ago: it is being done, fast
         translate(article_id, track=False)  # with the best models; a reader who opens it meanwhile starts a fast translation of their own
         with SessionLocal() as db:
             art = db.get(NewsArticle, article_id)
             if art is None or not covers(art):
-                break
-        done += 1
-    return done
+                failed.set()
+                return False
+        return True
+
+    with ThreadPoolExecutor(max_workers=max(1, PRETRANSLATE_WORKERS)) as pool:
+        return sum(pool.map(one, todo))
 
 
 _pre = {"last": 0.0, "running": False}
@@ -408,8 +430,8 @@ def ensure_translations(db) -> bool:
     with _lock:
         if _pre["running"] or time.time() - _pre["last"] < PRETRANSLATE_EVERY or state["running"] or not get_settings().gemini_api_key:
             return False
-        newest = db.scalars(select(NewsArticle).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(PRETRANSLATE)).all()
-        if not any(a.body and not covers(a) for a in newest):
+        newest = db.scalars(select(NewsArticle).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(PRETRANSLATE_WINDOW)).all()
+        if not any(not covers(a) for a in newest):
             return False
         _pre.update(running=True)
 

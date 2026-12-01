@@ -16,6 +16,7 @@ export default function ImportWords({ backend, onAdded }: { backend: Backend; on
   const [errorArgs, setErrorArgs] = useState<Record<string, string | number>>({})
   const [report, setReport] = useState<ImportReport | null>(null)
   const [busy, setBusy] = useState(false)
+  const [pasted, setPasted] = useState('')
 
   const fail = (key: Key, args: Record<string, string | number> = {}) => (setPicked(null), setError(key), setErrorArgs(args))
 
@@ -37,13 +38,21 @@ export default function ImportWords({ backend, onAdded }: { backend: Backend; on
     setError(null)
     if (!file) return
     if (file.size > MAX_BYTES) return fail('imp.errSize')
-    const parsed = parseWordFile(file.name, await file.text())
+    return readText(file.name, await file.text())
+  }
+
+  /** The words of a file or of a list pasted in: what will happen, before anything is added. */
+  function readText(name: string, text: string) {
+    setReport(null)
+    setError(null)
+    if (text.length > MAX_BYTES) return fail('imp.errSize')
+    const parsed = parseWordFile(name, text)
     if (!parsed.ok) return fail(({ empty: 'imp.errEmpty', format: 'imp.errFormat', too_many: 'imp.errTooMany' } as const)[parsed.error], { max: MAX_ROWS, n: parsed.count ?? 0 })
     const problems = parsed.rows.flatMap((r, i) => {
       const c = cleanRow(r)
       return 'issue' in c ? [{ row: i + 1, word: String(r.word ?? '').slice(0, 40), reason: c.issue }] : []
     })
-    setPicked({ name: file.name, rows: parsed.rows, missing: parsed.missing, problems })
+    setPicked({ name, rows: parsed.rows, missing: parsed.missing, problems })
   }
 
   async function run() {
@@ -85,6 +94,11 @@ export default function ImportWords({ backend, onAdded }: { backend: Backend; on
         <span style={{ fontSize: 14 }}>{t('imp.drop')}</span>
         <span className="btn btn-secondary" data-import-choose><i className="ph ph-file-csv" />{t('imp.choose')}</span>
         <input ref={input} data-import-file type="file" accept=".csv,.tsv,.txt,.json,text/csv,application/json" onChange={choose} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} tabIndex={-1} />
+      </div>
+      <div className="field">
+        <label htmlFor="imp-paste" style={{ fontWeight: 600 }}>{t('imp.paste')}</label>
+        <textarea id="imp-paste" data-import-paste className="input" rows={5} value={pasted} placeholder={TEMPLATE_CSV.trim()} spellCheck={false} onChange={(e) => setPasted(e.target.value)} style={{ borderRadius: 14, padding: 12, fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12.5 }} />
+        <div><button type="button" className="btn btn-secondary" data-import-read disabled={!pasted.trim()} onClick={() => readText(t('imp.pastedName'), pasted)}><i className="ph ph-list-checks" />{t('imp.read')}</button></div>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="btn btn-ghost" data-import-template onClick={download}><i className="ph ph-download-simple" />{t('imp.template')}</button>

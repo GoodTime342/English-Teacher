@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n'
-import { speak, supported, useAccents, type Accent } from './speech'
+import { canSpeak, speak, useAccents, type Accent } from './speech'
 
 const ACCENTS: Accent[] = ['uk', 'us']
 
@@ -12,7 +12,7 @@ export default function PronounceButtons({ word, onProgress }: { word: string; o
   return (
     <span data-pronounce style={{ display: 'inline-flex', gap: 4 }}>
       {ACCENTS.map((a) => {
-        const off = !supported() || !has[a]
+        const off = !canSpeak() || !has[a]
         return (
           <button
             key={a} type="button" className="btn btn-secondary btn-sm" data-pronounce-btn={a} disabled={off}

@@ -1,10 +1,12 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { signOut } from './auth/auth'
+import { signOut, type SignIn } from './auth/auth'
+import GuestLogoutDialog from './auth/GuestLogoutDialog'
 import { detectBackend, type Backend } from './backend'
 import Avatar from './profile/Avatar'
 import Buddy from './profile/Buddy'
 import TopBar from './shell/TopBar'
 import { isMascot } from './profile/mascots'
+import { enableHostedVoice } from './audio/speech'
 import Brand from './ui/Brand'
 import { GROUPS, groupOf, tabsFor } from './shell/navGroups'
 import Segmented from './ui/Segmented'
@@ -12,6 +14,7 @@ import Chat from './chat/Chat'
 import { config } from './config'
 import { Pending } from './ui/Pending'
 import { Admin, ArenaPage, Board, Friends, LearningPath, News, Pronunciation, Shadowing, VocabSizeTest, prefetchScreens } from './shell/lazyScreens'
+import { setBuddyName } from './buddyState.ts'
 import { toApiLang, useI18n, type Key } from './i18n'
 import Landing from './onboarding/Landing'
 import Onboarding from './onboarding/Onboarding'
@@ -40,6 +43,7 @@ export default function App() {
   const [session, setSession] = useState<MockSession | null>(getSession)
   const [backend, setBackend] = useState<Backend | null>(null)
   const [user, setUser] = useState<User | null>(null)
+  setBuddyName(t(`mascot.${user && isMascot(user.settings.mascot) ? user.settings.mascot : 'pip'}.n` as Key).split(' ')[0]) // texts that name the teacher speak of the learner's buddy
   const [bootFail, setBootFail] = useState<{ boot: number; session: unknown; msg: string } | null>(null)
   const [notice, setNotice] = useState<Key | null>(null) // shown on the sign-in screen (the session ended)
   const [boot, setBoot] = useState(0)
@@ -61,6 +65,7 @@ export default function App() {
   // Demo mode fakes the voice bot; it starts on until VITE_BOT_URL is configured.
   const [demo, setDemo] = useState(!config.botUrl)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [guestLogout, setGuestLogout] = useState(false) // a guest asked to log out: warn that the progress will be lost first
   const [goalOnly, setGoalOnly] = useState(false) // a guest has just made an account: only the goal is asked (a guest is asked nothing)
   const [tour, setTour] = useState(false) // the guided tour: right after onboarding, and from Settings
   const [addReq, setAddReq] = useState<{ word: string; n: number } | null>(null) // a word to put in the add form on the Vocabulary page
@@ -90,13 +95,15 @@ export default function App() {
         const ask = !!u.account && u.onboarded && takeAskGoal()
         setGoalOnly(ask)
         setBackend(b)
+        enableHostedVoice(b) // the server's voices for words, when it has them
         setUser(u)
         const where = parsePath(window.location.pathname) // a reload (or a link) opens the page in the address
         const page = where.page === 'landing' && justSignedIn.current ? 'home' : where.page
         justSignedIn.current = false
-        setScreen(!u.onboarded || ask ? 'onboard' : page === 'admin' && !u.admin ? 'home' : page)
+        const blocked = (p: string) => (p === 'admin' && !u.admin) || (['arena', 'board', 'friends'].includes(p) && !u.settings.arena_on) // pages the learner may not see
+        setScreen(!u.onboarded || ask ? 'onboard' : blocked(page) ? 'home' : page)
         setNewsId(u.onboarded ? where.article : null)
-        setSub(u.onboarded && !(where.page === 'admin' && !u.admin) ? where.sub : null)
+        setSub(u.onboarded && !blocked(where.page) ? where.sub : null)
       })
       .catch((e) => setBootFail({ boot, session, msg: String(e.message ?? e) }))
   }, [boot, session, setScreen])
@@ -138,6 +145,9 @@ export default function App() {
   }, [savedPace])
 
   const login = (s: MockSession) => (saveSession(s), (justSignedIn.current = true), setSession(s))
+  // A guest who logs out loses the progress, so they are warned first (and can save it by making an account); an account just logs out.
+  const requestLogout = () => (user && !user.account && !backend?.offline ? setGuestLogout(true) : void logout())
+  const onSignedIn = (r: SignIn) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), markAskGoal(r.user.goal), window.location.reload())
   const logout = async () => {
     // Clear any server cookie even when the local session says guest; a stale account cookie must not win over the next login.
     await signOut().catch(() => undefined)
@@ -205,7 +215,7 @@ export default function App() {
         <aside>
           <Brand onClick={() => (screen === 'home' ? window.location.reload() : (setAddReq(null), setNewsId(null), setScreen('home')))} />
           <nav>
-            {GROUPS.filter((g) => g.id !== 'admin' || user.admin).map((g) => (
+            {GROUPS.filter((g) => (g.id !== 'admin' || user.admin) && (g.id !== 'arena' || user.settings.arena_on)).map((g) => (
               <button key={g.id} className={groupOf(screen)?.id === g.id ? 'active' : ''} data-nav={g.id} onClick={() => (setAddReq(null), setNewsId(null), setScreen((g.pages.includes(screen) ? screen : (lastIn.current[g.id] ?? g.pages[0])) as Screen))}>
                 <i className={`ph ${g.icon}`} /><span className="nav-label">{t(g.label as Key)}</span>
               </button>
@@ -220,13 +230,13 @@ export default function App() {
                   <div style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{t('common.levelLabel', { level: user.level })}{backend.offline ? ` · ${t('common.offline')}` : ''}</div>
                 </div>
               </button>
-              <button className="btn btn-ghost" onClick={logout} aria-label={t('common.logout')} title={t('common.logout')} style={{ padding: 6 }}><i className="ph ph-sign-out" style={{ fontSize: 18 }} /></button>
+              <button className="btn btn-ghost" onClick={requestLogout} aria-label={t('common.logout')} title={t('common.logout')} style={{ padding: 6 }}><i className="ph ph-sign-out" style={{ fontSize: 18 }} /></button>
             </div>
           </div>
         </aside>
       )}
       <main>
-        {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
+        {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} arenaOn={!!user.settings.arena_on} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
         <VerifyBanner user={user} onUser={setUser} />
         {tabs.length > 0 && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}
         {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} goalOnly={goalOnly} onDone={(u) => (setUser(u), setGoalOnly(false), setScreen('home'), setTour(!goalOnly))} />}
@@ -256,17 +266,27 @@ export default function App() {
         {screen === 'news' && <Suspense fallback={null}><News backend={backend} user={user} open={newsId} setOpen={setNewsId} onSetting={patchSettings} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} /></Suspense>}
         {screen === 'progress' && <Progress backend={backend} />}
         {screen === 'vtest' && <Suspense fallback={null}><VocabSizeTest backend={backend} go={setScreen} /></Suspense>}
-        {screen === 'arena' && <Suspense fallback={null}><ArenaPage backend={backend} sub={sub} onSub={setSub} go={setScreen} /></Suspense>}
-        {screen === 'board' && <Suspense fallback={null}><Board backend={backend} go={setScreen} /></Suspense>}
-        {screen === 'friends' && <Suspense fallback={null}><Friends backend={backend} sub={sub} onSub={setSub} openDuel={(id) => (setScreen('arena'), setSub(`duel/${id}`))} /></Suspense>}
+        {screen === 'arena' && user.settings.arena_on && <Suspense fallback={null}><ArenaPage backend={backend} sub={sub} onSub={setSub} go={setScreen} /></Suspense>}
+        {screen === 'board' && user.settings.arena_on && <Suspense fallback={null}><Board backend={backend} go={setScreen} /></Suspense>}
+        {screen === 'friends' && user.settings.arena_on && <Suspense fallback={null}><Friends backend={backend} sub={sub} onSub={setSub} openDuel={(id) => (setScreen('arena'), setSub(`duel/${id}`))} /></Suspense>}
         {screen === 'admin' && user.admin && <Suspense fallback={null}><Admin backend={backend} sub={sub} onSub={setSub} /></Suspense>}
-        {screen === 'settings' && <Settings backend={backend} user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={(r) => (saveSession({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true }), markAskGoal(r.user.goal), window.location.reload())} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={logout} />}
+        {screen === 'settings' && <Settings backend={backend} user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={onSignedIn} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={requestLogout} />}
       </main>
       {screen !== 'onboard' && <LevelUp backend={backend} screen={screen} />}
       {tour && screen !== 'onboard' && <GuideTour go={setScreen} onClose={() => setTour(false)} />}
-      {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}><ProfileCard user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} /></Modal>}
+      {guestLogout && <GuestLogoutDialog onClose={() => setGuestLogout(false)} onLogout={() => (setGuestLogout(false), void logout())} onSignedIn={onSignedIn} />}
+      {profileOpen && <Modal title={t('prof.title')} onClose={() => setProfileOpen(false)} width={720}>
+        {!user.account && !backend.offline && (
+          <div data-profile-guest className="card" style={{ padding: 14, gap: 8, marginBottom: 14, background: 'color-mix(in srgb, var(--color-accent) 12%, transparent)' }}>
+            <div style={{ fontSize: 14, fontWeight: 500 }}><i className="ph ph-shield-check" style={{ color: 'var(--color-accent)', marginRight: 8 }} />{t('prof.guestTitle')}</div>
+            <div className="card-meta">{t('prof.guestSub')}</div>
+            <button type="button" className="btn btn-primary" data-profile-signup onClick={() => (setProfileOpen(false), setScreen('settings'), window.setTimeout(() => document.querySelector('[data-settings-signup]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150))} style={{ alignSelf: 'flex-start' }}>{t('prof.guestCta')}</button>
+          </div>
+        )}
+        <ProfileCard user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} />
+      </Modal>}
       {screen !== 'onboard' && screen !== 'chat' && isMascot(user.settings.mascot) && <Buddy id={user.settings.mascot} settings={user.settings} />}
-      {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} onReview={() => setScreen('vocab')} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
+      {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} user={user} demo={demo} onReview={() => setScreen('vocab')} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
     </div>
     </div>
   )

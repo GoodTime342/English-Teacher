@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import AddMeaning from './AddMeaning'
+import WordDetail from './WordDetail'
 import { addProblem } from './addProblem'
 import type { AddChoice } from './addChoice'
 import type { Backend } from '../backend'
-import { groupByWord, senses, type WordGroup } from './dictionary'
+import { groupByWord, type WordGroup } from './dictionary'
 import { useI18n, type Key } from '../i18n'
 import Modal from '../ui/Modal'
-import PronounceButtons from '../audio/PronounceButtons'
 import { baseForms, cleanSelection, wordsOf } from './selection'
 import type { DictionaryWord } from '../types'
-import { POS_LIST, apiErrorCode } from './wordForm'
-import { levelText, levelTitle } from './levelText'
+import { apiErrorCode } from './wordForm'
 
 type Found = { shown: string; groups: WordGroup[] } | 'none' | 'failed'
 
@@ -31,7 +30,7 @@ function WordLookup({ backend, text, onText, onAddOwn, onClose }: { backend: Bac
   const { t } = useI18n()
   const [answer, setAnswer] = useState<{ key: string; found: Found } | null>(null)
   const [again, setAgain] = useState(0)
-  const [dialog, setDialog] = useState<DictionaryWord | null>(null)
+  const [dialog, setDialog] = useState<{ entry: DictionaryWord; only?: number; english?: boolean } | null>(null) // the add box: the word, and the meaning that was tapped
   const [busy, setBusy] = useState(false)
   const [saveError, setSaveError] = useState<Key | null>(null)
 
@@ -48,7 +47,7 @@ function WordLookup({ backend, text, onText, onAddOwn, onClose }: { backend: Bac
     setBusy(true)
     setSaveError(null)
     try {
-      await backend.addDictionaryWord(dialog.id, choice)
+      await backend.addDictionaryWord(dialog.entry.id, choice)
       setDialog(null)
       setAgain((n) => n + 1)
     } catch (err) {
@@ -57,7 +56,6 @@ function WordLookup({ backend, text, onText, onAddOwn, onClose }: { backend: Bac
       setBusy(false)
     }
   }
-  const pos = (p: string) => ((POS_LIST as readonly string[]).includes(p) ? t(`pos.${p}` as Key) : p)
 
   return (
     <Modal title={text} onClose={onClose} width={520}>
@@ -80,44 +78,14 @@ function WordLookup({ backend, text, onText, onAddOwn, onClose }: { backend: Bac
           <>
             {found.shown !== text.toLowerCase() && <div data-lookup-base className="card-meta">{t('sel.showing', { base: found.shown, q: text })}</div>}
             {found.groups.map((g) => (
-              <div key={g.word} data-lookup-word-card={g.word} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 24, fontWeight: 500 }}>{g.word}</span>
-                  {g.phonetic && <span className="card-meta">{g.phonetic}</span>}
-                  <PronounceButtons word={g.word} />
-                </div>
-                {g.entries.map((w) => {
-                  const list = senses(w.definition_vi)
-                  return (
-                    <div key={w.id} data-lookup-row={`${w.word}|${w.pos}`} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', paddingTop: 8, borderTop: '1px solid var(--color-divider)' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: '1 1 200px' }}>
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                          {w.pos && <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
-                          {w.level && <span className="tag tag-neutral" title={levelTitle(w, t('level.estimated'), t('level.estimatedAi'))}>{levelText(w)}</span>}
-                        </div>
-                        {list.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, fontWeight: 500, lineHeight: 1.5 }}>{list.map((m, i) => <li key={i} style={{ overflowWrap: 'anywhere' }}>{m}</li>)}</ul>}
-                        {w.definition && <div style={list.length ? { fontSize: 12, color: 'var(--color-neutral-400)', overflowWrap: 'anywhere' } : { fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}
-                        {w.example && <div style={{ fontSize: 12, color: 'var(--color-accent-300)', overflowWrap: 'anywhere' }}>“{w.example}”</div>}
-                      </div>
-                      <div style={{ flexShrink: 0, marginLeft: 'auto' }}>
-                        {w.in_my_list ? (
-                          <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                            <span className="tag tag-neutral" data-lookup-in-list><i className="ph ph-check" style={{ marginRight: 4 }} />{t('dict.inList')}</span>
-                            <button type="button" className="btn btn-ghost" data-lookup-edit onClick={() => (setSaveError(null), setDialog(w))} style={{ padding: '4px 10px' }}><i className="ph ph-pencil-simple" />{t('addm.edit')}</button>
-                          </span>
-                        ) : (
-                          <button type="button" className="btn btn-secondary" data-lookup-add onClick={() => (setSaveError(null), setDialog(w))}><i className="ph ph-plus" />{t('dict.add')}</button>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
+              <div key={g.word} data-lookup-word-card={g.word}>
+                <WordDetail group={g} busyId={busy && dialog ? dialog.entry.id : null} onPick={(w, which, kept) => (setSaveError(null), setDialog(which === 'en' ? { entry: w, english: true } : { entry: w, only: kept ? undefined : which }))} />
               </div>
             ))}
           </>
         )}
       </div>
-      {dialog && <AddMeaning key={dialog.id} backend={backend} entry={dialog} busy={busy} error={saveError} onSave={save} onClose={() => setDialog(null)} />}
+      {dialog && <AddMeaning key={`${dialog.entry.id}-${dialog.english ? 'en' : dialog.only ?? 'all'}`} backend={backend} entry={dialog.entry} only={dialog.only} english={dialog.english} busy={busy} error={saveError} onSave={save} onClose={() => setDialog(null)} />}
     </Modal>
   )
 }

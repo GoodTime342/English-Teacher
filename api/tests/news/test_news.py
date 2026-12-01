@@ -559,17 +559,17 @@ def test_models_for_reads_a_comma_list(client):
 
 # ---- translating ahead of time ----
 
-def test_the_newest_articles_with_their_text_are_translated_before_anybody_asks(client, vi):
+def test_every_one_of_the_newest_articles_is_translated_before_anybody_asks(client, vi):
     seed(client)
-    assert news.pretranslate() == 2  # Story 0 and Story 2: Story 1 is only a headline
-    for i, title in ((1, "VI Story 0"), (3, "VI Story 2")):
+    assert news.pretranslate() == 3  # Story 0 and Story 2 with their text, and the headline-only Story 1: its title and summary
+    for i, title in ((1, "VI Story 0"), (2, "VI Story 1"), (3, "VI Story 2")):
         assert client.get(f"/api/news/{i}").json()["translation"]["title"] == title
-    assert client.get("/api/news/2").json()["translation"] is None
     n = len(FakeGemini.calls)
     assert news.pretranslate() == 0 and len(FakeGemini.calls) == n  # nothing left, nothing asked again
 
 
-def test_translating_ahead_stops_at_the_first_failure_and_respects_the_limit(client, vi):
+def test_translating_ahead_stops_at_the_first_failure_and_respects_the_limit(client, vi, monkeypatch):
+    monkeypatch.setattr(news, "PRETRANSLATE_WORKERS", 1)  # one at a time, so "the first" is one
     seed(client)
     FakeGemini.fail_models = {"m"}
     assert news.pretranslate() == 0
@@ -595,6 +595,14 @@ def test_asking_for_the_list_starts_translating_ahead_once_in_a_while(client, vi
     assert len(FakeGemini.calls) == n
     news._pre["last"] = 0.0
     assert news.ensure_translations(SessionLocal()) is False  # and nothing is left to do
+
+
+def test_the_scheduler_translates_what_is_left_without_anybody_opening_the_list(client, vi, monkeypatch):
+    monkeypatch.setattr(news, "state", {"last": 9e12, "running": False, "added": 0, "error": ""})
+    monkeypatch.setattr(news, "_pre", {"last": 0.0, "running": False})
+    seed(client)
+    news._catch_up()  # what the scheduler does every few minutes (and once when the server starts)
+    assert all(client.get(f"/api/news/{i}").json()["translation"] for i in (1, 2, 3))
 
 
 def test_the_default_chain_is_3_8_then_3_6_then_3_5_then_3_1_and_the_other_tasks_keep_their_model():
@@ -634,7 +642,7 @@ def test_translating_ahead_uses_the_best_models_and_leaves_a_readers_job_alone(c
     chain(monkeypatch)
     seed(client)
     news._translating.add(1)  # a reader has just asked for article 1
-    assert news.pretranslate() == 1  # only article 3 (Story 2): article 1 is the reader's
+    assert news.pretranslate() == 2  # articles 2 and 3: article 1 is the reader's
     assert set(FakeGemini.models) == {"best"} and 1 in news._translating  # the reader's job was not let go of
     news._translating.discard(1)
     assert client.get("/api/news/3").json()["translation"]["model"] == "best"

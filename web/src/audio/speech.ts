@@ -1,12 +1,13 @@
+import { buddyName } from '../buddyState.ts'
 // Text to speech through the browser's built-in voices. Everything the app reads aloud goes through speak(), so the
 // learner's speaking pace and voice choice apply everywhere. The practice material is English whatever the interface language.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 export type Pace = 'Slow' | 'Normal' | 'Fast'
 export type Accent = 'uk' | 'us'
 export const PACES: Pace[] = ['Slow', 'Normal', 'Fast']
 export const PACE_RATE: Record<Pace, number> = { Slow: 0.75, Normal: 1, Fast: 1.25 }
-export const SAMPLE = "Hello! I'm Emma. Let's practise English together."
+export const sample = () => `Hello! I'm ${buddyName()}. Let's practise English together.`
 
 const VOICE_KEY = 'talkwise.voiceSlot'
 let pace: Pace = 'Normal'
@@ -136,14 +137,87 @@ export function voiceForAccent<T extends VoiceInfo>(voices: readonly T[], accent
 /** Which accents this device can speak, as the voices arrive. */
 export function useAccents(): Record<Accent, boolean> {
   const voices = useEnglishVoices()
-  return { uk: voices.some((v) => matchesAccent(v.lang, 'uk')), us: voices.some((v) => matchesAccent(v.lang, 'us')) }
+  const h = useHostedSlots()
+  const has = (a: Accent) => voices.some((v) => matchesAccent(v.lang, a)) || Object.entries(h).some(([k, on]) => on && k.endsWith(`-${a}`))
+  return { uk: has('uk'), us: has('us') }
 }
 
 type Callbacks = { /** speaking speed (1 = normal); the learner's pace setting when left out */ rate?: number; onstart?: () => void; onend?: () => void; accent?: Accent; /** called with the character a word starts at, as the voice reaches it (where the voice reports it) */ onboundary?: (charIndex: number) => void }
 
+// ---- a hosted voice: the server reads words and short phrases in the four voices (woman or man, US or UK), so they sound the same on every device ----
+type HostedApi = { speechVoices(): Promise<Record<string, boolean>>; wordSpeech(text: string, gender: string, accent: string): Promise<Blob> }
+const NO_SLOTS: Record<string, boolean> = {}
+let hosted: { api: HostedApi; slots: Record<string, boolean> } | null = null
+let hostedFails = 0
+const hostedListeners = new Set<() => void>()
+const hostedChanged = () => hostedListeners.forEach((f) => f())
+const HOSTED_MAX = 120 // longer texts (and karaoke, which needs the browser's word events) use the browser's voice
+const heard = new Map<string, string>() // the audio already fetched (object URLs), so a word is asked for once
+let audio: HTMLAudioElement | null = null
+let turn = 0 // changes with each speak(), so a late answer for an older one is dropped
+
+/** Ask the server which hosted voices it has; the app then reads words with them and keeps the browser's voice as the fallback. */
+export function enableHostedVoice(api: HostedApi): void {
+  api.speechVoices().then(
+    (slots) => { hosted = Object.values(slots).some(Boolean) ? { api, slots } : null; hostedFails = 0; hostedChanged() },
+    () => undefined,
+  )
+}
+export const hostedSlots = (): Record<string, boolean> => hosted?.slots ?? NO_SLOTS
+/** The hosted voices, as they arrive (for the settings and the UK/US buttons). */
+export function useHostedSlots(): Record<string, boolean> {
+  return useSyncExternalStore((f) => (hostedListeners.add(f), () => void hostedListeners.delete(f)), hostedSlots)
+}
+/** Can this device read anything aloud: with the browser's voice or the hosted one. */
+export const canSpeak = (): boolean => supported() || hosted !== null
+
+function stopAudio(): void {
+  if (audio) { audio.pause(); audio = null }
+}
+
+async function speakHosted(text: string, cb: Callbacks, me: number): Promise<void> {
+  const want = getVoicePref() ?? DEFAULT_SLOT
+  const accent = cb.accent ?? want.accent
+  const name = `${want.gender}-${accent}`
+  const h = hosted
+  if (!h?.slots[name]) return speakBrowser(text, cb)
+  try {
+    const key = `${name}|${text.trim().toLowerCase()}`
+    let url = heard.get(key)
+    if (!url) {
+      url = URL.createObjectURL(await h.api.wordSpeech(text, want.gender, accent))
+      heard.set(key, url)
+      if (heard.size > 200) { const old = heard.keys().next().value as string; URL.revokeObjectURL(heard.get(old) as string); heard.delete(old) }
+    }
+    hostedFails = 0
+    if (me !== turn) return // something newer replaced it while it was coming
+    const a = new Audio(url)
+    a.playbackRate = cb.rate ?? PACE_RATE[pace]
+    a.onplay = () => cb.onstart?.()
+    a.onended = () => cb.onend?.()
+    a.onerror = () => cb.onend?.()
+    audio = a
+    await a.play()
+  } catch {
+    if (++hostedFails >= 3) { hosted = null; hostedChanged() } // it keeps failing: stay with the browser's voice
+    if (me === turn) speakBrowser(text, cb)
+  }
+}
+
 /** Read English text aloud at the learner's pace, in their chosen voice (or a British or American one when `accent` is
- *  given). Replaces anything still being spoken. */
+ *  given). Replaces anything still being spoken. A word or short phrase is read by the hosted voice when the server has one. */
 export function speak(text: string, cb: Callbacks = {}): void {
+  const me = ++turn
+  stopAudio()
+  if (hosted && !cb.onboundary && text.length <= HOSTED_MAX) {
+    if (supported()) speechSynthesis.cancel()
+    void speakHosted(text, cb, me)
+    return
+  }
+  speakBrowser(text, cb)
+}
+
+function speakBrowser(text: string, cb: Callbacks): void {
   if (!supported()) {
     setTimeout(() => cb.onend?.(), 0) // no speech on this device: let the caller carry on
     return
@@ -166,5 +240,7 @@ export function speak(text: string, cb: Callbacks = {}): void {
 }
 
 export function stopSpeaking(): void {
+  turn++
+  stopAudio()
   if (supported()) speechSynthesis.cancel()
 }

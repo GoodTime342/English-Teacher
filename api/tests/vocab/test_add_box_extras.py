@@ -54,6 +54,11 @@ def test_a_part_of_speech_or_level_that_does_not_exist_is_refused(client):
     assert client.get("/api/vocab").json()["words"] == [] or all(w["id"] != wid for w in client.get("/api/vocab").json()["words"])
 
 
+def test_a_word_can_be_left_unclassified(client):
+    wid = word()
+    assert add(client, wid, pos="unclassified").json()["mine"]["pos"] == "unclassified"
+
+
 def test_sending_none_leaves_the_dictionarys(client):
     wid = word(level="B1")
     add(client, wid, pos="verb", level="C1")

@@ -1,30 +1,88 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Backend } from '../backend'
-import AddMeaning from './AddMeaning'
 import { addProblem } from './addProblem'
+import AddMeaning from './AddMeaning'
+import WordDetail from './WordDetail'
+import AddWord from './AddWord'
+import Modal from '../ui/Modal'
+import { useLoad } from '../ui/hooks'
 import type { AddChoice } from './addChoice'
-import { groupByWord, highlight, isVietnamese, senses, splitMatch } from './dictionary'
+import { groupByWord, isVietnamese, nextIndex, senses, splitMatch } from './dictionary'
 import { useI18n, type Key } from '../i18n'
-import type { DictionaryWord, VocabWord } from '../types'
-import PronounceButtons from '../audio/PronounceButtons'
-import { POS_LIST, apiErrorCode } from './wordForm'
+import type { DictionaryWord, Level, VocabWord } from '../types'
+import { apiErrorCode } from './wordForm'
 import { useDictionarySearch } from './useDictionary'
-import { levelText, levelTitle } from './levelText'
 
 const PAGE = 20
+const ROW = 58 // height of one suggestion row: the list shows three
 
 /** The app dictionary: search the shared word list and add words from it to your own list. */
-export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Backend; onAdded: (w: VocabWord) => void; onAddOwn: (word: string) => void }) {
+/** A word the dictionary lacks, added in a window over the lookup (no trip to another page): the same form as "add your own words". */
+function AddOwnDialog({ backend, word, onDone, onClose }: { backend: Backend; word: string; onDone: () => void; onClose: () => void }) {
+  const { t } = useI18n()
+  const me = useLoad(() => backend.me())
+  const flags = useLoad(() => backend.vocab())
+  return (
+    <Modal title={t('vocab.addTitle')} onClose={onClose} width={560}>
+      <AddWord backend={backend} defaultLevel={(me.data?.level ?? 'B1') as Level} imagesEnabled={!!flags.data?.images_enabled} pictureSearch={!!flags.data?.picture_search} initialWord={word} buddy={me.data?.settings.mascot} onAdded={onDone} />
+    </Modal>
+  )
+}
+
+export default function Dictionary({ backend, onAdded }: { backend: Backend; onAdded: (w: VocabWord) => void; onAddOwn?: (word: string) => void }) {
   const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [busyId, setBusyId] = useState<number | null>(null)
   const [note, setNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const dict = useDictionarySearch(backend, query, { limit: PAGE, byWord: true })
+  // Two steps: typing shows a short list of words to choose from; choosing one (tap, or Enter) opens its full meanings.
+  const [picked, setPicked] = useState<string | null>(null)
+  const [active, setActive] = useState(-1)
+  const groups = groupByWord(dict.items)
+  const shown = picked ? groups.filter((g) => g.word.toLowerCase() === picked.toLowerCase()) : []
+  const choosing = !picked && dict.query !== '' && groups.length > 0
+  // the dictionary may lack the word typed (it is not in the list): a last choice adds it as the learner's own, like Enter does when nothing is found
+  const canAdd = choosing && !isVietnamese(dict.query) && !groups.some((g) => g.word.toLowerCase() === dict.query)
+  const rows = groups.length + (canAdd ? 1 : 0) // the words, then that choice
 
-  const [dialog, setDialog] = useState<{ entry: DictionaryWord; only?: number } | null>(null) // the add box: the word, and the meaning whose + was pressed
+  function pick(word: string) {
+    setPicked(word)
+    setQuery(word)
+    setActive(-1)
+  }
+  const current = useRef('') // what is typed now, to drop an answer that comes back for older text
+  useEffect(() => { current.current = dict.query }, [dict.query])
+  function onKeyDown(ev: React.KeyboardEvent<HTMLInputElement>) {
+    if (picked) return
+    const q = dict.query
+    const settled = !dict.loading && !dict.failed // the list on screen is the answer for what is typed
+    if (ev.key === 'Enter' && q && !(settled && groups.length)) {
+      // The list is not in yet (the search waits a moment after the last key) or it is empty: ask now instead of waiting, then open the word
+      // if the dictionary has it, or the add box if it does not.
+      ev.preventDefault()
+      if (settled && dict.total === 0) return isVietnamese(q) ? undefined : setOwn(q)
+      void backend.searchDictionary(q, PAGE, 0, true).then((page) => {
+        if (current.current !== q) return
+        if (page.total === 0) { if (!isVietnamese(q)) setOwn(q) } else if (page.items[0]) pick(page.items[0].word)
+      }, () => undefined)
+      return
+    }
+    if (!groups.length) return
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault()
+      setActive((i) => nextIndex(i, rows, ev.key as 'ArrowDown' | 'ArrowUp'))
+    } else if (ev.key === 'Enter') {
+      ev.preventDefault()
+      if (canAdd && active === groups.length) setOwn(q)
+      else pick(groups[active >= 0 ? active : 0].word)
+    }
+  }
+
+  const [own, setOwn] = useState<string | null>(null) // a word the dictionary lacks, being added in a window
+  const [dialog, setDialog] = useState<{ entry: DictionaryWord; only?: number; english?: boolean } | null>(null) // the add box: the word, and the meaning that was tapped
   const [saveError, setSaveError] = useState<Key | null>(null)
 
-  /** Save what the learner chose in the add box: the meanings kept and their wording of the definition and the example. */
+  /** Tapping a meaning opens the add box with it chosen; this saves what the learner kept there. */
   async function save(choice: AddChoice) {
     if (!dialog) return
     const w = dialog.entry
@@ -43,79 +101,50 @@ export default function Dictionary({ backend, onAdded, onAddOwn }: { backend: Ba
       setBusyId(null)
     }
   }
-  const pos = (p: string) => ((POS_LIST as readonly string[]).includes(p) ? t(`pos.${p}` as Key) : p)
 
   return (
     <div data-dictionary style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <input data-dict-search className="input" type="search" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-label={t('dict.search')} placeholder={t('dict.search')} value={query} onChange={(e) => (setQuery(e.target.value), setNote(null))} style={{ maxWidth: 360 }} />
+      <input data-dict-search className="input" type="search" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-label={t('dict.search')} placeholder={t('dict.search')} value={query} onChange={(e) => (setQuery(e.target.value), setPicked(null), setActive(-1), setNote(null))} onKeyDown={onKeyDown} style={{ maxWidth: 360 }} />
       {note && <div role={note.kind === 'error' ? 'alert' : 'status'} data-dict-note={note.kind} style={{ fontSize: 13, color: note.kind === 'error' ? 'var(--color-danger)' : 'var(--color-accent-300)' }}>{note.text}</div>}
       {dict.query && !dict.loading && dict.failed && <div role="alert" style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t('vocab.errGeneric')}</div>}
-      {dict.query && !dict.loading && !dict.failed && dict.total > 0 && <div data-dict-count data-matched={dict.matched} style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{t(dict.matched === 'meaning' ? 'dict.matchesMeaning' : 'dict.matches', { n: dict.total, q: dict.query })}</div>}
       {dict.query && !dict.loading && !dict.failed && dict.total === 0 && (
         <div data-dict-none style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ color: 'var(--color-neutral-400)' }}>{t('dict.none', { q: dict.query })}</span>
-          {!isVietnamese(dict.query) && <button className="btn btn-secondary" data-dict-add-own onClick={() => onAddOwn(dict.query)}><i className="ph ph-plus" />{t('dict.addOwn', { q: dict.query })}</button>}
+          {!isVietnamese(dict.query) && <button className="btn btn-secondary" data-dict-add-own onClick={() => setOwn(dict.query)}><i className="ph ph-plus" />{t('dict.addOwn', { q: dict.query })}</button>}
         </div>
       )}
-      {dict.items.length > 0 && (
-        <div className="card elev-sm" style={{ padding: '4px 16px', gap: 0 }}>
-          {groupByWord(dict.items).map((g) => {
+      {choosing && (
+        <ul role="listbox" aria-label={t('dict.search')} data-dict-suggest onScroll={(ev) => { const el = ev.currentTarget; if (dict.canLoadMore && el.scrollTop + el.clientHeight >= el.scrollHeight - 40) void dict.more() }} style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: ROW * 3, overflowY: 'auto', border: '1px solid var(--color-divider)', borderRadius: 14, background: 'var(--color-surface, transparent)' }}>
+          {groups.map((g, i) => {
             const [typed, rest] = dict.matched === 'meaning' ? ['', g.word] : splitMatch(g.word, dict.query)
+            const short = g.entries.find((x) => x.definition)?.definition ?? senses(g.entries[0]?.definition_vi)[0] ?? ''
             return (
-              <div key={g.word} data-dict-word={g.word} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '14px 0', borderBottom: '1px solid var(--color-divider)' }}>
-                {g.image && <img src={g.image} alt="" loading="lazy" referrerPolicy="no-referrer" width={56} height={56} style={{ width: 56, height: 56, objectFit: 'contain', background: '#fff', padding: 3, borderRadius: 12, flexShrink: 0 }} />}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 20 }}><b data-typed style={{ fontWeight: 600 }}>{typed}</b>{rest}</span>
-                    {g.phonetic && <span data-dict-ipa style={{ fontSize: 13, color: 'var(--color-neutral-400)' }}>{g.phonetic}</span>}
-                    <PronounceButtons word={g.word} />
-                  </div>
-                  {g.entries.map((w) => {
-                    const list = senses(w.definition_vi)
-                    return (
-                      <div key={w.id} data-dict-row={`${w.word}|${w.pos}`} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: '1 1 160px' }}>
-                          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                            {w.pos && <span data-dict-pos style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
-                            {w.level && <span className="tag tag-neutral" title={levelTitle(w, t('level.estimated'), t('level.estimatedAi'))}>{levelText(w)}</span>}
-                          </div>
-                          {list.length > 0 && (
-                            <ul data-dict-vi style={{ margin: 0, paddingLeft: 18, fontSize: 14, fontWeight: 500, lineHeight: 1.5 }}>
-                              {list.map((m, i) => {
-                                const kept = w.in_my_list && (w.my_senses == null || w.my_senses.includes(i))
-                                return (
-                                  <li key={i} data-dict-sense={i} data-kept={kept} style={{ overflowWrap: 'anywhere' }}>
-                                    {dict.matched === 'meaning' ? highlight(m, dict.query).map((x, j) => (x.hit ? <mark key={j} data-dict-hit style={{ background: 'color-mix(in srgb, var(--color-accent) 28%, transparent)', color: 'inherit', borderRadius: 4 }}>{x.text}</mark> : x.text)) : m}
-                                    <button type="button" className="btn btn-ghost" data-dict-add-sense={i} aria-label={t(kept ? 'addm.edit' : 'addm.addMeaning')} title={t(kept ? 'addm.edit' : 'addm.addMeaning')} onClick={() => (setSaveError(null), setDialog({ entry: w, only: kept ? undefined : i }))} style={{ padding: '0 6px', marginLeft: 6, minHeight: 24, color: kept ? 'var(--color-accent)' : undefined }}><i className={`ph ${kept ? 'ph-check-circle' : 'ph-plus-circle'}`} /></button>
-                                  </li>
-                                )
-                              })}
-                            </ul>
-                          )}
-                          {w.definition && <div data-dict-en style={list.length ? { fontSize: 12, color: 'var(--color-neutral-400)', overflowWrap: 'anywhere' } : { fontSize: 13, overflowWrap: 'anywhere' }}>{w.definition}</div>}
-                          {w.example && <div style={{ fontSize: 12, color: 'var(--color-accent-300)', overflowWrap: 'anywhere' }}>“{w.example}”</div>}
-                        </div>
-                        <div style={{ flexShrink: 0, marginLeft: 'auto' }}>
-                          {w.in_my_list ? (
-                            <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                              <span className="tag tag-neutral" data-dict-in-list><i className="ph ph-check" style={{ marginRight: 4 }} />{t('dict.inList')}</span>
-                              <button className="btn btn-ghost" data-dict-edit disabled={busyId === w.id} onClick={() => (setSaveError(null), setDialog({ entry: w }))} style={{ padding: '4px 10px' }}><i className="ph ph-pencil-simple" />{t('addm.edit')}</button>
-                            </span>
-                          ) : (
-                            <button className="btn btn-secondary" data-dict-add disabled={busyId === w.id} onClick={() => (setSaveError(null), setDialog({ entry: w }))}><i className="ph ph-plus" />{t('dict.add')}</button>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
+              <li key={g.word} role="option" aria-selected={i === active} data-dict-suggest-word={g.word}>
+                <button type="button" onClick={() => pick(g.word)} onMouseEnter={() => setActive(i)} style={{ display: 'block', width: '100%', height: ROW, textAlign: 'left', padding: '10px 16px', border: 0, borderBottom: i < groups.length - 1 ? '1px solid var(--color-divider)' : 0, background: i === active ? 'rgba(127,127,127,.12)' : 'transparent', color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
+                  <div style={{ fontSize: 16, lineHeight: 1.3 }}><b style={{ fontWeight: 600 }}>{typed}</b>{rest}</div>
+                  {short && <div style={{ fontSize: 12.5, lineHeight: 1.3, color: 'var(--color-neutral-400)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{short}</div>}
+                </button>
+              </li>
             )
           })}
+        </ul>
+      )}
+      {canAdd && (
+        <button type="button" className="btn btn-secondary" data-dict-add-own-row onClick={() => setOwn(dict.query)} onMouseEnter={() => setActive(groups.length)} style={{ justifyContent: 'flex-start', padding: '10px 16px', ...(active === groups.length ? { outline: '2px solid var(--color-accent)' } : {}) }}>
+          <i className="ph ph-plus" />{t('dict.addOwn', { q: dict.query })}
+        </button>
+      )}
+      {shown.length > 0 && (
+        <div className="card elev-sm" style={{ padding: '4px 16px', gap: 0 }}>
+          {shown.map((g) => (
+            <div key={g.word} style={{ borderBottom: '1px solid var(--color-divider)' }}>
+              <WordDetail group={g} busyId={busyId} matchedQuery={dict.matched === 'meaning' ? dict.query : ''} onPick={(w, which, kept) => (setSaveError(null), setDialog(which === 'en' ? { entry: w, english: true } : { entry: w, only: kept ? undefined : which }))} />
+            </div>
+          ))}
         </div>
       )}
-      {dialog && <AddMeaning key={`${dialog.entry.id}-${dialog.only ?? 'all'}`} backend={backend} entry={dialog.entry} only={dialog.only} busy={busyId === dialog.entry.id} error={saveError} onSave={save} onClose={() => setDialog(null)} />}
-      {dict.canLoadMore && <div><button className="btn btn-ghost" data-dict-more onClick={() => dict.more()}>{t('dict.more', { n: dict.total - dict.loaded })}</button></div>}
+      {dialog && <AddMeaning key={`${dialog.entry.id}-${dialog.english ? 'en' : dialog.only ?? 'all'}`} backend={backend} entry={dialog.entry} only={dialog.only} english={dialog.english} busy={busyId === dialog.entry.id} error={saveError} onSave={save} onClose={() => setDialog(null)} />}
+      {own !== null && <AddOwnDialog backend={backend} word={own} onClose={() => setOwn(null)} onDone={() => (setOwn(null), setNote({ kind: 'ok', text: t('dict.added', { word: own }) }))} />}
     </div>
   )
 }

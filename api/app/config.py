@@ -101,6 +101,14 @@ class Settings(BaseSettings):
     cartesia_api_key: str | None = None
     cartesia_voice_id: str | None = None
     cartesia_model: str = "sonic-3.6"
+    # The four voices a learner can pick to hear words (services/speech.py): a woman or a man, American or British. A slot without its own
+    # voice uses CARTESIA_VOICE_ID.
+    # Chosen from Cartesia's public English voices: native speakers of that accent, clear and crisp (fit for single words). They are
+    # public ids, not secrets; set the variable to use another voice.
+    cartesia_voice_female_us: str | None = "25d7abcb-4d6d-4aca-adce-8a1c85620c8b"  # Jessica, Clear Communicator
+    cartesia_voice_female_uk: str | None = "dc30854e-e398-4579-9dc8-16f6cb2c19b9"  # Victoria, Refined Coordinator
+    cartesia_voice_male_us: str | None = "47c38ca4-5f35-497b-b1a3-415245fb35e1"  # Daniel, Modern Assistant
+    cartesia_voice_male_uk: str | None = "df89f42f-f285-4613-adbf-14eedcec4c9e"  # Harrison, Diligent Detailer
     openverse_client_id: str | None = None  # optional: a registered Openverse application, for a higher search allowance
     openverse_client_secret: str | None = None
     image_search_fake_urls: str = ""  # with IMAGE_SEARCH=fake: comma separated picture links to offer (testing only)

@@ -43,6 +43,10 @@ class AssistantReply(SessionReply):
     chat_id: uuid.UUID | None = None  # the saved conversation this belongs to; none starts a new one
 
 
+class TalkSave(BaseModel):
+    messages: list[ChatTurn] = Field(min_length=1, max_length=200)  # a spoken conversation with the buddy, both sides
+
+
 class AssistantSpeech(BaseModel):
     text: str = Field(min_length=1, max_length=800)
 
@@ -128,6 +132,7 @@ ALLOWED_SETTINGS = {
     "frame": str,
     "news_topics": list,
     "board_hidden": bool,  # not on friends' leaderboards (services/arena.py)
+    "arena_on": bool,  # the Arena (duels, friends, leaderboards) is shown only to learners who turned it on in Settings
     # how the learner likes to review words (the Vocabulary > Review settings screen)
     "rev_new_limit": int,  # most new (never reviewed) words in one review session
     "rev_limit": int,  # most words already learned in one session
@@ -141,6 +146,7 @@ REVIEW_LIMITS = {"rev_new_limit": (0, 200), "rev_limit": (1, 500)}
 REVIEW_DEFAULTS = {"rev_new_limit": 20, "rev_limit": 100, "rev_random": False, "rev_auto_speak": False, "rev_show_image": True, "rev_show_english": True, "rev_show_example": True}
 # The study buddies and picture frames a learner can pick ("" = none). Keep in step with web/src/profile/mascots.ts.
 MASCOTS = ("pip", "olu", "fenn", "tilly", "hedgy")
+DEFAULT_MASCOT = MASCOTS[0]  # a learner who has not chosen a study buddy has Pip; "No buddy" (empty) is saved as their choice
 FRAMES = ("sunny", "leaf", "berry", "sky", "rainbow", "dashed")
 
 
@@ -166,7 +172,7 @@ def user_out(u: User) -> dict:
         "account": {"provider": "google", "email": u.email, "verified": True} if u.google_sub else {"provider": "password", "email": u.email, "verified": u.email_verified_at is not None or not mailer.enabled()} if u.password_hash else None,
         "avatars_enabled": get_storage() is not None,
         "admin": admin_service.is_admin(u),
-        "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": "", "mascot_on": True, "frame": "", "news_topics": [], **REVIEW_DEFAULTS, **{k: v for k, v in (u.settings or {}).items() if not k.startswith("_")}},
+        "settings": {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": DEFAULT_MASCOT, "mascot_on": True, "arena_on": False, "frame": "", "news_topics": [], **REVIEW_DEFAULTS, **{k: v for k, v in (u.settings or {}).items() if not k.startswith("_")}},
     }
 
 

@@ -1,3 +1,4 @@
+import FindPictures from '../pictures/FindPictures'
 import { useCallback, useEffect, useState, type ClipboardEvent } from 'react'
 import type { Backend } from '../backend'
 import { useI18n, type Key } from '../i18n'
@@ -29,6 +30,7 @@ export default function Admin({ backend, sub, onSub }: { backend: Backend; sub: 
       {tab === 'users' && <Users backend={backend} />}
       {tab === 'log' && <ActionLog backend={backend} />}
       {tab === 'keys' && <Keys backend={backend} />}
+      {tab === 'keys' && <FindPictures backend={backend} />}
     </div>
   )
 }

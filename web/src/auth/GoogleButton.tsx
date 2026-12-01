@@ -6,8 +6,9 @@ import { useI18n, type Key } from '../i18n'
 import { useTheme } from '../ui/themeContext'
 
 /** Google's "Continue with Google" button. A credential it hands back goes to our API; `onSignedIn` gets the result. */
-export default function GoogleButton({ clientId, onSignedIn }: { clientId: string; onSignedIn: (r: SignIn) => void }) {
+export default function GoogleButton({ clientId, claimGuest = false, onSignedIn }: { clientId: string; /** the guest profile of this device becomes the account (a guest saving their progress); else a new account */ claimGuest?: boolean; onSignedIn: (r: SignIn) => void }) {
   const { t, lang } = useI18n()
+  const claim = useLatest(claimGuest)
   const { theme } = useTheme()
   const box = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'blocked'>('loading')
@@ -30,7 +31,7 @@ export default function GoogleButton({ clientId, onSignedIn }: { clientId: strin
           callback: async ({ credential }) => {
             setProblem(null)
             try {
-              done.current(await signInWithGoogle(credential))
+              done.current(await signInWithGoogle(credential, claim.current))
             } catch (err) {
               setProblem(signInProblem(err))
               setAgain((n) => n + 1)
@@ -47,7 +48,7 @@ export default function GoogleButton({ clientId, onSignedIn }: { clientId: strin
     return () => {
       live = false
     }
-  }, [clientId, theme, lang, again, done])
+  }, [clientId, theme, lang, again, done, claim])
 
   return (
     <div data-google style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
