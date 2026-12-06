@@ -19,16 +19,19 @@ export default function Shadowing({ backend, sub, onSub }: { backend: Backend; s
   const setTab = (v: Tab) => onSub(v === 'mine' ? null : v)
   const [sentence, setSentence] = useState<string | null>(null)
   const go = (s: string) => (
-    <button type="button" className="btn btn-secondary" data-shadow-practise={s} aria-label={`${t('shadow.practise')}: ${s}`} onClick={() => setSentence(s)} style={{ padding: '6px 12px', marginLeft: 'auto' }}><i className="ph ph-waveform" />{t('shadow.practise')}</button>
+    <button type="button" className="btn btn-secondary" data-shadow-practise={s} aria-label={`${t('shadow.practise')}: ${s}`} onClick={() => setSentence(s)} style={{ minHeight: 40, paddingInline: 14, marginLeft: 'auto' }}><i className="ph ph-waveform" />{t('shadow.practise')}</button>
   )
   return (
     <div data-shadowing style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div>
-        <h6 style={{ color: 'var(--color-accent)', margin: '0 0 8px' }}>{t('shadow.kicker')}</h6>
-        <h1 style={{ margin: 0 }}>{t('shadow.title')}</h1>
-      </div>
-      <div style={{ alignSelf: 'flex-start' }}>
-        <Segmented wrap label={t('shadow.title')} value={tab} onChange={setTab} options={[{ value: 'mine', label: t('shadow.tabMine') }, { value: 'levels', label: t('shadow.tabLevels') }, { value: 'text', label: t('shadow.tabText') }]} />
+      <header className="page-head">
+        <div className="kicker">{t('nav.speak')} · {t('shadow.kicker')}</div>
+        <h1>{t('shadow.title')}</h1>
+        <p>{t('shadow.how')}</p>
+      </header>
+      <div role="group" aria-label={t('shadow.title')} className="pills">
+        {([['mine', 'shadow.tabMine'], ['levels', 'shadow.tabLevels'], ['text', 'shadow.tabText']] as const).map(([v, k]) => (
+          <button key={v} type="button" className="pill" aria-pressed={tab === v} onClick={() => setTab(v)}>{t(k)}</button>
+        ))}
       </div>
       {tab === 'mine' && <Mine backend={backend} go={go} />}
       {tab === 'levels' && <Levels go={go} />}
@@ -41,7 +44,7 @@ export default function Shadowing({ backend, sub, onSub }: { backend: Backend; s
 type Go = { go: (s: string) => React.ReactNode }
 
 const line = (key: string, children: React.ReactNode) => (
-  <div key={key} data-shadow-row style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--color-divider)', flexWrap: 'wrap' }}>{children}</div>
+  <div key={key} data-shadow-row className="pron-row">{children}</div>
 )
 
 function Mine({ backend, go }: { backend: Backend } & Go) {
@@ -52,9 +55,9 @@ function Mine({ backend, go }: { backend: Backend } & Go) {
   if (!list.data) return <Pending error={list.error} reload={list.reload} />
   return (
     <div data-shadow-mine style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {items.length === 0 && <div className="card-meta">{t('shadow.emptyMine')}</div>}
-      <div className="card elev-sm" style={{ padding: '4px 16px', gap: 0 }}>
-        {items.slice(0, more).map((i) => line(i.sentence, <><span style={{ flex: '1 1 260px', fontSize: 15 }}>{i.sentence}</span><span className="tag tag-neutral">{i.word}</span>{go(i.sentence)}</>))}
+      {items.length === 0 && <div className="card empty" style={{ padding: 20 }}><i className="ph ph-cards" />{t('shadow.emptyMine')}</div>}
+      <div className="card elev-sm" style={{ padding: '4px 20px', gap: 0 }}>
+        {items.slice(0, more).map((i) => line(i.sentence, <><span style={{ flex: '1 1 260px', fontSize: 16 }}>{i.sentence}</span><span className="tag tag-neutral">{i.word}</span>{go(i.sentence)}</>))}
       </div>
       {items.length > more && <div><button className="btn btn-ghost" onClick={() => setMore(more + SHOWN)}>{t('pron.more', { n: items.length - more })}</button></div>}
     </div>
@@ -67,7 +70,7 @@ function Levels({ go }: Go) {
   return (
     <div data-shadow-levels style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ alignSelf: 'flex-start' }}><Segmented wrap label={t('shadow.tabLevels')} value={level} onChange={setLevel} options={SHADOW_LEVELS.map((l) => ({ value: l, label: l }))} /></div>
-      <div className="card elev-sm" style={{ padding: '4px 16px', gap: 0 }}>
+      <div className="card elev-sm" style={{ padding: '4px 20px', gap: 0 }}>
         {BY_LEVEL[level].map((s) => line(s, <><span style={{ flex: '1 1 260px', fontSize: 15 }}>{s}</span>{go(s)}</>))}
       </div>
     </div>

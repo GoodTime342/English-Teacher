@@ -20,7 +20,7 @@
   --color-danger: #a8361f;
   /* status: a strong colour, a tint to sit on, and text to read on the tint */
   --color-ok: #3f6b2a; --color-ok-tint: #e6efd6; --color-ok-ink: #2a3d1c;
-  --color-warn: #b07a12; --color-warn-tint: #fbebc8; --color-warn-ink: #4a3300;
+  --color-warn: #94650c; --color-warn-tint: #fbebc8; --color-warn-ink: #4a3300;
   --color-bad: #a8361f; --color-bad-tint: #f8ddd5; --color-bad-ink: #7a2a17;
 
   --color-neutral-100: #f9f4ed;

@@ -9,7 +9,8 @@ import { NOTHING, progressAt, splitWords, wavSpan, wordAtChar, wordTimes, type P
 import { MAX_SECONDS, useRecorder } from '../audio/useRecorder'
 import { useLiveWords } from '../audio/useLiveWords'
 import { recordingToWav } from '../audio/wav'
-import { band } from './scoreBand'
+import { band, tone } from './scoreBand'
+import Ring from '../ui/Ring'
 
 
 const ERRORS: Record<string, Key> = { ai_off: 'coach.errOff', ai_failed: 'coach.errFailed', rate_limited: 'coach.errRate', too_long: 'coach.errLong', empty: 'coach.errEmpty', not_wav: 'coach.errFailed', target_invalid: 'coach.errTarget' }
@@ -22,6 +23,7 @@ export default function CoachModal({ backend, target, onClose, onScored }: { bac
   const [ipa, setIpa] = useState<string | null>(null)
   const [result, setResult] = useState<PronResult | null>(null)
   const [scoring, setScoring] = useState(false)
+  const [picked, setPicked] = useState<number | null>(null) // the word of the result tapped for its details
   const [error, setError] = useState('')
   const sent = useRef<Blob | null>(null)
   const audio = useRef<HTMLAudioElement>(null)
@@ -83,6 +85,8 @@ export default function CoachModal({ backend, target, onClose, onScored }: { bac
   const sentence = target.trim().includes(' ')
   const a = result?.assessment
   const weak = a?.words.filter((w) => w.problem || w.said || w.score < 75) ?? []
+  // the word whose details show under the sentence: the one tapped, else the weakest
+  const shownWord = a ? (picked !== null ? a.words[picked] : [...a.words].sort((x, y) => x.score - y.score).find((w) => weak.includes(w))) : undefined
 
   return (
     <Modal title={t('coach.title')} onClose={onClose} width={560}>
@@ -90,7 +94,7 @@ export default function CoachModal({ backend, target, onClose, onScored }: { bac
         {url && <audio ref={audio} src={url} preload="auto" onEnded={stopReplay} style={{ display: 'none' }} />}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div data-coach-target style={{ fontSize: sentence ? 20 : 32, fontWeight: 500, overflowWrap: 'anywhere' }}><KaraokeText text={target} progress={karaoke} /></div>
-          {ipa && <div data-coach-ipa style={{ fontSize: 18, color: 'var(--color-accent-300)', fontFamily: 'var(--font-body)' }}>{ipa}</div>}
+          {ipa && <div data-coach-ipa style={{ fontSize: 18, color: 'var(--color-accent-ink)', fontFamily: 'var(--font-body)' }}>{ipa}</div>}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><PronounceButtons word={target} onProgress={setSampleChar} /><span className="card-meta">{t('coach.listenFirst')}</span></div>
         </div>
 
@@ -116,7 +120,7 @@ export default function CoachModal({ backend, target, onClose, onScored }: { bac
         {a && result && (
           <div data-coach-result style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-              <div data-coach-score={a.overall} role="img" aria-label={t('coach.scoreIs', { n: a.overall })} style={{ width: 84, height: 84, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none', fontSize: 30, fontWeight: 600, color: band(a.overall), boxShadow: `inset 0 0 0 6px ${band(a.overall)}`, background: 'var(--color-surface)' }}>{a.overall}</div>
+              <span data-coach-score={a.overall}><Ring value={a.overall} size={88} stroke={9} color={band(a.overall)} label={t('coach.scoreIs', { n: a.overall })}><span style={{ fontFamily: 'var(--font-heading)', fontSize: 30 }}>{a.overall}</span></Ring></span>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
                 <div data-coach-summary style={{ fontSize: 14, lineHeight: 1.45 }}>{a.summary}</div>
                 <div className="card-meta" data-coach-heard>{t('coach.heard')}: “{a.heard || '…'}”</div>
@@ -124,27 +128,26 @@ export default function CoachModal({ backend, target, onClose, onScored }: { bac
               </div>
             </div>
 
-            <div data-coach-words style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {a.words.map((w, i) => (
-                <span key={i} data-coach-word={w.word} data-word-score={w.score} title={`${w.ipa}${w.said ? ` · ${t('coach.said')}: ${w.said}` : ''}`} style={{ padding: '4px 10px', borderRadius: 999, fontSize: 14, color: band(w.score), boxShadow: `inset 0 0 0 1.5px ${band(w.score)}` }}>
-                  {w.word} <b style={{ fontWeight: 600 }}>{w.score}</b>
-                </span>
-              ))}
+            <div className="pron-panel">
+              <div data-coach-words className="pron-words">
+                {a.words.map((w, i) => (
+                  <button key={i} type="button" className="pron-word" data-tone={tone(w.score)} data-coach-word={w.word} data-word-score={w.score} aria-pressed={shownWord === w} aria-label={`${w.word}: ${w.score}`} onClick={() => setPicked(i)}>{w.word}</button>
+                ))}
+              </div>
+              <div className="pron-legend" aria-hidden><span data-tone="good">{t('pron.good')}</span><span data-tone="close">{t('pron.close')}</span><span data-tone="work">{t('pron.work')}</span></div>
             </div>
 
-            {weak.length > 0 && (
-              <div data-coach-problems style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {weak.map((w, i) => (
-                  <div key={i} className="card" style={{ padding: 12, gap: 4, border: '1px solid var(--color-divider)' }}>
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                      <b>{w.word}</b>
-                      {w.ipa && <span style={{ color: 'var(--color-accent-300)' }}>{w.ipa}</span>}
-                      {w.said && <span className="card-meta">{t('coach.said')}: “{w.said}”</span>}
-                    </div>
-                    {w.problem && <div style={{ fontSize: 13 }}>{w.problem}</div>}
-                    {w.tip && <div style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>{w.tip}</div>}
-                  </div>
-                ))}
+            {shownWord && (
+              <div data-coach-problems className="pron-detail" data-tone={tone(shownWord.score)}>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                  <b style={{ fontSize: 20 }}>{shownWord.word}</b>
+                  {shownWord.ipa && <span style={{ color: 'var(--color-accent-ink)' }}>{shownWord.ipa}</span>}
+                  <span className={`tag tag-${{ good: 'ok', close: 'warn', work: 'bad' }[tone(shownWord.score)]}`} style={{ marginLeft: 'auto' }}>{shownWord.score}</span>
+                </div>
+                {shownWord.said && <div className="card-meta">{t('coach.said')}: “{shownWord.said}”</div>}
+                {shownWord.problem && <div style={{ fontSize: 14 }}>{shownWord.problem}</div>}
+                {shownWord.tip && <div style={{ fontSize: 14, color: 'var(--color-accent-ink)' }}><i className="ph ph-lightbulb" /> {shownWord.tip}</div>}
+                <PronounceButtons word={shownWord.word} />
               </div>
             )}
 
@@ -153,7 +156,7 @@ export default function CoachModal({ backend, target, onClose, onScored }: { bac
                 <div style={{ fontSize: 13, fontWeight: 500 }}>{t('coach.sounds')}</div>
                 {a.sounds.map((s, i) => (
                   <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'baseline', fontSize: 13 }}>
-                    <span className="tag tag-neutral" style={{ fontSize: 15 }}>{s.ipa.replace(/\//g, '')}</span>
+                    <span className="chip" style={{ fontSize: 15 }}>{s.ipa.replace(/\//g, '')}</span>
                     <span>{s.note}</span>
                   </div>
                 ))}
@@ -163,7 +166,7 @@ export default function CoachModal({ backend, target, onClose, onScored }: { bac
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {url && <button type="button" className="btn btn-secondary" data-coach-replay aria-pressed={!!replay} onClick={toggleReplay}><i className={`ph ${replay ? 'ph-stop' : 'ph-play'}`} />{t(replay ? 'coach.stopReplay' : 'coach.replay')}</button>}
-              <button type="button" className="btn btn-primary" data-coach-again onClick={again}><i className="ph ph-arrow-counter-clockwise" />{t('coach.again')}</button>
+              <button type="button" className="btn btn-primary" data-coach-again onClick={() => (setPicked(null), again())}><i className="ph ph-arrow-counter-clockwise" />{t('coach.again')}</button>
               <button type="button" className="btn btn-ghost" onClick={onClose}>{t('common.close')}</button>
             </div>
             <div className="card-meta" style={{ fontSize: 11 }}>{t('coach.aiNote')}</div>

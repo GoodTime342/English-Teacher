@@ -1482,4 +1482,9 @@ export const en = {
   'scen.showAll': "Show all scenarios",
   'sum.numbers': "Session numbers",
   'chat.wordsUsed': "Words · {n} of {t} used",
+  'pron.good': "Good",
+  'pron.close': "Almost",
+  'pron.work': "Needs work",
+  'pron.notTried': "not tried",
+  'shadow.how': "Listen, then say the sentence along with the voice, one word behind. Headphones help.",
 }

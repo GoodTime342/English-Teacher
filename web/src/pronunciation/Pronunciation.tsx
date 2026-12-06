@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Backend } from '../backend'
 import CoachModal from './CoachModal'
-import { band } from './scoreBand'
+import { band, tone } from './scoreBand'
+import Ring from '../ui/Ring'
+
+const TAG = { good: 'ok', close: 'warn', work: 'bad' } as const
 import { useLoad } from '../ui/hooks'
 import { Pending } from '../ui/Pending'
 import { useI18n, type Key } from '../i18n'
 import Req from '../ui/Req'
 import PronounceButtons from '../audio/PronounceButtons'
-import Segmented from '../ui/Segmented'
 import type { PronProgress, PronResult, PronSound, PronWord } from '../types'
 import { levelText, levelTitle } from '../vocab/levelText'
 import Pagination from '../ui/Pagination'
@@ -27,24 +29,26 @@ export default function Pronunciation({ backend, sub, onSub }: { backend: Backen
   const scored = useCallback((r: PronResult) => { void r; progress.reload() }, [progress])
   const badge = (target: string) => {
     const b = best.get(target.toLowerCase())
-    return b ? <span data-best={b.best} title={t('coach.best', { n: b.best, tries: b.tries })} style={{ fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 999, color: band(b.best), boxShadow: `inset 0 0 0 1.5px ${band(b.best)}` }}>{b.best}</span> : null
+    return b ? <span data-best={b.best} title={t('coach.best', { n: b.best, tries: b.tries })} className={`tag tag-${TAG[tone(b.best)]}`}>{b.best}</span> : null
   }
   const mic = (target: string) => (
-    <button type="button" className="btn btn-secondary" data-practise={target} aria-label={`${t('coach.practise')}: ${target}`} onClick={() => setPractising(target)} style={{ padding: '6px 12px' }}><i className="ph ph-microphone" />{t('coach.practise')}</button>
+    <button type="button" className="btn btn-secondary btn-sm" data-practise={target} aria-label={`${t('coach.practise')}: ${target}`} onClick={() => setPractising(target)} style={{ minHeight: 40, paddingInline: 14 }}><i className="ph ph-microphone" />{t('coach.practise')}</button>
   )
 
   return (
     <div data-pronunciation style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div>
-        <h6 style={{ color: 'var(--color-accent)', margin: '0 0 8px' }}>{t('pron.kicker')}</h6>
-        <h1 style={{ margin: 0 }}>{t('pron.title')}</h1>
-      </div>
+      <header className="page-head">
+        <div className="kicker">{t('nav.speak')} · {t('pron.kicker')}</div>
+        <h1>{t('pron.title')}</h1>
+      </header>
       <Summary progress={progress.data} />
-      <div style={{ alignSelf: 'flex-start' }}>
-        <Segmented wrap label={t('pron.title')} value={tab} onChange={setTab} options={[{ value: 'mine', label: t('pron.tabMine') }, { value: 'sounds', label: t('pron.tabSounds') }, { value: 'basic', label: t('pron.tabBasic') }, { value: 'text', label: t('pron.tabText') }]} />
+      <div role="group" aria-label={t('pron.title')} className="pills">
+        {([['mine', 'pron.tabMine'], ['sounds', 'pron.tabSounds'], ['basic', 'pron.tabBasic'], ['text', 'pron.tabText']] as const).map(([v, k]) => (
+          <button key={v} type="button" className="pill" aria-pressed={tab === v} onClick={() => setTab(v)}>{t(k)}</button>
+        ))}
       </div>
       {tab === 'mine' && <MyWords backend={backend} badge={badge} mic={mic} />}
-      {tab === 'sounds' && <Sounds backend={backend} lang={lang} badge={badge} mic={mic} />}
+      {tab === 'sounds' && <Sounds backend={backend} lang={lang} badge={badge} mic={mic} best={best} />}
       {tab === 'basic' && <Basic backend={backend} badge={badge} mic={mic} />}
       {tab === 'text' && <OwnText mic={mic} />}
       {practising && <CoachModal backend={backend} target={practising} onClose={() => setPractising(null)} onScored={scored} />}
@@ -54,12 +58,16 @@ export default function Pronunciation({ backend, sub, onSub }: { backend: Backen
 
 function Summary({ progress }: { progress: PronProgress | null }) {
   const { t } = useI18n()
-  if (!progress || progress.items.length === 0) return <div className="card-meta" data-pron-summary>{t('pron.none')}</div>
+  if (!progress || progress.items.length === 0) return <div className="card empty" data-pron-summary style={{ padding: 20, flexDirection: 'row', alignItems: 'center' }}><i className="ph ph-microphone" /><span>{t('pron.none')}</span></div>
+  const avg = progress.average ?? 0
   return (
-    <div className="card elev-sm" data-pron-summary style={{ padding: 14, flexDirection: 'row', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
-      <div><div style={{ fontSize: 28, fontWeight: 500, color: band(progress.average ?? 0) }}>{progress.average}</div><div className="card-meta">{t('pron.average')}</div></div>
-      <div><div style={{ fontSize: 28, fontWeight: 500 }}>{progress.items.length}</div><div className="card-meta">{t('pron.practised')}</div></div>
-      <div><div style={{ fontSize: 28, fontWeight: 500 }}>{progress.items.reduce((n, i) => n + i.tries, 0)}</div><div className="card-meta">{t('pron.tries')}</div></div>
+    <div className="card elev-sm" data-pron-summary style={{ padding: 20, flexDirection: 'row', gap: 28, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <Ring value={avg} size={76} stroke={8} color={band(avg)} label={`${t('pron.average')}: ${avg}`}><b style={{ fontFamily: 'var(--font-heading)', fontWeight: 400, fontSize: 26 }}>{avg}</b></Ring>
+        <div className="card-meta" style={{ fontSize: 14 }}>{t('pron.average')}</div>
+      </div>
+      <div><div style={{ fontFamily: 'var(--font-heading)', fontSize: 28, lineHeight: 1 }}>{progress.items.length}</div><div className="card-meta">{t('pron.practised')}</div></div>
+      <div><div style={{ fontFamily: 'var(--font-heading)', fontSize: 28, lineHeight: 1 }}>{progress.items.reduce((n, i) => n + i.tries, 0)}</div><div className="card-meta">{t('pron.tries')}</div></div>
     </div>
   )
 }
@@ -67,7 +75,7 @@ function Summary({ progress }: { progress: PronProgress | null }) {
 type Row = { badge: (s: string) => React.ReactNode; mic: (s: string) => React.ReactNode }
 
 const row = (key: string, children: React.ReactNode) => (
-  <div key={key} data-pron-row={key} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--color-divider)', flexWrap: 'wrap' }}>{children}</div>
+  <div key={key} data-pron-row={key} className="pron-row">{children}</div>
 )
 
 function MyWords({ backend, badge, mic }: { backend: Backend } & Row) {
@@ -87,12 +95,12 @@ function MyWords({ backend, badge, mic }: { backend: Backend } & Row) {
   if (!list.data) return <Pending error={list.error} reload={list.reload} />
   return (
     <div data-pron-mine style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <input className="input" type="search" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} placeholder={t('pron.searchMine')} aria-label={t('pron.searchMine')} style={{ maxWidth: 320 }} />
-      {words.length === 0 && <div className="card-meta">{t('pron.emptyMine')}</div>}
-      <div className="card elev-sm" style={{ padding: '4px 16px', gap: 0 }}>
+      <label className="search"><i className="ph ph-magnifying-glass" aria-hidden /><input type="search" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} placeholder={t('pron.searchMine')} aria-label={t('pron.searchMine')} /></label>
+      {words.length === 0 && <div className="card empty" style={{ padding: 20 }}><i className="ph ph-cards" />{t('pron.emptyMine')}</div>}
+      <div className="card elev-sm" style={{ padding: '4px 20px', gap: 0 }}>
         {visible.map((w) => row(`${w.word}|${w.pos}`, <>
           <span style={{ fontSize: 16, minWidth: 110 }}>{w.word}</span>
-          <span style={{ color: 'var(--color-accent-300)', minWidth: 90 }}>{ipa[w.word] ?? ''}</span>
+          <span style={{ color: 'var(--color-accent-ink)', minWidth: 90 }}>{ipa[w.word] ?? ''}</span>
           <span className="tag tag-neutral" title={levelTitle(w, t('level.estimated'), t('level.estimatedAi'))}>{levelText(w)}</span>
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>{badge(w.word)}{mic(w.word)}</span>
         </>))}
@@ -102,36 +110,42 @@ function MyWords({ backend, badge, mic }: { backend: Backend } & Row) {
   )
 }
 
-function Sounds({ backend, lang, badge, mic }: { backend: Backend; lang: string } & Row) {
+function Sounds({ backend, lang, badge, mic, best }: { backend: Backend; lang: string; best: Map<string, { best: number }> } & Row) {
   const { t } = useI18n()
   const sounds = useLoad(() => backend.pronSounds())
   const [open, setOpen] = useState<PronSound | null>(null)
   if (!sounds.data) return <Pending error={sounds.error} reload={sounds.reload} />
   const group = (kind: 'vowel' | 'consonant') => (
-    <div key={kind} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ fontSize: 13, fontWeight: 500 }}>{t(kind === 'vowel' ? 'pron.vowels' : 'pron.consonants')}</div>
-      <div className="look-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))' }}>
-        {sounds.data!.filter((s) => s.kind === kind).map((s) => (
-          <button key={s.ipa} type="button" className="look-pick" data-sound={s.ipa} aria-pressed={open?.ipa === s.ipa} onClick={() => setOpen(open?.ipa === s.ipa ? null : s)}>
-            <span style={{ fontSize: 24, fontFamily: 'var(--font-body)' }}>{s.ipa}</span>
-            <span className="card-meta">{s.examples[0].word}</span>
-          </button>
-        ))}
+    <div key={kind} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="section-head">
+        <h3>{t(kind === 'vowel' ? 'pron.vowels' : 'pron.consonants')}</h3>
+        {kind === 'vowel' && <div className="pron-key" aria-hidden><span data-tone="good">80+</span><span data-tone="close">60–79</span><span data-tone="work">&lt; 60</span><span data-tone="none">{t('pron.notTried')}</span></div>}
+      </div>
+      <div className="sound-grid">
+        {sounds.data!.filter((s) => s.kind === kind).map((s) => {
+          const scores = s.examples.map((e) => best.get(e.word.toLowerCase())?.best).filter((n): n is number => n !== undefined)
+          const top = scores.length ? Math.max(...scores) : null
+          return (
+            <button key={s.ipa} type="button" className="sound-tile" data-tone={top === null ? 'none' : tone(top)} data-sound={s.ipa} aria-pressed={open?.ipa === s.ipa} aria-label={`${s.ipa} · ${s.examples[0].word}${top === null ? '' : ` · ${top}`}`} onClick={() => setOpen(open?.ipa === s.ipa ? null : s)}>
+              <span className="sound-sym">{s.ipa}</span>
+              <span className="sound-ex">{s.examples[0].word}</span>
+              {top !== null && <b>{top}</b>}
+            </button>
+          )
+        })}
       </div>
     </div>
   )
   return (
-    <div data-pron-sounds style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {sounds.data.length === 0 && <div className="card-meta">{t('pron.needServer')}</div>}
-      {group('vowel')}
-      {group('consonant')}
+    <div data-pron-sounds className="card elev-sm" style={{ padding: 24, gap: 20 }}>
+      {sounds.data.length === 0 ? <div className="empty"><i className="ph ph-wifi-slash" />{t('pron.needServer')}</div> : <>{group('vowel')}{group('consonant')}</>}
       {open && (
-        <div className="card elev-md" data-sound-detail={open.ipa} style={{ padding: 18, gap: 12 }}>
+        <div className="pron-detail" data-sound-detail={open.ipa} style={{ gap: 12 }}>
           <div style={{ display: 'flex', gap: 12, alignItems: 'baseline' }}><span style={{ fontSize: 40, fontWeight: 500 }}>{open.ipa}</span><span className="card-meta">{t(open.kind === 'vowel' ? 'pron.vowel' : 'pron.consonant')}</span></div>
           <div style={{ fontSize: 14, lineHeight: 1.5 }}>{lang === 'vi' ? open.tip_vi : open.tip_en}</div>
           {open.examples.map((e) => row(e.word, <>
             <span style={{ fontSize: 18, minWidth: 90 }}>{e.word}</span>
-            <span style={{ color: 'var(--color-accent-300)', minWidth: 90 }}>{e.ipa}</span>
+            <span style={{ color: 'var(--color-accent-ink)', minWidth: 90 }}>{e.ipa}</span>
             <PronounceButtons word={e.word} />
             <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>{badge(e.word)}{mic(e.word)}</span>
           </>))}
@@ -151,7 +165,7 @@ function Basic({ backend, badge, mic }: { backend: Backend } & Row) {
       <div className="card elev-sm" style={{ padding: '4px 16px', gap: 0 }}>
         {words.data.map((w) => row(w.word, <>
           <span style={{ fontSize: 16, minWidth: 130 }}>{w.word}</span>
-          <span style={{ color: 'var(--color-accent-300)', minWidth: 110 }}>{w.ipa}</span>
+          <span style={{ color: 'var(--color-accent-ink)', minWidth: 110 }}>{w.ipa}</span>
           <span className="tag tag-neutral">{focus(w)}</span>
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>{badge(w.word)}{mic(w.word)}</span>
         </>))}

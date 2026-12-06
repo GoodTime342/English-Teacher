@@ -1473,4 +1473,9 @@ export const vi: Record<Key, string> = {
   'scen.showAll': "Xem tất cả tình huống",
   'sum.numbers': "Số liệu buổi học",
   'chat.wordsUsed': "Từ vựng · đã dùng {n}/{t}",
+  'pron.good': "Tốt",
+  'pron.close': "Gần đúng",
+  'pron.work': "Cần luyện",
+  'pron.notTried': "chưa thử",
+  'shadow.how': "Nghe, rồi nói theo giọng đọc, chậm hơn một từ. Đeo tai nghe sẽ dễ hơn.",
 }
