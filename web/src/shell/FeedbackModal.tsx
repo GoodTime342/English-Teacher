@@ -5,6 +5,8 @@ import Req, { RequiredNote } from '../ui/Req'
 import { imageProblem, resizeScreenshot } from '../pictures/image'
 import { IMAGE_ERRORS } from '../pictures/imageErrors'
 import Modal from '../ui/Modal'
+import ScreenGrab from './ScreenGrab'
+import { grabScreen } from './grabScreen'
 import Segmented from '../ui/Segmented'
 import { VERSION } from '../version'
 import type { FeedbackCategory } from '../types'
@@ -22,6 +24,7 @@ export default function FeedbackModal({ backend, onClose }: { backend: Backend; 
   const [error, setError] = useState<Key | null>(null)
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
+  const [grab, setGrab] = useState<'busy' | HTMLCanvasElement | null>(null) // taking a picture of the screen, then cropping it
   const file = useRef<HTMLInputElement>(null)
   const previews = useMemo(() => shots.map((s) => URL.createObjectURL(s)), [shots])
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews])
@@ -46,6 +49,19 @@ export default function FeedbackModal({ backend, onClose }: { backend: Backend; 
     }
   }
 
+  /** Hide this window, let the page settle, draw it, and open the crop editor; the window comes back after. */
+  async function capture() {
+    setError(null)
+    setGrab('busy')
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    try {
+      setGrab(await grabScreen())
+    } catch {
+      setGrab(null)
+      setError('fb.grabFailed')
+    }
+  }
+
   async function send() {
     setBusy(true)
     setError(null)
@@ -61,6 +77,8 @@ export default function FeedbackModal({ backend, onClose }: { backend: Backend; 
   }
 
   const ready = message.trim().length >= 3 && !busy
+  if (grab === 'busy') return null
+  if (grab) return <ScreenGrab shot={grab} onCancel={() => setGrab(null)} onDone={(f) => (setGrab(null), void add([f]))} />
   return (
     <Modal title={t('fb.title')} onClose={onClose} width={520}>
       {sent ? (
@@ -81,6 +99,7 @@ export default function FeedbackModal({ backend, onClose }: { backend: Backend; 
                 <button type="button" aria-label={t('fb.remove')} onClick={() => setShots((s) => s.filter((_, j) => j !== i))} style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, border: '1px solid var(--color-divider)', background: 'var(--color-surface)', cursor: 'pointer', color: 'var(--color-text)' }}><i className="ph ph-x" style={{ fontSize: 12 }} /></button>
               </div>
             ))}
+            {shots.length < MAX_IMAGES && <button type="button" className="btn btn-secondary" data-feedback-capture onClick={capture}><i className="ph ph-crop" />{t('fb.capture')}</button>}
             {shots.length < MAX_IMAGES && <button type="button" className="btn btn-ghost" data-feedback-attach onClick={() => file.current?.click()}><i className="ph ph-image" />{t('fb.attach')}</button>}
             <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => (void add([...(e.target.files ?? [])]), (e.target.value = ''))} />
           </div>

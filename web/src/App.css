@@ -355,3 +355,15 @@ aside nav button.active { background: var(--color-surface); color: var(--color-a
 @keyframes level-pop { from { transform: scale(.6) translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes level-burst { from { transform: scale(.4); opacity: 0; } 50% { opacity: 1; } to { transform: scale(1.4); opacity: .7; } }
 @media (prefers-reduced-motion: reduce) { .level-up-card, .level-up-burst { animation: none; } }
+
+/* Feedback: the screenshot editor (crop / mark), over the whole window */
+.grab { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: rgba(20, 14, 8, .88); }
+.grab-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--color-surface); box-shadow: 0 1px 0 var(--color-divider); }
+.grab-hint { flex: 1; min-width: 160px; font-size: 13px; color: var(--color-text-2); }
+.grab-stage { flex: 1; min-height: 0; display: grid; place-items: center; padding: 16px; }
+.grab-canvas { max-width: 100%; max-height: 100%; border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, .4); touch-action: none; cursor: crosshair; }
+@media (max-width: 640px) {
+  .grab-bar { padding: 8px 10px calc(8px); }
+  .grab-hint { order: 9; flex-basis: 100%; }
+  .grab-stage { padding: 8px; }
+}

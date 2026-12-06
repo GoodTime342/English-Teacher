@@ -63,7 +63,7 @@ export default function QuickActions({ backend, user, demo, onAddOwn }: { backen
 
   return (
     <>
-      <div className="fab-stack" ref={stack} data-fab-stack>
+      <div className="fab-stack" ref={stack} data-fab-stack data-no-shot>
         {open === 'chat' && (
           <div className="fab-pop card elev-lg" role="dialog" aria-label={t('fab.chatTitle')} data-fab-pop="chat">
             <div className="ask-head">
