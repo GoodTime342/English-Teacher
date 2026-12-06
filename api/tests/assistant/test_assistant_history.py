@@ -39,12 +39,11 @@ def test_only_the_newest_line_is_added_even_if_the_page_sends_less_history(clien
     assert texts == ["one", "two", "three"]
 
 
-def test_only_five_are_kept_and_the_oldest_goes(client):
-    ids = [say(client, f"talk {i}")["chat_id"] for i in range(7)]
+def test_every_conversation_is_kept_newest_first(client):
+    ids = [say(client, f"talk {i}")["chat_id"] for i in range(8)]
     listed = [c["id"] for c in client.get("/api/assistant/chats").json()]
-    assert len(listed) == assistant_history.MAX_CHATS == 5
-    assert listed == ids[:1:-1]  # the last five, newest first
-    assert client.get(f"/api/assistant/chats/{ids[0]}").status_code == 404 and client.get(f"/api/assistant/chats/{ids[1]}").status_code == 404
+    assert listed == ids[::-1]  # none has gone, however many there are
+    assert client.get(f"/api/assistant/chats/{ids[0]}").status_code == 200
 
 
 def test_using_an_old_conversation_brings_it_to_the_top(client):

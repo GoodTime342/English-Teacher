@@ -1,4 +1,4 @@
-"""The chat assistant's saved conversations: each learner keeps their latest MAX_CHATS, and the oldest goes when a sixth is started."""
+"""The chat assistant's saved conversations: each learner keeps all of them (the learner can delete any) and a long one keeps its latest MAX_MESSAGES."""
 
 import uuid
 
@@ -7,8 +7,7 @@ from sqlalchemy.orm import Session as Db
 
 from ..models import AssistantChat, User, now
 
-MAX_CHATS = 5
-MAX_MESSAGES = 100  # in one conversation: the oldest go first
+MAX_MESSAGES = 500  # in one conversation: the oldest go first, so one very long chat cannot grow without end
 TITLE_LENGTH = 40
 
 
@@ -33,16 +32,13 @@ def save_talk(db: Db, user: User, turns: list[dict]) -> AssistantChat:
     chat = AssistantChat(user_id=user.id, title="🎙 " + title_of(first), messages=list(turns)[-MAX_MESSAGES:], created_at=now(), updated_at=now())
     db.add(chat)
     db.flush()
-    for old in listing(db, user)[MAX_CHATS:]:
-        db.delete(old)
     db.commit()
     return chat
 
 
 def save(db: Db, user: User, chat_id: uuid.UUID | None, turns: list[dict], reply: str) -> AssistantChat:
     """Keep this exchange. With the id of one of the learner's conversations the learner's newest line and the reply are added to it;
-    without one (or with an id that is not theirs) a new conversation is started from `turns` and the reply, and the oldest saved
-    conversation goes if that makes more than MAX_CHATS."""
+    without one (or with an id that is not theirs) a new conversation is started from `turns` and the reply."""
     chat = get(db, user, chat_id) if chat_id else None
     if chat is not None:
         messages = list(chat.messages) + [turns[-1], {"role": "assistant", "text": reply}]
@@ -54,7 +50,5 @@ def save(db: Db, user: User, chat_id: uuid.UUID | None, turns: list[dict], reply
     chat.messages = messages[-MAX_MESSAGES:]
     chat.updated_at = now()
     db.flush()
-    for old in listing(db, user)[MAX_CHATS:]:
-        db.delete(old)
     db.commit()
     return chat
