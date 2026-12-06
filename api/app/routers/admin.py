@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 
 from ..deps import AdminUser, DbDep
-from ..models import AdminAction, AuthSession, DailyActivity, Feedback, User, UserVocab
+from ..models import AdminAction, AuthSession, DailyActivity, Feedback, PaymentOrder, User, UserVocab
 from ..schemas import CEFR_LEVELS
 from ..config import get_settings
 from ..services import accounts, clock, deploy_hook, secret_store
@@ -43,6 +43,35 @@ def overview(_: AdminUser, db: DbDep):
         "active_7d": db.scalar(select(func.count(func.distinct(DailyActivity.user_id))).where(DailyActivity.day >= week)) or 0,
         "feedback_new": db.scalar(select(func.count()).select_from(Feedback).where(Feedback.status == "new")) or 0,
         "feedback_total": db.scalar(select(func.count()).select_from(Feedback)) or 0,
+        **_dashboard(db),
+    }
+
+
+DASH_DAYS = 30
+
+
+def _dashboard(db) -> dict:
+    """The last DASH_DAYS days, one row a day (local dates, oldest first): who joined, who was active, minutes spoken and words reviewed;
+    and who has Premium now and what was paid in that time."""
+    today = clock.today()
+    first = today - timedelta(days=DASH_DAYS - 1)
+    rows = {first + timedelta(days=i): {"joined": 0, "active": 0, "minutes": 0, "reviews": 0} for i in range(DASH_DAYS)}
+    since = datetime.combine(first - timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)  # a day early: local dates can be ahead of UTC
+    for (created,) in db.execute(select(User.created_at).where(User.created_at >= since)):
+        d = clock.local_date(created) if created else None
+        if d in rows:
+            rows[d]["joined"] += 1
+    for day, active, seconds, reviews in db.execute(
+        select(DailyActivity.day, func.count(func.distinct(DailyActivity.user_id)), func.coalesce(func.sum(DailyActivity.seconds), 0), func.coalesce(func.sum(DailyActivity.reviews), 0))
+        .where(DailyActivity.day >= first).group_by(DailyActivity.day)
+    ):
+        if day in rows:
+            rows[day].update(active=int(active), minutes=round(int(seconds) / 60), reviews=int(reviews))
+    paid = db.execute(select(func.count(), func.coalesce(func.sum(PaymentOrder.amount), 0)).where(PaymentOrder.status == "paid", PaymentOrder.paid_at >= since)).one()
+    return {
+        "days": [{"day": d.isoformat(), **v} for d, v in rows.items()],
+        "premium": db.scalar(select(func.count()).select_from(User).where(User.premium_until > datetime.now(timezone.utc))) or 0,
+        "paid_30d": {"orders": int(paid[0]), "amount": int(paid[1])},
     }
 
 
@@ -132,10 +161,11 @@ def delete_user(user_id: str, admin: AdminUser, db: DbDep, confirm: str = Query(
 
 
 @router.get("/log")
-def action_log(_: AdminUser, db: DbDep, limit: int = Query(50, ge=1, le=200)):
-    """What admins did lately, newest first (no emails: a learner is its ref)."""
-    rows = db.scalars(select(AdminAction).order_by(AdminAction.created_at.desc(), AdminAction.id.desc()).limit(limit)).all()
-    return {"items": [{"admin": r.admin_ref, "action": r.action, "target": r.target_ref, "detail": r.detail, "at": r.created_at.isoformat()} for r in rows]}
+def action_log(_: AdminUser, db: DbDep, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+    """What admins did, newest first, a page at a time (no emails: a learner is its ref)."""
+    total = db.scalar(select(func.count()).select_from(AdminAction)) or 0
+    rows = db.scalars(select(AdminAction).order_by(AdminAction.created_at.desc(), AdminAction.id.desc()).limit(limit).offset(offset)).all()
+    return {"total": total, "items": [{"admin": r.admin_ref, "action": r.action, "target": r.target_ref, "detail": r.detail, "at": r.created_at.isoformat()} for r in rows]}
 
 
 def _feedback_out(db, row: Feedback, users_by_id: dict) -> dict:

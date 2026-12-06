@@ -23,9 +23,9 @@ export default function UsageBars({ limits, compact = false }: { limits: Limits;
         const show = (n: number) => (row.minutes ? Math.floor(n / 60) : n)
         return (
           <div key={row.id} data-use={row.id}>
-            <div style={{ fontSize: compact ? 12 : 13, color: full ? 'var(--color-danger)' : undefined }}>{t(row.label, { used: show(used), limit: show(limit) })}</div>
-            <div role="progressbar" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(used, limit)} style={{ height: compact ? 4 : 6, borderRadius: 3, background: 'var(--color-divider)', marginTop: 4, overflow: 'hidden' }}>
-              <div style={{ height: '100%', width: `${Math.min(100, (used / limit) * 100)}%`, background: full ? 'var(--color-danger)' : 'var(--color-accent)' }} />
+            <div style={{ fontSize: compact ? 13 : 14, fontWeight: 600, color: full ? 'var(--color-bad)' : undefined }}>{t(row.label, { used: show(used), limit: show(limit) })}</div>
+            <div role="progressbar" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(used, limit)} className={`bar${full ? ' bad' : ''}`} style={{ height: compact ? 6 : 8, marginTop: 6 }}>
+              <span style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
             </div>
           </div>
         )

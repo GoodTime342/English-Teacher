@@ -49,22 +49,22 @@ export default function GoalPicker({ value, onChange, compact = false }: Props) 
   }
 
   return (
-    <div data-goal-picker style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div data-goal-picker className="goal-grid">
       {GOALS.map((g) => {
         const on = value.keys.includes(g.key)
         const pick = () => onChange({ ...value, keys: toggleGoal(value.keys, g.key) })
         return (
-          <button key={g.key} type="button" data-goal={g.key} aria-pressed={on} onClick={pick} className="card" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, border: 0, color: 'inherit', font: '500 14px var(--font-body)', cursor: 'pointer', textAlign: 'left', boxShadow: on ? 'inset 0 0 0 1.5px var(--color-accent)' : 'none' }}>
-            <i className={`ph ${g.icon}`} style={{ fontSize: 20, color: 'var(--color-accent)' }} />
-            <span style={{ flex: 1 }}>
-              {t(`goal.${g.key}.t` as Key)}
-              <span style={{ display: 'block', fontWeight: 400, fontSize: 12, color: 'var(--color-neutral-400)' }}>{t(`goal.${g.key}.d` as Key)}</span>
+          <button key={g.key} type="button" data-goal={g.key} aria-pressed={on} onClick={pick} className="goal-card">
+            <i className={`ph ${g.icon} goal-card-icon`} aria-hidden />
+            <span className="goal-card-text">
+              <b>{t(`goal.${g.key}.t` as Key)}</b>
+              <span>{t(`goal.${g.key}.d` as Key)}</span>
             </span>
-            <i className={`ph ${on ? 'ph-check-square' : 'ph-square'}`} aria-hidden style={{ fontSize: 20, color: on ? 'var(--color-accent)' : 'var(--color-neutral-400)' }} />
+            <i className={`ph${on ? '-fill' : ''} ${on ? 'ph-check-circle' : 'ph-circle'} goal-card-check`} aria-hidden />
           </button>
         )
       })}
-      <input className="input" data-goal-other aria-label={t('goal.otherLabel')} placeholder={t('goal.otherPh')} maxLength={OTHER_MAX} value={value.other} onChange={(ev) => onChange({ ...value, other: ev.target.value })} />
+      <input className="input goal-other" data-goal-other aria-label={t('goal.otherLabel')} placeholder={t('goal.otherPh')} maxLength={OTHER_MAX} value={value.other} onChange={(ev) => onChange({ ...value, other: ev.target.value })} />
     </div>
   )
 }

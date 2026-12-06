@@ -8,11 +8,10 @@ import { hint } from './reviewQuestion'
 import type { ReviewPrefs } from './reviewQueue'
 import { speak } from '../audio/speech'
 import type { VocabWord } from '../types'
+import StudyTop from './StudyTop'
 
 /** Words chosen before the exercises start: the learner goes through the new words one by one (skip or learn) until this many are chosen. */
 export const LEARN_BATCH = 10
-const KBD = { marginLeft: 8, padding: '0 6px', border: '1px solid currentColor', borderRadius: 6, fontSize: 12, opacity: 0.6, fontFamily: 'inherit' } as const
-const CARD_HEIGHT = 400 // the word card is always this tall (longer ones scroll), so Skip and Learn stay where the pointer is
 
 /** `choose`: look at a word and skip it or learn it. Then, for the whole batch at once: `copy` (write each word once), then `recall` (fill each
  *  word in from its meaning). `show` is the answer to a word that was not remembered: it is written once more, then the recall goes on. */
@@ -123,27 +122,29 @@ export default function Learn({ backend, prefs, onExit }: { backend: Backend; pr
     phase === 'choose' ? t('ln.title', { done: picked.length, total: target })
     : phase === 'copy' ? t('ln.stepCopy', { n: at + 1, total: picked.length })
     : t('ln.stepRecall', { n: at + 1, total: recallList.length })
+  // how far along: words chosen, then words written, then words filled in
+  const [stepDone, stepTotal] = finished || !card ? [1, 1] : phase === 'choose' ? [picked.length, target] : phase === 'copy' ? [at, picked.length] : [at, recallList.length]
   const header = (
-    <div data-learn-header style={{ display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'space-between' }}>
-      <button type="button" className="btn btn-ghost" data-learn-exit aria-label={t('ln.exit')} onClick={onExit} style={{ padding: 8 }}><i className="ph ph-x" style={{ fontSize: 20 }} /></button>
-      <strong data-learn-title style={{ fontSize: 15, textAlign: 'center' }}>{title}</strong>
-      <span style={{ width: 36 }} />
+    <div data-learn-header style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <StudyTop green done={stepDone} total={Math.max(1, stepTotal)} label={title} exitLabel={t('ln.exit')} onExit={onExit} exitAttrs={{ 'data-learn-exit': true }} />
+      <p className="study-step" data-learn-title>{title}</p>
     </div>
   )
 
-  if (!words) return <div data-learn>{header}<p className="card-meta">{t('common.loading')}</p></div>
+  if (!words) return <div data-learn className="study">{header}<p className="study-note">{t('common.loading')}</p></div>
 
   if (finished || !card) {
     return (
-      <div data-learn data-learn-finished style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 560 }}>
+      <div data-learn data-learn-finished className="study">
         {header}
-        <div className="card elev-md" style={{ padding: 24, gap: 12 }}>
-          <div style={{ fontSize: 20, fontWeight: 500 }}><i className="ph ph-check-circle" style={{ color: 'var(--color-accent)', marginRight: 8 }} />{t(done > 0 ? 'ln.finished' : 'ln.empty')}</div>
-          {done > 0 && <div className="card-meta">{t('ln.finishedSub', { n: done })}</div>}
-          {error && <div role="alert" data-learn-error style={{ color: 'var(--color-danger)', fontSize: 13 }}>{t(error)}</div>}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {total > done && <button type="button" className="btn btn-primary" data-learn-more onClick={() => (setWords(null), setRound((r) => r + 1))}>{t('ln.keep', { n: total - done })}</button>}
-            <button type="button" className="btn btn-secondary" data-learn-back onClick={onExit}>{t('ln.back')}</button>
+        <div className="study-card centre">
+          <i className="ph-fill ph-check-circle" aria-hidden style={{ fontSize: 56, color: 'var(--color-ok)' }} />
+          <h2 style={{ margin: 0, fontSize: 30 }}>{t(done > 0 ? 'ln.finished' : 'ln.empty')}</h2>
+          {done > 0 && <div className="study-sub">{t('ln.finishedSub', { n: done })}</div>}
+          {error && <div role="alert" data-learn-error className="study-alert">{t(error)}</div>}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+            {total > done && <button type="button" className="btn btn-primary btn-lg" data-learn-more onClick={() => (setWords(null), setRound((r) => r + 1))}>{t('ln.keep', { n: total - done })}</button>}
+            <button type="button" className="btn btn-secondary btn-lg" data-learn-back onClick={onExit}>{t('ln.back')}</button>
           </div>
         </div>
       </div>
@@ -152,75 +153,83 @@ export default function Learn({ backend, prefs, onExit }: { backend: Backend; pr
 
   const meaning = meaningOf(card)
   const split = splitExample(card.word, card.example)
-  const example = card.example && (split ? <>“{split.before}<strong style={{ color: 'var(--color-accent)' }}>{split.token}</strong>{split.after}”</> : <>“{card.example}”</>)
-  const alert = error && <div role="alert" data-learn-error style={{ color: 'var(--color-danger)', fontSize: 13 }}>{t(error)}</div>
+  const example = card.example && (split ? <>“{split.before}<strong>{split.token}</strong>{split.after}”</> : <>“{card.example}”</>)
+  const alert = error && <div role="alert" data-learn-error className="study-alert">{t(error)}</div>
+  const typing = (placeholder: string, label: string, button: string, disabled: boolean) => (
+    <div className="study-type">
+      <input ref={input} data-learn-input className="input" autoCapitalize="none" autoComplete="off" spellCheck={false} value={typed} placeholder={placeholder} aria-label={label} onChange={(e) => (setTyped(e.target.value), setError(null))} onKeyDown={onKey} />
+      <button type="button" className="btn btn-primary" data-learn-check disabled={disabled} onClick={check}>{button}</button>
+    </div>
+  )
 
   return (
-    <div data-learn data-learn-stage={phase} data-learn-word={card.word} data-learn-id={card.id} style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 560 }}>
+    <div data-learn data-learn-stage={phase} data-learn-word={card.word} data-learn-id={card.id} className="study">
       {header}
 
       {phase === 'choose' && (
-        <div className="card elev-md" data-learn-card style={{ padding: 22, gap: 12, height: CARD_HEIGHT, overflowY: 'auto' }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            {card.level && <span className="tag tag-neutral">{card.level}</span>}
-            <span className="tag tag-neutral">{card.pos}</span>
+        <section className="study-card learn-card" data-learn-card aria-label={card.word}>
+          {prefs.showImage && card.image && <div className="learn-media"><img src={card.image} alt="" referrerPolicy="no-referrer" /></div>}
+          <div className="learn-body">
+            <div className="study-chips">
+              {card.level && <span className="study-chip dark">{card.level}</span>}
+              {card.pos && <span className="study-chip">{card.pos}</span>}
+            </div>
+            <div data-learn-word-text className="study-word">{card.word}</div>
+            <div className="study-sound">
+              {card.phonetic && <span className="study-ipa">{card.phonetic}</span>}
+              <PronounceButtons word={card.word} />
+            </div>
+            <div className="study-meaning">{meaning || t('vocab.noDef')}</div>
+            {prefs.showEnglish && englishUnder(card) && <div className="study-sub">{englishUnder(card)}</div>}
+            {prefs.showExample && example && <div className="study-example">{example}</div>}
           </div>
-          <div data-learn-word-text style={{ fontSize: 34, fontWeight: 500, letterSpacing: '-.02em' }}>{card.word}</div>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            {card.phonetic && <span className="card-meta">{card.phonetic}</span>}
-            <PronounceButtons word={card.word} />
-          </div>
-          {prefs.showImage && card.image && <img src={card.image} alt="" referrerPolicy="no-referrer" style={{ maxWidth: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 14, alignSelf: 'flex-start' }} />}
-          <div style={{ fontSize: 17, lineHeight: 1.4 }}>{meaning || t('vocab.noDef')}</div>
-          {prefs.showEnglish && englishUnder(card) && <div className="card-meta">{englishUnder(card)}</div>}
-          {prefs.showExample && example && <div style={{ fontSize: 14, color: 'var(--color-accent-300)', lineHeight: 1.5 }}>{example}</div>}
-        </div>
+        </section>
       )}
 
       {(phase === 'copy' || phase === 'show') && (
-        <div className="card elev-md" style={{ padding: 22, gap: 12 }}>
-          <div style={{ fontSize: 16, fontWeight: 500 }}>{t('ln.copyTitle')}</div>
-          <div className="card-meta">{t('ln.copySub')}</div>
-          <div className="card" style={{ padding: 14, gap: 8, background: 'var(--color-neutral-900)' }}>
-            <div style={{ fontSize: 15 }}>{meaning}</div>
-            {example && <div style={{ fontSize: 14 }}>{example}</div>}
+        <section className="study-card centre">
+          <span className="study-kicker">{t('ln.copyTitle')}</span>
+          <div className="study-sub" style={{ fontSize: 15 }}>{t('ln.copySub')}</div>
+          <div className="study-clue">
+            <div className="study-meaning">{meaning}</div>
+            {example && <div style={{ fontSize: 15, color: 'var(--color-accent-ink)' }}>{example}</div>}
           </div>
-          <div>{t('ln.answer')} <strong data-learn-answer style={{ fontSize: 24, color: 'var(--color-accent)' }}>{card.word}</strong></div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input ref={input} data-learn-input className="input" autoCapitalize="none" autoComplete="off" spellCheck={false} value={typed} placeholder={t('ln.copyPlaceholder')} aria-label={t('ln.copyTitle')} onChange={(e) => (setTyped(e.target.value), setError(null))} onKeyDown={onKey} style={{ flex: 1, minWidth: 160 }} />
-            <button type="button" className="btn btn-primary" data-learn-check disabled={!typed.trim()} onClick={check}>{t('ln.done')}</button>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <span className="study-sub" style={{ fontSize: 15 }}>{t('ln.answer')}</span>
+            <strong data-learn-answer className="study-word md" style={{ color: 'var(--color-accent)' }}>{card.word}</strong>
           </div>
+          {typing(t('ln.copyPlaceholder'), t('ln.copyTitle'), t('ln.done'), !typed.trim())}
           {alert}
-        </div>
+        </section>
       )}
 
       {phase === 'recall' && (
-        <div className="card elev-md" style={{ padding: 22, gap: 12 }}>
-          <div style={{ fontSize: 16, fontWeight: 500 }}>{t('ln.recallTitle')}</div>
-          <div className="card" style={{ padding: 14, gap: 8, background: 'var(--color-neutral-900)' }}>
-            <div data-learn-meaning style={{ fontSize: 16 }}>{meaning}</div>
-            <div className="card-meta">{card.pos}</div>
+        <section className="study-card centre">
+          <span className="study-kicker">{t('ln.recallTitle')}</span>
+          <div className="study-clue">
+            <div data-learn-meaning className="study-meaning">{meaning}</div>
+            {card.pos && <div className="study-sub" style={{ fontSize: 14 }}>{card.pos}</div>}
           </div>
-          {more && gapExample(card.word, card.example) && <div data-learn-example style={{ fontSize: 14, color: 'var(--color-accent-300)' }}>“{gapExample(card.word, card.example)}”</div>}
-          {hinted && <div data-hint style={{ fontSize: 18, letterSpacing: '.08em', fontFamily: 'monospace' }}>{hint(card.word)}</div>}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input ref={input} data-learn-input className="input" autoCapitalize="none" autoComplete="off" spellCheck={false} value={typed} placeholder={t('ln.yourAnswer')} aria-label={t('ln.recallTitle')} onChange={(e) => (setTyped(e.target.value), setError(null))} onKeyDown={onKey} style={{ flex: 1, minWidth: 160 }} />
-            <button type="button" className="btn btn-primary" data-learn-check disabled={busy || !typed.trim()} onClick={check}>{t('rev.check')}</button>
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {more && gapExample(card.word, card.example) && <div data-learn-example className="study-example" style={{ alignSelf: 'stretch' }}>“{gapExample(card.word, card.example)}”</div>}
+          {hinted && <div data-hint className="study-hint">{hint(card.word)}</div>}
+          {typing(t('ln.yourAnswer'), t('ln.recallTitle'), t('rev.check'), busy || !typed.trim())}
+          <div className="study-tools">
             {!hinted && <button type="button" className="btn btn-ghost" data-learn-hint onClick={() => (setHinted(true), input.current?.focus())}><i className="ph ph-lightbulb" />{t('rev.hint')}</button>}
             {!more && gapExample(card.word, card.example) && <button type="button" className="btn btn-ghost" data-learn-more-info onClick={() => setMore(true)}>{t('ln.more')}</button>}
             {wrong >= WRONG_BEFORE_ANSWER && <button type="button" className="btn btn-secondary" data-learn-show onClick={() => (clear(), setPhase('show'))}>{t('ln.showAnswer')}</button>}
           </div>
           {alert}
-        </div>
+        </section>
       )}
 
       {phase === 'choose' && (
-        <div data-learn-actions style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          <button type="button" className="btn btn-secondary" data-learn-skip onClick={skip}><i className="ph ph-x" />{t('ln.skip')}<kbd aria-hidden style={KBD}>←</kbd></button>
-          <button type="button" className="btn btn-primary" data-learn-start onClick={learn}><i className="ph ph-target" />{t('ln.learn')}<kbd aria-hidden style={KBD}>→</kbd></button>
-        </div>
+        <>
+          <div data-learn-actions className="study-actions">
+            <button type="button" className="btn btn-secondary" data-learn-skip onClick={skip}>{t('ln.skip')}<kbd aria-hidden className="study-kbd">←</kbd></button>
+            <button type="button" className="btn btn-primary" data-learn-start onClick={learn}>{t('ln.learn')}<kbd aria-hidden className="study-kbd">→</kbd></button>
+          </div>
+          <p className="study-note">{t('study2.learnNote')}</p>
+        </>
       )}
     </div>
   )

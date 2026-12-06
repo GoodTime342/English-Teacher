@@ -103,7 +103,7 @@ export type ImportReport = { added: number; existing: number; skipped: { row: nu
 /** A word of the app dictionary (the shared list) as the search shows it. */
 export type DictionaryWord = { id: number; word: string; pos: string; level: Level | '' /* '' = no CEFR level */; /** the level is an estimate (the word has none of its own) */ level_estimated?: boolean; level_source?: string; phonetic: string | null; definition: string; /** the meaning in Vietnamese, shown first; null until it has been made */ definition_vi?: string | null; example: string; image: string | null; in_my_list: boolean; /** what the learner chose when they added it: the meanings kept (null: all) and their own wording of the definition and the example */ my_senses?: number[] | null; my_definition?: string | null; my_example?: string | null; my_pos?: string | null; my_level?: string | null; my_image?: string | null }
 /** A word set (Vocabulary > Word sets): how many of its words the learner has put on their list, said they know, or has still to see. */
-export type PackSummary = { id: string; set: string; part: number; parts: number; title: string; title_vi: string; description: string; description_vi: string; source: string; license: string; url: string; total: number; added: number; known: number; left: number }
+export type PackSummary = { id: string; set: string; part: number; parts: number; title: string; title_vi: string; description: string; description_vi: string; source: string; license: string; url: string; total: number; added: number; known: number; left: number; /** a themed set's icon (Phosphor name) */ icon?: string | null; /** a themed set's levels, "A1-A2" */ band?: string | null; /** the first words of the package */ sample?: string[] }
 /** A set and the next word in it (null when the learner has been through it). */
 export type PackCard = { pack: PackSummary; word: DictionaryWord | null }
 /** How many of the words added lately have a picture (what the bell reports first). */
@@ -220,7 +220,9 @@ export type AdminLogItem = { admin: string; action: 'rename' | 'level' | 'suspen
 export type AdminKey = { name: string; group: string; label: string; set: boolean; source: 'admin' | 'env' | 'none'; last4: string; updated_at: string | null; custom: boolean; ignored: boolean; revealable: boolean }
 export type AdminKeys = { enabled: boolean; redeploy: boolean; items: AdminKey[] }
 export type AdminKeysSaved = AdminKeys & { saved?: string[]; cleared?: string; deploy: 'started' | 'cooldown' | 'not_configured' | 'rejected' | 'failed' }
-export type AdminOverview = { users: number; kinds: { google: number; password: number; guest: number }; new_7d: number; active_7d: number; feedback_new: number; feedback_total: number }
+export type AdminOverview = { users: number; kinds: { google: number; password: number; guest: number }; new_7d: number; active_7d: number; feedback_new: number; feedback_total: number; /** the last 30 days, oldest first */ days?: AdminDay[]; premium?: number; paid_30d?: { orders: number; amount: number } }
+export type AdminDay = { day: string; joined: number; active: number; minutes: number; reviews: number }
+export type AdminLogPage = { total: number; items: AdminLogItem[] }
 
 /** Someone in the arena, as others see them: never an email. */
 export type ArenaPerson = { id: string; name: string; avatar: string | null; frame: string; level: Level | ''; xp_level?: number }
@@ -266,5 +268,5 @@ export type OrderStatus = 'pending' | 'paid' | 'cancelled' | 'expired'
 export interface BillingProduct { id: string; name: string; amount: number; days: number }
 export interface BillingOrder { code: number; product: string; amount: number; premium_days: number; status: OrderStatus; created_at: string; paid_at: string | null }
 export type FreeUse = { used: number; limit: number }
-export interface BillingInfo { enabled: boolean; account: boolean; premium: boolean; premium_until: string | null; limits: { speak: FreeUse; pron: FreeUse; assistant: FreeUse; newword: FreeUse } | null; products: BillingProduct[]; orders: BillingOrder[] }
+export interface BillingInfo { enabled: boolean; account: boolean; premium: boolean; /** Premium comes with the admin role: nothing to buy */ admin?: boolean; premium_until: string | null; limits: { speak: FreeUse; pron: FreeUse; assistant: FreeUse; newword: FreeUse } | null; products: BillingProduct[]; orders: BillingOrder[] }
 export interface BillingOrderState { order: BillingOrder; premium: boolean; premium_until: string | null }

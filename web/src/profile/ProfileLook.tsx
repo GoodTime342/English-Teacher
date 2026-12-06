@@ -65,7 +65,7 @@ export function BuddyPicker({ user, onSetting }: Props) {
           <span style={{ display: 'block', fontSize: 14, fontWeight: 500 }}>{t('look.walk')}</span>
           <span style={{ display: 'block', fontSize: 12, color: 'var(--color-neutral-400)' }}>{t(narrow ? 'look.walkPhone' : 'look.walkSub')}</span>
         </span>
-        <span className="switch" style={{ background: picked && on ? 'var(--color-accent)' : 'var(--color-neutral-700)' }}><span style={{ left: picked && on ? 17 : 3 }} /></span>
+        <span className="switch" data-on={picked && on}><span /></span>
       </button>
     </div>
   )

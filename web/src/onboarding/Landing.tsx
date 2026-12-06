@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import Brand from '../ui/Brand'
+import Logo from '../ui/Logo'
 import { VERSION } from '../version'
 import { useI18n, type Key } from '../i18n'
 import Login from '../auth/Login'
@@ -21,6 +22,8 @@ const SCRIPT: Line[] = [
   { who: 'me', text: "I'd like it to go, please." },
   { who: 'ai', text: 'Perfect! That sounded very natural.', talk: 1600 },
 ]
+/** The pronunciation section's sound chart: a made-up attempt at "latte", one tile a sound. */
+const SOUNDS: { s: string; n: number; band: 'ok' | 'warn' | 'bad' }[] = [{ s: 'l', n: 90, band: 'ok' }, { s: 'æ', n: 38, band: 'bad' }, { s: 't', n: 70, band: 'warn' }, { s: 'eɪ', n: 84, band: 'ok' }]
 const SCENARIOS: [string, string][] = [['A1', 'Introducing yourself'], ['A2', 'Asking for directions'], ['B1', 'Ordering at a café'], ['B1', 'Booking a hotel'], ['B2', 'Job interview'], ['C1', 'Debating remote work'], ['A2', 'Shopping for clothes'], ['B2', 'Small talk at work'], ['C2', 'Negotiating a contract'], ['B1', 'Seeing a doctor']]
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 const WAVE = [0.9, 0.6, 1.1, 0.7, 1, 0.5, 0.8]
@@ -112,9 +115,9 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
   }, [])
 
   const steps = [
-    { n: '1', t: t('lp.step1'), d: t('lp.step1d'), bg: 'var(--color-accent-200)', fg: 'var(--color-accent-800)', rot: -1.5 },
-    { n: '2', t: t('lp.step2'), d: t('lp.step2d'), bg: 'var(--color-accent-2-200)', fg: 'var(--color-accent-2-800)', rot: 1.5 },
-    { n: '3', t: t('lp.step3'), d: t('lp.step3d'), bg: 'var(--color-accent)', fg: '#fff7ea', rot: -1.5 },
+    { n: '1', t: t('lp.step1'), d: t('lp.step1d'), rot: -1.5 },
+    { n: '2', t: t('lp.step2'), d: t('lp.step2d'), rot: 1.5 },
+    { n: '3', t: t('lp.step3'), d: t('lp.step3d'), rot: -1.5 },
   ]
   const fixes = [
     { pre: '', wrong: 'I want', post: ' a coffee, please.', right: "I'd like a coffee, please.", why: t('lp.why1'), delay: '0s' },
@@ -130,8 +133,9 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
           <nav className="lp-nav" aria-label="Parlavo">
             <a href="#how">{t('lp.navHow')}</a>
             <a href="#corrections">{t('lp.navCorrections')}</a>
-            <a href="#buddies">{t('lp.navBuddies')}</a>
+            <a href="#pron">{t('land2.navPron')}</a>
             <a href="#levels">{t('lp.navLevels')}</a>
+            <a href="#price">{t('land2.navPrice')}</a>
           </nav>
           <div className="lp-corner" data-landing-corner>
             <button type="button" className="topbar-btn" data-landing-lang={lang} aria-label={t('top.lang')} title={t('top.lang')} onClick={() => setLang(lang === 'en' ? 'vi' : 'en')}><i className="ph ph-translate" /><span className="topbar-code">{lang.toUpperCase()}</span></button>
@@ -148,29 +152,28 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
         </div>
       </header>
 
-      <section style={{ ...section, padding: '56px 32px 72px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,440px),1fr))', gap: 48, alignItems: 'center' }}>
+      <section className="lp-hero" style={{ ...section, padding: '48px 32px 72px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,440px),1fr))', gap: 48, alignItems: 'center' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 22, animation: 'lp-pop .7s ease-out both' }}>
-          <span className="tag tag-accent-2" style={{ width: 'fit-content', whiteSpace: 'nowrap' }}>{t('lp.heroTag')}</span>
-          <h1 style={{ margin: 0, fontSize: 'clamp(44px,6vw,76px)', lineHeight: 1.02 }}>{t('lp.heroTitle')}</h1>
-          <p style={{ margin: 0, fontSize: 19, lineHeight: 1.55, maxWidth: 500 }}>{t('lp.heroText')}</p>
+          <span className="lp-hero-tag">{t('lp.heroTag')}</span>
+          <h1 className="lp-hero-h1">{t('lp.heroTitle')}</h1>
+          <p className="lp-hero-text">{t('lp.heroText')}</p>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-primary" data-landing-test onClick={open('signup')} style={{ ...pill, padding: '14px 26px', fontSize: 16 }}>{t('lp.test')}</button>
-            <a href="#how" className="btn btn-secondary" style={{ ...pill, padding: '14px 26px', fontSize: 16, textDecoration: 'none' }}>{t('lp.see')}</a>
+            <button type="button" className="btn btn-primary btn-lg" data-landing-test onClick={open('signup')} style={pill}>{t('lp.test')}</button>
+            <a href="#how" className="btn btn-lg lp-btn-surface" style={{ ...pill, textDecoration: 'none' }}>{t('lp.see')}</a>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 14, color: 'var(--color-neutral-800)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 14, color: 'var(--color-text-2)' }}>
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 22 }} aria-hidden>
               {WAVE.map((d, i) => <span key={i} style={{ width: 4, height: 22, borderRadius: 2, background: 'var(--color-accent)', transformOrigin: 'bottom', animation: `lp-wavebar ${d}s ease-in-out infinite` }} />)}
             </div>
             {t('lp.always')}
           </div>
+          <span className="lp-muted" data-landing-free>{t('land2.free')}</span>
         </div>
 
-        <div style={{ position: 'relative', minHeight: 520, display: 'grid', placeItems: 'center' }} aria-hidden>
-          <div style={{ position: 'absolute', width: 'min(92%,460px)', aspectRatio: '1', background: 'var(--color-accent-2-200)', animation: 'lp-blob 12s ease-in-out infinite' }} />
-          <div style={{ position: 'absolute', width: 'min(110%,540px)', aspectRatio: '1', borderRadius: '50%', border: '2px dashed var(--color-accent-2-300)', animation: 'lp-spin 60s linear infinite' }} />
-          <div style={{ position: 'absolute', top: '8%', left: '2%', width: 56, height: 56, borderRadius: '50%', background: 'var(--color-accent-200)', animation: 'lp-float 5s ease-in-out infinite' }} />
-          <div style={{ position: 'absolute', bottom: '10%', right: '4%', width: 34, height: 34, borderRadius: '50%', background: 'var(--color-accent-2-300)', animation: 'lp-float 4s 1s ease-in-out infinite' }} />
-          <div ref={emma} style={{ position: 'relative', width: 'min(70%,300px)', animation: 'lp-float 3.4s ease-in-out infinite' }}>
+        <div className="lp-art" aria-hidden>
+          <div className="lp-art-blob" />
+          <div className="lp-art-ring" />
+          <div ref={emma} className="lp-art-pip">
             <svg viewBox="0 0 200 210" width="100%" style={{ display: 'block', overflow: 'visible' }}>
               <ellipse cx="100" cy="200" rx="50" ry="7" fill="var(--color-accent-2-800)" opacity=".18" />
               <g style={{ transform: `rotate(${lean}deg)`, transformOrigin: '100px 180px', transition: 'transform .45s cubic-bezier(.3,1.4,.5,1)' }}>
@@ -196,18 +199,25 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
               </g>
             </svg>
           </div>
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 10, padding: '4% 0', pointerEvents: 'none' }}>
-            {demo.map((m, i) => (
-              <div key={`${shown}-${i}`} style={{ alignSelf: m.who === 'me' ? 'flex-end' : 'flex-start', maxWidth: 'min(62%,290px)', padding: '12px 16px', borderRadius: 20, background: m.who === 'me' ? 'var(--color-accent)' : 'var(--color-surface)', color: m.who === 'me' ? '#fffaf2' : 'var(--color-text)', fontSize: 15, lineHeight: 1.45, boxShadow: 'var(--shadow-md)', animation: 'lp-pop .35s ease-out both' }}>
-                {m.text}
-                {m.fix && <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed var(--color-accent-300)', fontSize: 13, color: 'var(--color-accent-800)' }}>{t('lp.try')} <b>{m.fix}</b></div>}
-              </div>
-            ))}
-            {typing && (
-              <div style={{ alignSelf: 'flex-start', display: 'flex', gap: 5, padding: '14px 16px', borderRadius: 20, background: 'var(--color-surface)', boxShadow: 'var(--shadow-md)' }}>
-                {[0, 0.15, 0.3].map((d) => <span key={d} style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--color-accent-2-700)', animation: `lp-dot 1s ${d}s infinite` }} />)}
-              </div>
-            )}
+          <div className="lp-chat" data-landing-chat>
+            <div className="lp-chat-head"><span className="lp-chat-ava"><Logo size={26} /></span><b>{t('land2.chatWith')}</b></div>
+            <div className="lp-chat-body">
+              {demo.map((m, i) => (
+                <div key={`${shown}-${i}`} className={`lp-bub lp-bub-${m.who}`}>
+                  {m.text}
+                  {m.fix && <div className="lp-fix">{t('lp.try')} <b>{m.fix}</b></div>}
+                </div>
+              ))}
+              {typing && (
+                <div className="lp-bub lp-bub-ai lp-typing">
+                  {[0, 0.15, 0.3].map((d) => <span key={d} style={{ animation: `lp-dot 1s ${d}s infinite` }} />)}
+                </div>
+              )}
+            </div>
+            <div className="lp-chat-pron">
+              <span className="lp-chat-pron-k">{t('land2.pronScore')} · 82</span>
+              <span className="lp-chat-pron-s"><span className="ok">I'd like a</span> <span className="bad">latte</span><span className="ok">, please.</span></span>
+            </div>
           </div>
         </div>
       </section>
@@ -215,28 +225,30 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
       <div style={{ padding: '18px 0', background: 'var(--color-accent)', overflow: 'hidden', transform: 'rotate(-1.2deg)', margin: '0 -20px' }} aria-hidden>
         <div style={{ display: 'flex', gap: 14, width: 'max-content', animation: 'lp-marq 40s linear infinite' }}>
           {[...SCENARIOS, ...SCENARIOS].map(([l, s], i) => (
-            <span key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 18px', borderRadius: 999, background: 'var(--color-accent-700)', color: '#fff7ea', fontSize: 16, fontWeight: 600, whiteSpace: 'nowrap' }}>
-              <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 999, background: '#fff7ea', color: 'var(--color-accent-800)' }}>{l}</span>{s}
+            <span key={i} className="lp-marq-chip">
+              <span className="lp-marq-lv">{l}</span>{s}
             </span>
           ))}
         </div>
       </div>
 
-      <section id="how" data-reveal style={{ ...section, padding: '110px 32px 40px', display: 'flex', flexDirection: 'column', gap: 40 }}>
+      <div className="lp-band" style={{ marginTop: 56 }}>
+      <section id="how" data-reveal style={{ ...section, display: 'flex', flexDirection: 'column', gap: 40 }}>
         <div style={{ maxWidth: 620, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <h6 style={kicker}>{t('lp.howKicker')}</h6>
           <h2 style={h2}>{t('lp.howTitle')}</h2>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 24 }}>
           {steps.map((s) => (
-            <div key={s.n} className="card elev-sm lp-lift" style={{ padding: 28, gap: 14, borderRadius: 'var(--radius-lg)', ['--lp-rot' as string]: `${s.rot}deg` }}>
-              <div style={{ width: 64, height: 64, borderRadius: '50%', background: s.bg, display: 'grid', placeItems: 'center', fontFamily: 'var(--font-heading)', fontSize: 30, color: s.fg }}>{s.n}</div>
-              <div className="card-title" style={{ fontSize: 22 }}>{s.t}</div>
-              <div className="card-body" style={{ color: 'var(--color-text)' }}>{s.d}</div>
+            <div key={s.n} className="lp-step lp-lift" style={{ ['--lp-rot' as string]: `${s.rot}deg` }}>
+              <div className="lp-step-n">{s.n}</div>
+              <div className="lp-step-t">{s.t}</div>
+              <div className="lp-step-d">{s.d}</div>
             </div>
           ))}
         </div>
       </section>
+      </div>
 
       <section id="corrections" data-reveal style={{ ...section, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,420px),1fr))', gap: 48, alignItems: 'center' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 500 }}>
@@ -249,14 +261,28 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
             <span className="tag tag-neutral" style={{ whiteSpace: 'nowrap', width: 'fit-content' }}>{t('lp.tagNatural')}</span>
           </div>
         </div>
-        <div style={{ position: 'relative', padding: 36, borderRadius: 'var(--radius-lg)', background: 'var(--color-accent-100)', display: 'flex', flexDirection: 'column', gap: 14, overflow: 'hidden' }} aria-hidden>
-          <div style={{ position: 'absolute', right: -70, top: -70, width: 220, height: 220, borderRadius: '50%', background: 'var(--color-accent-200)' }} />
+        <div className="lp-fixes" aria-hidden>
+          <div className="lp-fixes-dot" />
           {fixes.map((f) => (
-            <div key={f.wrong} style={{ position: 'relative', background: 'var(--color-surface)', borderRadius: 20, padding: '16px 20px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ fontSize: 16 }}>{f.pre}<span style={{ background: 'linear-gradient(var(--color-accent),var(--color-accent)) no-repeat 0 55%', backgroundSize: '0 2px', color: 'var(--color-neutral-800)', animation: `lp-strike 4s ${f.delay} ease-in-out infinite` }}>{f.wrong}</span>{f.post}</div>
-              <div style={{ fontSize: 15, display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', animation: `lp-fixin 4s ${f.delay} ease-out infinite` }}><b style={{ color: 'var(--color-accent-800)' }}>→ {f.right}</b><span style={{ fontSize: 13, color: 'var(--color-neutral-800)' }}>{f.why}</span></div>
+            <div key={f.wrong} className="lp-fix-card">
+              <div style={{ fontSize: 16 }}>{f.pre}<span style={{ background: 'linear-gradient(var(--color-accent),var(--color-accent)) no-repeat 0 55%', backgroundSize: '0 2px', color: 'var(--color-bad)', animation: `lp-strike 4s ${f.delay} ease-in-out infinite` }}>{f.wrong}</span>{f.post}</div>
+              <div style={{ fontSize: 15, display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', animation: `lp-fixin 4s ${f.delay} ease-out infinite` }}><b style={{ color: 'var(--color-ok-ink)' }}>→ {f.right}</b><span style={{ fontSize: 13, color: 'var(--color-muted)' }}>{f.why}</span></div>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section id="pron" data-reveal style={{ ...section, paddingTop: 24, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,380px),1fr))', gap: 48, alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 500 }}>
+          <h6 style={kicker}>{t('land2.pronKicker')}</h6>
+          <h2 style={h2}>{t('land2.pronTitle')}</h2>
+          <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6 }}>{t('land2.pronText')}</p>
+        </div>
+        <div className="lp-sounds" aria-hidden>
+          <div className="lp-sounds-word"><span className="ok">l</span><span className="bad">a</span><span className="warn">tt</span><span className="ok">e</span><span className="lp-sounds-ipa">/ˈlæteɪ/</span></div>
+          <div className="lp-sounds-grid">
+            {SOUNDS.map((x) => <span key={x.s} className={`lp-sound ${x.band}`}><span className="lp-sound-s">{x.s}</span><b>{x.n}</b></span>)}
+          </div>
         </div>
       </section>
 
@@ -286,7 +312,7 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,170px),1fr))', gap: 14, alignItems: 'end' }}>
           {LEVELS.map((l, i) => (
-            <div key={l} className="lp-lift" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 20, borderRadius: 'var(--radius-lg)', background: i < 2 ? 'var(--color-accent-2-200)' : i < 4 ? 'var(--color-accent-200)' : i < 5 ? 'var(--color-accent)' : 'var(--color-accent-2-700)', color: i < 4 ? 'var(--color-text)' : '#fff7ea', minHeight: 170 + i * 26, justifyContent: 'flex-end' }}>
+            <div key={l} className={`lp-lift lp-lv lp-lv-${i < 2 ? 'a' : i < 4 ? 'b' : i < 5 ? 'c' : 'd'}`} style={{ minHeight: 170 + i * 26 }}>
               <span style={{ fontFamily: 'var(--font-heading)', fontSize: 40, lineHeight: 1 }}>{l}</span>
               <span style={{ fontSize: 15, fontWeight: 600 }}>{t(`level.${l}` as Key)}</span>
               <span style={{ fontSize: 14, lineHeight: 1.4 }}>{t(`lp.lv.${l}` as Key)}</span>
@@ -295,26 +321,49 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
         </div>
       </section>
 
-      <section data-reveal style={{ ...section, padding: '60px 32px 100px' }}>
-        <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 48, background: 'var(--color-accent-2-700)', color: '#fff7ea', padding: '64px 56px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,360px),1fr))', gap: 32, alignItems: 'center' }}>
-          <div style={{ position: 'absolute', left: -80, bottom: -120, width: 320, height: 320, borderRadius: '50%', background: 'var(--color-accent-2-600)', animation: 'lp-float 7s ease-in-out infinite' }} />
-          <div style={{ position: 'absolute', right: '30%', top: -60, width: 140, height: 140, borderRadius: '50%', background: 'var(--color-accent-2-800)', animation: 'lp-float 6s 1s ease-in-out infinite' }} />
+      <div className="lp-band">
+        <section id="price" data-reveal style={{ ...section, maxWidth: 960, display: 'flex', flexDirection: 'column', gap: 28 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center', textAlign: 'center' }}>
+            <h6 style={kicker}>{t('land2.priceKicker')}</h6>
+            <h2 style={h2}>{t('land2.priceTitle')}</h2>
+          </div>
+          <div className="lp-plans">
+            <div className="lp-plan" data-landing-plan="free">
+              <b className="lp-plan-name">{t('land2.freeName')}</b>
+              <span className="lp-plan-text">{t('land2.freeText')}</span>
+              <button type="button" className="btn btn-primary btn-lg" onClick={open('signup')} style={{ ...pill, marginTop: 'auto' }}>{t('lp.start')}</button>
+            </div>
+            <div className="lp-plan dark" data-landing-plan="premium">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><b className="lp-plan-name">{t('bill.planName')}</b><span className="lp-plan-badge">{t('bill.noRenew')}</span></div>
+              <ul className="lp-plan-perks">
+                {(['bill.perk1', 'bill.perk2', 'bill.perk3'] as const).map((k) => <li key={k}><i className="ph ph-check" aria-hidden />{t(k)}</li>)}
+              </ul>
+              <span className="lp-plan-text">{t('land2.premiumText')}</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section data-reveal style={{ ...section, padding: '80px 32px 100px' }}>
+        <div className="lp-cta">
+          <div className="lp-cta-dot one" />
+          <div className="lp-cta-dot two" />
           <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 18 }}>
             <h2 style={{ margin: 0, fontSize: 'clamp(36px,4.5vw,58px)', lineHeight: 1.02, color: '#fff7ea' }}>{t('lp.ctaTitle')}</h2>
             <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55, color: '#fff7ea' }}>{t('lp.ctaText')}</p>
-            <div><button type="button" className="btn" data-landing-cta onClick={open('signup')} style={{ ...pill, padding: '14px 26px', fontSize: 16, background: '#fff7ea', color: 'var(--color-accent-2-900)' }}>{t('lp.start')}</button></div>
+            <div><button type="button" className="btn btn-primary btn-lg" data-landing-cta onClick={open('signup')} style={pill}>{t('lp.start')}</button></div>
           </div>
           <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }} aria-hidden>
             <svg viewBox="0 0 100 100" width="200" style={{ animation: 'lp-float 3s ease-in-out infinite', overflow: 'visible' }}>
               <rect x="16" y="10" width="70" height="60" rx="30" fill="#fff7ea" />
               <path d="M16 40 V86 Q16 95 25 91 L42 79 V40 Z" fill="#fff7ea" />
-              <circle cx="54" cy="40" r="13" fill="var(--color-accent-2-700)" style={{ transformOrigin: '54px 40px', animation: 'lp-counter 1.1s ease-in-out infinite' }} />
+              <circle cx="54" cy="40" r="13" fill="#201e1d" style={{ transformOrigin: '54px 40px', animation: 'lp-counter 1.1s ease-in-out infinite' }} />
             </svg>
           </div>
         </div>
       </section>
 
-      <footer style={{ maxWidth: 1200, margin: '0 auto', padding: '0 32px 40px', display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', fontSize: 14, color: 'var(--color-neutral-800)' }}>
+      <footer className="lp-foot" style={{ maxWidth: 1200, margin: '0 auto', padding: '24px 32px 40px', display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', fontSize: 14, color: 'var(--color-neutral-800)' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{t('lp.rights')} <span className="ver" title={`Version ${VERSION}`} data-version>v{VERSION}</span></span>
         <div style={{ display: 'flex', gap: 20 }}><a href="#">{t('lp.privacy')}</a><a href="#">{t('lp.terms')}</a><a href="#">{t('lp.contact')}</a></div>
       </footer>

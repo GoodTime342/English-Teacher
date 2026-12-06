@@ -5,7 +5,7 @@ import { useI18n, type Key } from '../i18n'
 import Modal from '../ui/Modal'
 import { NAME_RE, formatVariables, parseVariables } from './pasteVariables'
 import Segmented from '../ui/Segmented'
-import type { AdminFeedback, AdminFeedbackPage, AdminKey, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminPerson, AdminUserRow, FeedbackStatus } from '../types'
+import type { AdminDay, AdminFeedback, AdminFeedbackPage, AdminKey, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOverview, AdminPerson, AdminUserRow, FeedbackStatus } from '../types'
 
 type Tab = 'overview' | 'feedback' | 'users' | 'log' | 'keys'
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
@@ -21,7 +21,7 @@ export default function Admin({ backend, sub, onSub }: { backend: Backend; sub: 
   const tab: Tab = sub === 'overview' || sub === 'users' || sub === 'log' || sub === 'keys' ? sub : 'feedback' // the tab is in the address (/admin/users)
   const setTab = (v: Tab) => onSub(v === 'feedback' ? null : v)
   return (
-    <div data-admin style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 860 }}>
+    <div data-admin style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 1100 }}>
       <h1 style={{ margin: 0 }}>{t('adm.title')}</h1>
       <div className="card-meta">{t('adm.privacy')}</div>
       <Segmented label={t('adm.title')} value={tab} onChange={setTab} options={[{ value: 'feedback', label: t('adm.feedback') }, { value: 'overview', label: t('adm.overview') }, { value: 'users', label: t('adm.users') }, { value: 'log', label: t('adm.tabLog') }, { value: 'keys', label: t('adm.tabKeys') }]} />
@@ -42,16 +42,63 @@ function Overview({ backend }: { backend: Backend }) {
   useEffect(() => { backend.adminOverview().then(setO, () => setFailed(true)) }, [backend])
   if (failed) return <p role="alert" style={{ color: 'var(--color-danger)' }}>{t('adm.failed')}</p>
   if (!o) return <p className="card-meta">{t('common.loading')}</p>
-  const tiles: [string, number][] = [[t('adm.tUsers'), o.users], [t('adm.tActive'), o.active_7d], [t('adm.tNew'), o.new_7d], [t('adm.tFeedbackNew'), o.feedback_new], [t('adm.tFeedback'), o.feedback_total], [t('adm.kindGoogle'), o.kinds.google], [t('adm.kindPassword'), o.kinds.password], [t('adm.kindGuest'), o.kinds.guest]]
+  const vnd = (n: number) => `${n.toLocaleString('vi-VN')} đ`
+  const tiles: [string, string | number, string?][] = [
+    [t('adm.tUsers'), o.users], [t('adm.tActive'), o.active_7d], [t('adm.tNew'), o.new_7d], [t('adm.tPremium'), o.premium ?? 0],
+    [t('adm.tRevenue'), vnd(o.paid_30d?.amount ?? 0), t('adm.tOrders', { n: o.paid_30d?.orders ?? 0 })], [t('adm.tFeedbackNew'), o.feedback_new, t('adm.tFeedbackAll', { n: o.feedback_total })],
+  ]
+  const days = o.days ?? []
+  const kinds: [Key, number, string][] = [['adm.kindGoogle', o.kinds.google, 'var(--color-accent)'], ['adm.kindPassword', o.kinds.password, 'var(--color-ok)'], ['adm.kindGuest', o.kinds.guest, 'var(--color-sunk-strong, #d9c9ae)']]
   return (
-    <div data-admin-overview style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 12 }}>
-      {tiles.map(([label, n]) => (
-        <div key={label} className="card" style={{ padding: 14, gap: 4 }}>
-          <div style={{ fontSize: 28, fontWeight: 600 }}>{n}</div>
-          <div className="card-meta">{label}</div>
+    <div data-admin-overview className="adm-dash">
+      <div className="adm-tiles">
+        {tiles.map(([label, n, sub]) => (
+          <div key={label} className="adm-tile">
+            <div className="adm-tile-n">{n}</div>
+            <div className="card-meta">{label}</div>
+            {sub && <div className="adm-tile-sub">{sub}</div>}
+          </div>
+        ))}
+      </div>
+      {days.length > 0 && (
+        <div className="adm-charts">
+          <DayChart days={days} pick={(d) => d.active} title={t('adm.chActive')} color="var(--color-accent)" />
+          <DayChart days={days} pick={(d) => d.joined} title={t('adm.chJoined')} color="var(--color-ok)" />
+          <DayChart days={days} pick={(d) => d.minutes} title={t('adm.chMinutes')} color="#4a56e2" />
+          <DayChart days={days} pick={(d) => d.reviews} title={t('adm.chReviews')} color="#c8902a" />
         </div>
-      ))}
+      )}
+      <section className="adm-panel" aria-label={t('adm.chKinds')}>
+        <h3>{t('adm.chKinds')}</h3>
+        <div className="adm-stack" role="img" aria-label={kinds.map(([k, n]) => `${t(k)} ${n}`).join(', ')}>
+          {kinds.map(([k, n, c]) => n > 0 && <span key={k} style={{ flex: n, background: c }} />)}
+        </div>
+        <div className="adm-legend">{kinds.map(([k, n, c]) => <span key={k}><i style={{ background: c }} />{t(k)} <b>{n}</b> · {o.users ? Math.round((n / o.users) * 100) : 0}%</span>)}</div>
+      </section>
     </div>
+  )
+}
+
+/** One number a day for the last 30 days, as bars: the total and the busiest day above, the first and last dates below, each day's value on hover. */
+function DayChart({ days, pick, title, color }: { days: AdminDay[]; pick: (d: AdminDay) => number; title: string; color: string }) {
+  const { locale } = useI18n()
+  const values = days.map(pick)
+  const max = Math.max(1, ...values)
+  const total = values.reduce((a, b) => a + b, 0)
+  const label = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
+  return (
+    <section className="adm-panel" aria-label={title}>
+      <div className="adm-panel-head"><h3>{title}</h3><span><b>{total.toLocaleString(locale)}</b> · 30d</span></div>
+      <div className="adm-bars" role="img" aria-label={`${title}: ${days.map((d, i) => `${label(d.day)} ${values[i]}`).join(', ')}`}>
+        <span className="adm-max">{max}</span>
+        {days.map((d, i) => (
+          <span key={d.day} className="adm-bar" title={`${label(d.day)}: ${values[i]}`}>
+            <span style={{ height: `${(values[i] / max) * 100}%`, background: color }} />
+          </span>
+        ))}
+      </div>
+      <div className="adm-axis"><span>{label(days[0].day)}</span><span>{label(days[days.length - 1].day)}</span></div>
+    </section>
   )
 }
 
@@ -264,23 +311,41 @@ function UserEditor({ backend, user, onClose, onChanged, onDeleted }: { backend:
   )
 }
 
+const LOG_PAGE = 50
+
 function ActionLog({ backend }: { backend: Backend }) {
   const { t, locale } = useI18n()
-  const [items, setItems] = useState<AdminLogItem[] | null>(null)
+  const [page, setPage] = useState<AdminLogPage | null>(null)
+  const [offset, setOffset] = useState(0)
   const [failed, setFailed] = useState(false)
-  useEffect(() => { backend.adminLog().then(setItems, () => setFailed(true)) }, [backend])
+  useEffect(() => { backend.adminLog(offset, LOG_PAGE).then(setPage, () => setFailed(true)) }, [backend, offset])
   if (failed) return <p role="alert" style={{ color: 'var(--color-danger)' }}>{t('adm.failed')}</p>
-  if (!items) return <p className="card-meta">{t('common.loading')}</p>
-  if (items.length === 0) return <p className="card-meta" data-admin-empty>{t('adm.logEmpty')}</p>
+  if (!page) return <p className="card-meta">{t('common.loading')}</p>
+  if (page.total === 0) return <p className="card-meta" data-admin-empty>{t('adm.logEmpty')}</p>
+  const pages = Math.ceil(page.total / LOG_PAGE)
+  const at = Math.floor(offset / LOG_PAGE) + 1
+  const pager = (
+    <div className="adm-pager" data-log-pager>
+      <span className="card-meta">{t('adm.logRange', { from: offset + 1, to: Math.min(offset + LOG_PAGE, page.total), total: page.total })}</span>
+      <button type="button" className="btn btn-secondary btn-sm" data-log-prev disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - LOG_PAGE))} aria-label={t('adm.prev')}><i className="ph ph-caret-left" /></button>
+      <span className="adm-pager-n">{at} / {pages}</span>
+      <button type="button" className="btn btn-secondary btn-sm" data-log-next disabled={at >= pages} onClick={() => setOffset(offset + LOG_PAGE)} aria-label={t('adm.next')}><i className="ph ph-caret-right" /></button>
+    </div>
+  )
   return (
-    <ul data-admin-log style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {items.map((i, n) => (
-        <li key={n} className="card" style={{ padding: '10px 14px', gap: 2, fontSize: 14 }}>
-          <span>{t('adm.logLine', { admin: i.admin, action: t(`adm.act.${i.action}` as Key), target: i.target })}{i.detail && i.action !== 'delete' && i.action !== 'suspend' && i.action !== 'restore' ? ` → ${i.detail}` : ''}</span>
-          <span className="card-meta">{new Date(i.at).toLocaleString(locale)}</span>
-        </li>
-      ))}
-    </ul>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {pager}
+      <ul data-admin-log className="adm-log">
+        {page.items.map((i, n) => (
+          <li key={`${offset}-${n}`} data-log-action={i.action}>
+            <span className="adm-log-when">{new Date(i.at).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}</span>
+            <span className={`adm-log-act adm-act-${i.action}`}>{t(`adm.act.${i.action}` as Key)}</span>
+            <span className="adm-log-what">{t('adm.logLine', { admin: i.admin, action: t(`adm.act.${i.action}` as Key), target: i.target })}{i.detail && i.action !== 'delete' && i.action !== 'suspend' && i.action !== 'restore' ? ` → ${i.detail}` : ''}</span>
+          </li>
+        ))}
+      </ul>
+      {pages > 1 && pager}
+    </div>
   )
 }
 

@@ -45,7 +45,10 @@ def _aware(d: datetime) -> datetime:
 
 
 def is_premium(user: User, at: datetime | None = None) -> bool:
-    return user.premium_until is not None and _aware(user.premium_until) > (at or now())
+    """A paid month that has not run out, or an admin (who always has every feature, with nothing to buy)."""
+    from .admin import is_admin  # here, not at the top: admin is a small module, but keep billing importable on its own
+
+    return is_admin(user) or (user.premium_until is not None and _aware(user.premium_until) > (at or now()))
 
 
 def fulfil(db: Db, order: PaymentOrder) -> bool:
