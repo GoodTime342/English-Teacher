@@ -80,11 +80,11 @@ export default function Billing({ backend }: { backend: Backend }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }} data-billing>
-      <div>
-        <h6 style={{ color: A, margin: '0 0 8px' }}>{t('bill.kicker')}</h6>
-        <h1 style={{ margin: 0 }}>{t('bill.title')}</h1>
-        <p style={{ color: MUTED, marginTop: 6 }}>{t('bill.sub')}</p>
-      </div>
+      <header className="page-head">
+        <div className="kicker">{t('bill.kicker')}</div>
+        <h1>{t('bill.title')}</h1>
+        <p>{t('bill.sub')}</p>
+      </header>
 
       {back && (
         <div className="card elev-sm" role="status" data-billing-result style={{ padding: 16, gap: 8 }}>
@@ -110,36 +110,40 @@ export default function Billing({ backend }: { backend: Backend }) {
       {b.enabled && !b.account && <p style={{ color: MUTED, margin: 0 }} data-billing-guest>{t('bill.needAccount')}</p>}
       {problem && <p role="alert" style={{ color: 'var(--color-danger)', margin: 0 }}>{t(problem)}</p>}
 
-      <div className="card elev-sm" style={{ padding: 16, gap: 4, maxWidth: 480 }}>
-        <div className="card-kicker">Premium</div>
-        <div style={{ fontWeight: 600, marginTop: 8 }}>{b.premium && b.premium_until ? t('bill.premiumOn', { date: date(b.premium_until) }) : t('bill.premiumOff')}</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'stretch' }}>
+        <section className="card elev-sm" style={{ flex: '1 1 340px', padding: 24, gap: 14 }} aria-label={t('bill.freeToday')}>
+          <div className="section-head">
+            <h3>{b.limits ? t('bill.freeToday') : 'Premium'}</h3>
+            {b.premium && <span className="tag tag-ok"><i className="ph-fill ph-crown" />Premium</span>}
+          </div>
+          <div style={{ fontWeight: 600 }}>{b.premium && b.premium_until ? t('bill.premiumOn', { date: date(b.premium_until) }) : t('bill.premiumOff')}</div>
+          {b.limits && <UsageBars limits={b.limits} />}
+        </section>
+
+        {plan && (
+          <section className="plan-card" data-product={plan.id} aria-label={t('bill.planName')}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <b style={{ fontSize: 20 }}>{t('bill.planName')}</b>
+              <span className="plan-badge">{t('bill.noRenew')}</span>
+            </div>
+            <div style={{ fontFamily: 'var(--font-heading)', fontSize: 44, lineHeight: 1.05 }}>{vnd(plan.amount)}</div>
+            <ul className="plan-perks">
+              {(['bill.perk1', 'bill.perk2', 'bill.perk3'] as const).map((k) => <li key={k}><i className="ph ph-check" />{t(k)}</li>)}
+            </ul>
+            <button type="button" className="btn btn-lg plan-btn" disabled={!canPay || busy !== null} onClick={() => buy(plan)}>{busy === plan.id ? t('bill.paying') : b.premium ? t('bill.extend') : t('bill.subscribe')}</button>
+            <span style={{ fontSize: 13, opacity: 0.8 }}>{t('bill.planText')}</span>
+          </section>
+        )}
       </div>
 
-      {b.limits && (
-        <div className="card elev-sm" style={{ padding: 16, gap: 10, maxWidth: 480 }}>
-          <div className="card-kicker">{t('bill.freeToday')}</div>
-          <UsageBars limits={b.limits} />
-        </div>
-      )}
-
-      {plan && (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div className="card elev-sm" style={{ padding: 16, gap: 8, maxWidth: 480 }} data-product={plan.id}>
-            <div style={{ fontSize: 20, fontWeight: 700 }}>{t('bill.planName')}</div>
-            <div style={{ fontSize: 18 }}>{vnd(plan.amount)}</div>
-            <p style={{ color: MUTED, margin: 0 }}>{t('bill.planText')}</p>
-            <button type="button" className="btn btn-primary" disabled={!canPay || busy !== null} onClick={() => buy(plan)}>{busy === plan.id ? t('bill.paying') : b.premium ? t('bill.extend') : t('bill.subscribe')}</button>
-          </div>
-        </section>
-      )}
-
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <h3 style={{ margin: 0 }}>{t('bill.history')}</h3>
-        {b.orders.length === 0 && <p style={{ color: MUTED, margin: 0 }}>{t('bill.noHistory')}</p>}
+      <section className="card elev-sm" style={{ padding: 24, gap: 8 }}>
+        <h3 style={{ margin: '0 0 6px', font: '700 17px var(--font-body)' }}>{t('bill.history')}</h3>
+        {b.orders.length === 0 && <p className="card-meta" style={{ margin: 0 }}>{t('bill.noHistory')}</p>}
         {b.orders.length > 0 && (
-          <table data-payments>
+          <div style={{ overflowX: 'auto' }}>
+          <table data-payments className="table">
             <thead>
-              <tr style={{ color: MUTED, textAlign: 'left' }}>
+              <tr>
                 <th>{t('bill.col.what')}</th>
                 <th>{t('bill.col.amount')}</th>
                 <th>{t('bill.col.ref')}</th>
@@ -151,12 +155,13 @@ export default function Billing({ backend }: { backend: Backend }) {
                 <tr key={o.code}>
                   <td>{t('bill.days', { n: o.premium_days })}</td>
                   <td>{vnd(o.amount)}</td>
-                  <td data-order-ref style={{ fontVariantNumeric: 'tabular-nums' }}>{transferNote(o.code)}</td>
+                  <td data-order-ref style={{ fontVariantNumeric: 'tabular-nums', fontFamily: 'ui-monospace, monospace' }}>{transferNote(o.code)}</td>
                   <td style={{ color: MUTED }}>{o.paid_at ? dateTime(o.paid_at) : ''}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
     </div>

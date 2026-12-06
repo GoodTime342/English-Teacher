@@ -53,20 +53,19 @@ export default function News({ backend, user, open, setOpen, onSetting, onAddOwn
 
   if (open !== null) return <NewsReader backend={backend} id={open} onAddOwn={onAddOwn} onBack={() => (setOpen(null), load())} />
 
-  const chip = (on: boolean) => ({ cursor: 'pointer', padding: '6px 12px', borderRadius: 999, border: 0, font: '500 13px var(--font-body)', color: on ? 'var(--color-accent)' : 'inherit', background: 'transparent', boxShadow: on ? 'inset 0 0 0 1.5px var(--color-accent)' : 'inset 0 0 0 1px var(--color-divider)' }) as const
 
   return (
     <div data-news style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div>
-        <h6 style={{ color: 'var(--color-accent)', margin: '0 0 8px' }}>{t('news.kicker')}</h6>
-        <h1 style={{ margin: 0 }}>{t('news.title')}</h1>
-      </div>
+      <header className="page-head">
+        <div className="kicker">{t('news.kicker')}</div>
+        <h1>{t('news.title')}</h1>
+      </header>
 
-      <div className="card elev-sm" style={{ padding: 14, gap: 12 }}>
+      <div className="card elev-sm" style={{ padding: 20, gap: 14 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 13, fontWeight: 500 }}>{t('news.myTopics')} <span className="card-meta">{mine.length ? '' : t('news.allTopics')}</span></div>
+          <div style={{ fontSize: 14, fontWeight: 700 }}>{t('news.myTopics')} <span className="card-meta">{mine.length ? '' : t('news.allTopics')}</span></div>
           <div role="group" aria-label={t('news.myTopics')} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {topics.map((x) => <button key={x.id} type="button" data-topic={x.id} aria-pressed={mine.includes(x.id)} onClick={() => toggleTopic(x.id)} style={chip(mine.includes(x.id))}>{lang === 'vi' ? x.vi : x.en}</button>)}
+            {topics.map((x) => <button key={x.id} type="button" data-topic={x.id} aria-pressed={mine.includes(x.id)} onClick={() => toggleTopic(x.id)} className="pill">{lang === 'vi' ? x.vi : x.en}</button>)}
             {mine.length > 0 && <button type="button" className="btn btn-ghost" data-topics-clear onClick={() => onSetting({ news_topics: [] })} style={{ padding: '4px 10px' }}>{t('news.clearTopics')}</button>}
           </div>
         </div>
@@ -78,15 +77,15 @@ export default function News({ backend, user, open, setOpen, onSetting, onAddOwn
         )}
         <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontSize: 13, fontWeight: 500 }}>{t('news.level')}</div>
+            <div style={{ fontSize: 14, fontWeight: 700 }}>{t('news.level')}</div>
             <div role="group" aria-label={t('news.level')} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {LEVELS.map((l) => <button key={l} type="button" data-level={l} aria-pressed={levels.includes(l)} onClick={() => toggleLevel(l)} style={chip(levels.includes(l))}>{l}{l === user.level ? ' ★' : ''}</button>)}
+              {LEVELS.map((l) => <button key={l} type="button" data-level={l} aria-pressed={levels.includes(l)} onClick={() => toggleLevel(l)} className="pill">{l}{l === user.level ? ' ★' : ''}</button>)}
             </div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontSize: 13, fontWeight: 500 }}>{t('news.time')}</div>
+            <div style={{ fontSize: 14, fontWeight: 700 }}>{t('news.time')}</div>
             <div role="group" aria-label={t('news.time')} style={{ display: 'flex', gap: 6 }}>
-              {MINUTES.map((m) => <button key={m} type="button" data-minutes={m} aria-pressed={maxMinutes === m} onClick={() => setMaxMinutes(m)} style={chip(maxMinutes === m)}>{m === 0 ? t('news.anyTime') : t('news.upTo', { n: m })}</button>)}
+              {MINUTES.map((m) => <button key={m} type="button" data-minutes={m} aria-pressed={maxMinutes === m} onClick={() => setMaxMinutes(m)} className="pill">{m === 0 ? t('news.anyTime') : t('news.upTo', { n: m })}</button>)}
             </div>
           </div>
         </div>
@@ -95,22 +94,22 @@ export default function News({ backend, user, open, setOpen, onSetting, onAddOwn
       {failed && <div role="alert" style={{ color: 'var(--color-danger)', fontSize: 13 }}>{t('news.failed')} <button className="btn btn-ghost" onClick={() => load()}>{t('common.tryAgain')}</button></div>}
       {!items && !failed && <p style={{ color: 'var(--color-neutral-400)' }}>{t('common.loading')}</p>}
       {items && items.length === 0 && (
-        <div data-news-empty className="card-meta">{refreshing ? t('news.gathering') : mine.length || levels.length || maxMinutes ? t('news.nothing') : t('news.none')}</div>
+        <div data-news-empty className="card empty empty-center"><i className="ph ph-newspaper" />{refreshing ? t('news.gathering') : mine.length || levels.length || maxMinutes ? t('news.nothing') : t('news.none')}{(mine.length > 0 || levels.length > 0 || maxMinutes > 0) && <button type="button" className="btn btn-secondary" onClick={() => (onSetting({ news_topics: [] }), setLevels([]), setMaxMinutes(0))}>{t('news.clearFilters')}</button>}</div>
       )}
       <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
         {items?.map((a) => (
-          <button key={a.id} type="button" className="card elev-sm hovercard" data-article={a.id} data-kind={a.kind} onClick={() => setOpen(a.id)} style={{ padding: 0, textAlign: 'left', gap: 0, overflow: 'hidden', cursor: 'pointer', border: 0, color: 'inherit', justifyContent: 'flex-start' }}>
-            {a.image && <img src={a.image} alt="" loading="lazy" referrerPolicy="no-referrer" style={{ width: '100%', height: 130, objectFit: 'cover' }} />}
-            <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <button key={a.id} type="button" className="card elev-sm news-card" data-article={a.id} data-kind={a.kind} onClick={() => setOpen(a.id)} style={{ padding: 0, textAlign: 'left', gap: 0, overflow: 'hidden', cursor: 'pointer', border: 0, color: 'inherit', justifyContent: 'flex-start' }}>
+            {a.image && <img src={a.image} alt="" loading="lazy" referrerPolicy="no-referrer" style={{ width: '100%', height: 150, objectFit: 'cover' }} />}
+            <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span className="tag tag-neutral" data-card-level>{a.level}</span>
+                <span className="lvl" data-card-level>{a.level}</span>
                 <span className="card-meta" data-card-minutes>{t('news.min', { n: a.minutes })}</span>
                 {a.new_words > 0 && <span className="tag tag-accent" data-card-new>{t('news.newWords', { n: a.new_words })}</span>}
                 {a.kind === 'brief' && !a.has_body && <span className="card-meta" data-card-brief>{t('news.brief')}</span>}
               </div>
-              <div style={{ fontSize: 16, fontWeight: 500, lineHeight: 1.3 }}>{lang === 'vi' && a.title_vi ? a.title_vi : a.title}</div>
+              <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>{lang === 'vi' && a.title_vi ? a.title_vi : a.title}</div>
               <div className="card-meta" style={{ lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.summary}</div>
-              <div className="card-meta" style={{ fontSize: 11 }}>{a.source_name} · {topicName(a.topic)} · {shortAgo(a.published_at, Date.now(), locale)}</div>
+              <div className="card-meta" style={{ fontSize: 12 }}>{a.source_name} · {topicName(a.topic)} · {shortAgo(a.published_at, Date.now(), locale)}</div>
             </div>
           </button>
         ))}

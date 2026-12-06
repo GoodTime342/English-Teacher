@@ -7,6 +7,7 @@ import LangSwitch from '../ui/LangSwitch'
 import { BadgeGrid, StreakCard } from '../progress/Achievements'
 import { useBadgeText } from '../progress/useBadgeText'
 import { EmmaFace } from '../chat/Emma'
+import Avatar from '../profile/Avatar'
 import Ring from '../ui/Ring'
 import { greetKey } from './greeting'
 import { useBuddyWalk } from '../profile/useBuddyWalk'
@@ -46,14 +47,6 @@ import type { MockSession } from '../auth/session'
 import { LEVELS, type Level, type Scenario, type SessionResult, type Settings as UserSettings, type User, type VocabWord } from '../types'
 import { levelText, levelTitle } from '../vocab/levelText'
 
-const A = 'var(--color-accent)'
-const heading = (kicker: string, title: string, sub?: string) => (
-  <div>
-    <h6 style={{ color: A, margin: '0 0 8px' }}>{kicker}</h6>
-    <h1 style={{ margin: 0 }}>{title}</h1>
-    {sub && <p style={{ color: 'var(--color-neutral-400)', marginTop: 6 }}>{sub}</p>}
-  </div>
-)
 const stack: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 20 }
 
 /** The colour band of a scenario card, by level: a tint and a deeper shape on it. */
@@ -427,11 +420,16 @@ export function Vocab({ backend, addWord, settings, onSetting, sub, onSub }: Com
 
   return (
     <div style={stack}>
-      {heading(t('vocab.kicker', { n: dueNow.length }), t('vocab.title'))}
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        {view === 'home' ? <span /> : <button className="btn btn-ghost" data-vocab-back onClick={() => (setView('home'), setQueue(null), setSrsNote(null))} style={{ paddingLeft: 8 }}><i className="ph ph-arrow-left" />{t('vh.back')}</button>}
-        {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
-      </div>
+      {view !== 'learn' && view !== 'cards' && (
+        <header className="page-head" style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+          <div>
+            <div className="kicker">{t('vocab.kicker', { n: dueNow.length })}</div>
+            <h1>{t('vocab.title')}</h1>
+          </div>
+          {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
+        </header>
+      )}
+      {view !== 'home' && view !== 'learn' && <button className="btn btn-ghost" data-vocab-back onClick={() => (setView('home'), setQueue(null), setSrsNote(null))} style={{ alignSelf: 'flex-start', paddingLeft: 8 }}><i className={`ph ${view === 'cards' ? 'ph-x' : 'ph-arrow-left'}`} />{t('vh.back')}</button>}
       {adding && <WordsPanel key={prefill.n} backend={backend} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} initialWord={prefill.word} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), reload())} />}
       {view === 'quiz' && (
         <Quiz backend={backend} words={words.filter((w) => w.status !== 'new')} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('home'), setQueue(null))} />
@@ -448,18 +446,22 @@ export function Vocab({ backend, addWord, settings, onSetting, sub, onSub }: Com
         <div className="card elev-md" style={{ padding: 28, gap: 14, minHeight: 260, justifyContent: 'center' }}>
           {!card ? (
             <>
-              <div style={{ fontSize: 24, fontWeight: 500 }}>{t('vocab.caughtUp')}</div>
-              <div style={{ color: 'var(--color-neutral-400)' }}>{t('vocab.caughtUpSub')}</div>
-              {more > 0 && <button className="btn btn-primary" data-review-more style={{ alignSelf: 'flex-start' }} onClick={() => (setQueue(sessionQueue(dueNow, prefs)), setReviewN((n) => n + 1))}>{t('vh.more', { n: more })}</button>}
+              <i className="ph-fill ph-check-circle" style={{ fontSize: 44, color: 'var(--color-ok)' }} />
+              <h2 style={{ margin: 0, fontSize: 28 }}>{t('vocab.caughtUp')}</h2>
+              <div style={{ color: 'var(--color-text-2)' }}>{t('vocab.caughtUpSub')}</div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                {more > 0 && <button className="btn btn-primary" data-review-more onClick={() => (setQueue(sessionQueue(dueNow, prefs)), setReviewN((n) => n + 1))}>{t('vh.more', { n: more })}</button>}
+                <button className="btn btn-secondary" onClick={() => (setView('home'), setQueue(null), setSrsNote(null))}>{t('vh.back')}</button>
+              </div>
             </>
           ) : (
             <>
-              {srsNote && <div data-srs-note role="status" style={{ fontSize: 12, color: 'var(--color-accent-300)' }}>{t('srs.note', { word: srsNote.word, level: srsNote.level, when: wait(srsNote.minutes) })}</div>}
+              {srsNote && <div data-srs-note role="status" style={{ fontSize: 13, color: 'var(--color-accent-ink)' }}>{t('srs.note', { word: srsNote.word, level: srsNote.level, when: wait(srsNote.minutes) })}</div>}
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span className="tag tag-accent" title={levelTitle(card, t('level.estimated'), t('level.estimatedAi'))}>{levelText(card)}</span>
-                <span data-card-srs={card.srs_level ?? 0} title={t(`srs.d${Math.max(1, card.srs_level ?? 0)}` as Key)} style={{ display: 'inline-flex', gap: 3, alignItems: 'center', fontSize: 12, color: 'var(--color-neutral-400)' }}>
-                  {[1, 2, 3, 4, 5, 6].map((n) => <i key={n} style={{ width: 7, height: 7, borderRadius: '50%', background: n <= (card.srs_level ?? 0) ? 'var(--color-accent)' : 'var(--color-neutral-700)' }} />)}
-                  <span style={{ marginLeft: 4 }}>{t(`srs.l${card.srs_level ?? 0}` as Key)}</span>
+                <span data-card-srs={card.srs_level ?? 0} title={t(`srs.d${Math.max(1, card.srs_level ?? 0)}` as Key)} className="mem-steps">
+                  {[1, 2, 3, 4, 5, 6].map((n) => <i key={n} data-on={n <= (card.srs_level ?? 0)} />)}
+                  <span style={{ marginLeft: 6 }}>{t(`srs.l${card.srs_level ?? 0}` as Key)}</span>
                 </span>
               </div>
               {(!card.image || card.image_auto) && data.picture_search && <button className="btn btn-ghost" data-find-picture style={{ alignSelf: 'flex-start' }} onClick={() => setFinding(card)}><i className="ph ph-magnifying-glass" />{t(card.image ? 'pic.another' : 'pic.find')}</button>}
@@ -485,56 +487,69 @@ export function Progress({ backend }: Common) {
   const top = Math.max(1, ...data.week.map((d) => d.minutes))
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
   const weekday = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString(locale, { weekday: 'short' })
+  const cur = data.levels.findIndex((l) => l.state === 'current')
+  const now = cur >= 0 ? data.levels[cur] : null
+  const nextLevel = cur >= 0 ? data.levels[cur + 1] : null
+  const minutes = data.week.reduce((n, d) => n + d.minutes, 0)
   return (
     <div style={stack}>
-      {heading(t('prog.kicker'), t('prog.title'))}
-      <div className="card elev-sm" style={{ padding: 18, gap: 14 }}>
-        <div className="card-kicker">{t('prog.cefr')}</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6,minmax(0,1fr))', gap: 8 }}>
+      <header className="page-head">
+        <div className="kicker">{t('prog.kicker')}</div>
+        <h1>{now && nextLevel ? t('prog.wayTo', { pct: now.percent, level: nextLevel.level }) : t('prog.title')}</h1>
+      </header>
+      <section className="hero" style={{ flexDirection: 'column', gap: 16 }} aria-label={t('prog.cefr')}>
+        <div className="section-head"><h3>{t('prog.cefr')}</h3></div>
+        <ol className="stepper">
           {data.levels.map((l) => (
-            <div key={l.level} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ height: 4, borderRadius: 2, background: l.state === 'done' ? A : l.state === 'current' ? `linear-gradient(90deg,var(--color-accent) ${l.percent}%,var(--color-neutral-800) ${l.percent}%)` : 'var(--color-neutral-800)' }} />
-              <div style={{ fontSize: 15, fontWeight: 500, color: l.state === 'locked' ? 'var(--color-neutral-500)' : 'var(--color-text)' }}>{l.level}</div>
-              <div className="card-meta">{l.words_from === 0 ? t('prog.wordsStart') : t('prog.wordsFrom', { n: l.words_from.toLocaleString(locale) })}</div>
-            </div>
+            <li key={l.level} data-state={l.state}>
+              <span className="stage-dot" data-state={l.state}>{l.state === 'done' ? <i className="ph ph-check" /> : l.level}</span>
+              <span className="stepper-t">{l.level}</span>
+              <span className="card-meta" style={{ fontSize: 12 }}>{l.words_from === 0 ? t('prog.wordsStart') : t('prog.wordsFrom', { n: l.words_from.toLocaleString(locale) })}</span>
+            </li>
           ))}
-        </div>
-      </div>
+        </ol>
+        {now && <span className="bar" style={{ height: 10 }}><span style={{ width: `${now.percent}%` }} /></span>}
+      </section>
       {ach.data && <StreakCard a={ach.data} />}
-      <div className="grid2" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' }}>
-        <div className="card elev-sm" style={{ padding: 18, gap: 14 }}>
-          <div className="card-kicker">{t('prog.minutes')}</div>
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 150 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'stretch' }}>
+        <section className="card elev-sm" style={{ flex: '2 1 320px', padding: 24, gap: 14 }}>
+          <div className="section-head"><h3>{t('prog.minutes')}</h3><span className="card-meta">{t('home.minWeek')}: <b style={{ color: 'var(--color-text)' }}>{minutes}</b></span></div>
+          <div className="week-chart">
             {data.week.map((d, i) => (
-              <div key={d.date} title={t('common.min', { n: d.minutes })} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: 6 }}>
-                <div style={{ width: '100%', height: `${Math.max((d.minutes / top) * 100, 3)}%`, borderRadius: 3, background: i === data.week.length - 1 ? A : 'var(--color-accent-800)' }} />
+              <div key={d.date} title={t('common.min', { n: d.minutes })}>
+                <span className="card-meta" style={{ fontWeight: 700, color: 'var(--color-text)' }}>{d.minutes || ''}</span>
+                <span className="week-bar" data-today={i === data.week.length - 1} style={{ height: `${Math.max((d.minutes / top) * 100, 4)}%` }} />
                 <span className="card-meta">{weekday(d.date)}</span>
               </div>
             ))}
           </div>
-        </div>
-        <div className="card elev-sm" style={{ padding: '6px 12px' }}>
-          <table className="table">
-            <thead><tr><th>{t('prog.conversation')}</th><th>{t('prog.date')}</th><th>{t('prog.score')}</th></tr></thead>
-            <tbody>
-              {data.history.length === 0 && <tr><td colSpan={3} style={{ color: 'var(--color-neutral-400)' }}>{t('prog.none')}</td></tr>}
-              {data.history.map((h) => (
-                <tr key={h.id}><td>{h.title}</td><td style={{ color: 'var(--color-neutral-400)' }}>{fmtDate(h.ended_at)}</td><td style={{ color: 'var(--color-accent-300)' }}>{h.score ?? '-'}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        </section>
+        <section className="card elev-sm" style={{ flex: '3 1 380px', padding: '16px 20px', gap: 8 }}>
+          <h3 style={{ margin: '4px 0', font: '700 17px var(--font-body)' }}>{t('prog.recent')}</h3>
+          {data.history.length === 0 ? (
+            <div className="empty"><i className="ph ph-chats-circle" />{t('prog.none')}</div>
+          ) : (
+            <table className="table">
+              <thead><tr><th>{t('prog.conversation')}</th><th>{t('prog.date')}</th><th style={{ textAlign: 'right' }}>{t('prog.score')}</th></tr></thead>
+              <tbody>
+                {data.history.map((h) => (
+                  <tr key={h.id}><td style={{ fontWeight: 600 }}>{h.title}</td><td className="card-meta" style={{ display: 'table-cell' }}>{fmtDate(h.ended_at)}</td><td style={{ textAlign: 'right' }}>{h.score === null || h.score === undefined ? '–' : <span className={`tag tag-${h.score >= 80 ? 'ok' : h.score >= 60 ? 'warn' : 'bad'}`}>{h.score}</span>}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
       </div>
       {ach.data && <BadgeGrid a={ach.data} />}
     </div>
   )
 }
 
-type SettingsProps = { backend: Backend; user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onOpenProfile: () => void; onSignedIn: (r: SignIn) => void; replay: () => void; replayTour: () => void; onLogout: () => void }
+type SettingsProps = { backend: Backend; user: User; session: MockSession; demo: boolean; setDemo: (v: boolean) => void; offline: boolean; onSetting: (patch: Partial<UserSettings>) => void; onOpenProfile: () => void; onSignedIn: (r: SignIn) => void; replay: () => void; replayTour: () => void; onLogout: () => void; goBilling: () => void }
 
 const GOAL_PRESETS = [5, 10, 15, 20, 30]
 
-export function Settings({ backend, user, session, demo, setDemo, offline, onSetting, onOpenProfile, onSignedIn, replay, replayTour, onLogout }: SettingsProps) {
+export function Settings({ backend, user, session, demo, setDemo, offline, onSetting, onOpenProfile, onSignedIn, replay, replayTour, onLogout, goBilling }: SettingsProps) {
   const { t } = useI18n()
   const buddy = useBuddyWalk(user.settings, onSetting)
   const lookupFab = useLookupFab()
@@ -569,63 +584,89 @@ export function Settings({ backend, user, session, demo, setDemo, offline, onSet
     </button>
   )
   const row = (title: string, sub: string, right: React.ReactNode) => (
-    <div key={title} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 0', flexWrap: 'wrap' }}>
-      <div><div style={{ fontSize: 14, fontWeight: 500 }}>{title}</div><div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{sub}</div></div>
+    <div key={title} className="set-row">
+      <div className="set-row-text"><b>{title}</b>{sub && <span>{sub}</span>}</div>
       {right}
     </div>
   )
+  const account = user.account?.provider === 'google' ? t('set.googleAs', { email: user.account.email ?? '' }) : user.account ? t('set.signedInAs', { email: user.account.email ?? '' }) : session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email })
   return (
-    <div style={{ ...stack, maxWidth: 560 }}>
-      {heading(t('set.kicker'), t('set.title'))}
-      <button type="button" className="btn btn-secondary" data-edit-profile onClick={onOpenProfile} style={{ alignSelf: 'flex-start' }}><i className="ph ph-user-circle" />{t('prof.title')}</button>
-      {!user.account && !offline && auth?.password_login && (
-        <div className="card elev-sm" data-settings-signup style={{ padding: 18, gap: 14 }}>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 500 }}>{t('set.signupTitle')}</div>
-            <div style={{ fontSize: 12, color: 'var(--color-neutral-400)', marginTop: 2 }}>{t('set.signupSub')}</div>
+    <div style={{ ...stack, maxWidth: 1000 }}>
+      <header className="page-head"><div className="kicker">{t('set.kicker')}</div><h1>{t('set.title')}</h1></header>
+
+      <section className="hero" aria-label={t('set.account')} style={{ alignItems: 'center', gap: 18 }}>
+        <button type="button" className="me-open" data-edit-profile onClick={onOpenProfile} style={{ flex: '1 1 260px', gap: 16 }} aria-label={t('prof.title')}>
+          <Avatar user={user} size={72} frame={user.settings.frame} />
+          <span style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
+            <b style={{ fontSize: 20 }}>{user.name || t('common.learner')}</b>
+            <span className="card-meta" style={{ fontSize: 14 }}>{account} · {t('common.levelLabel', { level: user.level })}</span>
+            <span className="link" style={{ fontSize: 14, marginTop: 2 }}>{t('prof.title')}</span>
+          </span>
+        </button>
+        {!user.account && !offline && auth?.password_login ? (
+          <div data-settings-signup className="signup-box">
+            <div><b>{t('set.signupTitle')}</b> <span>{t('set.signupSub')}</span></div>
+            {googleId && (
+              <div data-settings-google>
+                <GoogleButton clientId={googleId} claimGuest onSignedIn={onSignedIn} />
+                <div className="divider" style={{ marginTop: 12 }}><span>{t('login.orEmail')}</span></div>
+              </div>
+            )}
+            <EmailForm mode="signup" claimGuest onDone={onSignedIn} />
           </div>
-          {googleId && (
-            <div data-settings-google>
-              <GoogleButton clientId={googleId} claimGuest onSignedIn={onSignedIn} />
-              <div className="divider" style={{ marginTop: 12 }}><span>{t('login.orEmail')}</span></div>
-            </div>
-          )}
-          <EmailForm mode="signup" claimGuest onDone={onSignedIn} />
-        </div>
-      )}
-      <div className="card elev-sm" style={{ padding: '6px 16px', gap: 0 }}>
-        {row(t('set.account'), user.account?.provider === 'google' ? t('set.googleAs', { email: user.account.email ?? '' }) : user.account ? t('set.signedInAs', { email: user.account.email ?? '' }) : session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email }), <button className="btn btn-secondary" onClick={onLogout}><i className="ph ph-sign-out" />{t('common.logout')}</button>)}
-        {!user.account && googleId && !offline && !auth?.password_login && <div data-settings-google>{row(t('set.googleTitle'), t('set.googleSub'), <GoogleButton clientId={googleId} claimGuest onSignedIn={onSignedIn} />)}</div>}
-        {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
-        {row(t('set.theme'), t('set.themeSub'), <Segmented label={t('set.theme')} value={pref} onChange={setPref} options={THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}` as Key) }))} />)}
-        {row(t('set.teacher'), t('set.teacherSub'), <span className="tag tag-neutral">{t('set.teacherVal')}</span>)}
-        {row(t('set.pace'), t('set.paceSub'), <Segmented label={t('set.pace')} value={pace} onChange={choosePace} options={PACES.map((p) => ({ value: p, label: t(`pace.${p}` as Key) }))} />)}
-        {row(
-          t('set.voice'),
-          supported() && voices.length ? t('set.voiceSub') : t('set.voiceNone'),
-          supported() && voices.length > 0 && (
-            <div data-voice-slots style={{ display: 'grid', gridTemplateColumns: 'repeat(2, auto)', gap: 6, maxWidth: '100%' }}>
-              {VOICE_SLOTS.map((s) => (
-                <button key={slotKey(s)} type="button" className="look-pick" data-voice-slot={slotKey(s)} aria-pressed={slotKey(s) === slotKey(slot)} disabled={!slots[slotKey(s)]} title={slots[slotKey(s)] ? undefined : t('set.voiceMissing')} onClick={() => chooseVoice(s)} style={{ flexDirection: 'row', gap: 8, padding: '8px 12px', opacity: slots[slotKey(s)] ? 1 : 0.45 }}>
-                  <i className={`ph ${s.gender === 'female' ? 'ph-gender-female' : 'ph-gender-male'}`} />
-                  <span>{t(`voice.${s.gender}` as Key)} · {s.accent.toUpperCase()}</span>
-                </button>
-              ))}
-            </div>
-          ),
+        ) : (
+          !user.account && googleId && !offline && <div data-settings-google className="signup-box"><div><b>{t('set.googleTitle')}</b> <span>{t('set.googleSub')}</span></div><GoogleButton clientId={googleId} claimGuest onSignedIn={onSignedIn} /></div>
         )}
-        {row(t('set.daily'), t('set.dailySub'), <Segmented label={t('set.daily')} value={s.daily_goal_min} onChange={(n) => onSetting({ daily_goal_min: n })} options={goals.map((n) => ({ value: n, label: String(n) }))} />)}
-        {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => onSetting({ fix_on: !s.fix_on }), t('set.liveCorr')))}
-        {row(t('look.walk'), isMascot(s.mascot) ? t(buddy.narrow ? 'look.walkPhone' : 'look.walkSub') : t('set.buddyPick'), <span data-settings-buddy style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && buddy.on, () => buddy.set(!buddy.on), t('look.walk'))}</span>)}
-        {row(t('set.lookupFab'), t('set.lookupFabSub'), <span data-settings-lookup>{toggle(lookupFab, () => setLookupFab(!lookupFab), t('set.lookupFab'))}</span>)}
-        {!offline && row(t('set.arena'), t('set.arenaSub'), <span data-settings-arena>{toggle(!!s.arena_on, () => onSetting({ arena_on: !s.arena_on }), t('set.arena'))}</span>)}
-        {!offline && s.arena_on && row(t('set.board'), t('set.boardSub'), <span data-settings-board>{toggle(!s.board_hidden, () => onSetting({ board_hidden: !s.board_hidden }), t('set.board'))}</span>)}
-        {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
+      </section>
+
+      <div className="set-grid">
+        <section className="set-group" aria-label={t('set.learning')}>
+          <h2>{t('set.learning')}</h2>
+          {row(t('set.daily'), t('set.dailySub'), <Segmented label={t('set.daily')} value={s.daily_goal_min} onChange={(n) => onSetting({ daily_goal_min: n })} options={goals.map((n) => ({ value: n, label: String(n) }))} />)}
+          {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => onSetting({ fix_on: !s.fix_on }), t('set.liveCorr')))}
+          {row(t('set.level'), t('common.levelLabel', { level: user.level }), <button type="button" className="link" onClick={replay}>{t('set.retake')}</button>)}
+        </section>
+
+        <section className="set-group" aria-label={t('set.teacher')}>
+          <h2>{t('set.voiceGroup')}</h2>
+          {row(t('set.teacher'), t('set.teacherSub'), <span className="tag tag-neutral">{t('set.teacherVal')}</span>)}
+          {row(t('set.pace'), t('set.paceSub'), <Segmented label={t('set.pace')} value={pace} onChange={choosePace} options={PACES.map((p) => ({ value: p, label: t(`pace.${p}` as Key) }))} />)}
+          {row(
+            t('set.voice'),
+            supported() && voices.length ? t('set.voiceSub') : t('set.voiceNone'),
+            supported() && voices.length > 0 && (
+              <div data-voice-slots style={{ display: 'grid', gridTemplateColumns: 'repeat(2, auto)', gap: 6, maxWidth: '100%' }}>
+                {VOICE_SLOTS.map((s) => (
+                  <button key={slotKey(s)} type="button" className="look-pick" data-voice-slot={slotKey(s)} aria-pressed={slotKey(s) === slotKey(slot)} disabled={!slots[slotKey(s)]} title={slots[slotKey(s)] ? undefined : t('set.voiceMissing')} onClick={() => chooseVoice(s)} style={{ flexDirection: 'row', gap: 8, padding: '8px 12px', opacity: slots[slotKey(s)] ? 1 : 0.45 }}>
+                    <i className={`ph ${s.gender === 'female' ? 'ph-gender-female' : 'ph-gender-male'}`} />
+                    <span>{t(`voice.${s.gender}` as Key)} · {s.accent.toUpperCase()}</span>
+                  </button>
+                ))}
+              </div>
+            ),
+          )}
+        </section>
+
+        <section className="set-group" aria-label={t('set.app')}>
+          <h2>{t('set.app')}</h2>
+          {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
+          {row(t('set.theme'), t('set.themeSub'), <Segmented label={t('set.theme')} value={pref} onChange={setPref} options={THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}` as Key) }))} />)}
+          {row(t('look.walk'), isMascot(s.mascot) ? t(buddy.narrow ? 'look.walkPhone' : 'look.walkSub') : t('set.buddyPick'), <span data-settings-buddy style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && buddy.on, () => buddy.set(!buddy.on), t('look.walk'))}</span>)}
+          {row(t('set.lookupFab'), t('set.lookupFabSub'), <span data-settings-lookup>{toggle(lookupFab, () => setLookupFab(!lookupFab), t('set.lookupFab'))}</span>)}
+          {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
+        </section>
+
+        <section className="set-group" aria-label={t('set.arenaGroup')}>
+          <h2>{t('set.arenaGroup')}</h2>
+          {!offline && row(t('set.arena'), t('set.arenaSub'), <span data-settings-arena>{toggle(!!s.arena_on, () => onSetting({ arena_on: !s.arena_on }), t('set.arena'))}</span>)}
+          {!offline && s.arena_on && row(t('set.board'), t('set.boardSub'), <span data-settings-board>{toggle(!s.board_hidden, () => onSetting({ board_hidden: !s.board_hidden }), t('set.board'))}</span>)}
+          {row('Premium', user.premium ? t('set.premiumOn') : t('set.premiumOff'), <button type="button" className="link" onClick={goBilling}>{t('set.seePlans')}</button>)}
+        </section>
       </div>
-      {offline && <p style={{ color: 'var(--color-neutral-400)', fontSize: 13 }}>{t('set.offline')}</p>}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button className="btn btn-secondary" data-replay-tour onClick={replayTour}><i className="ph ph-compass" />{t('set.tour')}</button>
-        <button className="btn btn-secondary" onClick={replay}>{t('set.retake')}</button>
+      {offline && <p className="card-meta" style={{ margin: 0 }}>{t('set.offline')}</p>}
+      <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button type="button" className="link" data-replay-tour onClick={replayTour}><i className="ph ph-compass" /> {t('set.tour')}</button>
+        <button type="button" className="link danger" onClick={onLogout}><i className="ph ph-sign-out" /> {t('common.logout')}</button>
       </div>
       {user.admin && <SourcesCredits />}
       <p className="card-meta" data-version-note style={{ display: 'flex', alignItems: 'center', margin: 0 }}>{t('set.version', { v: VERSION })}<LlmDot backend={backend} /></p>

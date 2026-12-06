@@ -281,7 +281,7 @@ export default function App() {
         {screen === 'friends' && user.settings.arena_on && <Suspense fallback={null}><Friends backend={backend} sub={sub} onSub={setSub} openDuel={(id) => (setScreen('arena'), setSub(`duel/${id}`))} /></Suspense>}
         {screen === 'billing' && <Suspense fallback={null}><Billing backend={backend} /></Suspense>}
         {screen === 'admin' && user.admin && <Suspense fallback={null}><Admin backend={backend} sub={sub} onSub={setSub} /></Suspense>}
-        {screen === 'settings' && <Settings backend={backend} user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={onSignedIn} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={requestLogout} />}
+        {screen === 'settings' && <Settings backend={backend} user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={onSignedIn} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={requestLogout} goBilling={() => setScreen('billing')} />}
       </main>
       {screen !== 'onboard' && <LevelUp backend={backend} screen={screen} />}
       {tour && screen !== 'onboard' && <GuideTour go={setScreen} onClose={() => setTour(false)} />}
