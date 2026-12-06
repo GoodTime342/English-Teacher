@@ -150,3 +150,11 @@
 .ws-topic { border-top: 5px solid var(--topic); }
 .ws-band { padding: 2px 10px; border-radius: 999px; background: var(--color-sunk); color: var(--color-text-2); font-size: 12px; font-weight: 700; }
 .ws-sample { font-size: 14px; color: var(--color-text-2); font-style: italic; line-height: 1.4; }
+
+/* "Later": the rest of a set kept for another day, and the day's goal */
+.ws-later-btn { margin-left: auto; }
+.ws-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--color-text-2); }
+.ws-goal > span { margin-right: 8px; font-weight: 600; }
+.ws-later .ws-goal .pill { height: 36px; background: var(--color-sunk); box-shadow: none; }
+.ws-later .ws-goal .pill[aria-pressed='true'] { background: var(--color-text); color: var(--color-bg); }
+@media (max-width: 640px) { .ws-later-btn { margin-left: 0; } }

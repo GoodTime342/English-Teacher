@@ -9,6 +9,7 @@ import { englishUnder, meaningOf } from './meaning'
 import { groupPacks, isTopic, lookOfPack, topicCards, type PackFamily } from './packGroups'
 import type { PackCard, PackSummary, PackWord } from '../types'
 import { POS_LIST } from './wordForm'
+import { GOALS, bumpPace, readPace, reachedNow, setPaceGoal, type Pace } from './packPace'
 import './lists.css'
 
 const pct = (p: PackSummary) => (p.total ? Math.round(((p.added + p.known) / p.total) * 100) : 0)
@@ -41,6 +42,8 @@ export default function WordPacks({ backend, packId, onPack, onAdded }: { backen
   const [overview, setOverview] = useState<PackWord[] | null>(null) // the whole package, when its pop-up is open
   const [preview, setPreview] = useState<{ pack: PackSummary; words: PackWord[] } | null>(null) // a package looked at before opening it
   const [undo, setUndo] = useState<{ pack: string; id: number; word: string } | null>(null)
+  const [pace, setPace] = useState<Pace>(() => readPace(localStorage))
+  const [paused, setPaused] = useState<'later' | 'goal' | null>(null) // the rest of the set kept for another day
   const title = (p: PackSummary) => (lang === 'vi' ? p.title_vi : p.title)
   const pos = (p: string) => ((POS_LIST as readonly string[]).includes(p) ? t(`pos.${p}` as Key) : p)
 
@@ -57,20 +60,29 @@ export default function WordPacks({ backend, packId, onPack, onAdded }: { backen
     }
   }
   // the set that is open is in the address (/vocabulary/sets/<id>): opening or closing one changes the address, and the address decides what shows
-  const open = (id: string) => (setUndo(null), onPack(id))
-  const close = () => (setUndo(null), onPack(null))
+  const open = (id: string) => (setUndo(null), setPaused(null), onPack(id))
+  const close = () => (setUndo(null), setPaused(null), onPack(null))
   const shown = card?.pack.id
   useEffect(() => {
     if (packId && shown !== packId) void run(() => backend.pack(packId))
     if (!packId && shown) {
       setCard(null)
       setUndo(null)
+      setPaused(null)
       list.reload()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [packId])
-  const add = (c: PackCard) => run(() => backend.packAdd(c.pack.id, c.word!.id), () => (setUndo(null), onAdded()))
-  const know = (c: PackCard) => run(() => backend.packKnown(c.pack.id, c.word!.id), () => setUndo({ pack: c.pack.id, id: c.word!.id, word: c.word!.word }))
+  // one more word done today: at the day's goal the set stops by itself, and the rest waits for later (the learner can go on)
+  const counted = () => {
+    const now = bumpPace(localStorage)
+    setPace(now)
+    if (reachedNow(now)) setPaused('goal')
+  }
+  const add = (c: PackCard) => run(() => backend.packAdd(c.pack.id, c.word!.id), () => (setUndo(null), onAdded(), counted()))
+  const know = (c: PackCard) => run(() => backend.packKnown(c.pack.id, c.word!.id), () => (setUndo({ pack: c.pack.id, id: c.word!.id, word: c.word!.word }), counted()))
+  const later = () => (setUndo(null), setPaused('later'))
+  const goal = (g: number) => setPace(setPaceGoal(localStorage, g))
   const back = () => undo && run(() => backend.packUnknown(undo.pack, undo.id), () => setUndo(null))
 
   if (!card) {
@@ -157,10 +169,29 @@ export default function WordPacks({ backend, packId, onPack, onAdded }: { backen
         <div className="kicker">{p.parts > 1 ? t('pk.part', { k: p.part, n: p.parts }) : p.band ? p.band.replace('-', '–') : ''}</div>
         <div className="ws-study-title">{title(p)}</div>
         <div className="bar"><span style={{ width: `${pct(p)}%` }} /></div>
-        <span className="card-meta" data-pack-count>{t('pk.progress', { done: p.added + p.known, total: p.total })}</span>
+        <span className="card-meta" data-pack-count>
+          {t('pk.progress', { done: p.added + p.known, total: p.total })}
+          {pace.goal > 0 && <span data-pack-today> · {t('pk.today', { n: Math.min(pace.n, pace.goal), goal: pace.goal })}</span>}
+        </span>
       </div>
       {error && <div role="alert" style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t('vocab.errGeneric')}</div>}
-      {w ? (
+      {w && paused ? (
+        <div className="ws-word ws-later" data-pack-later={paused}>
+          <i className={`ph-fill ${paused === 'goal' ? 'ph-trophy' : 'ph-bookmark-simple'}`} style={{ fontSize: 40, color: 'var(--color-accent)' }} aria-hidden />
+          <div style={{ fontSize: 22, fontWeight: 700 }}>{paused === 'goal' ? t('pk.goalDone', { n: pace.goal }) : t('pk.laterTitle', { n: p.left })}</div>
+          <div className="card-meta">{paused === 'goal' ? t('pk.goalText', { n: p.left }) : t('pk.laterText')}</div>
+          <div className="ws-goal" role="group" aria-label={t('pk.goalLabel')}>
+            <span>{t('pk.goalLabel')}</span>
+            {GOALS.map((g) => (
+              <button key={g} type="button" className="pill" aria-pressed={pace.goal === g} data-pack-goal={g} onClick={() => goal(g)}>{g ? t('pk.goalN', { n: g }) : t('pk.goalNone')}</button>
+            ))}
+          </div>
+          <div className="ws-word-acts">
+            <button className="btn btn-primary" data-pack-later-done onClick={close}><i className="ph ph-check" />{t('pk.laterDone')}</button>
+            <button className="btn btn-secondary" data-pack-go-on onClick={() => setPaused(null)}><i className="ph ph-arrow-right" />{t('pk.goOn')}</button>
+          </div>
+        </div>
+      ) : w ? (
         <div className="ws-word" data-pack-word={w.word}>
           {w.image && <img className="ws-word-img" src={w.image} alt="" referrerPolicy="no-referrer" />}
           <div className="ws-word-head">
@@ -175,6 +206,7 @@ export default function WordPacks({ backend, packId, onPack, onAdded }: { backen
           <div className="ws-word-acts">
             <button className="btn btn-primary" data-pack-add disabled={busy} onClick={() => add(card)}><i className="ph ph-plus" />{t('pk.add')}</button>
             <button className="btn btn-secondary" data-pack-know disabled={busy} onClick={() => know(card)}><i className="ph ph-check" />{t('pk.know')}</button>
+            <button className="btn btn-ghost ws-later-btn" data-pack-later-btn disabled={busy} onClick={later} title={t('pk.laterHint')}><i className="ph ph-bookmark-simple" />{t('pk.later')}</button>
           </div>
         </div>
       ) : (
