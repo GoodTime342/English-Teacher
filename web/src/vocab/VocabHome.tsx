@@ -1,7 +1,7 @@
 import { useI18n, type Key } from '../i18n'
 import type { Backend } from '../backend'
 import { useLoad } from '../ui/hooks'
-import { familyOf, lookOf } from './packGroups'
+import { lookOfPack, suggestedPacks } from './packGroups'
 import { byLevel } from './reviewQueue'
 import type { VocabWord } from '../types'
 
@@ -90,13 +90,14 @@ export default function VocabHome({ backend, words, due, session, waiting, onRev
           </div>
           <div className="card-meta" style={{ fontSize: 14 }}>{t('vh.exploreSub')}</div>
           <div data-vh-packs className="set-grid">
-            {packs.data.slice(0, 8).map((p) => {
-              const look = lookOf(familyOf(p.set))
+            {suggestedPacks(packs.data).map((p) => {
+              const look = lookOfPack(p)
               const done = p.added + p.known
               return (
                 <button key={p.id} type="button" className="set-card" data-vh-pack={p.id} onClick={() => onPack(p.id)}>
                   <span className="set-ico" style={{ background: `color-mix(in srgb, ${look.color} 20%, var(--color-surface))`, color: look.color }}><i className={`ph ${look.icon}`} /></span>
-                  <span style={{ fontWeight: 700, lineHeight: 1.25 }}>{lang === 'vi' ? p.title_vi : p.title}</span>
+                  <span style={{ fontWeight: 700, lineHeight: 1.25 }}>{(lang === 'vi' ? p.title_vi : p.title).replace(/ · \d+$/, '')}</span>
+                  {p.sample && p.sample.length > 0 && <span className="card-meta" style={{ fontStyle: 'italic' }}>{p.sample.slice(0, 3).join(' · ')}…</span>}
                   <span className="bar" style={{ height: 6 }}><span style={{ width: `${p.total ? (done / p.total) * 100 : 0}%` }} /></span>
                   <span className="card-meta">{t('vh.packWords', { n: p.total })}{done > 0 ? ` · ${done}/${p.total}` : ''}</span>
                 </button>

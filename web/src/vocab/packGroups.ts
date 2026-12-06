@@ -34,3 +34,46 @@ export const FAMILY_LOOK: Record<string, { icon: string; color: string }> = {
   cefr: { icon: 'ph-stairs', color: '#4a56e2' },
 }
 export const lookOf = (family: string) => FAMILY_LOOK[family] ?? { icon: 'ph-cards', color: 'var(--color-accent)' }
+
+/** The themed sets ("topic-food-a"): their own family, shown first as a shelf of cards. */
+export const isTopic = (set: string): boolean => familyOf(set) === 'topic'
+/** The topic of a themed set: "topic-eating-out-b2" -> "eating-out". */
+export const topicOf = (set: string): string => set.replace(/^topic-/, '').replace(/-[abc]\d*$/, '')
+
+/** Warm, distinct colours for the topic cards, the same one for every set of a topic. White icons stay readable on all of them. */
+const TOPIC_COLORS = ['#a65524', '#3f6b2a', '#4a56e2', '#b0458a', '#c8902a', '#2a7f8f', '#7a4fb5', '#c0533a', '#5b7a2a', '#2f6db0']
+export function topicColor(topic: string): string {
+  let h = 0
+  for (const c of topic) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  return TOPIC_COLORS[h % TOPIC_COLORS.length]
+}
+
+/** A package's card look: a topic's own icon and colour, or its family's. */
+export function lookOfPack(p: Pick<PackSummary, 'set' | 'icon'>): { icon: string; color: string } {
+  return isTopic(p.set) ? { icon: `ph-${p.icon ?? 'cards'}`, color: topicColor(topicOf(p.set)) } : lookOf(familyOf(p.set))
+}
+
+/** Sets to suggest on the vocabulary page: the first (easiest) set of each topic, the ones already started first; the frequency lists
+ *  when there are no topics. */
+export function suggestedPacks(list: PackSummary[], n = 8): PackSummary[] {
+  const topics = list.filter((p) => isTopic(p.set) && /-a1?$/.test(p.set) && p.left > 0)
+  const pool = topics.length ? topics : list
+  const started = (p: PackSummary) => (p.added + p.known > 0 ? 0 : 1)
+  return [...pool].sort((a, b) => started(a) - started(b)).slice(0, n)
+}
+
+/** The topic shelf: one card per topic, the set to do next. Within the levels asked for (`band`, or every level), a topic's sets in
+ *  order (easy first, then their parts); the card is the first one not finished, or the last when all are. `k` of `n` is its place. */
+export function topicCards(list: PackSummary[], band: string | null): { pack: PackSummary; k: number; n: number }[] {
+  const by = new Map<string, PackSummary[]>()
+  for (const p of list) {
+    if (!isTopic(p.set) || (band && p.band !== band)) continue
+    const key = topicOf(p.set)
+    by.set(key, [...(by.get(key) ?? []), p])
+  }
+  return [...by.values()].map((sets) => {
+    const i = sets.findIndex((p) => p.left > 0)
+    const at = i < 0 ? sets.length - 1 : i
+    return { pack: sets[at], k: at + 1, n: sets.length }
+  })
+}

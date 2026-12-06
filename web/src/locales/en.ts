@@ -1538,4 +1538,9 @@ export const en = {
   'vt2.toNext': '{n} words to {level}',
   'study2.learnNote': "Words you learn come back for their first review in 2 hours.",
   'study2.pickMeaning': "Tap a meaning to add it to your words.",
+  'pk.family.topic': "Topics",
+  'ws.topicCount': "{n} topics · {sets} sets",
+  'ws.topicSub': "Short sets of 20 to 30 words for one situation, from easy to advanced.",
+  'ws.level': "Level",
+  'ws.allLevels': "All levels",
 }

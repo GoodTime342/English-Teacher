@@ -1529,4 +1529,9 @@ export const vi: Record<Key, string> = {
   'vt2.toNext': 'Còn {n} từ nữa tới {level}',
   'study2.learnNote': "Từ bạn học sẽ quay lại để ôn lần đầu sau 2 giờ.",
   'study2.pickMeaning': "Chạm vào một nghĩa để thêm vào từ của bạn.",
+  'pk.family.topic': "Theo chủ đề",
+  'ws.topicCount': "{n} chủ đề · {sets} bộ",
+  'ws.topicSub': "Các bộ ngắn 20–30 từ cho từng tình huống, từ dễ đến nâng cao.",
+  'ws.level': "Trình độ",
+  'ws.allLevels': "Mọi trình độ",
 }
