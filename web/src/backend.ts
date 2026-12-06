@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './vocab/dictionary'
 import { scriptedAssistant, scriptedReply } from './chat/chatReply'
@@ -30,7 +30,7 @@ export interface Backend {
   adminUsers(offset?: number, q?: string): Promise<{ total: number; items: AdminUserRow[] }>
   adminEditUser(id: string, patch: { name?: string; level?: string; disabled?: boolean }): Promise<AdminUserRow>
   adminDeleteUser(id: string, confirm: string): Promise<void>
-  adminLog(): Promise<AdminLogItem[]>
+  adminLog(offset?: number, limit?: number): Promise<AdminLogPage>
   /** The API keys page (/env): values are only ever sent to the server, never back. */
   adminKeys(): Promise<AdminKeys>
   adminSaveKeys(values: Record<string, string>): Promise<AdminKeysSaved>
@@ -231,7 +231,7 @@ export const apiBackend: Backend = {
   adminUsers: (offset = 0, q = '') => call(`/admin/users?limit=50&offset=${offset}&q=${encodeURIComponent(q)}`),
   adminEditUser: (id, patch) => call(`/admin/users/${id}`, { method: 'PATCH', body: patch }),
   adminDeleteUser: async (id, confirm) => void (await call(`/admin/users/${id}?confirm=${encodeURIComponent(confirm)}`, { method: 'DELETE' })),
-  adminLog: async () => (await call<{ items: AdminLogItem[] }>('/admin/log')).items,
+  adminLog: (offset = 0, limit = 50) => call(`/admin/log?limit=${limit}&offset=${offset}`),
   adminKeys: () => call('/admin/keys'),
   adminSaveKeys: (values) => call('/admin/keys', { method: 'PUT', body: { values } }),
   adminClearKey: (name) => call(`/admin/keys/${encodeURIComponent(name)}`, { method: 'DELETE' }),

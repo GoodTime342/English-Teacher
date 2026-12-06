@@ -245,7 +245,7 @@ export default function App() {
         </aside>
       )}
       <main>
-        {screen !== 'onboard' && screen !== 'chat' && !focus && <TopBar backend={backend} arenaOn={!!user.settings.arena_on} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
+        {screen !== 'onboard' && screen !== 'chat' && !focus && <TopBar backend={backend} premium={!!user.premium} arenaOn={!!user.settings.arena_on} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
         <VerifyBanner user={user} onUser={setUser} />
         <FreeLimitNotice onUpgrade={() => setScreen('billing')} />
         {tabs.length > 0 && !focus && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}

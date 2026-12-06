@@ -15,9 +15,9 @@ export default function PlanUsage({ backend, onPremium }: { backend: Backend; on
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ fontSize: 14, fontWeight: 500 }}>
           <i className="ph ph-crown" style={{ color: 'var(--color-accent)', marginRight: 6 }} />
-          {b.premium && until ? t('bill.premiumOn', { date: until }) : t('bill.freeToday')}
+          {b.admin ? t('bill.adminPremium') : b.premium && until ? t('bill.premiumOn', { date: until }) : t('bill.freeToday')}
         </div>
-        <button type="button" className="btn btn-secondary btn-sm" data-plan-open onClick={onPremium}>{t(b.premium ? 'bill.extend' : 'bill.limit.cta')}</button>
+        {!b.admin && <button type="button" className="btn btn-secondary btn-sm" data-plan-open onClick={onPremium}>{t(b.premium ? 'bill.extend' : 'bill.limit.cta')}</button>}
       </div>
       {b.limits && <UsageBars limits={b.limits} compact />}
     </div>

@@ -220,7 +220,9 @@ export type AdminLogItem = { admin: string; action: 'rename' | 'level' | 'suspen
 export type AdminKey = { name: string; group: string; label: string; set: boolean; source: 'admin' | 'env' | 'none'; last4: string; updated_at: string | null; custom: boolean; ignored: boolean; revealable: boolean }
 export type AdminKeys = { enabled: boolean; redeploy: boolean; items: AdminKey[] }
 export type AdminKeysSaved = AdminKeys & { saved?: string[]; cleared?: string; deploy: 'started' | 'cooldown' | 'not_configured' | 'rejected' | 'failed' }
-export type AdminOverview = { users: number; kinds: { google: number; password: number; guest: number }; new_7d: number; active_7d: number; feedback_new: number; feedback_total: number }
+export type AdminOverview = { users: number; kinds: { google: number; password: number; guest: number }; new_7d: number; active_7d: number; feedback_new: number; feedback_total: number; /** the last 30 days, oldest first */ days?: AdminDay[]; premium?: number; paid_30d?: { orders: number; amount: number } }
+export type AdminDay = { day: string; joined: number; active: number; minutes: number; reviews: number }
+export type AdminLogPage = { total: number; items: AdminLogItem[] }
 
 /** Someone in the arena, as others see them: never an email. */
 export type ArenaPerson = { id: string; name: string; avatar: string | null; frame: string; level: Level | ''; xp_level?: number }
@@ -266,5 +268,5 @@ export type OrderStatus = 'pending' | 'paid' | 'cancelled' | 'expired'
 export interface BillingProduct { id: string; name: string; amount: number; days: number }
 export interface BillingOrder { code: number; product: string; amount: number; premium_days: number; status: OrderStatus; created_at: string; paid_at: string | null }
 export type FreeUse = { used: number; limit: number }
-export interface BillingInfo { enabled: boolean; account: boolean; premium: boolean; premium_until: string | null; limits: { speak: FreeUse; pron: FreeUse; assistant: FreeUse; newword: FreeUse } | null; products: BillingProduct[]; orders: BillingOrder[] }
+export interface BillingInfo { enabled: boolean; account: boolean; premium: boolean; /** Premium comes with the admin role: nothing to buy */ admin?: boolean; premium_until: string | null; limits: { speak: FreeUse; pron: FreeUse; assistant: FreeUse; newword: FreeUse } | null; products: BillingProduct[]; orders: BillingOrder[] }
 export interface BillingOrderState { order: BillingOrder; premium: boolean; premium_until: string | null }

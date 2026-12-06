@@ -661,7 +661,7 @@ export function Settings({ backend, user, session, demo, setDemo, offline, onSet
           <h2>{t('set.arenaGroup')}</h2>
           {!offline && row(t('set.arena'), t('set.arenaSub'), <span data-settings-arena>{toggle(!!s.arena_on, () => onSetting({ arena_on: !s.arena_on }), t('set.arena'))}</span>)}
           {!offline && s.arena_on && row(t('set.board'), t('set.boardSub'), <span data-settings-board>{toggle(!s.board_hidden, () => onSetting({ board_hidden: !s.board_hidden }), t('set.board'))}</span>)}
-          {row('Premium', user.premium ? t('set.premiumOn') : t('set.premiumOff'), <button type="button" className="link" onClick={goBilling}>{t('set.seePlans')}</button>)}
+          {row('Premium', user.admin ? t('bill.adminPremium') : user.premium ? t('set.premiumOn') : t('set.premiumOff'), user.admin ? null : <button type="button" className="link" onClick={goBilling}>{t('set.seePlans')}</button>)}
         </section>
       </div>
       {offline && <p className="card-meta" style={{ margin: 0 }}>{t('set.offline')}</p>}

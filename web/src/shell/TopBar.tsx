@@ -12,7 +12,7 @@ type Open = null | 'notif'
 
 /** Round buttons at the top right of the page: the interface language (one tap switches it) and notifications
  *  (a bell with the number not yet seen). The notification panel closes with Escape or a click anywhere else. */
-export default function TopBar({ backend, hasMascot, arenaOn, goto }: { backend: Backend; hasMascot: boolean; arenaOn: boolean; goto: (s: Screen) => void }) {
+export default function TopBar({ backend, hasMascot, arenaOn, premium = false, goto }: { backend: Backend; hasMascot: boolean; arenaOn: boolean; premium?: boolean; goto: (s: Screen) => void }) {
   const { t, lang, setLang } = useI18n()
   const [open, setOpen] = useState<Open>(null)
   const [pics, setPics] = useState(false) // the pop-up naming the words behind the picture notice
@@ -67,9 +67,11 @@ export default function TopBar({ backend, hasMascot, arenaOn, goto }: { backend:
   return (
     <div className="topbar" data-topbar ref={box}>
       <PictureRunChip backend={backend} onOpen={() => setPics(true)} />
-      <button type="button" className="topbar-btn topbar-premium only-mobile" data-top-premium aria-label={t('nav.billing')} title={t('nav.billing')} onClick={() => goto('billing')}>
-        <i className="ph ph-crown" />
-      </button>
+      {!premium && (
+        <button type="button" className="topbar-btn topbar-premium only-mobile" data-top-premium aria-label={t('nav.billing')} title={t('nav.billing')} onClick={() => goto('billing')}>
+          <i className="ph ph-crown" />
+        </button>
+      )}
       <button type="button" className="topbar-btn" data-top-lang={lang} aria-label={t('top.lang')} title={t('top.lang')} onClick={() => setLang(lang === 'en' ? 'vi' : 'en')}>
         <i className="ph ph-translate" />
         <span className="topbar-code">{lang.toUpperCase()}</span>

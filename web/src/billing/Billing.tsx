@@ -116,11 +116,11 @@ export default function Billing({ backend }: { backend: Backend }) {
             <h3>{b.limits ? t('bill.freeToday') : 'Premium'}</h3>
             {b.premium && <span className="tag tag-ok"><i className="ph-fill ph-crown" />Premium</span>}
           </div>
-          <div style={{ fontWeight: 600 }}>{b.premium && b.premium_until ? t('bill.premiumOn', { date: date(b.premium_until) }) : t('bill.premiumOff')}</div>
+          <div style={{ fontWeight: 600 }} data-billing-state>{b.admin ? t('bill.adminPremium') : b.premium && b.premium_until ? t('bill.premiumOn', { date: date(b.premium_until) }) : t('bill.premiumOff')}</div>
           {b.limits && <UsageBars limits={b.limits} />}
         </section>
 
-        <section className="plan-card" data-product={plan?.id} aria-label={t('bill.planName')}>
+        {!b.admin && <section className="plan-card" data-product={plan?.id} aria-label={t('bill.planName')}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <b style={{ fontSize: 20 }}>{t('bill.planName')}</b>
               <span className="plan-badge">{t('bill.noRenew')}</span>
@@ -131,7 +131,7 @@ export default function Billing({ backend }: { backend: Backend }) {
             </ul>
             <button type="button" className="btn btn-lg plan-btn" disabled={!plan || !canPay || busy !== null} onClick={() => plan && buy(plan)}>{plan && busy === plan.id ? t('bill.paying') : b.premium ? t('bill.extend') : t('bill.subscribe')}</button>
             <span style={{ fontSize: 13, opacity: 0.8 }}>{t('bill.planText')}</span>
-          </section>
+          </section>}
       </div>
 
       <section className="card elev-sm" style={{ padding: 24, gap: 8 }}>

@@ -140,3 +140,31 @@ def test_a_note_outlives_its_sender(client, boss):
         db.commit()
         assert db.query(Feedback).count() == 1  # Postgres sets user_id to null here (SQLite does not enforce it); either way the note is shown
     assert client.get("/api/admin/feedback").json()["items"][0]["person"]["kind"] == "deleted"
+
+
+def test_the_overview_has_thirty_days_for_the_dashboard(client, boss):
+    other_learner(client)
+    o = client.get("/api/admin/overview").json()
+    assert len(o["days"]) == 30 and o["days"][-1]["joined"] >= 2  # the admin and the other learner joined today
+    assert set(o["days"][0]) == {"day", "joined", "active", "minutes", "reviews"}
+    assert o["paid_30d"] == {"orders": 0, "amount": 0} and o["premium"] == 0
+
+
+def test_the_log_comes_a_page_at_a_time(client, boss):
+    from app.models import AdminAction
+
+    with SessionLocal() as db:
+        for i in range(7):
+            db.add(AdminAction(admin_ref="a1", action="rename", target_ref=f"t{i}", detail=str(i)))
+        db.commit()
+    first = client.get("/api/admin/log?limit=5").json()
+    second = client.get("/api/admin/log?limit=5&offset=5").json()
+    assert first["total"] == second["total"] == 7
+    assert len(first["items"]) == 5 and len(second["items"]) == 2
+    assert {r["target"] for r in first["items"]}.isdisjoint({r["target"] for r in second["items"]})
+
+
+def test_an_admin_always_has_premium(client, boss):
+    assert client.get("/api/users/me").json()["premium"] is True
+    b = client.get("/api/billing").json()
+    assert b["premium"] is True and b["admin"] is True
