@@ -16,7 +16,10 @@
 .shell { display: flex; min-height: 100vh; color: var(--color-text); font-family: var(--font-body); background: var(--color-bg); }
 .shell > main { flex: 1; min-width: 0; padding: 28px 40px 64px; max-width: 1120px; }
 aside { width: 240px; flex: none; padding: 24px 16px 16px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 4px 12px 20px; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 4px 12px 20px; font-size: 23px; letter-spacing: -.01em; }
+/* the name: one font in every language (Caprasimo is loaded for both), "vo" in the accent */
+.wordmark { font-family: 'Caprasimo', Georgia, serif; font-weight: 400; line-height: 1; letter-spacing: -.01em; color: var(--color-text); white-space: nowrap; }
+.wordmark-end { color: var(--color-accent); }
 .brand-btn { display: inline-flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
 aside nav { display: flex; flex-direction: column; gap: 4px; }
 aside nav button { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 0; background: transparent; color: var(--color-text-2); font: 500 15px var(--font-body); cursor: pointer; text-align: left; transition: background .15s, color .15s; }
@@ -320,7 +323,7 @@ aside nav button.active { background: var(--color-surface); color: var(--color-a
 @media (prefers-reduced-motion: reduce) { .logo-mark[data-animate] .logo-counter { animation: none; } }
 /* the large lockup on the sign-in cards */
 .brand-large { display: flex; align-items: center; gap: 16px; }
-.brand-large-name { font-family: var(--font-heading); font-size: 38px; line-height: 1; letter-spacing: -.01em; color: var(--color-text); display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.brand-large-name { font-size: 40px; line-height: 1; letter-spacing: -.01em; color: var(--color-text); display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
 .brand-large-name .ver { margin-bottom: 4px; padding: 0 7px; border: 1px solid var(--color-divider); border-radius: 999px; font: 600 11px/18px var(--font-body); letter-spacing: .02em; color: var(--color-neutral-400); }
 .brand-large-tag { font-size: 14px; color: var(--color-neutral-400); }
 
