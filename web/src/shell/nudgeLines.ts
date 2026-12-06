@@ -11,6 +11,14 @@ export type Nudge = { id: string; text: NudgeText; n?: number; to: Screen; cheer
 
 export type NudgeInput = { progress: VocabProgress | null; due: number; hour: number; day: string }
 
+/** How many ways each buddy has of saying each line, and which one a given line uses today: it does not change while it is on the
+ *  screen, and is not the same one day after day. */
+export const VARIANTS = 3
+export const variant = (id: string) => 1 + [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7) % VARIANTS
+
+/** The event Settings fires to hear the buddy now, whatever it has said today. */
+export const NUDGE_TEST = 'parlavo:nudge-test'
+
 /** Streak lengths worth a celebration of their own. */
 export const MILESTONES = [3, 7, 14, 30, 50, 100, 200, 365]
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { markSeen, pickNudge, seenIds } from './nudgeLines.ts'
+import { markSeen, pickNudge, seenIds, variant, VARIANTS } from './nudgeLines.ts'
 import type { VocabProgress } from '../types.ts'
 import { en } from '../locales/en.ts'
 import { vi } from '../locales/vi.ts'
@@ -70,5 +70,13 @@ test('what the buddy has said is remembered, newest kept, and a broken store is 
 
 test('every buddy has its own line for every kind of nudge, in both languages', () => {
   const kinds = ['milestone', 'goalDone', 'streakRisk', 'almost', 'back', 'due', 'hello.morning', 'hello.afternoon', 'hello.evening', 'hello.night']
-  for (const m of MASCOTS) for (const k of kinds) for (const dict of [en, vi] as Record<string, string>[]) assert.ok(dict[`nudge.${k}.${m}`], `nudge.${k}.${m}`)
+  for (const m of MASCOTS) for (const k of kinds) for (let v = 1; v <= VARIANTS; v++) for (const dict of [en, vi] as Record<string, string>[]) assert.ok(dict[`nudge.${k}.${m}.${v}`], `nudge.${k}.${m}.${v}`)
+})
+
+test('the variant is stable for a line, always one of the available ones, and changes from day to day', () => {
+  const ids = Array.from({ length: 30 }, (_, i) => `hello-2026-10-${i + 1}`)
+  const seen = new Set(ids.map(variant))
+  assert.equal(variant(ids[0]), variant(ids[0]))
+  assert.ok([...seen].every((v) => v >= 1 && v <= VARIANTS))
+  assert.equal(seen.size, VARIANTS) // over a month all of them come up
 })

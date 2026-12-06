@@ -381,3 +381,24 @@ aside nav button.active { background: var(--color-surface); color: var(--color-a
 @keyframes nudge-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .nudge { animation: none; } }
 @media (max-width: 860px) { .nudge { left: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); max-width: calc(100vw - 76px); } }
+
+/* the speech bubble over the walking buddy (shell/NudgeBubble.tsx): a comic-book bubble with a tail pointing at it */
+.nudge-bubble { position: absolute; z-index: 2; width: max-content; max-width: min(250px, 70vw); pointer-events: auto; padding: 10px 30px 10px 14px; border-radius: 18px; background: var(--color-surface); color: var(--color-text); border: 2px solid var(--color-text); box-shadow: 3px 3px 0 rgba(0, 0, 0, .14); animation: bubble-pop .3s cubic-bezier(.3, 1.4, .5, 1); }
+.nudge-bubble[data-cheer='true'] { border-color: var(--color-accent); }
+.nudge-bubble[data-v='above'] { bottom: calc(100% + 12px); transform-origin: bottom center; }
+.nudge-bubble[data-v='below'] { top: calc(100% + 12px); transform-origin: top center; }
+.nudge-bubble[data-h='center'] { left: 50%; translate: -50% 0; }
+.nudge-bubble[data-h='start'] { left: 0; }
+.nudge-bubble[data-h='end'] { right: 0; }
+.nudge-bubble::after { content: ''; position: absolute; width: 14px; height: 14px; background: var(--color-surface); border: 2px solid var(--color-text); }
+.nudge-bubble[data-cheer='true']::after { border-color: var(--color-accent); }
+.nudge-bubble[data-v='above']::after { bottom: -9px; transform: rotate(45deg); border-top: 0; border-left: 0; }
+.nudge-bubble[data-v='below']::after { top: -9px; transform: rotate(45deg); border-bottom: 0; border-right: 0; }
+.nudge-bubble[data-h='center']::after { left: calc(50% - 7px); }
+.nudge-bubble[data-h='start']::after { left: 28px; }
+.nudge-bubble[data-h='end']::after { right: 28px; }
+.nudge-bubble-text { display: block; text-align: left; font: inherit; font-size: 14px; line-height: 1.4; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.nudge-bubble-x { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; color: var(--color-text-muted); background: none; border: 0; cursor: pointer; }
+.nudge-bubble-x:hover { background: var(--color-bg); }
+@keyframes bubble-pop { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nudge-bubble { animation: none; } }
