@@ -6,7 +6,7 @@ import { imageProblem, resizeScreenshot } from '../pictures/image'
 import { IMAGE_ERRORS } from '../pictures/imageErrors'
 import Modal from '../ui/Modal'
 import ScreenGrab from './ScreenGrab'
-import { grabScreen } from './grabScreen'
+import { canGrabOther, grabOther, grabScreen } from './grabScreen'
 import Segmented from '../ui/Segmented'
 import { VERSION } from '../version'
 import type { FeedbackCategory } from '../types'
@@ -62,6 +62,17 @@ export default function FeedbackModal({ backend, onClose }: { backend: Backend; 
     }
   }
 
+  /** Another tab or window: the browser's share box picks it, then the same crop editor. */
+  async function captureOther() {
+    setError(null)
+    try {
+      const shot = await grabOther()
+      if (shot) setGrab(shot)
+    } catch {
+      setError('fb.grabFailed')
+    }
+  }
+
   async function send() {
     setBusy(true)
     setError(null)
@@ -92,15 +103,18 @@ export default function FeedbackModal({ backend, onClose }: { backend: Backend; 
           <label htmlFor="fb-text" style={{ fontSize: 13, fontWeight: 600 }}>{t('fb.message')}<Req /></label>
           <textarea id="fb-text" aria-required="true" data-feedback-text value={message} maxLength={MAX_CHARS} rows={5} placeholder={t('fb.placeholder')} onChange={(e) => setMessage(e.target.value)} onPaste={onPaste} style={{ resize: 'vertical', padding: 10, borderRadius: 12, border: '1px solid var(--color-divider)', background: 'var(--color-surface)', color: 'var(--color-text)', font: 'inherit', fontSize: 14 }} />
           <div className="card-meta" style={{ alignSelf: 'flex-end' }}>{message.length}/{MAX_CHARS}</div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {previews.length > 0 && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             {previews.map((u, i) => (
               <div key={u} data-feedback-shot style={{ position: 'relative' }}>
                 <img src={u} alt={t('fb.shot', { n: i + 1 })} style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--color-divider)' }} />
                 <button type="button" aria-label={t('fb.remove')} onClick={() => setShots((s) => s.filter((_, j) => j !== i))} style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, border: '1px solid var(--color-divider)', background: 'var(--color-surface)', cursor: 'pointer', color: 'var(--color-text)' }}><i className="ph ph-x" style={{ fontSize: 12 }} /></button>
               </div>
             ))}
+          </div>}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {shots.length < MAX_IMAGES && <button type="button" className="btn btn-secondary" data-feedback-capture onClick={capture}><i className="ph ph-crop" />{t('fb.capture')}</button>}
-            {shots.length < MAX_IMAGES && <button type="button" className="btn btn-ghost" data-feedback-attach onClick={() => file.current?.click()}><i className="ph ph-image" />{t('fb.attach')}</button>}
+            {shots.length < MAX_IMAGES && canGrabOther() && <button type="button" className="btn btn-secondary" data-feedback-capture-other onClick={captureOther}><i className="ph ph-browsers" />{t('fb.captureOther')}</button>}
+            {shots.length < MAX_IMAGES && <button type="button" className="btn btn-ghost" data-feedback-attach onClick={() => file.current?.click()}><i className="ph ph-upload-simple" />{t('fb.attach')}</button>}
             <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => (void add([...(e.target.files ?? [])]), (e.target.value = ''))} />
           </div>
           <div className="card-meta">{t('fb.hint', { n: MAX_IMAGES })}</div>
