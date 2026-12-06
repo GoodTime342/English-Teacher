@@ -1474,4 +1474,12 @@ export const en = {
   'home.minWeek': "minutes spoken this week",
   'home.levelTo': "{pct}% of the way to {level}",
   'home.explore': "Explore",
+  'scen.title2': "Real conversations",
+  'scen.nextOnPath': "Next on your path · {level} · {n} min",
+  'scen.search': "Search scenarios…",
+  'scen.level': "Level",
+  'scen.noMatch': "No scenario matches “{q}”.",
+  'scen.showAll': "Show all scenarios",
+  'sum.numbers': "Session numbers",
+  'chat.wordsUsed': "Words · {n} of {t} used",
 }

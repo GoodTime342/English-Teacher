@@ -275,10 +275,10 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
       )}
       <div className="elev-sm chatmain">
         <div className="chathead">
-          <EmmaFace mode={mode} />
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 14, fontWeight: 500 }}>{shown.title}{tutor && teacherName && <span style={{ fontWeight: 400, color: 'var(--color-neutral-400)' }}> · {t('chat.withTeacher', { name: teacherName })}</span>}</div>
-            <div style={{ fontSize: 12, color: bad ? 'var(--color-danger)' : 'var(--color-accent-400)', display: 'flex', alignItems: 'center', gap: 6 }}>{live && <Logo size={16} animate={speaking !== null} />}{statusText}</div>
+          <span className="hero-face" style={{ width: 44, height: 44, borderRadius: 14 }}><EmmaFace mode={mode} size={32} /></span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="chat-title">{shown.title}{tutor && teacherName && <span className="card-meta" style={{ display: 'inline', fontSize: 14 }}> · {t('chat.withTeacher', { name: teacherName })}</span>}</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: bad ? 'var(--color-bad)' : 'var(--color-accent-ink)', display: 'flex', alignItems: 'center', gap: 6 }}>{live && <Logo size={16} animate={speaking !== null} />}{statusText}</div>
           </div>
           <button className="btn btn-ghost" data-read-aloud aria-pressed={readAloud} aria-label={t(readAloud ? 'chat.readOn' : 'chat.readOff')} title={t(readAloud ? 'chat.readOn' : 'chat.readOff')} onClick={toggleReadAloud} style={{ padding: 8 }}><i className={`ph ${readAloud ? 'ph-speaker-high' : 'ph-speaker-slash'}`} style={{ fontSize: 22 }} /></button>
           <button className="btn btn-ghost only-mobile" aria-label={t('chat.info')} aria-expanded={info} onClick={() => setInfo(!info)} style={{ padding: 8 }}><i className={`ph ${info ? 'ph-x' : 'ph-info'}`} style={{ fontSize: 22 }} /></button>
@@ -291,10 +291,10 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
           {messages.map((m, i) => (
             <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: m.who === 'me' ? 'flex-end' : 'flex-start' }}>
               {(m.text || !m.parts) && (
-                <div className="bubble" style={{ background: m.who === 'me' ? 'var(--color-accent-800)' : 'var(--color-neutral-800)' }}>
+                <div className={`bubble ${m.who === 'me' ? 'me' : 'ai'}`}>
                   {m.parts?.length
                     ? m.parts.map((p, j) => (
-                        <span key={j} lang={p.lang} data-seg={p.lang} style={p.lang === 'vi' ? { fontStyle: 'italic', color: 'var(--color-neutral-300)' } : undefined}>
+                        <span key={j} lang={p.lang} data-seg={p.lang} style={p.lang === 'vi' ? { fontStyle: 'italic', opacity: 0.8 } : undefined}>
                           {j > 0 && ' '}
                           {p.text}
                         </span>
@@ -304,15 +304,14 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
               )}
               {m.fix && fixOn && (
                 <div className="fixbox">
-                  <span style={{ color: 'var(--color-neutral-500)', textDecoration: 'line-through' }}>{m.fix.wrong}</span> <i className="ph ph-arrow-right" style={{ color: 'var(--color-accent)' }} />{' '}
-                  <b style={{ fontWeight: 500, color: 'var(--color-accent-300)' }}>{m.fix.right}</b>
-                  <div style={{ color: 'var(--color-neutral-400)', fontSize: 12 }}>{m.fix.why}</div>
+                  <div><s>{m.fix.wrong}</s> <i className="ph ph-arrow-right" />{' '}<b>{m.fix.right}</b></div>
+                  {m.fix.why && <div style={{ fontSize: 13 }}>{m.fix.why}</div>}
                 </div>
               )}
             </div>
           ))}
-          {thinking && <div data-thinking className="bubble" style={{ background: 'var(--color-neutral-800)', alignSelf: 'flex-start' }} aria-label={t('chat.thinking')}>…</div>}
-          {interim && <div style={{ alignSelf: 'flex-end' }} className="bubble"><span style={{ opacity: 0.6 }}>{interim}</span></div>}
+          {thinking && <div data-thinking className="bubble ai typing" style={{ alignSelf: 'flex-start' }} aria-label={t('chat.thinking')}><i /><i /><i /></div>}
+          {interim && <div style={{ alignSelf: 'flex-end' }} className="bubble interim">{interim}</div>}
         </div>
         <div className="composer">
           <button onClick={toggleMic} aria-label={t('chat.mic')} className={`micbtn ${live ? 'on' : ''}`}>
@@ -320,7 +319,7 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
           </button>
           <input
             className="input"
-            style={{ flex: 1, minHeight: 40 }}
+            style={{ flex: 1 }}
             value={draft}
             disabled={!typing || live}
             onChange={(e) => setDraft(e.target.value)}
@@ -329,40 +328,36 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
             onKeyDown={(e) => e.key === 'Enter' && sendText()}
             placeholder={!typing ? t('chat.voiceOnly') : live ? t('chat.listeningPh') : t('chat.typePh')}
           />
-          <button className="btn btn-primary" style={{ minHeight: 40 }} disabled={!typing || live || thinking || streaming} onClick={sendText}>
-            {t('chat.send')} <i className="ph ph-paper-plane-right" />
+          <button className="btn btn-primary" disabled={!typing || live || thinking || streaming} onClick={sendText} aria-label={t('chat.send')} style={{ paddingInline: 16 }}>
+            <i className="ph ph-paper-plane-right" /><span className="hide-narrow">{t('chat.send')}</span>
           </button>
         </div>
       </div>
       <div className={`chatside${info ? ' open' : ''}`} style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'auto' }}>
-        <div ref={stage} className="card elev-sm" data-emma-stage style={{ alignItems: 'center', cursor: 'pointer', background: 'var(--color-accent-2-100)', padding: '18px 12px 10px' }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onClick={() => { setFlash('happy'); timers.current.push(window.setTimeout(() => setFlash(null), 900)); setHintWord(scenario.targets.find((w) => !used.includes(w.toLowerCase())) ?? scenario.targets[0]) }} title={t('chat.emmaTip')}>
+        <div ref={stage} className="card" data-emma-stage style={{ alignItems: 'center', cursor: 'pointer', background: 'var(--color-ok-tint)', padding: '18px 12px 10px' }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onClick={() => { setFlash('happy'); timers.current.push(window.setTimeout(() => setFlash(null), 900)); setHintWord(scenario.targets.find((w) => !used.includes(w.toLowerCase())) ?? scenario.targets[0]) }} title={t('chat.emmaTip')}>
           <Emma mode={mode} size={150} hover={hover} look={look} />
         </div>
-        <div className="card elev-sm"><div className="card-kicker">{t('chat.goal')}</div><div style={{ fontSize: 14, lineHeight: 1.5 }}>{shown.goal}</div></div>
-        <div className="card elev-sm" style={{ gap: 10 }}>
-          <div className="card-kicker">{t('chat.targetWords')}</div>
-          {scenario.targets.map((w) => {
-            const d = used.includes(w.toLowerCase())
-            return (
-              <div key={w} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: d ? 'var(--color-text)' : 'var(--color-neutral-400)' }}>
-                <i className={`ph ${d ? 'ph-check-circle' : 'ph-circle'}`} style={{ color: d ? 'var(--color-accent)' : 'var(--color-neutral-600)' }} />
-                {w}
-              </div>
-            )
-          })}
+        <div className="card elev-sm side-card">
+          <div className="card-kicker">{t('chat.goal')}</div>
+          <div style={{ fontSize: 15, lineHeight: 1.5 }}>{shown.goal}</div>
+          <div className="card-kicker" style={{ marginTop: 6 }}>{t('chat.wordsUsed', { n: scenario.targets.filter((w) => used.includes(w.toLowerCase())).length, t: scenario.targets.length })}</div>
+          <ul className="chips" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {scenario.targets.map((w) => {
+              const d = used.includes(w.toLowerCase())
+              return <li key={w} className={`chip${d ? ' done' : ''}`} data-used={d}>{d && <i className="ph ph-check" />}{w}</li>
+            })}
+          </ul>
         </div>
-        <div className="card elev-sm" style={{ gap: 10 }}>
+        <div className="card elev-sm side-card">
           <div className="card-kicker">{t('chat.liveCorr')}</div>
           <button className="togglerow" onClick={() => setFixOn(!fixOn)}>
             {fixOn ? t('chat.showCorr') : t('chat.hideCorr')}
-            <span className="switch" style={{ background: fixOn ? 'var(--color-accent)' : 'var(--color-neutral-700)' }}>
-              <span style={{ left: fixOn ? 17 : 3 }} />
-            </span>
+            <span className="switch" data-on={fixOn}><span /></span>
           </button>
           <button className="btn btn-secondary" onClick={() => setHintWord(scenario.targets[0])}>
             <i className="ph ph-lightbulb" />{t('chat.hintBtn')}
           </button>
-          <div style={{ fontSize: 13, color: 'var(--color-accent-300)', lineHeight: 1.4 }}>{hintWord && t('chat.hint', { word: hintWord })}</div>
+          <div style={{ fontSize: 14, color: 'var(--color-accent-ink)', lineHeight: 1.4 }}>{hintWord && t('chat.hint', { word: hintWord })}</div>
         </div>
       </div>
     </div>

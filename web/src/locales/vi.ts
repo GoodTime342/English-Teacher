@@ -1465,4 +1465,12 @@ export const vi: Record<Key, string> = {
   'home.minWeek': "phút nói tuần này",
   'home.levelTo': "đã đi {pct}% đường tới {level}",
   'home.explore': "Khám phá",
+  'scen.title2': "Hội thoại thực tế",
+  'scen.nextOnPath': "Tiếp theo trên lộ trình · {level} · {n} phút",
+  'scen.search': "Tìm tình huống…",
+  'scen.level': "Trình độ",
+  'scen.noMatch': "Không có tình huống nào khớp “{q}”.",
+  'scen.showAll': "Xem tất cả tình huống",
+  'sum.numbers': "Số liệu buổi học",
+  'chat.wordsUsed': "Từ vựng · đã dùng {n}/{t}",
 }

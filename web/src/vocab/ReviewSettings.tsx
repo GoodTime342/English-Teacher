@@ -2,7 +2,6 @@ import { useI18n } from '../i18n'
 import { DEFAULT_SETTINGS, LIMITS, NEW_LIMITS, type ReviewPrefs } from './reviewQueue'
 import type { Settings } from '../types'
 
-const A = 'var(--color-accent)'
 
 /** How the learner likes to review: how many new and how many learned words at most in a session, and what a card shows and does. Kept on
  *  the account (the settings `rev_*`), so it follows them to every device. */
@@ -10,7 +9,7 @@ export default function ReviewSettings({ prefs, onSetting }: { prefs: ReviewPref
   const { t } = useI18n()
   const toggle = (on: boolean, key: keyof typeof DEFAULT_SETTINGS, label: string) => (
     <button className="togglerow" data-rs-toggle={key} onClick={() => onSetting({ [key]: !on })} aria-label={label} aria-pressed={on}>
-      <span className="switch" style={{ background: on ? A : 'var(--color-neutral-700)' }}><span style={{ left: on ? 17 : 3 }} /></span>
+      <span className="switch" data-on={on}><span /></span>
     </button>
   )
   const pick = (value: number, options: readonly number[], key: 'rev_new_limit' | 'rev_limit', label: string) => (

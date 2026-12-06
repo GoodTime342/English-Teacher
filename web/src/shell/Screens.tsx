@@ -55,20 +55,32 @@ const heading = (kicker: string, title: string, sub?: string) => (
   </div>
 )
 const stack: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 20 }
-const btnCard: CSSProperties = { border: 0, color: 'inherit', fontFamily: 'var(--font-body)', textAlign: 'left', cursor: 'pointer' }
+
+/** The colour band of a scenario card, by level: a tint and a deeper shape on it. */
+const LEVEL_TINT: Record<string, [string, string]> = {
+  A1: ['var(--color-warn-tint)', 'color-mix(in srgb, var(--color-warn) 35%, var(--color-warn-tint))'],
+  A2: ['var(--color-ok-tint)', 'color-mix(in srgb, var(--color-ok) 30%, var(--color-ok-tint))'],
+  B1: ['var(--color-accent-tint)', 'color-mix(in srgb, var(--color-accent) 30%, var(--color-accent-tint))'],
+  B2: ['color-mix(in srgb, #7c9cc0 22%, var(--color-surface))', 'color-mix(in srgb, #7c9cc0 45%, var(--color-surface))'],
+  C1: ['color-mix(in srgb, #a888b8 22%, var(--color-surface))', 'color-mix(in srgb, #a888b8 45%, var(--color-surface))'],
+  C2: ['color-mix(in srgb, #a888b8 30%, var(--color-surface))', 'color-mix(in srgb, #a888b8 55%, var(--color-surface))'],
+}
 
 function ScenarioCard({ s, onStart }: { s: Scenario; onStart: (s: Scenario) => void }) {
   const { t, scenario } = useI18n()
   const shown = scenario(s)
+  const [tint, shape] = LEVEL_TINT[s.level] ?? LEVEL_TINT.B1
   return (
-    <button className="card elev-sm hovercard" style={{ ...btnCard, minHeight: 150 }} onClick={() => onStart(s)}>
-      <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span className="tag tag-accent">{s.level}</span>
-        <span className="card-meta"><i className="ph ph-clock" />{t('common.min', { n: s.minutes })}</span>
+    <button type="button" className="scen-card" data-scenario={s.id} onClick={() => onStart(s)}>
+      <span className="scen-band" style={{ position: 'relative', height: 96, background: tint, overflow: 'hidden' }}>
+        <svg width="100%" height="96" viewBox="0 0 240 96" preserveAspectRatio="xMidYMid slice" aria-hidden style={{ position: 'absolute', inset: 0 }}><circle cx="190" cy="70" r="54" fill={shape} /><rect x="24" y="28" width="70" height="38" rx="19" fill="var(--color-surface)" opacity=".7" /></svg>
+        <span className="lvl" style={{ position: 'absolute', left: 12, top: 12 }}>{s.level}</span>
       </span>
-      <span className="card-title">{shown.title}</span>
-      <span className="card-body">{shown.description}</span>
-      <span className="card-meta">{t('scen.targetCount', { n: s.targets.length })}</span>
+      <span className="scen-body">
+        <span className="scen-title">{shown.title}</span>
+        <span className="scen-desc">{shown.description}</span>
+        <span className="card-meta" style={{ marginTop: 4 }}><i className="ph ph-clock" />{t('common.min', { n: s.minutes })} · {t('scen.targetCount', { n: s.targets.length })}</span>
+      </span>
     </button>
   )
 }
@@ -186,31 +198,66 @@ export function Home({ backend, onStart, goScen, goPath, go, onAddOwn, goPage }:
 }
 
 export function Scenarios({ backend, onStart }: Common & { onStart: (s: Scenario) => void }) {
-  const { t } = useI18n()
+  const { t, scenario } = useI18n()
   const [filter, setFilter] = useState<'All' | Level>('All')
+  const [q, setQ] = useState('')
   const { data, error, reload } = useLoad(() => backend.scenarios())
-  const list = useMemo(() => (data ?? []).filter((s) => filter === 'All' || s.level === filter), [data, filter])
+  const dash = useLoad(() => backend.dashboard()) // the next one on the learner's path, for the banner
+  const list = useMemo(() => {
+    const words = q.trim().toLowerCase()
+    return (data ?? []).filter((s) => (filter === 'All' || s.level === filter) && (!words || `${scenario(s).title} ${scenario(s).description} ${s.title}`.toLowerCase().includes(words)))
+  }, [data, filter, q, scenario])
+  const next = dash.data?.next
   return (
-    <div style={stack}>
-      {heading(t('scen.kicker'), t('scen.title'), t('scen.sub'))}
-      <div className="seg" style={{ alignSelf: 'flex-start' }}>
-        {(['All', ...LEVELS] as const).map((f) => (
-          <button key={f} type="button" onClick={() => setFilter(f)} className="seg-opt" aria-pressed={filter === f}>{f === 'All' ? t('scen.all') : f}</button>
-        ))}
+    <div style={{ ...stack, gap: 20 }}>
+      <header className="page-head">
+        <div className="kicker">{t('nav.speak')}</div>
+        <h1>{t('scen.title2')}</h1>
+        <p>{t('scen.sub')}</p>
+      </header>
+      {next && (
+        <section className="banner-dark" aria-label={t('home.next')} data-scen-next>
+          <span className="banner-face"><EmmaFace mode="idle" size={44} /></span>
+          <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+            <div style={{ fontSize: 13, opacity: 0.85 }}>{t('scen.nextOnPath', { level: next.level, n: next.minutes })}</div>
+            <div className="banner-title">{scenario(next).title}</div>
+            <div style={{ fontSize: 14, opacity: 0.85 }}>{next.targets.join(' · ')}</div>
+          </div>
+          <button type="button" className="btn btn-lg banner-btn" onClick={() => onStart(next)}><i className="ph ph-microphone" />{t('home.start')}</button>
+        </section>
+      )}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+        <label className="search">
+          <i className="ph ph-magnifying-glass" aria-hidden />
+          <span className="sr-only">{t('scen.search')}</span>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('scen.search')} data-scen-search />
+        </label>
+        <div role="group" aria-label={t('scen.level')} className="pills">
+          {(['All', ...LEVELS] as const).map((f) => (
+            <button key={f} type="button" onClick={() => setFilter(f)} className="pill" aria-pressed={filter === f}>{f === 'All' ? t('scen.all') : f}</button>
+          ))}
+        </div>
       </div>
       {!data ? (
         <Pending error={error} reload={reload} />
+      ) : list.length === 0 ? (
+        <div className="card empty empty-center">
+          <i className="ph ph-magnifying-glass" />
+          <div>{q ? t('scen.noMatch', { q }) : t('scen.none', { level: filter })}</div>
+          <button type="button" className="btn btn-secondary" onClick={() => (setQ(''), setFilter('All'))}>{t('scen.showAll')}</button>
+        </div>
       ) : (
-        <>
-          {list.length === 0 && <p style={{ color: 'var(--color-neutral-400)' }}>{t('scen.none', { level: filter })}</p>}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(250px,1fr))', gap: 16 }}>
-            {list.map((s) => <ScenarioCard key={s.id} s={s} onStart={onStart} />)}
-          </div>
-        </>
+        <div className="scen-grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(240px,1fr))' }}>
+          {list.map((s) => <ScenarioCard key={s.id} s={s} onStart={onStart} />)}
+        </div>
       )}
     </div>
   )
 }
+
+/** A score's colour: good from 80, close from 60, below that it needs work. */
+const scoreTone = (n: number) => (n >= 80 ? 'ok' : n >= 60 ? 'warn' : 'bad')
+const TONE_COLOR = { ok: 'var(--color-ok)', warn: 'var(--color-warn)', bad: 'var(--color-bad)' }
 
 export function Summary({ backend, result, goScen, goHome, goVocab }: Common & { result: SessionResult; goScen: () => void; goHome: () => void; goVocab: () => void }) {
   const { t, scenario: localize } = useI18n()
@@ -221,12 +268,7 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
   const mm = Math.floor(seconds / 60)
   const ss = String(Math.round(seconds % 60)).padStart(2, '0')
   const used = analysis.used_targets.map((w) => w.toLowerCase())
-  const stats = [
-    { v: `${mm}:${ss}`, l: t('sum.time') },
-    { v: `${Math.round((used.length / Math.max(scenario.targets.length, 1)) * 100)}%`, l: t('sum.targetUsed') },
-    { v: String(analysis.corrections.length), l: t('sum.corrections') },
-    { v: String(analysis.score), l: t('sum.score') },
-  ]
+  const usedN = scenario.targets.filter((w) => used.includes(w.toLowerCase())).length
   async function addToReview() {
     setBusy(true)
     try {
@@ -237,57 +279,66 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
     }
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      <div>
-        <h6 style={{ color: A, margin: '0 0 8px' }}>{t('sum.kicker', { title: localize(scenario).title })}</h6>
-        <h1 style={{ margin: 0, maxWidth: 640 }}>{analysis.title}</h1>
-        {result.level_change && <p style={{ color: 'var(--color-accent-300)', marginTop: 10 }}>{t('sum.levelUp', { from: result.level_change.from, to: result.level_change.to })}</p>}
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <section className="hero" aria-label={t('sum.score')} style={{ alignItems: 'center', gap: 28 }}>
+        <Ring value={analysis.score} size={140} stroke={12} color={TONE_COLOR[scoreTone(analysis.score)]} label={`${t('sum.score')} ${analysis.score}`}>
+          <span style={{ fontFamily: 'var(--font-heading)', fontSize: 42, display: 'block' }}>{analysis.score}</span>
+          <span className="card-meta" style={{ justifyContent: 'center' }}>{t('sum.score')}</span>
+        </Ring>
+        <div style={{ flex: '1 1 320px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="kicker">{t('sum.kicker', { title: localize(scenario).title })}</div>
+          <h1 style={{ margin: 0, fontSize: 36, lineHeight: 1.1 }}>{analysis.title}</h1>
+          {analysis.notes && <p style={{ margin: 0, color: 'var(--color-text-2)' }}>{analysis.notes}</p>}
+          {result.level_change && <span className="chip ok" style={{ alignSelf: 'flex-start' }}><i className="ph ph-arrow-up" />{t('sum.levelUp', { from: result.level_change.from, to: result.level_change.to })}</span>}
+        </div>
+      </section>
       {newBadges.length > 0 && (
         <div className="feedback ok" role="status" data-new-badges style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <i className="ph ph-trophy" style={{ fontSize: 22, color: 'var(--color-accent-2-700)' }} />
+          <i className="ph-fill ph-trophy" style={{ fontSize: 22, color: 'var(--color-ok)' }} />
           <span><b>{t(newBadges.length === 1 ? 'ach.newBadge' : 'ach.newBadges', { names: newBadges.map((id) => badgeText(id, 'name')).join(', ') })}</b></span>
         </div>
       )}
-      <div className="grid4">
-        {stats.map((s) => (
-          <div key={s.l} className="card elev-sm"><div style={{ fontSize: 28, fontWeight: 500, letterSpacing: '-.02em' }}>{s.v}</div><div className="card-meta">{s.l}</div></div>
-        ))}
-      </div>
-      <div className="grid2b">
-        <div className="card elev-sm" style={{ padding: 18, gap: 12 }}>
-          <h4 style={{ margin: 0 }}>{t('sum.fixTitle')}</h4>
-          {analysis.corrections.length === 0 && <div className="card-meta">{t('sum.noFix')}</div>}
+      <section className="stat-row" aria-label={t('sum.numbers')}>
+        <div className="stat"><b>{mm}:{ss}</b><span>{t('sum.time')}</span></div>
+        <div className="stat stat-ok"><b>{usedN} / {scenario.targets.length}</b><span>{t('sum.targetUsed')}</span></div>
+        <div className="stat" style={{ background: 'var(--color-warn-tint)', color: 'var(--color-warn-ink)' }}><b>{analysis.corrections.length}</b><span style={{ color: 'inherit' }}>{t('sum.corrections')}</span></div>
+      </section>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
+        <section className="card elev-sm" style={{ flex: '3 1 420px', minWidth: 0, padding: 24, gap: 14 }}>
+          <h2 style={{ margin: 0, fontSize: 22 }}>{t('sum.fixTitle')}</h2>
+          {analysis.corrections.length === 0 && <div className="empty"><i className="ph ph-sparkle" />{t('sum.noFix')}</div>}
           {analysis.corrections.map((f, i) => (
-            <div key={i} className="fixbox" style={{ maxWidth: 'none', fontSize: 14 }}>
-              <span style={{ color: 'var(--color-neutral-500)', textDecoration: 'line-through' }}>{f.wrong}</span> <i className="ph ph-arrow-right" style={{ color: A }} />{' '}
-              <b style={{ fontWeight: 500, color: 'var(--color-accent-300)' }}>{f.right}</b>
-              <div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{f.why}</div>
+            <div key={i} className="fix-card">
+              <s style={{ color: 'var(--color-muted)' }}>{f.wrong}</s>
+              <b style={{ color: 'var(--color-ok-ink)' }}>{f.right}</b>
+              {f.why && <span style={{ fontSize: 14, color: 'var(--color-text-2)' }}>{f.why}</span>}
             </div>
           ))}
-          {analysis.notes && <div className="card-meta" style={{ fontSize: 13 }}>{analysis.notes}</div>}
-        </div>
-        <div className="card elev-sm" style={{ padding: 18, gap: 12 }}>
-          <h4 style={{ margin: 0 }}>{t('sum.targets')}</h4>
-          {scenario.targets.map((w) => (
-            <div key={w} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14 }}>
-              <b style={{ fontWeight: 500 }}>{w}</b>
-              <span style={{ color: used.includes(w.toLowerCase()) ? 'var(--color-accent-300)' : 'var(--color-neutral-400)' }}>{used.includes(w.toLowerCase()) ? t('sum.used') : t('sum.notYet')}</span>
-            </div>
-          ))}
+          <p className="card-meta" style={{ margin: 0 }}>{analysis.source === 'llm' ? t('sum.llm') : t('sum.basic')}</p>
+        </section>
+        <section className="card elev-sm" style={{ flex: '2 1 300px', minWidth: 0, padding: 20, gap: 4 }}>
+          <h3 style={{ margin: '0 0 6px', font: '700 17px var(--font-body)' }}>{t('sum.targets')}</h3>
+          {scenario.targets.map((w) => {
+            const ok = used.includes(w.toLowerCase())
+            return (
+              <div key={w} className="kv-row">
+                <b>{w}</b>
+                <span style={{ color: ok ? 'var(--color-ok)' : 'var(--color-warn-ink)', fontWeight: 700, fontSize: 14 }}>{ok ? t('sum.used') : t('sum.notYet')}</span>
+              </div>
+            )
+          })}
           {analysis.new_words.filter((w) => w.definition).map((w) => (
-            <div key={w.word} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14 }}>
-              <b style={{ fontWeight: 500 }}>{w.word}</b>
-              <span style={{ color: 'var(--color-neutral-400)', textAlign: 'right' }}>{w.definition}</span>
+            <div key={w.word} className="kv-row">
+              <b>{w.word}</b>
+              <span className="card-meta" style={{ textAlign: 'right' }}>{w.definition}</span>
             </div>
           ))}
-          <button className="btn btn-secondary" disabled={busy} onClick={addToReview} style={{ alignSelf: 'flex-start', marginTop: 4 }}>{t('sum.add')}</button>
-        </div>
+          <button className="btn btn-secondary" disabled={busy} onClick={addToReview} style={{ alignSelf: 'flex-start', marginTop: 10 }}><i className="ph ph-plus" />{t('sum.add')}</button>
+        </section>
       </div>
-      <div className="card-meta">{analysis.source === 'llm' ? t('sum.llm') : t('sum.basic')}</div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button className="btn btn-primary" onClick={goScen}>{t('sum.next')}</button>
-        <button className="btn btn-secondary" onClick={goHome}>{t('sum.back')}</button>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button className="btn btn-primary btn-lg" onClick={goScen}>{t('sum.next')}<i className="ph ph-arrow-right" /></button>
+        <button type="button" className="link" onClick={goHome} style={{ marginLeft: 8 }}>{t('sum.back')}</button>
       </div>
     </div>
   )
@@ -514,7 +565,7 @@ export function Settings({ backend, user, session, demo, setDemo, offline, onSet
   }
   const toggle = (on: boolean, flip: () => void, label: string) => (
     <button className="togglerow" onClick={flip} aria-label={label} aria-pressed={on}>
-      <span className="switch" style={{ background: on ? A : 'var(--color-neutral-700)' }}><span style={{ left: on ? 17 : 3 }} /></span>
+      <span className="switch" data-on={on}><span /></span>
     </button>
   )
   const row = (title: string, sub: string, right: React.ReactNode) => (
