@@ -653,6 +653,7 @@ export function Settings({ backend, user, session, demo, setDemo, offline, onSet
           {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
           {row(t('set.theme'), t('set.themeSub'), <Segmented label={t('set.theme')} value={pref} onChange={setPref} options={THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}` as Key) }))} />)}
           {row(t('look.walk'), isMascot(s.mascot) ? t(buddy.narrow ? 'look.walkPhone' : 'look.walkSub') : t('set.buddyPick'), <span data-settings-buddy style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && buddy.on, () => buddy.set(!buddy.on), t('look.walk'))}</span>)}
+          {row(t('look.nudge'), isMascot(s.mascot) ? t('look.nudgeSub') : t('set.buddyPick'), <span data-settings-nudge style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && s.nudge_on !== false, () => onSetting({ nudge_on: s.nudge_on === false }), t('look.nudge'))}</span>)}
           {row(t('set.lookupFab'), t('set.lookupFabSub'), <span data-settings-lookup>{toggle(lookupFab, () => setLookupFab(!lookupFab), t('set.lookupFab'))}</span>)}
           {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
         </section>
