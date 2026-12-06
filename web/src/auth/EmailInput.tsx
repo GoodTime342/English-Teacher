@@ -10,11 +10,11 @@ export default function EmailInput({ id, value, onChange, autoFocus = false }: {
   return (
     <>
       <input id={id} data-ef="email" className="input" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" autoFocus={autoFocus} value={value} onChange={(e) => onChange(e.target.value)} />
-      {bare && <div data-gmail-preview className="card-meta" style={{ marginTop: 4 }}>{t('em.gmailUse', { email: expandEmail(value) })}</div>}
+      {bare && <div data-gmail-preview className="auth-preview">{t('em.gmailUse', { email: expandEmail(value) })}</div>}
       {tip && !value.includes('@') && (
-        <div data-gmail-tip className="card-meta" style={{ marginTop: 6, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', lineHeight: 1.45 }}>
-          <span><i className="ph ph-lightbulb" style={{ marginRight: 4 }} />{t('em.gmailTip')}</span>
-          <button type="button" className="btn btn-ghost" data-gmail-hide onClick={hideGmailTip} style={{ padding: '2px 8px', fontSize: 12 }}>{t('em.gmailGot')}</button>
+        <div data-gmail-tip className="auth-tip">
+          <span><i className="ph ph-lightbulb" style={{ marginRight: 4, color: 'var(--color-accent-ink)' }} />{t('em.gmailTip')}</span>
+          <button type="button" className="btn btn-ghost" data-gmail-hide onClick={hideGmailTip}>{t('em.gmailGot')}</button>
         </div>
       )}
     </>

@@ -1,0 +1,49 @@
+/* The sign-in card (Login.tsx, EmailForm.tsx): a page of its own, or the inside of the pop-up over the landing page. */
+.auth-card { width: 100%; max-width: 440px; margin: auto; padding: 32px; gap: 18px; border-radius: 28px; background: var(--color-surface); color: var(--color-text); }
+.auth-head { display: flex; flex-direction: column; gap: 6px; }
+.auth-head h2 { margin: 0; font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: 34px; line-height: 1.1; }
+.auth-sub { margin: 0; color: var(--color-text-2); font-size: 15px; line-height: 1.5; }
+.auth-card .brand-large-tag { color: var(--color-muted); font-size: 15px; }
+.auth-card .brand-large-name { font-size: 34px; }
+
+/* fields: a clear label, a tall well that sits darker than the card */
+.auth-card form, .auth-form { display: flex; flex-direction: column; gap: 14px; }
+.auth-card .field > label { font-size: 14px; font-weight: 600; color: var(--color-text-2); margin-bottom: 6px; }
+.auth-card .input { min-height: 52px; font-size: 16px; padding-inline: 18px; background: var(--color-bg); border-color: transparent; }
+.auth-card .input:hover { border-color: var(--color-divider); }
+.auth-card .input:focus-visible { border-color: var(--color-accent); background: var(--color-surface); }
+.auth-card .pw-toggle { right: 6px; width: 44px; height: 44px; color: var(--color-muted); }
+.auth-err { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--color-bad); }
+.auth-hint { font-size: 13px; color: var(--color-muted); }
+
+/* messages: a tinted box for each kind */
+.auth-note { padding: 12px 14px; border-radius: 16px; font-size: 14px; line-height: 1.45; display: flex; gap: 10px; align-items: flex-start; }
+.auth-note > i { font-size: 18px; flex: none; margin-top: 1px; }
+.auth-note.ok { background: var(--color-ok-tint); color: var(--color-ok-ink); }
+.auth-note.warn { background: var(--color-warn-tint); color: var(--color-warn-ink); }
+.auth-note.bad { background: var(--color-bad-tint); color: var(--color-bad-ink); }
+.auth-tip { margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: var(--color-panel); font-size: 13px; color: var(--color-text-2); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; line-height: 1.45; }
+.auth-tip .btn { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.auth-preview { margin-top: 6px; font-size: 13px; color: var(--color-muted); }
+
+.auth-card .btn-lg, .auth-form .btn-lg { width: 100%; }
+.auth-link { align-self: flex-start; min-height: 36px; padding: 0 6px; font-size: 14px; font-weight: 700; color: var(--color-accent-ink); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.auth-link:hover { color: var(--color-accent); }
+.auth-switch { text-align: center; font-size: 14px; color: var(--color-muted); }
+.auth-switch .auth-link { align-self: auto; }
+.auth-card .divider { color: var(--color-muted); font-size: 13px; }
+.auth-forgot-title { font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: 24px; line-height: 1.15; }
+
+/* the sign-in page on its own */
+.auth-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px 16px 48px; background: var(--color-bg); }
+.auth-page .auth-card { box-shadow: var(--shadow-md); }
+
+/* inside the landing page's pop-up the modal is the card */
+.lp-modal .modal-box { border-radius: 28px; padding: 24px 28px 28px; background: var(--color-surface); }
+.lp-modal .auth-card { padding: 0; box-shadow: none; max-width: none; background: transparent; }
+
+@media (max-width: 860px) {
+  .auth-card { padding: 24px 20px; }
+  .auth-head h2 { font-size: 28px; }
+  .lp-modal .modal-box { padding: 18px 18px 22px; }
+}
