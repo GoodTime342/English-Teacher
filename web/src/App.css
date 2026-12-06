@@ -295,8 +295,15 @@ aside nav button.active { background: var(--color-surface); color: var(--color-a
 .ask-act { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--color-sunk); color: var(--color-text); font: 600 13px var(--font-body); cursor: pointer; }
 .ask-act:hover { background: var(--color-accent-tint); color: var(--color-accent-ink); }
 .ask-act i { font-size: 16px; }
+.ask-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--color-muted); font-size: 18px; cursor: pointer; }
+.ask-icon:hover { background: var(--color-sunk); color: var(--color-text); }
+/* the look-up button: its own round accent button beside Ask, on every screen */
+.fab-row { display: flex; align-items: center; gap: 10px; }
+.fab-search { width: 56px; height: 56px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--color-accent); color: var(--color-on-accent); font-size: 24px; cursor: pointer; box-shadow: var(--shadow-md); transition: transform .15s, background .15s; }
+.fab-search:hover { transform: translateY(-2px); background: var(--color-accent-ink); }
 @media (max-width: 860px) {
   .fab-ask { height: 48px; padding: 0 6px; }
+  .fab-search { width: 48px; height: 48px; font-size: 21px; }
   .fab-ask-label { display: none; }
   .fab-ask-face { width: 36px; height: 36px; }
 }

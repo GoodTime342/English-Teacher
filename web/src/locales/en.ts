@@ -1152,7 +1152,6 @@ export const en = {
   'fab.longest': 'Longest streak: {n} days',
   'fab.longest1': 'Longest streak: 1 day',
   'fab.review': 'Review now',
-  'fab.add': 'Add a new word',
   'pic.another': 'Find another picture',
   'speak.uk': 'UK',
   'speak.us': 'US',

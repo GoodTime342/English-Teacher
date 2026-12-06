@@ -1146,7 +1146,6 @@ export const vi: Record<Key, string> = {
   'fab.longest': 'Chuỗi dài nhất: {n} ngày',
   'fab.longest1': 'Chuỗi dài nhất: 1 ngày',
   'fab.review': 'Ôn ngay',
-  'fab.add': 'Thêm từ mới',
   'pic.another': 'Tìm ảnh khác',
   'speak.uk': 'UK',
   'speak.us': 'US',
