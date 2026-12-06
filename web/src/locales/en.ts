@@ -1537,4 +1537,6 @@ export const en = {
   'vt2.howTitle': 'How it works',
   'vt2.progress': 'Test progress',
   'vt2.toNext': '{n} words to {level}',
+  'study2.learnNote': "Words you learn come back for their first review in 2 hours.",
+  'study2.pickMeaning': "Tap a meaning to add it to your words.",
 }

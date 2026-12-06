@@ -1528,4 +1528,6 @@ export const vi: Record<Key, string> = {
   'vt2.howTitle': 'Cách làm',
   'vt2.progress': 'Tiến độ bài kiểm tra',
   'vt2.toNext': 'Còn {n} từ nữa tới {level}',
+  'study2.learnNote': "Từ bạn học sẽ quay lại để ôn lần đầu sau 2 giờ.",
+  'study2.pickMeaning': "Chạm vào một nghĩa để thêm vào từ của bạn.",
 }

@@ -29,6 +29,7 @@ import { isMascot } from '../profile/mascots'
 import SrsPlan from '../vocab/SrsPlan'
 import { useWait } from '../vocab/useWait'
 import ReviewCard from '../vocab/ReviewCard'
+import { ReviewTop } from '../vocab/StudyTop'
 import ReviewSettings from '../vocab/ReviewSettings'
 import Learn from '../vocab/Learn'
 import { packOf, subForPack, subOf, viewOf } from '../vocab/vocabRoute'
@@ -429,7 +430,7 @@ export function Vocab({ backend, addWord, settings, onSetting, sub, onSub }: Com
           {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
         </header>
       )}
-      {view !== 'home' && view !== 'learn' && <button className="btn btn-ghost" data-vocab-back onClick={() => (setView('home'), setQueue(null), setSrsNote(null))} style={{ alignSelf: 'flex-start', paddingLeft: 8 }}><i className={`ph ${view === 'cards' ? 'ph-x' : 'ph-arrow-left'}`} />{t('vh.back')}</button>}
+      {view !== 'home' && view !== 'learn' && view !== 'cards' && <button className="btn btn-ghost" data-vocab-back onClick={() => (setView('home'), setQueue(null), setSrsNote(null))} style={{ alignSelf: 'flex-start', paddingLeft: 8 }}><i className="ph ph-arrow-left" />{t('vh.back')}</button>}
       {adding && <WordsPanel key={prefill.n} backend={backend} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} initialWord={prefill.word} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), reload())} />}
       {view === 'quiz' && (
         <Quiz backend={backend} words={words.filter((w) => w.status !== 'new')} onReviewed={(w) => setUpdates((u) => ({ ...u, [w.id]: w }))} onExit={() => (setView('home'), setQueue(null))} />
@@ -440,37 +441,37 @@ export function Vocab({ backend, addWord, settings, onSetting, sub, onSub }: Com
       {view === 'learn' && <Learn backend={backend} prefs={prefs} onExit={() => (setView('home'), setQueue(null), reload())} />}
       {view === 'home' && <VocabHome backend={backend} words={words} due={dueNow.length} session={sessionQueue(dueNow, prefs).length} waiting={waitingNew.length} onPack={(id) => onSub(subForPack(id))} onReview={() => (setQueue(sessionQueue(dueNow, prefs)), setSrsNote(null), setReviewN((n) => n + 1), setView('cards'))} onOpen={setView} />}
       {view === 'settings' && <ReviewSettings prefs={prefs} onSetting={onSetting} />}
-      {view === 'cards' && <div style={{ alignSelf: 'flex-start' }}><Segmented label={t('rev.mode')} value={reviewMode} onChange={chooseMode} options={[{ value: 'auto', label: t('rev.auto') }, { value: 'choice', label: t('rev.choice') }, { value: 'type', label: t('rev.type') }]} /></div>}
       {view === 'cards' && (
-        <div style={{ maxWidth: 640 }}>
-        <div className="card elev-md" style={{ padding: 28, gap: 14, minHeight: 260, justifyContent: 'center' }}>
+        <div className="study" data-review-session>
+          <ReviewTop left={card ? q.length : 0} label={t('vocab.title')} exitLabel={t('vh.back')} onExit={() => (setView('home'), setQueue(null), setSrsNote(null))} exitAttrs={{ 'data-vocab-back': true }} />
+          <div className="study-modes"><Segmented label={t('rev.mode')} value={reviewMode} onChange={chooseMode} options={[{ value: 'auto', label: t('rev.auto') }, { value: 'choice', label: t('rev.choice') }, { value: 'type', label: t('rev.type') }]} /></div>
+          {srsNote && card && <div data-srs-note role="status" style={{ alignSelf: 'center', textAlign: 'center', fontSize: 13, fontWeight: 600, color: 'var(--color-accent-ink)', background: 'var(--color-accent-tint)', padding: '6px 14px', borderRadius: 999 }}>{t('srs.note', { word: srsNote.word, level: srsNote.level, when: wait(srsNote.minutes) })}</div>}
           {!card ? (
-            <>
-              <i className="ph-fill ph-check-circle" style={{ fontSize: 44, color: 'var(--color-ok)' }} />
-              <h2 style={{ margin: 0, fontSize: 28 }}>{t('vocab.caughtUp')}</h2>
+            <div className="study-card centre">
+              <i className="ph-fill ph-check-circle" style={{ fontSize: 56, color: 'var(--color-ok)' }} />
+              <h2 style={{ margin: 0, fontSize: 30 }}>{t('vocab.caughtUp')}</h2>
               <div style={{ color: 'var(--color-text-2)' }}>{t('vocab.caughtUpSub')}</div>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                {more > 0 && <button className="btn btn-primary" data-review-more onClick={() => (setQueue(sessionQueue(dueNow, prefs)), setReviewN((n) => n + 1))}>{t('vh.more', { n: more })}</button>}
-                <button className="btn btn-secondary" onClick={() => (setView('home'), setQueue(null), setSrsNote(null))}>{t('vh.back')}</button>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                {more > 0 && <button className="btn btn-primary btn-lg" data-review-more onClick={() => (setQueue(sessionQueue(dueNow, prefs)), setReviewN((n) => n + 1))}>{t('vh.more', { n: more })}</button>}
+                <button className="btn btn-secondary btn-lg" onClick={() => (setView('home'), setQueue(null), setSrsNote(null))}>{t('vh.back')}</button>
               </div>
-            </>
+            </div>
           ) : (
-            <>
-              {srsNote && <div data-srs-note role="status" style={{ fontSize: 13, color: 'var(--color-accent-ink)' }}>{t('srs.note', { word: srsNote.word, level: srsNote.level, when: wait(srsNote.minutes) })}</div>}
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span className="tag tag-accent" title={levelTitle(card, t('level.estimated'), t('level.estimatedAi'))}>{levelText(card)}</span>
-                <span data-card-srs={card.srs_level ?? 0} title={t(`srs.d${Math.max(1, card.srs_level ?? 0)}` as Key)} className="mem-steps">
-                  {[1, 2, 3, 4, 5, 6].map((n) => <i key={n} data-on={n <= (card.srs_level ?? 0)} />)}
-                  <span style={{ marginLeft: 6 }}>{t(`srs.l${card.srs_level ?? 0}` as Key)}</span>
-                </span>
-              </div>
-              {(!card.image || card.image_auto) && data.picture_search && <button className="btn btn-ghost" data-find-picture style={{ alignSelf: 'flex-start' }} onClick={() => setFinding(card)}><i className="ph ph-magnifying-glass" />{t(card.image ? 'pic.another' : 'pic.find')}</button>}
-              {prefs.showImage && card.image && <img data-card-image src={card.image} alt="" referrerPolicy="no-referrer" style={{ alignSelf: 'flex-start', maxWidth: '100%', maxHeight: 160, objectFit: 'contain', background: '#fff', padding: 8, borderRadius: 16 }} />}
-              {prefs.showImage && card.image && card.image_credit && <div className="card-meta" data-card-credit style={{ overflowWrap: 'anywhere' }}>{t('pic.credit', { credit: card.image_credit })}</div>}
-              <ReviewCard key={reviewN} card={card} pool={words} mode={reviewMode} busy={busy} prefs={prefs} onAnswer={answer} onNext={next} />
-            </>
+            <ReviewCard key={reviewN} card={card} pool={words} mode={reviewMode} busy={busy} prefs={prefs} onAnswer={answer} onNext={next} head={
+              <>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
+                  <span className="tag tag-accent" title={levelTitle(card, t('level.estimated'), t('level.estimatedAi'))}>{levelText(card)}</span>
+                  <span data-card-srs={card.srs_level ?? 0} title={t(`srs.d${Math.max(1, card.srs_level ?? 0)}` as Key)} className="mem-steps">
+                    {[1, 2, 3, 4, 5, 6].map((n) => <i key={n} data-on={n <= (card.srs_level ?? 0)} />)}
+                    <span style={{ marginLeft: 6 }}>{t(`srs.l${card.srs_level ?? 0}` as Key)}</span>
+                  </span>
+                </div>
+                {prefs.showImage && card.image && <img data-card-image src={card.image} alt="" referrerPolicy="no-referrer" style={{ maxWidth: '100%', maxHeight: 180, objectFit: 'contain', background: '#fff', padding: 8, borderRadius: 20 }} />}
+                {prefs.showImage && card.image && card.image_credit && <div className="card-meta" data-card-credit style={{ overflowWrap: 'anywhere' }}>{t('pic.credit', { credit: card.image_credit })}</div>}
+                {(!card.image || card.image_auto) && data.picture_search && <button className="btn btn-ghost btn-sm" data-find-picture onClick={() => setFinding(card)}><i className="ph ph-magnifying-glass" />{t(card.image ? 'pic.another' : 'pic.find')}</button>}
+              </>
+            } />
           )}
-        </div>
         </div>
       )}
       <ImageCredits images={words.map((w) => w.image)} />
