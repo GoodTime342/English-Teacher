@@ -32,6 +32,7 @@ export const FAMILY_LOOK: Record<string, { icon: string; color: string }> = {
   business: { icon: 'ph-briefcase', color: 'var(--color-accent-2-700)' },
   general: { icon: 'ph-chats-circle', color: '#c8902a' },
   cefr: { icon: 'ph-stairs', color: '#4a56e2' },
+  ielts: { icon: 'ph-student', color: '#2f8f83' },
 }
 export const lookOf = (family: string) => FAMILY_LOOK[family] ?? { icon: 'ph-cards', color: 'var(--color-accent)' }
 
@@ -76,4 +77,11 @@ export function topicCards(list: PackSummary[], band: string | null): { pack: Pa
     const at = i < 0 ? sets.length - 1 : i
     return { pack: sets[at], k: at + 1, n: sets.length }
   })
+}
+
+/** The order of the groups of sets in the tabs: themed sets, then the exams, then the rest. */
+export const FAMILY_ORDER = ['topic', 'ielts', 'toeic', 'business', 'general', 'cefr']
+export const orderFamilies = (families: PackFamily[]): PackFamily[] => {
+  const at = (f: string) => (FAMILY_ORDER.includes(f) ? FAMILY_ORDER.indexOf(f) : FAMILY_ORDER.length)
+  return [...families].sort((a, b) => at(a.family) - at(b.family))
 }

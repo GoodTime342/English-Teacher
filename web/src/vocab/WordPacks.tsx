@@ -6,7 +6,7 @@ import { useI18n, type Key } from '../i18n'
 import Modal from '../ui/Modal'
 import PronounceButtons from '../audio/PronounceButtons'
 import { englishUnder, meaningOf } from './meaning'
-import { groupPacks, isTopic, lookOfPack, topicCards, type PackFamily } from './packGroups'
+import { groupPacks, isTopic, lookOf, lookOfPack, orderFamilies, topicCards, type PackFamily } from './packGroups'
 import type { PackCard, PackSummary, PackWord } from '../types'
 import { POS_LIST } from './wordForm'
 import { GOALS, bumpPace, readPace, reachedNow, setPaceGoal, type Pace } from './packPace'
@@ -40,7 +40,8 @@ export default function WordPacks({ backend, packId, onPack, onAdded }: { backen
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const [overview, setOverview] = useState<PackWord[] | null>(null) // the whole package, when its pop-up is open
-  const [preview, setPreview] = useState<{ pack: PackSummary; words: PackWord[] } | null>(null) // a package looked at before opening it
+  const [shelf, setShelf] = useState(() => localStorage.getItem('talkwise.wsShelf') ?? 'topic') // the group of sets shown: one at a time
+  const pickShelf = (f: string) => (setShelf(f), localStorage.setItem('talkwise.wsShelf', f))
   const [undo, setUndo] = useState<{ pack: string; id: number; word: string } | null>(null)
   const [pace, setPace] = useState<Pace>(() => readPace(localStorage))
   const [paused, setPaused] = useState<'later' | 'goal' | null>(null) // the rest of the set kept for another day
@@ -87,9 +88,9 @@ export default function WordPacks({ backend, packId, onPack, onAdded }: { backen
 
   if (!card) {
     if (!list.data) return <Pending error={list.error} reload={list.reload} />
-    const families = groupPacks(list.data)
+    const families = orderFamilies(groupPacks(list.data))
+    const fam = families.find((f) => f.family === shelf) ?? families[0]
     const going = inProgress(list.data)
-    const openLabel = (p: PackSummary) => (p.left === 0 ? t('pk.review') : p.added + p.known > 0 ? t('pk.continue') : t('pk.start'))
     return (
       <div data-packs className="ws">
         {list.data.length === 0 && <div data-pack-none className="empty">{t('pk.none')}</div>}
@@ -106,53 +107,47 @@ export default function WordPacks({ backend, packId, onPack, onAdded }: { backen
             <button type="button" className="btn btn-primary btn-lg" data-pack-continue disabled={busy} onClick={() => open(going.id)}>{t('pk.continue')}<i className="ph ph-arrow-right" /></button>
           </section>
         )}
-        {families.map((f) => isTopic(f.sets[0]?.set ?? '') ? (
-          <TopicShelf key={f.family} family={f} busy={busy} going={going?.id ?? null} onOpen={open} onPreview={(p) => backend.packWords(p.id).then((w) => setPreview({ pack: p, words: w }), () => setError(true))} />
+        {families.length > 1 && (
+          <div className="ws-shelves" role="tablist" aria-label={t('ws.shelves')} data-pack-shelves>
+            {families.map((f) => {
+              const look = f.family === 'topic' ? { icon: 'ph-squares-four' } : lookOf(f.family)
+              return (
+                <button key={f.family} type="button" role="tab" className="ws-shelf" aria-selected={f.family === fam.family} data-pack-shelf={f.family} onClick={() => pickShelf(f.family)}>
+                  <i className={`ph ${look.icon}`} />{t(`ws.tab.${f.family}` as Key)}
+                </button>
+              )
+            })}
+          </div>
+        )}
+        {isTopic(fam.sets[0]?.set ?? '') ? (
+          <TopicShelf key={fam.family} family={fam} busy={busy} going={going?.id ?? null} onOpen={open} />
         ) : (
-          <section key={f.family} data-pack-family={f.family} className="ws-family">
-            <div className="ws-family-head">
-              <h2 data-pack-family-title>{t(`pk.family.${f.family}` as Key)}</h2>
-              <span>{t('pk.familyCount', { sets: f.sets.length, done: f.done, total: f.total })}</span>
-            </div>
-            {f.sets.map((g) => {
+          <section key={fam.family} data-pack-family={fam.family} className="ws-family">
+            <div className="ws-sub">{t(`ws.desc.${fam.family}` as Key)}</div>
+            {fam.sets.map((g, i) => {
               const first = g.items[0]
               return (
-                <details key={g.set} data-pack-set={g.set} className="ws-set" open={g.done > 0 || f.sets.length === 1}>
+                <details key={g.set} data-pack-set={g.set} className="ws-set" open={g.items.some((p) => p.id === going?.id) || (i === 0 && !fam.sets.some((x) => x.items.some((p) => p.id === going?.id)))}>
                   <summary>
-                    <span className="ws-set-title"><i className="ph ph-caret-right" />{title(first)}</span>
-                    <span className="ws-set-sub">{lang === 'vi' ? first.description_vi : first.description}</span>
+                    <Tile pack={{ ...first, parts: 1 }} />
+                    <span className="ws-set-body">
+                      <span className="ws-set-title">{title(first).replace(/: .*$/, '')}</span>
+                      <span className="ws-set-sub">{title(first).includes(': ') ? title(first).replace(/^[^:]*: /, '') : lang === 'vi' ? first.description_vi : first.description}</span>
+                      <span className="bar thin"><span style={{ width: `${g.total ? Math.round((g.done / g.total) * 100) : 0}%` }} /></span>
+                    </span>
                     <span className="ws-set-count" data-set-count>{t('pk.setCount', { done: g.done, total: g.total, n: g.items.length })}</span>
+                    <i className="ph ph-caret-down ws-caret" aria-hidden />
                   </summary>
-                  <div className="ws-grid">
-                    {g.items.map((p) => {
-                      const done = p.left === 0
-                      return (
-                        <div key={p.id} className="ws-card" data-pack={p.id} data-done={done}>
-                          <div className="ws-card-top">
-                            <Tile pack={p} />
-                            {done ? <span className="ws-badge ok">{t('ws.done')}</span> : p.id === going?.id ? <span className="ws-badge">{t('ws.now')}</span> : null}
-                          </div>
-                          {p.parts > 1 && <div className="ws-card-kicker">{t('pk.part', { k: p.part, n: p.parts })}</div>}
-                          <div className="ws-card-title">{sampleOf(p) || (p.parts > 1 ? t('pk.part', { k: p.part, n: p.parts }) : title(p))}</div>
-                          <div className="ws-card-meta">
-                            <span data-pack-total>{t('pk.words', { n: p.total })}</span>
-                            <span data-pack-count>{t('pk.progress', { done: p.added + p.known, total: p.total })}</span>
-                          </div>
-                          <div className={`bar${done ? ' ok' : ''}`}><span data-pack-bar style={{ width: `${pct(p)}%` }} /></div>
-                          <div className="ws-card-acts">
-                            <button className="btn btn-secondary" data-pack-preview disabled={busy} onClick={() => backend.packWords(p.id).then((w) => setPreview({ pack: p, words: w }), () => setError(true))}>{t('pk.preview')}</button>
-                            <button className="btn ws-btn-dark" data-pack-open disabled={busy} onClick={() => open(p.id)}>{openLabel(p)}</button>
-                          </div>
-                        </div>
-                      )
-                    })}
+                  <div className="ws-minis">
+                    {g.items.map((p) => (
+                      <Mini key={p.id} pack={p} going={going?.id ?? null} busy={busy} onOpen={open} label={p.parts > 1 ? t('pk.part', { k: p.part, n: p.parts }) : t('pk.words', { n: p.total })} meta={p.added + p.known > 0 ? t('pk.progress', { done: p.added + p.known, total: p.total }) : sampleOf(p)} />
+                    ))}
                   </div>
                 </details>
               )
             })}
           </section>
-        ))}
-        {preview && <WordsModal pack={preview.pack} words={preview.words} title={preview.pack.parts > 1 ? `${title(preview.pack)} · ${t('pk.part', { k: preview.pack.part, n: preview.pack.parts })}` : title(preview.pack)} onClose={() => setPreview(null)} />}
+        )}
       </div>
     )
   }
@@ -227,54 +222,48 @@ export default function WordPacks({ backend, packId, onPack, onAdded }: { backen
 }
 
 /** The themed sets (Food and cooking, Travel...): one card each, with the topic's icon, the levels and the first words, filtered by level. */
-function TopicShelf({ family, busy, going, onOpen, onPreview }: { family: PackFamily; busy: boolean; going: string | null; onOpen: (id: string) => void; onPreview: (p: PackSummary) => void }) {
+function TopicShelf({ family, busy, going, onOpen }: { family: PackFamily; busy: boolean; going: string | null; onOpen: (id: string) => void }) {
   const { t, lang } = useI18n()
   const [band, setBand] = useState<string>('all')
   const items = family.sets.flatMap((g) => g.items)
   const shown = topicCards(items, band === 'all' ? null : band)
-  const label = (p: PackSummary) => (p.left === 0 ? t('pk.review') : p.added + p.known > 0 ? t('pk.continue') : t('pk.start'))
   return (
     <section data-pack-family={family.family} className="ws-family">
-      <div className="ws-family-head">
-        <h2 data-pack-family-title>{t('pk.family.topic')}</h2>
-        <span>{t('ws.topicCount', { n: topicCards(items, null).length, sets: items.length })}</span>
+      <div className="ws-shelf-bar">
+        <div className="ws-sub">{t('ws.topicSub')}</div>
+        <div className="ws-bands" role="group" aria-label={t('ws.level')} data-topic-bands>
+          {(['all', ...BANDS] as string[]).map((b) => (
+            <button key={b} type="button" className="ws-band-btn" aria-pressed={band === b} data-topic-band={b} onClick={() => setBand(b)}>
+              {b === 'all' ? t('ws.allLevels') : b.replace('-', '–')}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="ws-sub">{t('ws.topicSub')}</div>
-      <div className="pills" role="group" aria-label={t('ws.level')} data-topic-bands>
-        {(['all', ...BANDS] as string[]).map((b) => (
-          <button key={b} type="button" className="pill" aria-pressed={band === b} data-topic-band={b} onClick={() => setBand(b)}>
-            {b === 'all' ? t('ws.allLevels') : b.replace('-', '–')}
-            <span className="ws-pill-n">{topicCards(items, b === 'all' ? null : b).length}</span>
-          </button>
+      <div className="ws-minis">
+        {shown.map(({ pack: p, k, n }) => (
+          <Mini key={p.id} pack={p} going={going} busy={busy} onOpen={onOpen} label={(lang === 'vi' ? p.title_vi : p.title).replace(/ · \d+$/, '')}
+            meta={`${p.band?.replace('-', '–') ?? ''}${n > 1 ? ` · ${t('ws.setK', { k, n })}` : ''} · ${t('pk.words', { n: p.total })}`} />
         ))}
       </div>
-      <div className="ws-grid ws-topics">
-        {shown.map(({ pack: p, k, n }) => {
-          const done = p.left === 0
-          const look = lookOfPack(p)
-          return (
-            <div key={p.id} className="ws-card ws-topic" data-pack={p.id} data-done={done} style={{ ['--topic' as string]: look.color }}>
-              <div className="ws-card-top">
-                <span aria-hidden className="ws-tile" style={{ background: look.color }}><i className={`ph ${look.icon}`} /></span>
-                <span className="ws-band">{p.band?.replace('-', '–')}{n > 1 ? ` · ${k}/${n}` : ''}</span>
-              </div>
-              <div className="ws-card-title">{(lang === 'vi' ? p.title_vi : p.title).replace(/ · \d+$/, '')}</div>
-              {p.sample && p.sample.length > 0 && <div className="ws-sample">{p.sample.join(' · ')}…</div>}
-              <div className="ws-card-meta">
-                <span data-pack-total>{t('pk.words', { n: p.total })}</span>
-                {p.added + p.known > 0 && <span data-pack-count>{t('pk.progress', { done: p.added + p.known, total: p.total })}</span>}
-                {done ? <span className="ws-badge ok">{t('ws.done')}</span> : p.id === going ? <span className="ws-badge">{t('ws.now')}</span> : null}
-              </div>
-              <div className={`bar${done ? ' ok' : ''}`}><span data-pack-bar style={{ width: `${pct(p)}%` }} /></div>
-              <div className="ws-card-acts">
-                <button className="btn btn-secondary" data-pack-preview disabled={busy} onClick={() => onPreview(p)}>{t('pk.preview')}</button>
-                <button className="btn ws-btn-dark" data-pack-open disabled={busy} onClick={() => onOpen(p.id)}>{label(p)}</button>
-              </div>
-            </div>
-          )
-        })}
-      </div>
     </section>
+  )
+}
+
+/** A set as one small button: its icon, its name, one line about it, and a thin bar once it is started. The whole card opens it. */
+function Mini({ pack: p, label, meta, going, busy, onOpen }: { pack: PackSummary; label: string; meta: string; going: string | null; busy: boolean; onOpen: (id: string) => void }) {
+  const { t } = useI18n()
+  const done = p.left === 0
+  const started = p.added + p.known > 0
+  return (
+    <button type="button" className="ws-mini" data-pack={p.id} data-done={done} data-now={p.id === going} disabled={busy} onClick={() => onOpen(p.id)}>
+      <Tile pack={p} />
+      <span className="ws-mini-body">
+        <span className="ws-mini-title">{label}</span>
+        <span className="ws-mini-meta">{meta}</span>
+        {started && !done && <span className="bar thin"><span data-pack-bar style={{ width: `${pct(p)}%` }} /></span>}
+      </span>
+      {done ? <i className="ph-fill ph-check-circle ws-mini-ok" aria-label={t('ws.done')} /> : p.id === going ? <span className="ws-mini-now">{t('ws.now')}</span> : null}
+    </button>
   )
 }
 

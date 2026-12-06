@@ -4,6 +4,7 @@ Sources, all Creative Commons BY-SA 4.0 (Charles Browne, Brent Culligan and Jose
   - TOEIC Service List 1.2 (TSL)       the words of the TOEIC tests, most frequent first
   - Business Service List 1.2.0 (BSL)  business English, in three bands of the same size
   - New General Service List 1.2 (NGSL) the everyday core of English
+  - New Academic Word List 1.2 (NAWL)  the words of academic English beyond the NGSL (IELTS Academic, study abroad), in four sets
 and, from the same lists as the app dictionary (CEFR-J and Octanove, CC BY-SA 4.0, see import_vocab.py), one set for each CEFR level
 A1 to C2, the commonest words (by NGSL rank) first.
 
@@ -102,6 +103,17 @@ def main() -> None:
     for n, (en, vi) in enumerate([("the commonest business words", "những từ kinh doanh thông dụng nhất"), ("more business words", "thêm từ kinh doanh"), ("the less common business words", "những từ kinh doanh ít gặp hơn")], 1):
         add(f"business-{n}", f"Business English {n}: {en}", f"Tiếng Anh thương mại {n}: {vi}",
             "Words from business texts, for meetings, emails and reports.", "Từ trong văn bản kinh doanh, cho họp hành, email và báo cáo.", f"Business Service List 1.2 ({BROWNE})", bsl, band("BSL_120_stats.csv", "bsl.csv", n))
+
+    nawl_url = "https://www.newgeneralservicelist.com/new-academic-word-list"
+    with open(download(f"{SITE}/NAWL_12_stats.csv", "nawl.csv"), newline="", encoding="utf-8-sig", errors="replace") as f:
+        rows = [r for r in list(csv.reader(f))[1:] if len(r) > 1 and r[0].strip() and r[1].strip().isdigit()]
+    nawl = [r[0].strip().lower() for r in sorted(rows, key=lambda r: int(r[1]))]
+    quarter = -(-len(nawl) // 4)
+    for n, (en, vi) in enumerate([("the commonest academic words", "những từ học thuật thông dụng nhất"), ("more academic words", "thêm từ học thuật"), ("academic words for higher scores", "từ học thuật cho điểm cao hơn"), ("the less common academic words", "những từ học thuật ít gặp hơn")], 1):
+        add(f"ielts-{n}", f"IELTS Academic {n}: {en}", f"IELTS học thuật {n}: {vi}",
+            "Words of academic English (lectures, articles, essays) that everyday English does not cover: the reading and writing of IELTS Academic.",
+            "Từ của tiếng Anh học thuật (bài giảng, bài báo, bài luận) mà tiếng Anh hằng ngày không có: phần đọc và viết của IELTS Academic.",
+            f"New Academic Word List 1.2 ({BROWNE})", nawl_url, nawl[(n - 1) * quarter : n * quarter])
 
     core = "https://www.newgeneralservicelist.com/new-general-service-list"
     for n, (a, b) in enumerate([(0, 1000), (1000, 2000), (2000, 2800)], 1):
