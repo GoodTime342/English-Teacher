@@ -9,8 +9,22 @@ import { englishUnder, meaningOf } from './meaning'
 import { groupPacks, lookOf } from './packGroups'
 import type { PackCard, PackSummary, PackWord } from '../types'
 import { POS_LIST } from './wordForm'
+import './lists.css'
 
 const pct = (p: PackSummary) => (p.total ? Math.round(((p.added + p.known) / p.total) * 100) : 0)
+/** The set to carry on with: the furthest one that is started and not finished. */
+const inProgress = (packs: PackSummary[]) => packs.filter((p) => p.added + p.known > 0 && p.left > 0).sort((a, b) => pct(b) - pct(a))[0] ?? null
+
+/** A set's square: the family's colour and icon, with the part number. */
+function Tile({ family, part }: { family: string; part: number }) {
+  const look = lookOf(family)
+  return (
+    <span aria-hidden className="ws-tile" style={{ background: look.color }}>
+      <i className={`ph ${look.icon}`} />
+      <b>{part}</b>
+    </span>
+  )
+}
 
 /** Word sets: ready-made lists (TOEIC, business, everyday English, CEFR levels). Open one, and for each word either put it in your
  *  own list or say you already know it; the next word of the set comes up. */
@@ -58,59 +72,68 @@ export default function WordPacks({ backend, packId, onPack, onAdded }: { backen
   if (!card) {
     if (!list.data) return <Pending error={list.error} reload={list.reload} />
     const families = groupPacks(list.data)
+    const going = inProgress(list.data)
+    const familyOf = (id: string) => families.find((f) => f.sets.some((g) => g.items.some((p) => p.id === id)))?.family ?? ''
+    const openLabel = (p: PackSummary) => (p.left === 0 ? t('pk.review') : p.added + p.known > 0 ? t('pk.continue') : t('pk.start'))
     return (
-      <div data-packs style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-        {list.data.length === 0 && <div data-pack-none style={{ color: 'var(--color-neutral-400)' }}>{t('pk.none')}</div>}
+      <div data-packs className="ws">
+        {list.data.length === 0 && <div data-pack-none className="empty">{t('pk.none')}</div>}
         {error && <div role="alert" style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t('vocab.errGeneric')}</div>}
-        {families.map((f) => {
-          const look = lookOf(f.family)
-          return (
-            <section key={f.family} data-pack-family={f.family} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', paddingBottom: 6, borderBottom: `2px solid ${look.color}` }}>
-                <h3 data-pack-family-title style={{ margin: 0, fontSize: 24 }}>{t(`pk.family.${f.family}` as Key)}</h3>
-                <span className="card-meta">{t('pk.familyCount', { sets: f.sets.length, done: f.done, total: f.total })}</span>
-              </div>
-              {f.sets.map((g) => {
-                const first = g.items[0]
-                return (
-                  <details key={g.set} data-pack-set={g.set} open={g.done > 0 || f.sets.length === 1} style={{ display: 'flex', flexDirection: 'column' }}>
-                    <summary style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 3, padding: '4px 0 10px', listStyle: 'none' }}>
-                      <span style={{ fontSize: 17, fontWeight: 600 }}><i className="ph ph-caret-right" style={{ marginRight: 6, fontSize: 14 }} />{title(first)}</span>
-                      <span className="card-meta" style={{ lineHeight: 1.4 }}>{lang === 'vi' ? first.description_vi : first.description}</span>
-                      <span className="card-meta" data-set-count>{t('pk.setCount', { done: g.done, total: g.total, n: g.items.length })}</span>
-                    </summary>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 8 }}>
-                      {g.items.map((p) => (
-                        <div key={p.id} className="card elev-sm" data-pack={p.id} style={{ padding: 12, gap: 12, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
-                          <span aria-hidden style={{ width: 56, height: 56, borderRadius: 14, background: look.color, color: '#fff7ea', display: 'grid', placeItems: 'center', flex: 'none', position: 'relative' }}>
-                            <i className={`ph ${look.icon}`} style={{ fontSize: 26 }} />
-                            <b style={{ position: 'absolute', right: -6, bottom: -6, minWidth: 22, height: 22, borderRadius: 11, background: 'var(--color-surface)', color: 'var(--color-text)', fontSize: 12, display: 'grid', placeItems: 'center', boxShadow: 'var(--shadow-sm)' }}>{p.part}</b>
-                          </span>
-                          <div style={{ flex: '1 1 200px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                            <div style={{ fontSize: 15, fontWeight: 500, lineHeight: 1.3 }}>{title(p)} · {t('pk.part', { k: p.part, n: p.parts })}</div>
-                            <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }} className="card-meta">
-                              <span data-pack-total><i className="ph ph-list-bullets" /> {t('pk.words', { n: p.total })}</span>
-                              <span data-pack-count><i className="ph ph-check-circle" /> {t('pk.progress', { done: p.added + p.known, total: p.total })}</span>
-                            </div>
-                            <div style={{ height: 5, borderRadius: 3, background: 'var(--color-neutral-800)', overflow: 'hidden' }}>
-                              <div data-pack-bar style={{ width: `${pct(p)}%`, height: '100%', background: look.color }} />
-                            </div>
+        {going && (
+          <section className="ws-hero" data-pack-going={going.id} aria-label={t('ws.going')}>
+            <Tile family={familyOf(going.id)} part={going.part} />
+            <div className="ws-hero-body">
+              <div className="kicker">{t('ws.continue', { k: going.part, n: going.parts })}</div>
+              <div className="ws-hero-title">{title(going)}</div>
+              <div className="bar"><span style={{ width: `${pct(going)}%` }} /></div>
+              <div className="card-meta">{t('pk.progress', { done: going.added + going.known, total: going.total })} · {t('ws.known', { n: going.known })}</div>
+            </div>
+            <button type="button" className="btn btn-primary btn-lg" data-pack-continue disabled={busy} onClick={() => open(going.id)}>{t('pk.continue')}<i className="ph ph-arrow-right" /></button>
+          </section>
+        )}
+        {families.map((f) => (
+          <section key={f.family} data-pack-family={f.family} className="ws-family">
+            <div className="ws-family-head">
+              <h2 data-pack-family-title>{t(`pk.family.${f.family}` as Key)}</h2>
+              <span>{t('pk.familyCount', { sets: f.sets.length, done: f.done, total: f.total })}</span>
+            </div>
+            {f.sets.map((g) => {
+              const first = g.items[0]
+              return (
+                <details key={g.set} data-pack-set={g.set} className="ws-set" open={g.done > 0 || f.sets.length === 1}>
+                  <summary>
+                    <span className="ws-set-title"><i className="ph ph-caret-right" />{title(first)}</span>
+                    <span className="ws-set-sub">{lang === 'vi' ? first.description_vi : first.description}</span>
+                    <span className="ws-set-count" data-set-count>{t('pk.setCount', { done: g.done, total: g.total, n: g.items.length })}</span>
+                  </summary>
+                  <div className="ws-grid">
+                    {g.items.map((p) => {
+                      const done = p.left === 0
+                      return (
+                        <div key={p.id} className="ws-card" data-pack={p.id} data-done={done}>
+                          <div className="ws-card-top">
+                            <Tile family={f.family} part={p.part} />
+                            {done ? <span className="ws-badge ok">{t('ws.done')}</span> : p.id === going?.id ? <span className="ws-badge">{t('ws.now')}</span> : null}
                           </div>
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            <button className="btn btn-ghost" data-pack-preview disabled={busy} onClick={() => backend.packWords(p.id).then((w) => setPreview({ pack: p, words: w }), () => setError(true))}><i className="ph ph-eye" />{t('pk.preview')}</button>
-                            <button className="btn btn-secondary" data-pack-open disabled={busy} onClick={() => open(p.id)}>
-                              {p.left === 0 ? t('pk.review') : p.added + p.known > 0 ? t('pk.continue') : t('pk.start')}
-                            </button>
+                          <div className="ws-card-title">{p.parts > 1 ? t('pk.part', { k: p.part, n: p.parts }) : title(p)}</div>
+                          <div className="ws-card-meta">
+                            <span data-pack-total>{t('pk.words', { n: p.total })}</span>
+                            <span data-pack-count>{t('pk.progress', { done: p.added + p.known, total: p.total })}</span>
+                          </div>
+                          <div className={`bar${done ? ' ok' : ''}`}><span data-pack-bar style={{ width: `${pct(p)}%` }} /></div>
+                          <div className="ws-card-acts">
+                            <button className="btn btn-secondary" data-pack-preview disabled={busy} onClick={() => backend.packWords(p.id).then((w) => setPreview({ pack: p, words: w }), () => setError(true))}>{t('pk.preview')}</button>
+                            <button className="btn ws-btn-dark" data-pack-open disabled={busy} onClick={() => open(p.id)}>{openLabel(p)}</button>
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  </details>
-                )
-              })}
-            </section>
-          )
-        })}
+                      )
+                    })}
+                  </div>
+                </details>
+              )
+            })}
+          </section>
+        ))}
         {preview && <WordsModal pack={preview.pack} words={preview.words} title={`${title(preview.pack)} · ${t('pk.part', { k: preview.pack.part, n: preview.pack.parts })}`} onClose={() => setPreview(null)} />}
       </div>
     )
@@ -119,45 +142,47 @@ export default function WordPacks({ backend, packId, onPack, onAdded }: { backen
   const p = card.pack
   const w = card.word
   return (
-    <div data-pack-study={p.id} style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 640 }}>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+    <div data-pack-study={p.id} className="ws-study">
+      <div className="ws-study-head">
         <button className="btn btn-ghost" data-pack-back onClick={close}><i className="ph ph-arrow-left" />{t('pk.all')}</button>
-        <div style={{ fontSize: 15, fontWeight: 500 }}>{title(p)} · {t('pk.part', { k: p.part, n: p.parts })}</div>
-        <button className="btn btn-secondary" data-pack-overview disabled={busy} onClick={() => backend.packWords(p.id).then(setOverview, () => setError(true))}><i className="ph ph-list-bullets" />{t('pk.overview')}</button>
-        <span className="card-meta" data-pack-count style={{ marginLeft: 'auto' }}>{t('pk.progress', { done: p.added + p.known, total: p.total })}</span>
+        <button className="btn btn-secondary" data-pack-overview disabled={busy} onClick={() => backend.packWords(p.id).then(setOverview, () => setError(true))} style={{ marginLeft: 'auto' }}><i className="ph ph-list-bullets" />{t('pk.overview')}</button>
       </div>
-      <div style={{ height: 6, borderRadius: 3, background: 'var(--color-neutral-800)', overflow: 'hidden' }}>
-        <div style={{ width: `${pct(p)}%`, height: '100%', background: 'var(--color-accent)' }} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="kicker">{t('pk.part', { k: p.part, n: p.parts })}</div>
+        <div className="ws-study-title">{title(p)}</div>
+        <div className="bar"><span style={{ width: `${pct(p)}%` }} /></div>
+        <span className="card-meta" data-pack-count>{t('pk.progress', { done: p.added + p.known, total: p.total })}</span>
       </div>
       {error && <div role="alert" style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t('vocab.errGeneric')}</div>}
       {w ? (
-        <div className="card elev-md" data-pack-word={w.word} style={{ padding: 24, gap: 12 }}>
-          {w.image && <img src={w.image} alt="" referrerPolicy="no-referrer" style={{ alignSelf: 'flex-start', maxWidth: '100%', maxHeight: 160, objectFit: 'contain', background: '#fff', padding: 8, borderRadius: 16 }} />}
-          <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 30, fontWeight: 500 }}>{w.word}</span>
-            {w.pos && <span style={{ fontSize: 13, fontStyle: 'italic', color: 'var(--color-neutral-400)' }}>{pos(w.pos)}</span>}
-            <span className="tag tag-neutral">{w.level}</span>
+        <div className="ws-word" data-pack-word={w.word}>
+          {w.image && <img className="ws-word-img" src={w.image} alt="" referrerPolicy="no-referrer" />}
+          <div className="ws-word-head">
+            <span className="ws-w">{w.word}</span>
+            {w.pos && <span className="wl-meta"><i>{pos(w.pos)}</i></span>}
+            <span className="wl-level">{w.level}</span>
             <PronounceButtons word={w.word} />
           </div>
-          {meaningOf(w) && <div style={{ fontSize: 15, overflowWrap: 'anywhere' }}>{meaningOf(w)}</div>}
-          {englishUnder(w) && <div style={{ fontSize: 12, color: 'var(--color-neutral-400)', overflowWrap: 'anywhere' }}>{englishUnder(w)}</div>}
-          {w.example && <div style={{ fontSize: 13, color: 'var(--color-accent-300)', overflowWrap: 'anywhere' }}>“{w.example}”</div>}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+          {meaningOf(w) && <div style={{ fontSize: 17, fontWeight: 600, overflowWrap: 'anywhere' }}>{meaningOf(w)}</div>}
+          {englishUnder(w) && <div className="wl-en">{englishUnder(w)}</div>}
+          {w.example && <div className="wl-ex" style={{ fontSize: 15 }}>“{w.example}”</div>}
+          <div className="ws-word-acts">
             <button className="btn btn-primary" data-pack-add disabled={busy} onClick={() => add(card)}><i className="ph ph-plus" />{t('pk.add')}</button>
             <button className="btn btn-secondary" data-pack-know disabled={busy} onClick={() => know(card)}><i className="ph ph-check" />{t('pk.know')}</button>
           </div>
         </div>
       ) : (
-        <div className="card elev-md" data-pack-finished style={{ padding: 24, gap: 10 }}>
-          <div style={{ fontSize: 18, fontWeight: 500 }}>{t('pk.finished')}</div>
+        <div className="ws-word" data-pack-finished>
+          <i className="ph-fill ph-confetti" style={{ fontSize: 40, color: 'var(--color-accent)' }} aria-hidden />
+          <div style={{ fontSize: 22, fontWeight: 700 }}>{t('pk.finished')}</div>
           <div className="card-meta">{t('pk.finishedText', { added: p.added, known: p.known })}</div>
           <button className="btn btn-secondary" onClick={close} style={{ alignSelf: 'flex-start' }}>{t('pk.all')}</button>
         </div>
       )}
       {undo && <div data-pack-undo className="card-meta" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{t('pk.knownNote', { word: undo.word })}<button className="btn btn-ghost" data-pack-undo-btn disabled={busy} onClick={back}>{t('pk.undo')}</button></div>}
       {overview && <WordsModal pack={p} words={overview} title={`${t('pk.overviewTitle')} · ${title(p)} · ${t('pk.part', { k: p.part, n: p.parts })}`} onClose={() => setOverview(null)} />}
-      <div className="card-meta" data-pack-source style={{ fontSize: 11 }}>
-        {t('pk.source')}: {p.url ? <a href={p.url} target="_blank" rel="noreferrer" style={{ color: 'var(--color-accent-300)' }}>{p.source}</a> : p.source}{p.license ? ` · ${p.license}` : ''}
+      <div className="card-meta" data-pack-source style={{ fontSize: 12 }}>
+        {t('pk.source')}: {p.url ? <a href={p.url} target="_blank" rel="noreferrer" style={{ color: 'var(--color-accent-ink)' }}>{p.source}</a> : p.source}{p.license ? ` · ${p.license}` : ''}
       </div>
     </div>
   )
