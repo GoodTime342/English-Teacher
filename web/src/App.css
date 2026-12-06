@@ -370,3 +370,14 @@ aside nav button.active { background: var(--color-surface); color: var(--color-a
   .grab-hint { order: 9; flex-basis: 100%; }
   .grab-stage { padding: 8px; }
 }
+
+/* the buddy speaking up on its own (shell/BuddyNudge.tsx): bottom left, beside the side menu; on a phone above the tab bar */
+.nudge { position: fixed; left: 260px; bottom: 24px; z-index: 38; display: flex; align-items: center; gap: 8px; max-width: min(420px, calc(100vw - 300px)); padding: 8px 8px 8px 10px; border-radius: 20px; background: var(--color-surface); border: 1px solid var(--color-divider); box-shadow: var(--shadow-md); animation: nudge-in .35s ease-out; }
+.nudge[data-cheer='true'] { border-color: var(--color-accent); }
+.nudge-face { flex: none; display: grid; }
+.nudge-text { flex: 1; min-width: 0; text-align: left; font: inherit; font-size: 14px; line-height: 1.4; color: var(--color-text); background: none; border: 0; padding: 4px 2px; cursor: pointer; }
+.nudge-x { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--color-text-muted); background: none; border: 0; cursor: pointer; }
+.nudge-x:hover { background: var(--color-bg); }
+@keyframes nudge-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nudge { animation: none; } }
+@media (max-width: 860px) { .nudge { left: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); max-width: calc(100vw - 76px); } }
