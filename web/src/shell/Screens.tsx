@@ -619,7 +619,7 @@ export function Settings({ backend, user, session, demo, setDemo, offline, onSet
         )}
       </section>
 
-      <div className="set-grid">
+      <div className="settings-grid">
         <section className="set-group" aria-label={t('set.learning')}>
           <h2>{t('set.learning')}</h2>
           {row(t('set.daily'), t('set.dailySub'), <Segmented label={t('set.daily')} value={s.daily_goal_min} onChange={(n) => onSetting({ daily_goal_min: n })} options={goals.map((n) => ({ value: n, label: String(n) }))} />)}
