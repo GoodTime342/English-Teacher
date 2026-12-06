@@ -16,7 +16,7 @@ export type Scenario = {
   i18n?: { vi?: { title: string; description: string; goal: string } } | null
 }
 
-export type Settings = { fix_on: boolean; pace: string; daily_goal_min: number; ui_lang: string; mascot: string; mascot_on: boolean; frame: string; news_topics: string[]; rev_new_limit: number; rev_limit: number; rev_random: boolean; rev_auto_speak: boolean; rev_show_image: boolean; rev_show_english: boolean; rev_show_example: boolean; board_hidden?: boolean; arena_on?: boolean } // mascot and frame: an id from mascots.ts, or '' for none
+export type Settings = { fix_on: boolean; pace: string; daily_goal_min: number; ui_lang: string; mascot: string; mascot_on: boolean; nudge_on?: boolean; frame: string; news_topics: string[]; rev_new_limit: number; rev_limit: number; rev_random: boolean; rev_auto_speak: boolean; rev_show_image: boolean; rev_show_english: boolean; rev_show_example: boolean; board_hidden?: boolean; arena_on?: boolean } // mascot and frame: an id from mascots.ts, or '' for none
 
 export type User = {
   id: string

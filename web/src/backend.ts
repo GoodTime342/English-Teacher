@@ -85,7 +85,7 @@ export interface Backend {
   speechVoices(): Promise<Record<string, boolean>>
   /** A word or short phrase read by the hosted voice, as audio (rejects when that voice is not set up). */
   wordSpeech(text: string, gender: string, accent: string): Promise<Blob>
-  /** The assistant conversations kept for the learner (the latest 5), one conversation, and deleting one. */
+  /** The assistant conversations kept for the learner (all of them), one conversation, and deleting one. */
   /** Keep a spoken conversation with the buddy (both sides) among the saved conversations. */
   saveTalk(turns: { who: 'me' | 'ai'; text: string }[]): Promise<void>
   assistantChats(): Promise<AssistantChatSummary[]>
@@ -362,7 +362,7 @@ export function createOfflineBackend(): Backend {
   const mineOf = new Map<number, { senses: number[] | null; definition: string | null; example: string | null }>() // what the demo's learner chose when adding a dictionary word
   const chats = new Map<string, AssistantChat>() // the demo's saved assistant conversations, the one used last at the end
   let chatSeq = 0
-  let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, premium: false, account: null, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English', mascot: 'pip', mascot_on: true, frame: '', news_topics: [], rev_new_limit: 20, rev_limit: 100, rev_random: false, rev_auto_speak: false, rev_show_image: true, rev_show_english: true, rev_show_example: true } }
+  let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, premium: false, account: null, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English', mascot: 'pip', mascot_on: true, nudge_on: true, frame: '', news_topics: [], rev_new_limit: 20, rev_limit: 100, rev_random: false, rev_auto_speak: false, rev_show_image: true, rev_show_english: true, rev_show_example: true } }
   const names: Record<string, string> = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient' }
   const setLevel = (l: Level) => {
     const i = LEVELS.indexOf(l)

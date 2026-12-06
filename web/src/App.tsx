@@ -299,7 +299,7 @@ export default function App() {
         <ProfileCard backend={backend} onPremium={() => (setProfileOpen(false), setScreen('billing'))} user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} />
       </Modal>}
       {screen !== 'onboard' && screen !== 'chat' && !focus && isMascot(user.settings.mascot) && <Buddy id={user.settings.mascot} settings={user.settings} />}
-      {screen !== 'onboard' && screen !== 'chat' && !focus && isMascot(user.settings.mascot) && <BuddyNudge backend={backend} buddy={user.settings.mascot} goto={setScreen} />}
+      {screen !== 'onboard' && screen !== 'chat' && !focus && isMascot(user.settings.mascot) && <BuddyNudge backend={backend} buddy={user.settings.mascot} on={user.settings.nudge_on !== false} goto={setScreen} />}
       {screen !== 'chat' && screen !== 'onboard' && !focus && <QuickActions backend={backend} user={user} demo={demo} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
     </div>
     </div>

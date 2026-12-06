@@ -63,6 +63,14 @@ def test_turning_the_buddy_off_keeps_which_one_it_was(client):
     assert patch(client, mascot_on=True).json()["settings"]["mascot"] == "tilly"
 
 
+def test_the_buddys_nudges_are_on_until_turned_off(client):
+    assert settings(client)["nudge_on"] is True
+    s = patch(client, nudge_on=False).json()["settings"]
+    assert s["nudge_on"] is False and s["mascot_on"] is True  # quiet, but still there
+    assert patch(client, nudge_on=True).json()["settings"]["nudge_on"] is True
+    assert patch(client, nudge_on="no").status_code == 422
+
+
 def test_the_picks_do_not_disturb_the_other_settings_or_other_learners(client):
     patch(client, pace="Fast", mascot="fenn")
     s = settings(client)

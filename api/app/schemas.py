@@ -129,6 +129,7 @@ ALLOWED_SETTINGS = {
     "ui_lang": str,
     "mascot": str,
     "mascot_on": bool,
+    "nudge_on": bool,  # the buddy speaks up on its own (nudges and cheers); off keeps it quiet
     "frame": str,
     "news_topics": list,
     "board_hidden": bool,  # not on friends' leaderboards (services/arena.py)
@@ -161,7 +162,7 @@ def avatar_url(u: User) -> str | None:
 
 
 def _look_settings(u: User, premium: bool) -> dict:
-    settings = {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": DEFAULT_MASCOT, "mascot_on": True, "arena_on": False, "frame": "", "news_topics": [], **REVIEW_DEFAULTS, **{k: v for k, v in (u.settings or {}).items() if not k.startswith("_")}}
+    settings = {"fix_on": True, "pace": "Normal", "daily_goal_min": 10, "ui_lang": "English", "mascot": DEFAULT_MASCOT, "mascot_on": True, "nudge_on": True, "arena_on": False, "frame": "", "news_topics": [], **REVIEW_DEFAULTS, **{k: v for k, v in (u.settings or {}).items() if not k.startswith("_")}}
     if not premium:
         if settings.get("mascot") in PREMIUM_MASCOTS:
             settings["mascot"] = ""

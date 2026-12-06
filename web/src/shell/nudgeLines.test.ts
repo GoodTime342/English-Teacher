@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { markSeen, pickNudge, seenIds } from './nudgeLines.ts'
 import type { VocabProgress } from '../types.ts'
+import { en } from '../locales/en.ts'
+import { vi } from '../locales/vi.ts'
+import { MASCOTS } from '../profile/mascots.ts'
 
 const progress = (over: Partial<VocabProgress> = {}): VocabProgress => ({ goal: 10, today: 0, done: false, streak: 0, longest: 0, at_risk: false, week: [], ...over })
 const pick = (p: VocabProgress | null, over: { due?: number; hour?: number } = {}) => pickNudge({ progress: p, due: over.due ?? 0, hour: over.hour ?? 9, day: '2026-10-26' })
@@ -63,4 +66,9 @@ test('what the buddy has said is remembered, newest kept, and a broken store is 
   assert.equal(seenIds().length, 40)
   store.set('talkwise.nudgeSeen', '{oops')
   assert.deepEqual(seenIds(), [])
+})
+
+test('every buddy has its own line for every kind of nudge, in both languages', () => {
+  const kinds = ['milestone', 'goalDone', 'streakRisk', 'almost', 'back', 'due', 'hello.morning', 'hello.afternoon', 'hello.evening', 'hello.night']
+  for (const m of MASCOTS) for (const k of kinds) for (const dict of [en, vi] as Record<string, string>[]) assert.ok(dict[`nudge.${k}.${m}`], `nudge.${k}.${m}`)
 })
