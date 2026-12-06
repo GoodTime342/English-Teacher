@@ -9,7 +9,7 @@ export default function LookupModal({ backend, onAddOwn, onClose }: { backend: B
   const { t } = useI18n()
   return (
     <Modal title={t('fab.lookupTitle')} onClose={onClose} width={640}>
-      <div data-lookup-modal>
+      <div data-lookup-modal className="lookup">
         <Dictionary backend={backend} onAdded={() => undefined} onAddOwn={(w) => (onClose(), onAddOwn(w))} />
       </div>
     </Modal>
