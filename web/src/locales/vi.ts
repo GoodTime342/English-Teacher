@@ -1571,5 +1571,4 @@ export const vi: Record<Key, string> = {
   'pk.laterDone': "Về các bộ từ",
   'pk.goOn': "Học tiếp",
   'pk.today': "hôm nay {n}/{goal}",
-  'fb.captureOther': "Chụp tab hoặc cửa sổ khác",
 }

@@ -6,7 +6,7 @@ import { imageProblem, resizeScreenshot } from '../pictures/image'
 import { IMAGE_ERRORS } from '../pictures/imageErrors'
 import Modal from '../ui/Modal'
 import ScreenGrab from './ScreenGrab'
-import { canGrabOther, grabOther, grabScreen } from './grabScreen'
+import { grabScreen } from './grabScreen'
 import Segmented from '../ui/Segmented'
 import { VERSION } from '../version'
 import type { FeedbackCategory } from '../types'
@@ -62,17 +62,6 @@ export default function FeedbackModal({ backend, onClose }: { backend: Backend; 
     }
   }
 
-  /** Another tab or window: the browser's share box picks it, then the same crop editor. */
-  async function captureOther() {
-    setError(null)
-    try {
-      const shot = await grabOther()
-      if (shot) setGrab(shot)
-    } catch {
-      setError('fb.grabFailed')
-    }
-  }
-
   async function send() {
     setBusy(true)
     setError(null)
@@ -113,7 +102,6 @@ export default function FeedbackModal({ backend, onClose }: { backend: Backend; 
           </div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {shots.length < MAX_IMAGES && <button type="button" className="btn btn-secondary" data-feedback-capture onClick={capture}><i className="ph ph-crop" />{t('fb.capture')}</button>}
-            {shots.length < MAX_IMAGES && canGrabOther() && <button type="button" className="btn btn-secondary" data-feedback-capture-other onClick={captureOther}><i className="ph ph-browsers" />{t('fb.captureOther')}</button>}
             {shots.length < MAX_IMAGES && <button type="button" className="btn btn-ghost" data-feedback-attach onClick={() => file.current?.click()}><i className="ph ph-upload-simple" />{t('fb.attach')}</button>}
             <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => (void add([...(e.target.files ?? [])]), (e.target.value = ''))} />
           </div>

@@ -1580,5 +1580,4 @@ export const en = {
   'pk.laterDone': "Back to sets",
   'pk.goOn': "Keep going",
   'pk.today': "today {n}/{goal}",
-  'fb.captureOther': "Capture another tab or window",
 }
