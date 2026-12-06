@@ -110,7 +110,7 @@ export default function Billing({ backend }: { backend: Backend }) {
       {b.enabled && !b.account && <p style={{ color: MUTED, margin: 0 }} data-billing-guest>{t('bill.needAccount')}</p>}
       {problem && <p role="alert" style={{ color: 'var(--color-danger)', margin: 0 }}>{t(problem)}</p>}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'stretch' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
         <section className="card elev-sm" style={{ flex: '1 1 340px', padding: 24, gap: 14 }} aria-label={t('bill.freeToday')}>
           <div className="section-head">
             <h3>{b.limits ? t('bill.freeToday') : 'Premium'}</h3>
@@ -120,20 +120,18 @@ export default function Billing({ backend }: { backend: Backend }) {
           {b.limits && <UsageBars limits={b.limits} />}
         </section>
 
-        {plan && (
-          <section className="plan-card" data-product={plan.id} aria-label={t('bill.planName')}>
+        <section className="plan-card" data-product={plan?.id} aria-label={t('bill.planName')}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <b style={{ fontSize: 20 }}>{t('bill.planName')}</b>
               <span className="plan-badge">{t('bill.noRenew')}</span>
             </div>
-            <div style={{ fontFamily: 'var(--font-heading)', fontSize: 44, lineHeight: 1.05 }}>{vnd(plan.amount)}</div>
+            {plan && <div style={{ fontFamily: 'var(--font-heading)', fontSize: 44, lineHeight: 1.05 }}>{vnd(plan.amount)}</div>}
             <ul className="plan-perks">
               {(['bill.perk1', 'bill.perk2', 'bill.perk3'] as const).map((k) => <li key={k}><i className="ph ph-check" />{t(k)}</li>)}
             </ul>
-            <button type="button" className="btn btn-lg plan-btn" disabled={!canPay || busy !== null} onClick={() => buy(plan)}>{busy === plan.id ? t('bill.paying') : b.premium ? t('bill.extend') : t('bill.subscribe')}</button>
+            <button type="button" className="btn btn-lg plan-btn" disabled={!plan || !canPay || busy !== null} onClick={() => plan && buy(plan)}>{plan && busy === plan.id ? t('bill.paying') : b.premium ? t('bill.extend') : t('bill.subscribe')}</button>
             <span style={{ fontSize: 13, opacity: 0.8 }}>{t('bill.planText')}</span>
           </section>
-        )}
       </div>
 
       <section className="card elev-sm" style={{ padding: 24, gap: 8 }}>

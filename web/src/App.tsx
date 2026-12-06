@@ -212,7 +212,7 @@ export default function App() {
   // focus mode: learning new words, a review session and a duel fill the page, without the menu, the top buttons or Ask
   const focus = (screen === 'vocab' && (sub === 'learn' || sub === 'review')) || (screen === 'arena' && /^duel\/\d+$/.test(sub ?? ''))
   const navButton = (g: NavGroup) => {
-    const on = groupOf(screen)?.id === g.id
+    const on = groupOf(screen)?.id === g.id && !(screen === 'billing' && g.id === 'settings' && !user.premium) // Premium has its own card in the menu
     return (
       <button key={g.id} type="button" className={on ? 'active' : ''} aria-current={on ? 'page' : undefined} aria-label={t(g.label as Key)} data-nav={g.id} onClick={() => (setAddReq(null), setNewsId(null), setScreen(((g.pages as string[]).includes(screen) ? screen : (lastIn.current[g.id] ?? g.pages[0])) as Screen))}>
         <i className={`ph${on ? '-fill' : ''} ${g.icon}`} /><span className="nav-label">{t(g.label as Key)}</span>
@@ -231,7 +231,7 @@ export default function App() {
             {GROUPS.filter((g) => !FOOT.includes(g.id) && (g.id !== 'arena' || user.settings.arena_on)).map(navButton)}
           </nav>
           {!user.premium && (
-            <button type="button" className="side-premium" data-side-premium onClick={() => setScreen('billing')}>
+            <button type="button" className="side-premium" data-side-premium aria-current={screen === 'billing' ? 'page' : undefined} onClick={() => setScreen('billing')}>
               <span className="side-premium-t"><i className="ph ph-crown" />{t('side.premium')}</span>
               <span className="side-premium-s">{t('side.premiumSub')}</span>
             </button>

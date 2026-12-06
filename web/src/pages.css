@@ -210,3 +210,4 @@
 .signup-box b { color: var(--color-text); }
 .signup-box > div:first-child span { font-size: 14px; }
 @media (max-width: 860px) { .set-grid { grid-template-columns: minmax(0, 1fr); } }
+.side-premium[aria-current='page'] { box-shadow: 0 0 0 3px var(--color-accent); }
