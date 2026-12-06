@@ -7,6 +7,7 @@ import LangSwitch from '../ui/LangSwitch'
 import { BadgeGrid, StreakCard } from '../progress/Achievements'
 import { useBadgeText } from '../progress/useBadgeText'
 import { EmmaFace } from '../chat/Emma'
+import Ring from '../ui/Ring'
 import { greetKey } from './greeting'
 import { useBuddyWalk } from '../profile/useBuddyWalk'
 import { setLookupFab, useLookupFab } from '../vocab/lookupFab'
@@ -74,88 +75,112 @@ function ScenarioCard({ s, onStart }: { s: Scenario; onStart: (s: Scenario) => v
 
 type Common = { backend: Backend }
 
-export function Home({ backend, onStart, goScen, goPath, go, onAddOwn }: Common & { onStart: (s: Scenario) => void; goScen: () => void; goPath: () => void; go: (to: PathGo) => void; onAddOwn: (word: string) => void }) {
+const TINTS = ['var(--color-accent-tint)', 'var(--color-ok-tint)', 'var(--color-warn-tint)']
+
+export function Home({ backend, onStart, goScen, goPath, go, onAddOwn, goPage }: Common & { onStart: (s: Scenario) => void; goScen: () => void; goPath: () => void; go: (to: PathGo) => void; onAddOwn: (word: string) => void; goPage: (to: 'news' | 'arena') => void }) {
   const { t, locale, scenario } = useI18n()
   const { data, error, reload } = useLoad(() => backend.dashboard())
+  const prog = useLoad(() => backend.progress()) // minutes this week: the page works without it
   const nowMs = useNow()
   if (!data) return <Pending error={error} reload={reload} />
   const { user, next, recommended, streak, words_learned, daily } = data
   const now = new Date(nowMs)
-  const hour = now.getHours()
-  const greet = t(greetKey(hour))
+  const greet = t(greetKey(now.getHours()))
   const nextShown = next && scenario(next)
+  const done = daily.filter((d) => d.done).length
+  const minutes = prog.data ? prog.data.week.reduce((n, d) => n + d.minutes, 0) : null
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-      <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        <div className="card elev-sm" data-home-search style={{ padding: 18, gap: 10, flex: '1 1 420px', minWidth: 0 }}>
-          <div className="card-kicker">{t('home.lookup')}</div>
-          <DictionaryTab backend={backend} onAdded={() => undefined} onAddOwn={onAddOwn} />
-        </div>
-        <div data-home-greeting style={{ flex: '0 1 auto', marginLeft: 'auto', textAlign: 'right' }}>
-          <h6 style={{ color: A, margin: '0 0 6px' }}>{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</h6>
-          <h1 style={{ margin: 0, fontSize: 28 }}>{greet}, {user.name || t('greet.there')}.</h1>
-        </div>
-      </div>
-      <PathToday backend={backend} onStart={onStart} go={go} goPath={goPath} />
-      <div className="grid2">
-        {next && nextShown ? (
-          <div className="card elev-sm" style={{ padding: 20, gap: 14, background: 'linear-gradient(135deg,var(--color-accent-900),var(--color-surface) 70%)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <EmmaFace mode="idle" />
-              <div><div className="card-kicker">{t('home.next')}</div><div style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{t('home.withEmma')}</div></div>
+    <div className="home" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+      <header data-home-greeting className="page-head">
+        <div className="kicker">{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+        <h1>{greet}, {user.name || t('greet.there')}.</h1>
+      </header>
+
+      <section className="hero" aria-label={t('home.next')} data-home-next>
+        <div className="hero-main">
+          {next && nextShown ? (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span className="hero-face"><EmmaFace mode="idle" size={40} /></span>
+                <div>
+                  <div className="kicker">{t('home.todaySession', { n: next.minutes })}</div>
+                  <div className="card-meta" style={{ fontSize: 14 }}>{t('home.withEmma')}</div>
+                </div>
+              </div>
+              <h2 className="hero-title">{nextShown.title}</h2>
+              <p style={{ margin: 0, color: 'var(--color-text-2)', maxWidth: 520 }}>{nextShown.description} {next.targets.length > 0 && t('home.useWords')}</p>
+              {next.targets.length > 0 && <div className="chips">{next.targets.map((w) => <span key={w} className="chip">{w}</span>)}</div>}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 6 }}>
+                <button className="btn btn-primary btn-lg btn-mic" data-home-start onClick={() => onStart(next)}><span className="btn-mic-i"><i className="ph ph-microphone" /></span>{t('home.start')}</button>
+                <button type="button" className="link" onClick={goScen}>{t('home.otherScen')}</button>
+              </div>
+            </>
+          ) : (
+            <div className="empty">
+              <i className="ph ph-chats-circle" />
+              <div>{t('home.noScenarios')}</div>
+              <button className="btn btn-primary" onClick={goScen}>{t('home.all')}</button>
             </div>
-            <div className="card-title" style={{ fontSize: 24 }}>{nextShown.title}</div>
-            <p className="card-body" style={{ flex: 'none', maxWidth: 440 }}>{nextShown.description} {t('home.targets', { words: next.targets.join(', ') })}</p>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <button className="btn btn-primary" onClick={() => onStart(next)}><i className="ph ph-microphone" />{t('home.start')}</button>
-              <span className="card-meta">{next.level} · {t('common.min', { n: next.minutes })}</span>
-            </div>
+          )}
+        </div>
+        <div className="hero-side" data-home-daily>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <Ring value={done} max={daily.length || 1} size={72} label={t('home.tasksLeft', { n: done, t: daily.length })}><b style={{ fontSize: 16 }}>{done}/{daily.length}</b></Ring>
+            <div><div style={{ fontWeight: 700 }}>{t('home.dailyGoal')}</div><div className="card-meta" style={{ fontSize: 14 }}>{done === daily.length ? t('home.allDone') : t('home.tasksLeft', { n: done, t: daily.length })}</div></div>
           </div>
-        ) : (
-          <div className="card elev-sm" style={{ padding: 20 }}>{t('home.noScenarios')}</div>
-        )}
-        <div className="card elev-sm" style={{ padding: 20, gap: 12 }}>
-          <div className="card-kicker">{t('home.levelProgress')}</div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-            <span style={{ fontSize: 40, fontWeight: 500, letterSpacing: '-.02em' }}>{user.level}</span>
-            <span className="card-meta">{user.next_level ? t('home.toNext', { pct: user.level_progress, level: user.next_level }) : t('home.topLevel')}</span>
-          </div>
-          <div style={{ height: 4, borderRadius: 2, background: 'var(--color-neutral-800)' }}><div style={{ width: `${user.level_progress}%`, height: '100%', borderRadius: 2, background: A }} /></div>
-          <div style={{ display: 'flex', gap: 24, marginTop: 4 }}>
-            <div><div style={{ fontSize: 22, fontWeight: 500 }}>{streak}</div><div className="card-meta">{t('home.streak')}</div></div>
-            <div><div style={{ fontSize: 22, fontWeight: 500 }}>{words_learned}</div><div className="card-meta">{t('home.learned')}</div></div>
+          <ul className="checklist">
+            {daily.map((d) => (
+              <li key={d.key} data-done={d.done}>
+                <span className="check" aria-hidden>{d.done && <i className="ph ph-check" />}</span>
+                <span style={{ flex: 1 }}>{t(`daily.${d.key}.t` as Key, { n: d.target })}<span className="card-meta">{t(`daily.${d.key}.s` as Key, { v: d.value, t: d.target })}</span></span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <div className="home-row">
+        <div style={{ flex: '3 1 420px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <PathToday backend={backend} onStart={onStart} go={go} goPath={goPath} />
+          <div className="card elev-sm" data-home-search style={{ padding: 20, gap: 10 }}>
+            <div className="card-kicker">{t('home.lookup')}</div>
+            <DictionaryTab backend={backend} onAdded={() => undefined} onAddOwn={onAddOwn} />
           </div>
         </div>
-      </div>
-      <div className="grid3">
-        {daily.map((d) => (
-          <div key={d.key} className="card elev-sm" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <i className={`ph ${d.done ? 'ph-check-circle' : 'ph-circle-dashed'}`} style={{ fontSize: 22, color: d.done ? A : 'var(--color-neutral-500)' }} />
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 14, fontWeight: 500 }}>{t(`daily.${d.key}.t` as Key, { n: d.target })}</div>
-              <div className="card-meta">{t(`daily.${d.key}.s` as Key, { v: d.value, t: d.target })}</div>
-            </div>
+        <section className="stat-grid" aria-label={t('home.thisWeek')} style={{ flex: '2 1 260px' }}>
+          <div className="stat stat-accent"><b>{streak}</b><span>{t('home.streak')}</span></div>
+          <div className="stat stat-ok"><b>{words_learned}</b><span>{t('home.learned')}</span></div>
+          {minutes !== null && <div className="stat"><b>{minutes}</b><span>{t('home.minWeek')}</span></div>}
+          <div className="stat">
+            <b>{user.level}</b>
+            <span>{user.next_level ? t('home.levelTo', { pct: user.level_progress, level: user.next_level }) : t('home.topLevel')}</span>
+            {user.next_level && <span className="bar"><span style={{ width: `${user.level_progress}%` }} /></span>}
           </div>
-        ))}
+        </section>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h4 style={{ margin: 0 }}>{t('home.recommended', { level: user.level })}</h4>
-          <button className="btn btn-ghost" onClick={goScen}>{t('home.all')} <i className="ph ph-arrow-right" /></button>
+
+      <div className="only-mobile explore" role="group" aria-label={t('home.explore')}>
+        <button type="button" className="tile" onClick={() => goPage('news')}><i className="ph ph-newspaper" />{t('nav.news')}</button>
+        {user.settings.arena_on && <button type="button" className="tile" onClick={() => goPage('arena')}><i className="ph ph-trophy" />{t('nav.arena')}</button>}
+      </div>
+
+      <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="section-head">
+          <h2>{t('home.recommended', { level: user.level })}</h2>
+          <button className="link" onClick={goScen}>{t('home.all')}</button>
         </div>
-        <div className="grid3">
-          {recommended.map((s) => {
+        <div className="scen-grid">
+          {recommended.map((s, i) => {
             const shown = scenario(s)
             return (
-              <button key={s.id} className="card elev-sm hovercard" style={btnCard} onClick={() => onStart(s)}>
-                <span className="card-kicker">{s.level} · {t('common.min', { n: s.minutes })}</span>
-                <span className="card-title">{shown.title}</span>
-                <span className="card-body" style={{ flex: 'none' }}>{shown.description}</span>
+              <button key={s.id} className="scen-card" onClick={() => onStart(s)}>
+                <span className="scen-band" style={{ background: TINTS[i % TINTS.length] }}><span className="lvl">{s.level}</span></span>
+                <span className="scen-body"><span className="scen-title">{shown.title}</span><span className="card-meta">{t('common.min', { n: s.minutes })} · {t('scen.targetCount', { n: s.targets.length })}</span></span>
               </button>
             )
           })}
         </div>
-      </div>
+      </section>
     </div>
   )
 }
@@ -169,8 +194,8 @@ export function Scenarios({ backend, onStart }: Common & { onStart: (s: Scenario
     <div style={stack}>
       {heading(t('scen.kicker'), t('scen.title'), t('scen.sub'))}
       <div className="seg" style={{ alignSelf: 'flex-start' }}>
-        {(['All', ...LEVELS] as const).map((f, i) => (
-          <button key={f} onClick={() => setFilter(f)} className="seg-opt" style={{ border: 0, borderLeft: i ? '1px solid var(--color-divider)' : 0, background: 'transparent', color: filter === f ? A : 'var(--color-text)', boxShadow: filter === f ? 'inset 0 0 0 1px var(--color-accent)' : 'none' }}>{f === 'All' ? t('scen.all') : f}</button>
+        {(['All', ...LEVELS] as const).map((f) => (
+          <button key={f} type="button" onClick={() => setFilter(f)} className="seg-opt" aria-pressed={filter === f}>{f === 'All' ? t('scen.all') : f}</button>
         ))}
       </div>
       {!data ? (

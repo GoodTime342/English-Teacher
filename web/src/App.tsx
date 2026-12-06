@@ -2,13 +2,12 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { signOut, type SignIn } from './auth/auth'
 import GuestLogoutDialog from './auth/GuestLogoutDialog'
 import { detectBackend, type Backend } from './backend'
-import Avatar from './profile/Avatar'
-import Buddy from './profile/Buddy'
 import TopBar from './shell/TopBar'
 import { isMascot } from './profile/mascots'
 import { enableHostedVoice } from './audio/speech'
 import Brand from './ui/Brand'
-import { GROUPS, groupOf, tabsFor } from './shell/navGroups'
+import { FOOT, GROUPS, groupOf, tabsFor, type NavGroup } from './shell/navGroups'
+import SideMe from './shell/SideMe'
 import Segmented from './ui/Segmented'
 import Chat from './chat/Chat'
 import { config } from './config'
@@ -35,6 +34,7 @@ import EmailLinkPage from './auth/EmailLinkPage'
 import VerifyBanner from './auth/VerifyBanner'
 import { emailLinkOf, parsePath, pathFor, type Page } from './shell/route'
 import './App.css'
+import './pages.css'
 
 type Screen = Page
 
@@ -209,40 +209,48 @@ export default function App() {
   // a new photo: cut to the square the learner placed (the middle one if none) and shrunk here, uploaded straight to storage, then made the profile picture; null removes it
   const changeAvatar = async (file: File | null, crop?: Crop) => setUser(await backend.setAvatar(file ? await backend.uploadAvatar(await resizeSquare(file, crop)) : null))
 
+  // focus mode: learning new words, a review session and a duel fill the page, without the menu, the top buttons or Ask
+  const focus = (screen === 'vocab' && (sub === 'learn' || sub === 'review')) || (screen === 'arena' && /^duel\/\d+$/.test(sub ?? ''))
+  const navButton = (g: NavGroup) => {
+    const on = groupOf(screen)?.id === g.id
+    return (
+      <button key={g.id} type="button" className={on ? 'active' : ''} aria-current={on ? 'page' : undefined} aria-label={t(g.label as Key)} data-nav={g.id} onClick={() => (setAddReq(null), setNewsId(null), setScreen(((g.pages as string[]).includes(screen) ? screen : (lastIn.current[g.id] ?? g.pages[0])) as Screen))}>
+        <i className={`ph${on ? '-fill' : ''} ${g.icon}`} /><span className="nav-label">{t(g.label as Key)}</span>
+        {(g.id === 'settings' || g.id === 'vocab') && <span className="nav-short" aria-hidden>{t(g.id === 'settings' ? 'side.me' : 'side.words')}</span>}
+      </button>
+    )
+  }
+
   return (
     <div className="theme-root">
-    <div className={`shell${screen === 'chat' ? ' in-chat' : ''}`}>
-      {screen !== 'onboard' && (
+    <div className={`shell${screen === 'chat' ? ' in-chat' : ''}${focus ? ' focus' : ''}`}>
+      {screen !== 'onboard' && !focus && (
         <aside>
           <Brand onClick={() => (screen === 'home' ? window.location.reload() : (setAddReq(null), setNewsId(null), setScreen('home')))} />
-          <nav>
-            {GROUPS.filter((g) => (g.id !== 'admin' || user.admin) && (g.id !== 'arena' || user.settings.arena_on)).map((g) => (
-              <button key={g.id} className={groupOf(screen)?.id === g.id ? 'active' : ''} data-nav={g.id} onClick={() => (setAddReq(null), setNewsId(null), setScreen((g.pages.includes(screen) ? screen : (lastIn.current[g.id] ?? g.pages[0])) as Screen))}>
-                <i className={`ph ${g.icon}`} /><span className="nav-label">{t(g.label as Key)}</span>
-              </button>
-            ))}
+          <nav className="side-main" aria-label={t('side.main')}>
+            {GROUPS.filter((g) => !FOOT.includes(g.id) && (g.id !== 'arena' || user.settings.arena_on)).map(navButton)}
           </nav>
+          {!user.premium && (
+            <button type="button" className="side-premium" data-side-premium onClick={() => setScreen('billing')}>
+              <span className="side-premium-t"><i className="ph ph-crown" />{t('side.premium')}</span>
+              <span className="side-premium-s">{t('side.premiumSub')}</span>
+            </button>
+          )}
           <div className="aside-foot">
-            <div className="me">
-              <button type="button" className="me-open" data-me-open aria-label={t('prof.title')} title={t('prof.title')} onClick={() => setProfileOpen(true)}>
-                <Avatar user={user} size={32} frame={user.settings.frame} />
-                <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                  <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name || t('common.learner')}</div>
-                  <div style={{ fontSize: 11, color: 'var(--color-neutral-400)' }}>{t('common.levelLabel', { level: user.level })}{backend.offline ? ` · ${t('common.offline')}` : ''}</div>
-                </div>
-              </button>
-              <button className="btn btn-ghost" onClick={requestLogout} aria-label={t('common.logout')} title={t('common.logout')} style={{ padding: 6 }}><i className="ph ph-sign-out" style={{ fontSize: 18 }} /></button>
-            </div>
+            <nav className="side-foot" aria-label={t('nav.settings')}>
+              {GROUPS.filter((g) => FOOT.includes(g.id) && (g.id !== 'admin' || user.admin)).map(navButton)}
+            </nav>
+            <SideMe backend={backend} user={user} onOpen={() => setProfileOpen(true)} onLogout={requestLogout} />
           </div>
         </aside>
       )}
       <main>
-        {screen !== 'onboard' && screen !== 'chat' && <TopBar backend={backend} arenaOn={!!user.settings.arena_on} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
+        {screen !== 'onboard' && screen !== 'chat' && !focus && <TopBar backend={backend} arenaOn={!!user.settings.arena_on} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
         <VerifyBanner user={user} onUser={setUser} />
         <FreeLimitNotice onUpgrade={() => setScreen('billing')} />
-        {tabs.length > 0 && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}
+        {tabs.length > 0 && !focus && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}
         {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} goalOnly={goalOnly} onDone={(u) => (setUser(u), setGoalOnly(false), setScreen('home'), setTour(!goalOnly))} />}
-        {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
+        {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} goPage={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
         {screen === 'path' && <Suspense fallback={null}><LearningPath backend={backend} user={user} onStart={start} go={setScreen} /></Suspense>}
         {screen === 'scen' && <Scenarios backend={backend} onStart={start} />}
         {screen === 'chat' && scenario && (
@@ -288,8 +296,7 @@ export default function App() {
         )}
         <ProfileCard backend={backend} onPremium={() => (setProfileOpen(false), setScreen('billing'))} user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} />
       </Modal>}
-      {screen !== 'onboard' && screen !== 'chat' && isMascot(user.settings.mascot) && <Buddy id={user.settings.mascot} settings={user.settings} />}
-      {screen !== 'chat' && screen !== 'onboard' && <QuickActions backend={backend} user={user} demo={demo} onReview={() => setScreen('vocab')} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
+      {screen !== 'chat' && screen !== 'onboard' && !focus && <QuickActions backend={backend} user={user} demo={demo} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
     </div>
     </div>
   )

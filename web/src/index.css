@@ -1,3 +1,4 @@
 @import '@phosphor-icons/web/regular';
+@import '@phosphor-icons/web/fill'; /* filled icons: the menu entry you are on */
 @import './organic.css';
 @import './theme-dark.css';
