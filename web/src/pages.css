@@ -60,6 +60,8 @@
 .scen-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .scen-band { height: 84px; display: flex; align-items: flex-end; justify-content: space-between; padding: 12px; }
 .scen-band i { font-size: 34px; color: var(--color-text); opacity: .55; }
+/* a scenario with its own picture (shell/scenarioArt.ts): the picture over its colour, cropped from the right on a narrow card */
+.scen-band.has-art { background: var(--scen-c) var(--scen-art) right center / cover no-repeat !important; }
 .lvl { padding: 3px 10px; border-radius: 999px; background: var(--color-text); color: var(--color-bg); font-size: 12px; font-weight: 700; }
 .scen-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .scen-foot { margin-top: 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
