@@ -8,7 +8,7 @@ Three kinds of name can be set:
 - **variables**: any other name made of capitals, digits and underscores. It becomes an environment variable of the running app, for code
   that reads it by that name (it does nothing until some code does).
 
-A setting that says where keys are sent (SENDS_KEYS: ENGLISH_TUTOR_URL) may be changed only together with those keys, typed again.
+A setting that says where keys are sent (SENDS_KEYS: ENGLISH_TUTOR_URL, TTS_URL) may be changed only together with those keys, typed again.
 
 What can never be set: every other setting of the app (DATABASE_URL, SECRETS_MASTER_KEY, ADMIN_EMAILS, other URLs that receive keys,
 the testing switches ...: a new setting is refused until it is listed here on purpose) and the names that change how the process runs
@@ -58,6 +58,9 @@ EDITABLE: dict[str, tuple[str, str]] = {
     "openverse_client_secret": ("Picture search", "Openverse client secret"),
     "cartesia_api_key": ("Voice (Cartesia)", "Cartesia API key"),
     "cartesia_voice_id": ("Voice (Cartesia)", "Voice ID"),
+    "tts_modal_key": ("Teachers' voice (Modal)", "Modal proxy token key"),
+    "tts_modal_secret": ("Teachers' voice (Modal)", "Modal proxy token secret"),
+    "tts_api_key": ("Teachers' voice (Modal)", "Server API key"),
     "brevo_api_key": ("Email", "Brevo API key"),
     "resend_api_key": ("Email", "Resend API key"),
     "smtp_password": ("Email", "SMTP password"),
@@ -69,7 +72,7 @@ EDITABLE: dict[str, tuple[str, str]] = {
 CONFIG: frozenset[str] = frozenset({
     "analysis_model", "news_models", "news_fast_models", "news_fulltext", "image_search", "word_image_sets",
     "email_provider", "email_from", "email_from_name", "email_signup", "teacher_engine", "english_tutor_default_persona",
-    "english_tutor_url", "forwarded_hops", "app_timezone",
+    "english_tutor_url", "forwarded_hops", "app_timezone", "tts_url", "tts_ref_text",
 })
 
 
@@ -89,7 +92,10 @@ CHECKS: dict[str, object] = {
 }
 # Settings that say WHERE keys are sent. Changing one needs those keys typed again in the same save: whoever knows them may point them
 # anywhere, but a hijacked admin session (which does not know them) cannot redirect the keys already in use to a server of its own.
-SENDS_KEYS: dict[str, tuple[str, ...]] = {"english_tutor_url": ("english_tutor_api_key", "english_tutor_token_secret")}
+SENDS_KEYS: dict[str, tuple[str, ...]] = {
+    "english_tutor_url": ("english_tutor_api_key", "english_tutor_token_secret"),
+    "tts_url": ("tts_modal_key", "tts_modal_secret"),
+}
 # ... which only works if a hijacked admin session cannot LEARN those keys: so they are never shown (reveal), whatever else is. Otherwise it could read
 # them, then save the URL of its own server together with them, and the keys would arrive there.
 GUARDING_KEYS: frozenset[str] = frozenset(k for keys in SENDS_KEYS.values() for k in keys)

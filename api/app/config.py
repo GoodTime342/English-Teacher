@@ -109,6 +109,18 @@ class Settings(BaseSettings):
     cartesia_voice_female_uk: str | None = "dc30854e-e398-4579-9dc8-16f6cb2c19b9"  # Victoria, Refined Coordinator
     cartesia_voice_male_us: str | None = "47c38ca4-5f35-497b-b1a3-415245fb35e1"  # Daniel, Modern Assistant
     cartesia_voice_male_uk: str | None = "df89f42f-f285-4613-adbf-14eedcec4c9e"  # Harrison, Diligent Detailer
+    # The teachers' voice: the voice-cloning service of Multilingual-TTS on Modal (POST /clone), the same settings as VoiceAgent-Engine's
+    # (there VA_TTS_*). TTS_URL is the base URL of the endpoint; TTS_MODAL_KEY / TTS_MODAL_SECRET its workspace's proxy token (set both
+    # or neither), TTS_API_KEY the server's own key if it checks one (X-API-Key). Every request carries a reference clip of the voice:
+    # a teacher's own clip, uploaded on the admin page (Teacher voices: stored in R2, recorded on the teacher), else TTS_REF_AUDIO with TTS_REF_TEXT.
+    tts_url: str = ""
+    tts_modal_key: str | None = None
+    tts_modal_secret: str | None = None
+    tts_api_key: str | None = None
+    tts_ref_audio: str | None = None
+    tts_ref_text: str | None = None
+    model_connect_timeout_s: float = 5.0
+    model_request_timeout_s: float = 15.0
     openverse_client_id: str | None = None  # optional: a registered Openverse application, for a higher search allowance
     openverse_client_secret: str | None = None
     image_search_fake_urls: str = ""  # with IMAGE_SEARCH=fake: comma separated picture links to offer (testing only)

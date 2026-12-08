@@ -1,4 +1,5 @@
 import FindPictures from '../pictures/FindPictures'
+import TeacherVoices from './TeacherVoices'
 import { useCallback, useEffect, useState, type ClipboardEvent } from 'react'
 import type { Backend } from '../backend'
 import { useI18n, type Key } from '../i18n'
@@ -7,7 +8,7 @@ import { NAME_RE, formatVariables, parseVariables } from './pasteVariables'
 import Segmented from '../ui/Segmented'
 import type { AdminFeedback, AdminFeedbackPage, AdminKey, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminPerson, AdminUserRow, FeedbackStatus } from '../types'
 
-type Tab = 'overview' | 'feedback' | 'users' | 'log' | 'keys'
+type Tab = 'overview' | 'feedback' | 'users' | 'log' | 'keys' | 'voices'
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
 const KIND: Record<AdminPerson['kind'], Key> = { google: 'adm.kindGoogle', password: 'adm.kindPassword', guest: 'adm.kindGuest', deleted: 'adm.kindDeleted' }
@@ -18,19 +19,20 @@ const who = (p: AdminPerson, anon: string) => `${p.name || anon} · ${p.ref || '
  *  the kind of account: the server sends nothing more, so there is no email, device id or anything they wrote or learned to see here. */
 export default function Admin({ backend, sub, onSub }: { backend: Backend; sub: string | null; onSub: (s: string | null) => void }) {
   const { t } = useI18n()
-  const tab: Tab = sub === 'overview' || sub === 'users' || sub === 'log' || sub === 'keys' ? sub : 'feedback' // the tab is in the address (/admin/users)
+  const tab: Tab = sub === 'overview' || sub === 'users' || sub === 'log' || sub === 'keys' || sub === 'voices' ? sub : 'feedback' // the tab is in the address (/admin/users)
   const setTab = (v: Tab) => onSub(v === 'feedback' ? null : v)
   return (
     <div data-admin style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 860 }}>
       <h1 style={{ margin: 0 }}>{t('adm.title')}</h1>
       <div className="card-meta">{t('adm.privacy')}</div>
-      <Segmented label={t('adm.title')} value={tab} onChange={setTab} options={[{ value: 'feedback', label: t('adm.feedback') }, { value: 'overview', label: t('adm.overview') }, { value: 'users', label: t('adm.users') }, { value: 'log', label: t('adm.tabLog') }, { value: 'keys', label: t('adm.tabKeys') }]} />
+      <Segmented label={t('adm.title')} value={tab} onChange={setTab} options={[{ value: 'feedback', label: t('adm.feedback') }, { value: 'overview', label: t('adm.overview') }, { value: 'users', label: t('adm.users') }, { value: 'log', label: t('adm.tabLog') }, { value: 'keys', label: t('adm.tabKeys') }, { value: 'voices', label: t('adm.tabVoices') }]} />
       {tab === 'overview' && <Overview backend={backend} />}
       {tab === 'feedback' && <Feedbacks backend={backend} />}
       {tab === 'users' && <Users backend={backend} />}
       {tab === 'log' && <ActionLog backend={backend} />}
       {tab === 'keys' && <Keys backend={backend} />}
       {tab === 'keys' && <FindPictures backend={backend} />}
+      {tab === 'voices' && <TeacherVoices backend={backend} />}
     </div>
   )
 }
