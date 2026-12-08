@@ -18,6 +18,7 @@ import Quiz from '../vocab/Quiz'
 import Segmented from '../ui/Segmented'
 import DictionaryTab from '../vocab/DictionaryTab'
 import { authConfig, type AuthConfig } from '../auth/auth'
+import { scenarioArt } from './scenarioArt'
 import EmailForm from '../auth/EmailForm'
 import type { SignIn } from '../auth/auth'
 import GoogleButton from '../auth/GoogleButton'
@@ -66,10 +67,11 @@ function ScenarioCard({ s, onStart }: { s: Scenario; onStart: (s: Scenario) => v
   const { t, scenario } = useI18n()
   const shown = scenario(s)
   const [tint, shape] = LEVEL_TINT[s.level] ?? LEVEL_TINT.B1
+  const art = scenarioArt(s.id)
   return (
     <button type="button" className="scen-card" data-scenario={s.id} onClick={() => onStart(s)}>
-      <span className="scen-band" style={{ position: 'relative', height: 96, background: tint, overflow: 'hidden' }}>
-        <svg width="100%" height="96" viewBox="0 0 240 96" preserveAspectRatio="xMidYMid slice" aria-hidden style={{ position: 'absolute', inset: 0 }}><circle cx="190" cy="70" r="54" fill={shape} /><rect x="24" y="28" width="70" height="38" rx="19" fill="var(--color-surface)" opacity=".7" /></svg>
+      <span className={art ? 'scen-band has-art' : 'scen-band'} style={{ position: 'relative', height: 96, background: tint, overflow: 'hidden', ...art }}>
+        {!art && <svg width="100%" height="96" viewBox="0 0 240 96" preserveAspectRatio="xMidYMid slice" aria-hidden style={{ position: 'absolute', inset: 0 }}><circle cx="190" cy="70" r="54" fill={shape} /><rect x="24" y="28" width="70" height="38" rx="19" fill="var(--color-surface)" opacity=".7" /></svg>}
         <span className="lvl" data-level={s.level} style={{ position: 'absolute', left: 12, top: 12 }}>{s.level}</span>
       </span>
       <span className="scen-body">
@@ -183,9 +185,10 @@ export function Home({ backend, onStart, goScen, goPath, go, onAddOwn, goPage }:
         <div className="scen-grid">
           {recommended.map((s, i) => {
             const shown = scenario(s)
+            const art = scenarioArt(s.id)
             return (
               <button key={s.id} className="scen-card" data-scenario={s.id} onClick={() => onStart(s)}>
-                <span className="scen-band" style={{ background: TINTS[i % TINTS.length] }}><span className="lvl" data-level={s.level}>{s.level}</span></span>
+                <span className={art ? 'scen-band has-art' : 'scen-band'} style={{ background: TINTS[i % TINTS.length], ...art }}><span className="lvl" data-level={s.level}>{s.level}</span></span>
                 <span className="scen-body"><span className="scen-title">{shown.title}</span><span className="card-meta">{t('common.min', { n: s.minutes })} · {t('scen.targetCount', { n: s.targets.length })}</span></span>
               </button>
             )
