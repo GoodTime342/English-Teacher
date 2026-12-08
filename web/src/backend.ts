@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogItem, AdminOverview, AdminTeacherVoice, AdminTeacherVoices, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOverview, AdminTeacherVoice, AdminTeacherVoices, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './vocab/dictionary'
 import { scriptedAssistant, scriptedReply } from './chat/chatReply'
@@ -30,7 +30,7 @@ export interface Backend {
   adminUsers(offset?: number, q?: string): Promise<{ total: number; items: AdminUserRow[] }>
   adminEditUser(id: string, patch: { name?: string; level?: string; disabled?: boolean }): Promise<AdminUserRow>
   adminDeleteUser(id: string, confirm: string): Promise<void>
-  adminLog(): Promise<AdminLogItem[]>
+  adminLog(offset?: number, limit?: number): Promise<AdminLogPage>
   /** The API keys page (/env): values are only ever sent to the server, never back. */
   adminKeys(): Promise<AdminKeys>
   adminSaveKeys(values: Record<string, string>): Promise<AdminKeysSaved>
@@ -94,7 +94,7 @@ export interface Backend {
   speechVoices(): Promise<Record<string, boolean>>
   /** A word or short phrase read by the hosted voice, as audio (rejects when that voice is not set up). */
   wordSpeech(text: string, gender: string, accent: string): Promise<Blob>
-  /** The assistant conversations kept for the learner (the latest 5), one conversation, and deleting one. */
+  /** The assistant conversations kept for the learner (all of them), one conversation, and deleting one. */
   /** Keep a spoken conversation with the buddy (both sides) among the saved conversations. */
   saveTalk(turns: { who: 'me' | 'ai'; text: string }[]): Promise<void>
   assistantChats(): Promise<AssistantChatSummary[]>
@@ -240,7 +240,7 @@ export const apiBackend: Backend = {
   adminUsers: (offset = 0, q = '') => call(`/admin/users?limit=50&offset=${offset}&q=${encodeURIComponent(q)}`),
   adminEditUser: (id, patch) => call(`/admin/users/${id}`, { method: 'PATCH', body: patch }),
   adminDeleteUser: async (id, confirm) => void (await call(`/admin/users/${id}?confirm=${encodeURIComponent(confirm)}`, { method: 'DELETE' })),
-  adminLog: async () => (await call<{ items: AdminLogItem[] }>('/admin/log')).items,
+  adminLog: (offset = 0, limit = 50) => call(`/admin/log?limit=${limit}&offset=${offset}`),
   adminKeys: () => call('/admin/keys'),
   adminSaveKeys: (values) => call('/admin/keys', { method: 'PUT', body: { values } }),
   adminClearKey: (name) => call(`/admin/keys/${encodeURIComponent(name)}`, { method: 'DELETE' }),
@@ -394,7 +394,7 @@ export function createOfflineBackend(): Backend {
   const mineOf = new Map<number, { senses: number[] | null; definition: string | null; example: string | null }>() // what the demo's learner chose when adding a dictionary word
   const chats = new Map<string, AssistantChat>() // the demo's saved assistant conversations, the one used last at the end
   let chatSeq = 0
-  let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, premium: false, account: null, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English', mascot: 'pip', mascot_on: true, frame: '', news_topics: [], rev_new_limit: 20, rev_limit: 100, rev_random: false, rev_auto_speak: false, rev_show_image: true, rev_show_english: true, rev_show_example: true } }
+  let user: User = { id: 'offline', name: 'Minh', goal: '', level: 'B1', level_name: 'Intermediate', next_level: 'B2', level_progress: 62, onboarded: false, avatar: null, avatars_enabled: true, premium: false, account: null, settings: { fix_on: true, pace: 'Normal', daily_goal_min: 10, ui_lang: 'English', mascot: 'pip', mascot_on: true, nudge_on: true, frame: '', news_topics: [], rev_new_limit: 20, rev_limit: 100, rev_random: false, rev_auto_speak: false, rev_show_image: true, rev_show_english: true, rev_show_example: true } }
   const names: Record<string, string> = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient' }
   const setLevel = (l: Level) => {
     const i = LEVELS.indexOf(l)

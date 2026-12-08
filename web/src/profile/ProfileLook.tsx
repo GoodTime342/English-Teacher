@@ -6,7 +6,7 @@ import { FREE_LIMIT_EVENT } from '../backend'
 import { FRAMES, isFrame, isMascot, MASCOTS, needsPremium } from './mascots'
 import type { Settings, User } from '../types'
 
-type Patch = Partial<Pick<Settings, 'mascot' | 'mascot_on' | 'frame'>>
+type Patch = Partial<Pick<Settings, 'mascot' | 'mascot_on' | 'nudge_on' | 'frame'>>
 type Props = { user: User; onSetting: (patch: Patch) => void }
 
 /** A Premium pick by a learner without Premium is not saved: the page offers Premium instead (the same notice as a used-up free limit). */
@@ -37,6 +37,7 @@ export function FramePicker({ user, onSetting }: Props) {
 export function BuddyPicker({ user, onSetting }: Props) {
   const { t } = useI18n()
   const { mascot, mascot_on } = user.settings
+  const nudgeOn = user.settings.nudge_on !== false // on unless turned off
   const picked = isMascot(mascot) ? mascot : null
   const { on, set, narrow } = useBuddyWalk({ mascot_on }, onSetting)
   return (
@@ -65,7 +66,15 @@ export function BuddyPicker({ user, onSetting }: Props) {
           <span style={{ display: 'block', fontSize: 14, fontWeight: 500 }}>{t('look.walk')}</span>
           <span style={{ display: 'block', fontSize: 12, color: 'var(--color-neutral-400)' }}>{t(narrow ? 'look.walkPhone' : 'look.walkSub')}</span>
         </span>
-        <span className="switch" style={{ background: picked && on ? 'var(--color-accent)' : 'var(--color-neutral-700)' }}><span style={{ left: picked && on ? 17 : 3 }} /></span>
+        <span className="switch" data-on={picked && on}><span /></span>
+      </button>
+
+      <button className="togglerow" type="button" data-nudge-toggle disabled={!picked} onClick={() => onSetting({ nudge_on: !nudgeOn })} aria-pressed={picked ? nudgeOn : false} aria-label={t('look.nudge')} style={{ opacity: picked ? 1 : 0.5 }}>
+        <span style={{ textAlign: 'left' }}>
+          <span style={{ display: 'block', fontSize: 14, fontWeight: 500 }}>{t('look.nudge')}</span>
+          <span style={{ display: 'block', fontSize: 12, color: 'var(--color-neutral-400)' }}>{t('look.nudgeSub')}</span>
+        </span>
+        <span className="switch" data-on={picked && nudgeOn}><span /></span>
       </button>
     </div>
   )

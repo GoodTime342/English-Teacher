@@ -11,9 +11,9 @@
       // Pick the theme before first paint so a dark visitor never sees a cream flash (the logic mirrors src/ui/theme.ts).
       try {
         var p = localStorage.getItem('talkwise.theme')
-        var dark = p === 'dark' || (p !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-        if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#1c1713')
+        var theme = p === 'stratosphere' ? 'stratosphere' : p === 'dark' || (p !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'
+        document.documentElement.dataset.theme = theme
+        if (theme !== 'light') document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#1c1713' : '#0b1340')
       } catch (e) {}
     </script>
     <link rel="preload" href="/node_modules/@phosphor-icons/web/src/regular/Phosphor.woff2" as="font" type="font/woff2" crossorigin />

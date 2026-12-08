@@ -164,9 +164,9 @@ export default function AssistantChat({ backend, buddy, turns, setTurns, chatId,
           <button type="button" className="btn btn-ghost" data-asst-back onClick={() => setShowHistory(false)} style={{ padding: '2px 8px' }}><i className="ph ph-arrow-left" />{t('asst.back')}</button>
           <button type="button" className="btn btn-secondary" data-asst-new onClick={fresh} style={{ padding: '4px 10px' }}><i className="ph ph-plus" />{t('asst.new')}</button>
         </div>
-        <div className="card-meta">{t('asst.keep', { n: 5 })}</div>
         {history === null && <div className="card-meta">{t('common.loading')}</div>}
         {history?.length === 0 && <div data-asst-none className="card-meta">{t('asst.none')}</div>}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 'min(56vh, 480px)', overflowY: 'auto' }}>
         {history?.map((c) => (
           <div key={c.id} data-asst-chat={c.id} data-current={c.id === chatId} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <button type="button" className="btn btn-ghost" data-asst-open onClick={() => resume(c.id)} style={{ flex: 1, minWidth: 0, justifyContent: 'flex-start', textAlign: 'left', padding: '6px 8px', boxShadow: c.id === chatId ? 'inset 0 0 0 1.5px var(--color-accent)' : undefined }}>
@@ -178,6 +178,7 @@ export default function AssistantChat({ backend, buddy, turns, setTurns, chatId,
             <button type="button" className="btn btn-ghost" data-asst-delete aria-label={t('asst.delete')} title={t('asst.delete')} onClick={() => forget(c.id)} style={{ padding: 6 }}><i className="ph ph-trash" /></button>
           </div>
         ))}
+        </div>
       </div>
     )
   }

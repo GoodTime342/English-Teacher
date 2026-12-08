@@ -5,6 +5,7 @@ import Req from '../ui/Req'
 import EmailInput from './EmailInput'
 import { expandEmail } from './gmailHint'
 import { isEmail } from './session'
+import './auth.css'
 
 type Errors = Partial<Record<'name' | 'email' | 'password', Key>>
 
@@ -83,29 +84,29 @@ export default function EmailForm({ mode, askName = false, canReset = false, cla
     <div className="field">
       <label htmlFor={`${id}-${key}`}>{t(label)}<Req /></label>
       {input}
-      {errors[key] && <div role="alert" data-ef-error={key} style={{ color: 'var(--color-danger)', fontSize: 12, marginTop: 4 }}>{t(errors[key]!)}</div>}
+      {errors[key] && <div role="alert" data-ef-error={key} className="auth-err">{t(errors[key]!)}</div>}
     </div>
   )
 
   if (view === 'forgot') {
     return (
-      <form data-email-form="forgot" onSubmit={forgot} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ fontSize: 16, fontWeight: 500 }}>{t('em.forgotTitle')}</div>
-        {sent ? <div role="status" data-ef-forgot-sent style={{ fontSize: 14, lineHeight: 1.5 }}>{t('em.forgotSent')}</div> : (
+      <form data-email-form="forgot" className="auth-form" onSubmit={forgot} noValidate>
+        <div className="auth-forgot-title">{t('em.forgotTitle')}</div>
+        {sent ? <div role="status" data-ef-forgot-sent className="auth-note ok"><i className="ph ph-envelope-simple" aria-hidden />{t('em.forgotSent')}</div> : (
           <>
-            <div className="card-meta">{t('em.forgotSub')}</div>
+            <p className="auth-sub">{t('em.forgotSub')}</p>
             {field('email', 'login.email', <EmailInput id={`${id}-email`} autoFocus value={email} onChange={setEmail} />)}
-            {problem && <div role="alert" data-ef-problem style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t(problem)}</div>}
-            <button className="btn btn-primary" type="submit" data-ef-forgot-send disabled={busy} style={{ minHeight: 42 }}>{t(busy ? 'em.sending' : 'em.send')}</button>
+            {problem && <div role="alert" data-ef-problem className="auth-note bad"><i className="ph ph-warning-circle" aria-hidden />{t(problem)}</div>}
+            <button className="btn btn-primary btn-lg" type="submit" data-ef-forgot-send disabled={busy}>{t(busy ? 'em.sending' : 'em.send')}</button>
           </>
         )}
-        <button type="button" className="btn btn-ghost" data-ef-forgot-back onClick={() => (setView('form'), setSent(false), setProblem(null))} style={{ alignSelf: 'flex-start', padding: '2px 6px', fontSize: 13 }}>{t('em.backToLogin')}</button>
+        <button type="button" className="auth-link" data-ef-forgot-back onClick={() => (setView('form'), setSent(false), setProblem(null))}><i className="ph ph-arrow-left" aria-hidden style={{ marginRight: 4 }} />{t('em.backToLogin')}</button>
       </form>
     )
   }
 
   return (
-    <form data-email-form={mode} onSubmit={submit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <form data-email-form={mode} className="auth-form" onSubmit={submit} noValidate>
       {signup && askName && field('name', 'login.name', <input id={`${id}-name`} data-ef="name" className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />)}
       {field('email', 'login.email', <EmailInput id={`${id}-email`} value={email} onChange={setEmail} />)}
       {field(
@@ -118,12 +119,12 @@ export default function EmailForm({ mode, askName = false, canReset = false, cla
           </button>
         </div>,
       )}
-      {signup && <div className="card-meta" data-ef-hint>{t('login.pwHint')}</div>}
-      {problem && <div role="alert" data-ef-problem style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t(problem)}</div>}
-      {unconfirmed && !resent && <button type="button" className="btn btn-secondary" data-ef-resend disabled={busy} onClick={sendAgain}>{t('em.resend')}</button>}
-      {resent && <div role="status" data-ef-resent style={{ fontSize: 13, color: 'var(--color-accent-300)' }}>{t('em.resent')}</div>}
-      <button className="btn btn-primary" type="submit" data-ef-submit disabled={busy} style={{ minHeight: 42 }}>{t(signup ? 'login.submitSignup' : 'login.submitLogin')}</button>
-      {!signup && canReset && <button type="button" className="btn btn-ghost" data-ef-forgot onClick={() => (setView('forgot'), setProblem(null), setErrors({}))} style={{ alignSelf: 'flex-start', padding: '2px 6px', fontSize: 13 }}>{t('em.forgotLink')}</button>}
+      {signup && <div className="auth-hint" data-ef-hint>{t('login.pwHint')}</div>}
+      {problem && <div role="alert" data-ef-problem className="auth-note bad"><i className="ph ph-warning-circle" aria-hidden />{t(problem)}</div>}
+      {unconfirmed && !resent && <button type="button" className="btn btn-secondary btn-lg" data-ef-resend disabled={busy} onClick={sendAgain}>{t('em.resend')}</button>}
+      {resent && <div role="status" data-ef-resent className="auth-note ok"><i className="ph ph-check-circle" aria-hidden />{t('em.resent')}</div>}
+      <button className="btn btn-primary btn-lg" type="submit" data-ef-submit disabled={busy}>{t(signup ? 'login.submitSignup' : 'login.submitLogin')}</button>
+      {!signup && canReset && <button type="button" className="auth-link" data-ef-forgot onClick={() => (setView('forgot'), setProblem(null), setErrors({}))} style={{ alignSelf: 'center' }}>{t('em.forgotLink')}</button>}
     </form>
   )
 }

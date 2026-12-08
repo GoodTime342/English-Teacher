@@ -85,7 +85,7 @@ export default function TalkModal({ backend, user, demo, onClose }: { backend: B
 
         <div ref={scroll} data-talk-lines style={{ width: '100%', height: 'min(34vh, 320px)', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 2px' }}>
           {lines.map((l, i) => (
-            <div key={i} data-line={l.who} style={{ alignSelf: l.who === 'me' ? 'flex-end' : 'flex-start', maxWidth: '80%', padding: '8px 14px', borderRadius: 16, fontSize: 15, lineHeight: 1.45, background: l.who === 'me' ? 'var(--color-accent)' : 'var(--color-surface-2, rgba(127,127,127,.14))', color: l.who === 'me' ? '#fff' : 'inherit' }}>{l.text}</div>
+            <div key={i} data-line={l.who} style={{ alignSelf: l.who === 'me' ? 'flex-end' : 'flex-start', maxWidth: '80%', padding: '8px 14px', borderRadius: 16, fontSize: 15, lineHeight: 1.45, background: l.who === 'me' ? 'var(--color-accent)' : 'var(--color-sunk)', color: l.who === 'me' ? 'var(--color-on-accent)' : 'inherit' }}>{l.text}</div>
           ))}
           {interim && <div style={{ alignSelf: 'flex-end', maxWidth: '80%', padding: '8px 14px', borderRadius: 16, fontSize: 15, opacity: 0.55, border: '1px dashed var(--color-divider)' }}>{interim}</div>}
         </div>

@@ -6,7 +6,6 @@ import { useI18n, type Key } from '../i18n'
 import { MINUTE_CHOICES, targetsAbove } from './pathPlan'
 import type { LearningPath as Path, Level, PathStage, PathTask, Scenario, User } from '../types'
 
-const A = 'var(--color-accent)'
 export type PathGo = 'vocab' | 'pron' | 'news'
 
 const ICONS: Record<PathTask['kind'], string> = { review: 'ph-cards', speak: 'ph-chats-circle', pronounce: 'ph-microphone-stage', read: 'ph-newspaper' }
@@ -16,10 +15,10 @@ export function TaskRow({ task, title, onGo }: { task: PathTask; title: string; 
   const { t } = useI18n()
   const done = task.done === true
   return (
-    <div data-path-task={task.kind} data-done={done} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: '1px solid var(--color-divider)' }}>
-      <i className={`ph ${done ? 'ph-check-circle' : ICONS[task.kind]}`} style={{ fontSize: 22, color: done ? A : 'var(--color-neutral-400)' }} />
+    <div data-path-task={task.kind} data-done={done} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 64, padding: '8px 0', borderTop: '1px solid var(--color-divider)' }}>
+      <span className="task-ico" data-done={done}><i className={`ph ${done ? 'ph-check' : ICONS[task.kind]}`} /></span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 500, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.7 : 1 }}>{title}</div>
+        <div style={{ fontSize: 15, fontWeight: 700, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.7 : 1 }}>{title}</div>
         <div className="card-meta">{t('common.min', { n: task.minutes })}</div>
       </div>
       <button type="button" className={`btn ${done ? 'btn-ghost' : 'btn-secondary'}`} data-path-go={task.kind} onClick={onGo}>{done ? t('path.again') : t('path.go')}</button>
@@ -57,7 +56,6 @@ function Setup({ backend, user, path, onMade, onCancel }: { backend: Backend; us
   const [minutes, setMinutes] = useState<number>(path?.minutes ?? Math.max(10, user.settings.daily_goal_min ?? 10))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const chip = (on: boolean) => ({ cursor: 'pointer', padding: '8px 14px', borderRadius: 999, border: 0, font: '500 14px var(--font-body)', color: on ? A : 'inherit', background: 'transparent', boxShadow: on ? 'inset 0 0 0 1.5px var(--color-accent)' : 'inset 0 0 0 1px var(--color-divider)' }) as const
 
   async function make() {
     setBusy(true)
@@ -75,18 +73,18 @@ function Setup({ backend, user, path, onMade, onCancel }: { backend: Backend; us
   return (
     <div className="card elev-sm" data-path-setup style={{ padding: 20, gap: 18 }}>
       <div>
-        <div style={{ fontSize: 20, fontWeight: 500 }}>{t('path.setupTitle')}</div>
+        <h2 style={{ margin: 0, fontSize: 24 }}>{t('path.setupTitle')}</h2>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontSize: 13, fontWeight: 500 }}>{t('path.wantLevel')}</div>
+        <div style={{ fontSize: 14, fontWeight: 700 }}>{t('path.wantLevel')}</div>
         <div role="group" aria-label={t('path.wantLevel')} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {options.map((l) => <button key={l} type="button" data-path-target={l} aria-pressed={target === l} disabled={busy} onClick={() => setTarget(l)} style={chip(target === l)}>{l} · {t(`level.${l}` as Key)}</button>)}
+          {options.map((l) => <button key={l} type="button" data-path-target={l} aria-pressed={target === l} disabled={busy} onClick={() => setTarget(l)} className="pill">{l} · {t(`level.${l}` as Key)}</button>)}
         </div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontSize: 13, fontWeight: 500 }}>{t('path.minutesDay')}</div>
+        <div style={{ fontSize: 14, fontWeight: 700 }}>{t('path.minutesDay')}</div>
         <div role="group" aria-label={t('path.minutesDay')} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {MINUTE_CHOICES.map((m) => <button key={m} type="button" data-path-minutes={m} aria-pressed={minutes === m} disabled={busy} onClick={() => setMinutes(m)} style={chip(minutes === m)}>{t('common.min', { n: m })}</button>)}
+          {MINUTE_CHOICES.map((m) => <button key={m} type="button" data-path-minutes={m} aria-pressed={minutes === m} disabled={busy} onClick={() => setMinutes(m)} className="pill">{t('common.min', { n: m })}</button>)}
         </div>
       </div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -101,18 +99,17 @@ function Setup({ backend, user, path, onMade, onCancel }: { backend: Backend; us
 
 function Stage({ st, open, onToggle, onScenario }: { st: PathStage; open: boolean; onToggle: () => void; onScenario: (id: string) => void }) {
   const { t } = useI18n()
-  const color = st.state === 'done' ? 'var(--color-neutral-400)' : st.state === 'current' ? A : 'var(--color-neutral-500)'
   return (
-    <div data-path-stage={st.level} data-state={st.state} className="card elev-sm" style={{ padding: 16, gap: 10, boxShadow: st.state === 'current' ? 'inset 0 0 0 1.5px var(--color-accent)' : undefined }}>
+    <div data-path-stage={st.level} data-state={st.state} className="card elev-sm" style={{ padding: 18, gap: 10, boxShadow: st.state === 'current' ? 'inset 0 0 0 2px var(--color-accent), var(--shadow-sm)' : undefined }}>
       <button type="button" aria-expanded={open} onClick={onToggle} style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'none', border: 0, padding: 0, cursor: 'pointer', color: 'inherit', fontFamily: 'var(--font-body)', textAlign: 'left', width: '100%' }}>
-        <span style={{ width: 40, height: 40, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 600, color, boxShadow: `inset 0 0 0 2px ${color}`, flex: 'none' }}>{st.state === 'done' ? <i className="ph ph-check" /> : st.level}</span>
+        <span className="stage-dot" data-state={st.state}>{st.state === 'done' ? <i className="ph ph-check" /> : st.level}</span>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: 16, fontWeight: 500 }}>{st.title}</span>
+          <span style={{ display: 'block', fontSize: 17, fontWeight: 700 }}>{st.title}</span>
           <span className="card-meta">{st.level} · {t('path.stageWeeks', { n: st.weeks })} · {t(`path.state.${st.state}` as Key)}</span>
         </span>
         <i className={`ph ${open ? 'ph-caret-up' : 'ph-caret-down'}`} />
       </button>
-      {st.state === 'current' && <div style={{ height: 4, borderRadius: 2, background: 'var(--color-neutral-800)' }}><div data-path-percent={st.percent} style={{ width: `${st.percent}%`, height: '100%', borderRadius: 2, background: A }} /></div>}
+      {st.state === 'current' && <span className="bar"><span data-path-percent={st.percent} style={{ width: `${st.percent}%` }} /></span>}
       {open && (
         <div data-path-stage-body style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ fontSize: 14 }}>{st.focus}</div>
@@ -122,7 +119,7 @@ function Stage({ st, open, onToggle, onScenario }: { st: PathStage; open: boolea
               <div className="card-meta" style={{ fontWeight: 500 }}>{t('path.scenarios')}</div>
               {st.scenarios.map((s) => (
                 <button key={s.id} type="button" data-path-scenario={s.id} data-done={s.done} className="btn btn-ghost" onClick={() => onScenario(s.id)} style={{ justifyContent: 'flex-start', gap: 8 }}>
-                  <i className={`ph ${s.done ? 'ph-check-circle' : 'ph-circle'}`} style={{ color: s.done ? A : undefined }} />{s.title}
+                  <i className={`ph${s.done ? '-fill ph-check-circle' : ' ph-circle'}`} style={{ color: s.done ? 'var(--color-ok)' : undefined }} />{s.title}
                 </button>
               ))}
             </div>
@@ -155,10 +152,10 @@ export default function LearningPath({ backend, user, onStart, go }: { backend: 
   }
 
   const header = (
-    <div>
-      <h6 style={{ color: A, margin: '0 0 8px' }}>{t('path.kicker')}</h6>
-      <h1 style={{ margin: 0 }}>{t('path.title')}</h1>
-    </div>
+    <header className="page-head">
+      <div className="kicker">{t('path.kicker')}</div>
+      <h1>{t('path.title')}</h1>
+    </header>
   )
 
   if (!p || editing) {
@@ -173,13 +170,16 @@ export default function LearningPath({ backend, user, onStart, go }: { backend: 
   return (
     <div data-path style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {header}
-      <div className="card elev-sm" data-path-summary style={{ padding: 20, gap: 14, background: 'linear-gradient(135deg,var(--color-accent-900),var(--color-surface) 70%)' }}>
+      <div className="hero" data-path-summary style={{ flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-          <span data-path-route style={{ fontSize: 36, fontWeight: 500, letterSpacing: '-.02em' }}>{p.start_level} → {p.target_level}</span>
+          <span data-path-route style={{ fontFamily: 'var(--font-heading)', fontSize: 40, lineHeight: 1 }}>{p.start_level} → {p.target_level}</span>
           <span className="card-meta" data-path-weeks>{t('path.weeks', { n: p.weeks })} · {t('path.perDay', { n: p.minutes })}</span>
         </div>
         <p data-path-text style={{ margin: 0, fontSize: 15, lineHeight: 1.55, maxWidth: 640 }}>{p.summary}</p>
-        {p.coach_note && <p style={{ margin: 0, fontSize: 13, color: 'var(--color-accent-300)' }}>{p.coach_note}</p>}
+        {p.coach_note && <p style={{ margin: 0, fontSize: 14, color: 'var(--color-accent-ink)' }}>{p.coach_note}</p>}
+        <ol className="stepper" aria-label={t('path.stages')}>
+          {p.stages.map((st) => <li key={st.level} data-state={st.state}><span className="stage-dot" data-state={st.state}>{st.state === 'done' ? <i className="ph ph-check" /> : st.level}</span><span className="stepper-t">{st.title}</span></li>)}
+        </ol>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-ghost" data-path-change onClick={() => setEditing(true)}><i className="ph ph-sliders-horizontal" />{t('path.change')}</button>
           <button type="button" className="btn btn-ghost" data-path-remove onClick={remove}><i className="ph ph-trash" />{t('path.remove')}</button>
@@ -188,13 +188,13 @@ export default function LearningPath({ backend, user, onStart, go }: { backend: 
 
       {p.reached ? (
         <div className="card elev-sm" data-path-reached style={{ padding: 20, gap: 10 }}>
-          <div style={{ fontSize: 18, fontWeight: 500 }}>{t('path.reached', { level: p.target_level })}</div>
+          <div style={{ fontSize: 18, fontWeight: 700 }}>{t('path.reached', { level: p.target_level })}</div>
           <button type="button" className="btn btn-primary" data-path-next style={{ alignSelf: 'flex-start' }} onClick={() => setEditing(true)}>{t('path.newGoal')}</button>
         </div>
       ) : (
         <div className="card elev-sm" data-path-today style={{ padding: '16px 20px', gap: 4 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', paddingBottom: 8 }}>
-            <div style={{ fontSize: 18, fontWeight: 500 }}>{t('path.today')}</div>
+            <h2 style={{ margin: 0, fontSize: 22 }}>{t('path.today')}</h2>
             <span className="card-meta" data-path-planned>{todo === 0 ? t('path.allDone') : t('path.planned', { n: planned })}</span>
           </div>
           {p.today.map((task) => <TaskRow key={task.kind} task={task} title={title(task)} onGo={() => goTask(task)} />)}
@@ -202,7 +202,7 @@ export default function LearningPath({ backend, user, onStart, go }: { backend: 
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h4 style={{ margin: 0 }}>{t('path.stages')}</h4>
+        <h2 style={{ margin: 0, fontSize: 22 }}>{t('path.stages')}</h2>
         {p.stages.map((st) => <Stage key={st.level} st={st} open={open === st.level} onToggle={() => setOpenStage(open === st.level ? '' : st.level)} onScenario={stageScenario} />)}
       </div>
     </div>
@@ -223,7 +223,7 @@ export function PathToday({ backend, onStart, go, goPath }: { backend: Backend; 
     return (
       <div className="card elev-sm" data-home-path-cta style={{ padding: 20, gap: 10 }}>
         <div className="card-kicker">{t('path.kicker')}</div>
-        <div style={{ fontSize: 18, fontWeight: 500 }}>{t('path.ctaTitle')}</div>
+        <h2 style={{ margin: 0, fontSize: 22 }}>{t('path.ctaTitle')}</h2>
         <p className="card-meta" style={{ margin: 0, maxWidth: 520 }}>{t('path.ctaBody')}</p>
         <button type="button" className="btn btn-primary" data-home-path-make onClick={goPath} style={{ alignSelf: 'flex-start' }}><i className="ph ph-path" />{t('path.make')}</button>
       </div>

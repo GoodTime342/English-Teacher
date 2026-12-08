@@ -9,12 +9,10 @@ import { useI18n } from '../i18n'
 import Req from '../ui/Req'
 import LangSwitch from '../ui/LangSwitch'
 import type { PlacementResult, User } from '../types'
+import './onboarding.css'
 
 type Props = { backend: Backend; user: User; defaultName?: string; goalOnly?: boolean; onDone: (u: User) => void }
 
-const col = { display: 'flex', flexDirection: 'column', gap: 16 } as const
-const kicker = { color: 'var(--color-accent)', margin: 0 } as const
-const muted = { color: 'var(--color-neutral-400)', maxWidth: 460 } as const
 
 export default function Onboarding({ backend, user, defaultName = '', goalOnly = false, onDone }: Props) {
   const { t, levelName } = useI18n()
@@ -69,97 +67,89 @@ export default function Onboarding({ backend, user, defaultName = '', goalOnly =
   }
   const back = () => (step === 2 && qi > 0 ? setQi(qi - 1) : setStep(step - 1))
   const next = <i className="ph ph-arrow-right" />
+  const steps = short ? [1] : [0, 1, 2, 3]
+  const canBack = !short && (step === 1 || step === 2) && !busy
 
   return (
-    <div style={{ maxWidth: 560, marginTop: 32, display: 'flex', flexDirection: 'column', gap: 24 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+    <div className="ob" data-onboarding>
+      <div className="ob-top">
         <Brand style={{ padding: 0 }} />
         <LangSwitch />
       </div>
-      <div style={{ display: 'flex', gap: 6 }}>
-        {(short ? [1] : [0, 1, 2, 3]).map((i) => (
-          <span key={i} style={{ width: 32, height: 3, borderRadius: 2, background: i <= step ? 'var(--color-accent)' : 'var(--color-neutral-800)' }} />
-        ))}
+      <div className="ob-head">
+        {canBack ? <button type="button" className="ob-back" data-ob-back aria-label={t('common.back')} onClick={back}><i className="ph ph-arrow-left" /></button> : <span className="ob-back-gap" aria-hidden />}
+        <div className="ob-bar" aria-hidden style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+          {steps.map((i) => <span key={i} className={i <= step ? 'on' : ''} />)}
+        </div>
+        {steps.length > 1 && <span className="ob-count">{t('onb2.step', { n: steps.indexOf(step) + 1, total: steps.length })}</span>}
       </div>
 
       {step === 0 && !guest && (
-        <div style={col}>
-          <h6 style={kicker}>{t('ob.welcome')}</h6>
-          <h1 style={{ margin: 0 }}>{t('ob.headline')}</h1>
-          <div className="field">
+        <section className="ob-step">
+          <span className="kicker">{t('ob.welcome')}</span>
+          <h1 className="ob-title">{t('ob.headline')}</h1>
+          <div className="field ob-field">
             <label htmlFor="ob-name">{t('ob.nameLabel')}<Req /></label>
-            <input id="ob-name" aria-required="true" className="input" value={name} onChange={(e) => setName(e.target.value)} style={{ maxWidth: 280 }} />
+            <input id="ob-name" aria-required="true" className="input" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn btn-primary" disabled={!name.trim() || busy} onClick={() => guard(async () => (await backend.updateMe({ name: name.trim() }), setStep(1)))}>
-              {t('common.continue')} {next}
-            </button>
-          </div>
-        </div>
+          <button className="btn btn-primary btn-lg ob-next" disabled={!name.trim() || busy} onClick={() => guard(async () => (await backend.updateMe({ name: name.trim() }), setStep(1)))}>
+            {t('common.continue')} {next}
+          </button>
+        </section>
       )}
 
       {step === 1 && (
-        <div style={col}>
-          <h6 style={kicker}>{t('ob.goalKicker')}</h6>
-          <h1 style={{ margin: 0 }}>{t('ob.goalTitle')}</h1>
-          <p style={{ ...muted, margin: 0 }}>{t('goal.many')}</p>
+        <section className="ob-step">
+          <span className="kicker">{t('ob.goalKicker')}</span>
+          <h1 className="ob-title">{t('ob.goalTitle')}</h1>
+          <p className="ob-sub">{t('goal.many')}</p>
           <GoalPicker value={goals} onChange={setGoals} />
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn btn-primary" disabled={busy || !goalText(goals)} onClick={() => guard(async () => {
-              const goal = goalText(goals)
-              if (guest) return finishGuest(goal)
-              if (goalOnly) return onDone(await backend.updateMe({ goal }))
-              await backend.updateMe({ goal })
-              setQi(0)
-              setAnswers([])
-              setStep(2)
-            })}>
-              {t('common.continue')} {next}
-            </button>
-            {!short && <button className="btn btn-ghost" onClick={back}>{t('common.back')}</button>}
-            <button className="btn btn-ghost" data-skip-goal disabled={busy} onClick={() => guest ? guard(() => finishGuest()) : goalOnly ? onDone(user) : (setQi(0), setAnswers([]), setStep(2))}>{t('common.skip')}</button>
-          </div>
-        </div>
+          <button className="btn btn-primary btn-lg ob-next" disabled={busy || !goalText(goals)} onClick={() => guard(async () => {
+            const goal = goalText(goals)
+            if (guest) return finishGuest(goal)
+            if (goalOnly) return onDone(await backend.updateMe({ goal }))
+            await backend.updateMe({ goal })
+            setQi(0)
+            setAnswers([])
+            setStep(2)
+          })}>
+            {t('common.continue')} {next}
+          </button>
+          <button type="button" className="ob-link" data-skip-goal disabled={busy} onClick={() => guest ? guard(() => finishGuest()) : goalOnly ? onDone(user) : (setQi(0), setAnswers([]), setStep(2))}>{t('common.skip')}</button>
+        </section>
       )}
 
       {step === 2 && (
-        <div style={col}>
+        <section className="ob-step">
           {!qs ? (
             <Pending error={questions.error} reload={questions.reload} />
           ) : (
             <>
-              <h6 style={kicker}>{t('ob.placement', { n: qi + 1, total: qs.length })}</h6>
-              {qi === 0 && <p style={{ ...muted, margin: 0 }}>{t('ob.skipHint')}</p>}
-              <h2 style={{ margin: 0 }}>{qs[qi].prompt}</h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <span className="kicker">{t('ob.placement', { n: qi + 1, total: qs.length })}</span>
+              {qi === 0 && <p className="ob-sub">{t('ob.skipHint')}</p>}
+              <h2 className="ob-q">{qs[qi].prompt}</h2>
+              <div className="ob-opts">
                 {qs[qi].options.map((o, i) => (
-                  <button key={o} className="card option" disabled={busy} onClick={() => answer(i)}>{o}</button>
+                  <button key={o} type="button" className="ob-opt" disabled={busy} onClick={() => answer(i)}>{o}</button>
                 ))}
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button className="btn btn-ghost" onClick={back}>{t('common.back')}</button>
-                <button className="btn btn-ghost" data-skip-test disabled={busy} onClick={skipTest}>{t(qi > 0 ? 'ob.skipRest' : 'common.skip')}</button>
-              </div>
+              <button type="button" className="ob-link" data-skip-test disabled={busy} onClick={skipTest}>{t(qi > 0 ? 'ob.skipRest' : 'common.skip')}</button>
             </>
           )}
-        </div>
+        </section>
       )}
 
       {step === 3 && result && (
-        <div style={col}>
-          <h6 style={kicker}>{t('ob.levelKicker')}</h6>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-            <span style={{ fontSize: 72, fontWeight: 500, letterSpacing: '-.03em', color: 'var(--color-accent-300)' }}>{result.level}</span>
-            <span style={{ fontSize: 16, color: 'var(--color-neutral-400)' }}>{levelName(result.level)}</span>
-          </div>
-          <p style={muted}>{t('ob.levelText', { score: result.score, total: result.answered ?? result.total, level: result.level })}</p>
-          {(result.answered ?? result.total) < result.total && <p role="status" data-ob-partial style={{ ...muted, margin: 0, fontSize: 13 }}>{t('ob.partial', { n: result.answered ?? 0, total: result.total })}</p>}
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn btn-primary" onClick={() => onDone(result.user)}>{t('ob.toDashboard')} {next}</button>
-          </div>
-        </div>
+        <section className="ob-result" data-ob-result>
+          <span className="kicker">{t('ob.levelKicker')}</span>
+          <span className="ob-level">{result.level}</span>
+          <b className="ob-level-name">{levelName(result.level)}</b>
+          <p className="ob-sub">{t('ob.levelText', { score: result.score, total: result.answered ?? result.total, level: result.level })}</p>
+          {(result.answered ?? result.total) < result.total && <p role="status" data-ob-partial className="ob-note">{t('ob.partial', { n: result.answered ?? 0, total: result.total })}</p>}
+          <button className="btn btn-primary btn-lg" onClick={() => onDone(result.user)}>{t('ob.toDashboard')} {next}</button>
+        </section>
       )}
-      {error && <p style={{ color: 'var(--color-danger)', margin: 0 }}>{error}</p>}
+      {error && <p role="alert" className="ob-error">{error}</p>}
     </div>
   )
 }

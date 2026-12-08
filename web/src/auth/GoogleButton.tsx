@@ -4,6 +4,7 @@ import { fetchNonce, signInProblem, signInWithGoogle, type SignIn } from './auth
 import { loadGoogle } from './google'
 import { useI18n, type Key } from '../i18n'
 import { useTheme } from '../ui/themeContext'
+import './auth.css'
 
 /** Google's "Continue with Google" button. A credential it hands back goes to our API; `onSignedIn` gets the result. */
 export default function GoogleButton({ clientId, claimGuest = false, onSignedIn }: { clientId: string; /** the guest profile of this device becomes the account (a guest saving their progress); else a new account */ claimGuest?: boolean; onSignedIn: (r: SignIn) => void }) {
@@ -53,9 +54,9 @@ export default function GoogleButton({ clientId, claimGuest = false, onSignedIn 
   return (
     <div data-google style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
       <div ref={box} data-google-button style={{ minHeight: 44, display: 'flex', justifyContent: 'center' }} />
-      {state === 'loading' && <div role="status" className="card-meta">{t('login.googleLoading')}</div>}
-      {state === 'blocked' && <div role="alert" data-google-blocked style={{ fontSize: 13, color: 'var(--color-danger)', textAlign: 'center' }}>{t('login.googleBlocked')}</div>}
-      {problem && <div role="alert" data-google-problem style={{ fontSize: 13, color: 'var(--color-danger)', textAlign: 'center' }}>{t(problem)}</div>}
+      {state === 'loading' && <div role="status" className="auth-hint">{t('login.googleLoading')}</div>}
+      {state === 'blocked' && <div role="alert" data-google-blocked className="auth-note bad">{t('login.googleBlocked')}</div>}
+      {problem && <div role="alert" data-google-problem className="auth-note bad">{t(problem)}</div>}
     </div>
   )
 }

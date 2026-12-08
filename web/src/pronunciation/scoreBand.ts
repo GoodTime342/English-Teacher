@@ -1,2 +1,7 @@
-/** A colour for a score: green from 85, the accent from 70, amber from 50, red below. */
-export const band = (score: number) => (score >= 85 ? '#2e9e5b' : score >= 70 ? 'var(--color-accent)' : score >= 50 ? '#c8902a' : 'var(--color-danger)')
+/** A score's tone: good from 80, close from 60, needs work below. Each tone has a colour and, for colour-blind learners,
+ *  its own underline (none, dashed, wavy) wherever words are marked. */
+export type Tone = 'good' | 'close' | 'work'
+export const tone = (score: number): Tone => (score >= 80 ? 'good' : score >= 60 ? 'close' : 'work')
+
+/** A colour for a score (text, rings and outlines). */
+export const band = (score: number) => ({ good: 'var(--color-ok)', close: 'var(--color-warn)', work: 'var(--color-bad)' })[tone(score)]

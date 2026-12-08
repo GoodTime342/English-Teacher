@@ -113,15 +113,15 @@ export default function NewsReader({ backend, id, onBack, onAddOwn }: { backend:
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 760 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span className="tag tag-neutral" data-reader-level>{a.level}</span>
+          <span className="lvl" data-reader-level>{a.level}</span>
           <span className="card-meta" data-reader-minutes>{t('news.min', { n: a.minutes })} · {t('news.words', { n: a.words })}</span>
           <span className="card-meta">{a.source_name} · {shortAgo(a.published_at, now, locale)}</span>
         </div>
-        <h1 data-reader-title style={{ margin: 0, fontSize: 30, lineHeight: 1.2 }}>{title}</h1>
+        <h1 data-reader-title style={{ margin: 0, fontSize: 38, lineHeight: 1.15 }}>{title}</h1>
         {mode === 'both' && tr && <div data-reader-title-vi style={{ fontSize: 18, color: 'var(--color-accent-300)' }}>{tr.title}</div>}
       </div>
 
-      {a.image && !brief && <img src={a.image} alt="" referrerPolicy="no-referrer" style={{ maxWidth: 760, width: '100%', maxHeight: 340, objectFit: 'cover', borderRadius: 16 }} />}
+      {a.image && !brief && <img src={a.image} alt="" referrerPolicy="no-referrer" style={{ maxWidth: 760, width: '100%', maxHeight: 360, objectFit: 'cover', borderRadius: 24 }} />}
       {a.suggested.length > 0 && (
         <div data-reader-hint className="card-meta" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <span>{t('news.hint', { n: a.suggested.length })}</span>
@@ -136,7 +136,7 @@ export default function NewsReader({ backend, id, onBack, onAddOwn }: { backend:
         <div data-reader-body style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: mode === 'both' ? 1000 : 720 }}>
           {en.map((p, i) => (
             <div key={i} data-para={i} className={mode === 'both' ? 'news-pair' : undefined} style={{ display: mode === 'both' ? undefined : 'block' }}>
-              {mode !== 'vi' && <p data-para-en style={{ margin: 0, fontSize: 17, lineHeight: 1.65 }}>{mark(p)}</p>}
+              {mode !== 'vi' && <p data-para-en style={{ margin: 0, fontSize: 18, lineHeight: 1.7 }}>{mark(p)}</p>}
               {mode !== 'en' && vi[i] && <p data-para-vi style={{ margin: 0, fontSize: mode === 'both' ? 16 : 17, lineHeight: 1.65, color: mode === 'both' ? 'var(--color-accent-300)' : undefined }}>{vi[i]}</p>}
             </div>
           ))}

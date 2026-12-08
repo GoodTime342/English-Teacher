@@ -10,6 +10,7 @@ from ..services import packs, picture_job
 from ..services.vocab import enroll, ensure_starter_words
 
 router = APIRouter(prefix="/packs", tags=["packs"])
+SAMPLE = 4  # words shown on a set's card
 
 
 def _package(db, pack_id: str) -> dict:
@@ -30,7 +31,7 @@ def _state(db, user, ids: list[int]) -> tuple[set[int], set[int]]:
     return mine, known
 
 
-def _summary(pack_id: str, pkg: dict, mine: set[int], known: set[int]) -> dict:
+def _summary(pack_id: str, pkg: dict, mine: set[int], known: set[int], sample: list[str] | None = None) -> dict:
     p = packs.definitions()[pkg["set"]]
     ids = pkg["ids"]
     ours = set(ids)
@@ -44,6 +45,9 @@ def _summary(pack_id: str, pkg: dict, mine: set[int], known: set[int]) -> dict:
         "added": len(ours & mine),
         "known": len(ours & known - mine),
         "left": len(ours - mine - known),
+        "icon": p.get("icon"),  # a themed set's card icon (Phosphor name); None for the frequency lists
+        "band": p.get("band"),  # a themed set's levels, "A1-A2"
+        "sample": sample or [],  # the first words of the package, so a card says what is in it
     }
 
 
@@ -62,7 +66,9 @@ def list_packs(user: CurrentUser, db: DbDep):
     every = packs.packages(db)
     all_ids = [i for pkg in every.values() for i in pkg["ids"]]
     mine, known = _state(db, user, all_ids) if all_ids else (set(), set())
-    return [_summary(pid, pkg, mine, known) for pid, pkg in every.items()]
+    firsts = {i for pkg in every.values() for i in pkg["ids"][:SAMPLE]}
+    words = dict(db.execute(select(VocabWord.id, VocabWord.word).where(VocabWord.id.in_(firsts))).all()) if firsts else {}
+    return [_summary(pid, pkg, mine, known, [words[i] for i in pkg["ids"][:SAMPLE] if i in words]) for pid, pkg in every.items()]
 
 
 @router.get("/{pack_id}")

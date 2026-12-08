@@ -1,7 +1,7 @@
 import { useI18n, type Key } from '../i18n'
 import type { Backend } from '../backend'
 import { useLoad } from '../ui/hooks'
-import { familyOf, lookOf } from './packGroups'
+import { lookOfPack, suggestedPacks } from './packGroups'
 import { byLevel } from './reviewQueue'
 import type { VocabWord } from '../types'
 
@@ -13,7 +13,6 @@ export default function VocabHome({ backend, words, due, session, waiting, onRev
   const { t, lang } = useI18n()
   const packs = useLoad(() => backend.packs()) // the ready-made word sets shown at the bottom
   const counts = byLevel(words)
-  const top = Math.max(1, ...counts)
   const learned = words.filter((w) => w.status === 'learned').length
   const label = (level: number): string => (level === 0 ? t('vh.new') : level === 6 ? t('vh.deep') : t('srs.lv', { n: level }))
   const links: { view: VocabView; icon: string; text: Key }[] = [
@@ -25,76 +24,82 @@ export default function VocabHome({ backend, words, due, session, waiting, onRev
   const next: 'review' | 'learn' | 'none' = due > 0 ? 'review' : waiting > 0 ? 'learn' : 'none'
   const big = next === 'learn' ? waiting : due
   return (
-    <div data-vocab-home style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div className="card elev-sm" data-vh-stats style={{ padding: 20, gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 36, fontWeight: 500, letterSpacing: '-.02em' }} data-vh-learned={learned}>{learned.toLocaleString()}</span>
-          <span style={{ fontSize: 17, color: 'var(--color-neutral-400)' }} data-vh-total={words.length}>/ {words.length.toLocaleString()}</span>
-          <span className="card-meta">{t('vh.learned')}</span>
-        </div>
-        <div role="img" aria-label={t('vh.chart')} style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 8, alignItems: 'end', height: 110 }}>
-          {counts.map((n, level) => (
-            <div key={level} data-vh-bar={level} data-count={n} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 4, height: '100%' }}>
-              <span style={{ fontSize: 12, color: 'var(--color-neutral-400)' }}>{n}</span>
-              <div style={{ width: '100%', maxWidth: 40, height: n ? `${Math.max(4, (n / top) * 100)}%` : 3, borderRadius: 6, background: 'var(--color-accent)', opacity: n ? 0.3 + 0.7 * (level / 6) : 0.25, transition: 'height .3s' }} />
-            </div>
-          ))}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 8 }}>
-          {counts.map((_n, level) => <span key={level} className="card-meta" style={{ textAlign: 'center', fontSize: 11 }}>{label(level)}</span>)}
-        </div>
-      </div>
-
-      <div className="card elev-md" data-vh-next={next} style={{ padding: 20, gap: 12 }}>
+    <div data-vocab-home style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
         {next === 'none' ? (
-          <div className="card-meta" data-vh-none>{t('vh.none')}</div>
+          <section className="card elev-sm empty" data-vh-next="none" style={{ flex: '3 1 380px', padding: 28 }}>
+            <i className="ph ph-check-circle" />
+            <div data-vh-none style={{ fontSize: 17, color: 'var(--color-text)' }}>{t('vh.none')}</div>
+            <button type="button" className="btn btn-primary" onClick={() => onPack(null)}><i className="ph ph-stack" />{t('vh.addFromSet')}</button>
+          </section>
         ) : (
-          <>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-              <span style={{ fontSize: 36, fontWeight: 500, letterSpacing: '-.02em', color: 'var(--color-accent)' }} data-vh-due-count={due} data-vh-new-count={waiting}>{big.toLocaleString()}</span>
-              <span style={{ fontSize: 15 }}>{t(next === 'learn' ? 'vh.newWords' : 'vh.due')}</span>
+          <section className="due-hero" data-vh-next={next} aria-label={t(next === 'learn' ? 'vh.newWords' : 'vh.due')}>
+            <div style={{ flex: '1 1 220px' }}>
+              <div className="kicker" style={{ color: 'inherit', opacity: 0.85 }}>{t(next === 'learn' ? 'vh.readyLearn' : 'vh.dueToday')}</div>
+              <div className="due-big" data-vh-due-count={due} data-vh-new-count={waiting}>{big.toLocaleString()}</div>
+              <div style={{ fontWeight: 700, fontSize: 17, marginTop: 4 }}>{t(next === 'learn' ? 'vh.newWords' : 'vh.due')}</div>
+              {next === 'review' && <div style={{ opacity: 0.88, marginTop: 6 }}>{t('vh.session', { n: session })}</div>}
             </div>
-            {next === 'review' && <div className="card-meta">{t('vh.session', { n: session })}</div>}
             {next === 'review' ? (
-              <button type="button" className="btn btn-primary" data-vh-review disabled={session === 0} onClick={onReview} style={{ justifyContent: 'center', padding: '14px 20px' }}><i className="ph ph-play" />{t('vh.reviewNow')}</button>
+              <button type="button" className="btn btn-lg due-btn" data-vh-review disabled={session === 0} onClick={onReview}><i className="ph ph-play" />{t('vh.reviewNow')}</button>
             ) : (
-              <button type="button" className="btn btn-primary" data-vh-learn onClick={() => onOpen('learn')} style={{ justifyContent: 'center', padding: '14px 20px' }}><i className="ph ph-target" />{t('vh.learnNow')}</button>
+              <button type="button" className="btn btn-lg due-btn" data-vh-learn onClick={() => onOpen('learn')}><i className="ph ph-target" />{t('vh.learnNow')}</button>
             )}
-          </>
+          </section>
         )}
         {next === 'review' && waiting > 0 && (
-          <button type="button" className="btn btn-secondary" data-vh-learn onClick={() => onOpen('learn')} style={{ justifyContent: 'center', padding: '12px 20px' }}><i className="ph ph-target" />{t('vh.learnMore', { n: waiting })}</button>
+          <section className="card elev-sm" style={{ flex: '2 1 260px', padding: 24, gap: 8, justifyContent: 'space-between' }}>
+            <div>
+              <div className="kicker">{t('vh.readyLearn')}</div>
+              <div style={{ fontFamily: 'var(--font-heading)', fontSize: 40, lineHeight: 1.1 }}>{t('vh.nNew', { n: waiting })}</div>
+            </div>
+            <button type="button" className="btn btn-dark" data-vh-learn onClick={() => onOpen('learn')}><i className="ph ph-target" />{t('vh.learnMore', { n: waiting })}</button>
+          </section>
         )}
       </div>
 
-      <div data-vh-links style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <section className="card elev-sm" data-vh-stats style={{ padding: 24, gap: 14 }} aria-label={t('vh.chart')}>
+        <div className="section-head">
+          <h3>{t('vh.remember')}</h3>
+          <span className="card-meta"><b data-vh-learned={learned} style={{ color: 'var(--color-text)' }}>{learned.toLocaleString()}</b>&nbsp;/&nbsp;<span data-vh-total={words.length}>{words.length.toLocaleString()}</span>&nbsp;{t('vh.learned')}</span>
+        </div>
+        <div className="mem-bar" aria-hidden>
+          {counts.map((n, level) => n > 0 && <span key={level} style={{ flex: n, background: `var(--mem-${level}, ${MEM[level]})` }} />)}
+          {words.length === 0 && <span style={{ flex: 1, background: 'var(--color-sunk)' }} />}
+        </div>
+        <div className="mem-legend">
+          {counts.map((n, level) => (
+            <div key={level} data-vh-bar={level} data-count={n}><span style={{ background: `var(--mem-${level}, ${MEM[level]})` }} /><span><b>{n}</b><br /><span className="card-meta" style={{ display: 'inline' }}>{label(level)}</span></span></div>
+          ))}
+        </div>
+      </section>
+
+      <div data-vh-links className="explore" style={{ display: 'flex', flexWrap: 'wrap' }}>
         {links.map((l) => (
-          <button key={l.view} type="button" className="btn btn-ghost" data-vh-open={l.view} onClick={() => onOpen(l.view)} style={{ padding: '8px 14px', border: '1px solid var(--color-divider)' }}>
-            <i className={`ph ${l.icon}`} style={{ color: 'var(--color-accent)' }} />{t(l.text)}
+          <button key={l.view} type="button" className="tile" data-vh-open={l.view} onClick={() => onOpen(l.view)} style={{ flex: '1 1 180px' }}>
+            <i className={`ph ${l.icon}`} />{t(l.text)}<i className="ph ph-caret-right" style={{ marginLeft: 'auto', fontSize: 16, color: 'var(--color-muted)' }} />
           </button>
         ))}
       </div>
 
       {packs.data && packs.data.length > 0 && (
-        <section data-vh-explore style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-            <h3 style={{ margin: 0, fontSize: 20 }}>{t('vh.explore')}</h3>
-            <button type="button" className="btn btn-ghost" data-vh-see-all onClick={() => onPack(null)} style={{ padding: '4px 8px' }}>{t('vh.seeAll')}</button>
+        <section data-vh-explore style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="section-head">
+            <h2>{t('vh.explore')}</h2>
+            <button type="button" className="link" data-vh-see-all onClick={() => onPack(null)}>{t('vh.seeAll')}</button>
           </div>
-          <div className="card-meta">{t('vh.exploreSub')}</div>
-          <div data-vh-packs style={{ display: 'flex', gap: 12, overflowX: 'auto', scrollSnapType: 'x proximity', paddingBottom: 8 }}>
-            {packs.data.slice(0, 10).map((p) => {
-              const look = lookOf(familyOf(p.set))
+          <div className="card-meta" style={{ fontSize: 14 }}>{t('vh.exploreSub')}</div>
+          <div data-vh-packs className="set-grid">
+            {suggestedPacks(packs.data).map((p) => {
+              const look = lookOfPack(p)
               const done = p.added + p.known
               return (
-                <button key={p.id} type="button" className="card elev-sm" data-vh-pack={p.id} onClick={() => onPack(p.id)} style={{ flex: '0 0 190px', scrollSnapAlign: 'start', padding: 0, gap: 0, overflow: 'hidden', textAlign: 'left', border: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
-                  <div style={{ height: 84, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `color-mix(in srgb, ${look.color} 22%, transparent)` }}>
-                    <i className={`ph ${look.icon}`} style={{ fontSize: 38, color: look.color }} />
-                  </div>
-                  <div style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <div style={{ fontSize: 15, fontWeight: 500, lineHeight: 1.25, minHeight: 38 }}>{lang === 'vi' ? p.title_vi : p.title}</div>
-                    <div className="card-meta" style={{ fontSize: 12 }}>{t('vh.packWords', { n: p.total })}{done > 0 ? ` · ${done}/${p.total}` : ''}</div>
-                  </div>
+                <button key={p.id} type="button" className="set-card" data-vh-pack={p.id} onClick={() => onPack(p.id)}>
+                  <span className="set-ico" style={{ background: `color-mix(in srgb, ${look.color} 20%, var(--color-surface))`, color: look.color }}><i className={`ph ${look.icon}`} /></span>
+                  <span style={{ fontWeight: 700, lineHeight: 1.25 }}>{(lang === 'vi' ? p.title_vi : p.title).replace(/ · \d+$/, '')}</span>
+                  {p.sample && p.sample.length > 0 && <span className="card-meta" style={{ fontStyle: 'italic' }}>{p.sample.slice(0, 3).join(' · ')}…</span>}
+                  <span className="bar" style={{ height: 6 }}><span style={{ width: `${p.total ? (done / p.total) * 100 : 0}%` }} /></span>
+                  <span className="card-meta">{t('vh.packWords', { n: p.total })}{done > 0 ? ` · ${done}/${p.total}` : ''}</span>
                 </button>
               )
             })}
@@ -104,3 +109,6 @@ export default function VocabHome({ backend, words, due, session, waiting, onRev
     </div>
   )
 }
+
+/** The colour of each memory level, from new (0) to deep (6): sand, through the accent, to green. */
+const MEM = ['#d9c9ae', '#e8b27a', '#d98a4e', '#c67139', '#a65524', '#6f8a4c', '#3f6b2a']

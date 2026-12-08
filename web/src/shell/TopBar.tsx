@@ -6,16 +6,14 @@ import FindPictures from '../pictures/FindPictures'
 import Modal from '../ui/Modal'
 import PictureRunChip from '../pictures/PictureRunChip'
 import { buildNotices, localDay, markRead, readIds, unread, type Notice, type Screen } from './notifications'
-import { useTheme } from '../ui/themeContext'
 import type { ArenaInbox, PictureProgress, VocabProgress } from '../types'
 
 type Open = null | 'notif'
 
-/** Three round buttons at the top right of the page: the interface language (one tap switches it), light / dark and notifications
+/** Round buttons at the top right of the page: the interface language (one tap switches it) and notifications
  *  (a bell with the number not yet seen). The notification panel closes with Escape or a click anywhere else. */
-export default function TopBar({ backend, hasMascot, arenaOn, goto }: { backend: Backend; hasMascot: boolean; arenaOn: boolean; goto: (s: Screen) => void }) {
+export default function TopBar({ backend, hasMascot, arenaOn, premium = false, goto }: { backend: Backend; hasMascot: boolean; arenaOn: boolean; premium?: boolean; goto: (s: Screen) => void }) {
   const { t, lang, setLang } = useI18n()
-  const { theme, setPref } = useTheme()
   const [open, setOpen] = useState<Open>(null)
   const [pics, setPics] = useState(false) // the pop-up naming the words behind the picture notice
   const [progress, setProgress] = useState<VocabProgress | null>(null)
@@ -65,21 +63,18 @@ export default function TopBar({ backend, hasMascot, arenaOn, goto }: { backend:
     if (next === 'notif') setRead(markRead(notices.map((n) => n.id)))
   }
   const go = (n: Notice) => (setOpen(null), n.text === 'notif.pictures' || n.text === 'notif.picturesDone' ? setPics(true) : goto(n.to))
-  const dark = theme === 'dark'
 
   return (
     <div className="topbar" data-topbar ref={box}>
       <PictureRunChip backend={backend} onOpen={() => setPics(true)} />
-      <button type="button" className="topbar-btn topbar-premium" data-top-premium aria-label={t('nav.billing')} title={t('nav.billing')} onClick={() => goto('billing')}>
-        <i className="ph ph-crown" />
-      </button>
+      {!premium && (
+        <button type="button" className="topbar-btn topbar-premium only-mobile" data-top-premium aria-label={t('nav.billing')} title={t('nav.billing')} onClick={() => goto('billing')}>
+          <i className="ph ph-crown" />
+        </button>
+      )}
       <button type="button" className="topbar-btn" data-top-lang={lang} aria-label={t('top.lang')} title={t('top.lang')} onClick={() => setLang(lang === 'en' ? 'vi' : 'en')}>
         <i className="ph ph-translate" />
         <span className="topbar-code">{lang.toUpperCase()}</span>
-      </button>
-
-      <button type="button" className="topbar-btn" data-top-theme={theme} aria-label={t(dark ? 'top.toLight' : 'top.toDark')} title={t(dark ? 'top.toLight' : 'top.toDark')} onClick={() => setPref(dark ? 'light' : 'dark')}>
-        <i className={`ph ${dark ? 'ph-sun' : 'ph-moon'}`} />
       </button>
 
       <div className="topbar-item">
