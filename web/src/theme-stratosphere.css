@@ -8,22 +8,22 @@
 
 :root[data-theme='stratosphere'] {
   color-scheme: dark; /* native inputs, selects and scrollbars read on blue */
-  --color-bg: #6f96f0; /* the top of the sky (the browser bar); the page itself paints the whole gradient, below */
-  --sky: linear-gradient(180deg, #6f96f0 0%, #628dec 33%, #5f6fc2 67%, #5866b6 100%);
-  --glass: rgba(34, 44, 150, .5); /* a royal blue, not a slate: white on it is 5.6:1 over the lightest stop */
+  --color-bg: #4f6ac4; /* the top of the sky (the browser bar); the page itself paints the whole gradient, below */
+  --sky: linear-gradient(180deg, #4e69c5 0%, #4564c2 33%, #4855ac 67%, #434fa3 100%); /* the card's four stops, deepened by 30-36% navy so white text on the bare sky is 4.5:1 or more */
+  --glass: rgba(24, 34, 140, .55); /* a royal blue, not a slate */
   --sky-ink: #1f2570; /* text on a solid white or mint fill */
   --color-surface: var(--glass);
-  --color-sunk: rgba(24, 32, 120, .3); /* chips, tracks, the well of a segmented control */
-  --color-panel: rgba(24, 32, 120, .22);
+  --color-sunk: rgba(12, 18, 96, .42); /* chips, tracks, the well of a segmented control */
+  --color-panel: rgba(12, 18, 96, .3);
   --color-text: #ffffff;
   --color-text-2: #eef0ff;
-  --color-muted: #e4e9ff;
+  --color-muted: #eef1ff;
   --color-accent: #ffffff;
   --color-on-accent: #2b3596; /* 10.2:1 on white */
   --color-accent-ink: #ffffff;
   --color-accent-tint: rgba(255, 255, 255, .18);
   --color-accent-2: #b6f5da;
-  --color-divider: rgba(255, 255, 255, .22);
+  --color-divider: rgba(255, 255, 255, .3);
   --color-danger: #ffd6e1;
   /* the colours of the nacreous cloud: mint for right, pink for wrong, a pale amber for "almost" */
   --color-ok: #b6f5da; --color-ok-tint: rgba(182, 245, 218, .18); --color-ok-ink: #e2fff2;
@@ -80,8 +80,8 @@
   --radius-lg: 14px;
 
   /* depth is a white hairline; only floating things get a soft navy shadow */
-  --shadow-sm: inset 0 0 0 1px rgba(255, 255, 255, .22), inset 0 1px 0 rgba(255, 255, 255, .25);
-  --shadow-md: inset 0 0 0 1px rgba(255, 255, 255, .22), inset 0 1px 0 rgba(255, 255, 255, .25), 0 10px 28px rgba(20, 24, 90, .16);
+  --shadow-sm: inset 0 0 0 1px rgba(255, 255, 255, .3), inset 0 1px 0 rgba(255, 255, 255, .3);
+  --shadow-md: inset 0 0 0 1px rgba(255, 255, 255, .3), inset 0 1px 0 rgba(255, 255, 255, .3), 0 10px 28px rgba(12, 16, 80, .22);
   --shadow-lg: inset 0 0 0 1px rgba(255, 255, 255, .24), 0 20px 48px rgba(20, 24, 90, .28);
 }
 /* the screens read the ramps as 100 = lightest text side ... 900 = deepest (as in the dark theme) */
@@ -112,13 +112,6 @@
 :root[data-theme='stratosphere'] body {
   background: url('./ui/stratosphere-sky.svg') right center / cover no-repeat fixed, var(--sky) fixed;
   background-color: #5b78d8;
-}
-/* the menu's words sit straight on the sky: a faint deepening behind that column, and a soft shadow, keep them readable at the top */
-@media (min-width: 861px) {
-  :root[data-theme='stratosphere'] body {
-    background: linear-gradient(90deg, rgba(24, 34, 130, .22), rgba(24, 34, 130, 0)) left top / 320px 100% no-repeat fixed, url('./ui/stratosphere-sky.svg') right center / cover no-repeat fixed, var(--sky) fixed;
-    background-color: #5b78d8;
-  }
 }
 :root[data-theme='stratosphere'] aside nav button:not(.active), :root[data-theme='stratosphere'] aside .me-name { text-shadow: 0 1px 10px rgba(24, 34, 130, .45); }
 :root[data-theme='stratosphere'] .shell, :root[data-theme='stratosphere'] .lp, :root[data-theme='stratosphere'] .auth-page { background: transparent; }
@@ -162,7 +155,6 @@
 :root[data-theme='stratosphere'] .btn-mic { box-shadow: none; }
 :root[data-theme='stratosphere'] .btn-mic-i { background: rgba(43, 53, 150, .12); }
 :root[data-theme='stratosphere'] .due-btn:hover:not(:disabled) { background: #e6eaff; }
-:root[data-theme='stratosphere'] aside nav button.active { color: var(--color-text); font-weight: 600; box-shadow: var(--shadow-sm); }
 :root[data-theme='stratosphere'] .side-premium { background: var(--color-ink); color: var(--color-on-ink); box-shadow: var(--shadow-sm); }
 :root[data-theme='stratosphere'] .side-premium-t i { color: var(--color-warn); }
 :root[data-theme='stratosphere'] .side-premium[aria-current='page'] { box-shadow: 0 0 0 2px #ffffff; }
@@ -190,6 +182,31 @@
   --color-accent: #a65524; --color-accent-300: #f6a06b; --color-accent-600: #8c491a; --color-text: #201e1d;
   --color-accent-2: #7a8a5e; --color-accent-2-300: #ccdbb2; --color-accent-2-600: #728157; --color-accent-2-700: #56633f; --color-accent-2-800: #3d472b;
 }
+
+/* Contrast pass: every control is a clear shape with a white edge, every icon is full white and larger, text is white */
+:root[data-theme='stratosphere'] .seg { background: rgba(12, 18, 96, .5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
+:root[data-theme='stratosphere'] .seg-opt:not([aria-pressed='true']):not([aria-checked='true']) { color: #ffffff; }
+:root[data-theme='stratosphere'] .pill, :root[data-theme='stratosphere'] .tile, :root[data-theme='stratosphere'] .chip { background: rgba(12, 18, 96, .5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .38); color: #ffffff; font-weight: 600; }
+:root[data-theme='stratosphere'] .pill[aria-pressed='true'] { background: #ffffff; color: var(--color-on-accent); box-shadow: none; }
+:root[data-theme='stratosphere'] .topbar-btn { background: rgba(12, 18, 96, .62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4); color: #ffffff; }
+:root[data-theme='stratosphere'] .topbar-btn:hover, :root[data-theme='stratosphere'] .topbar-btn[aria-expanded='true'] { background: #ffffff; color: var(--color-on-accent); }
+:root[data-theme='stratosphere'] .topbar-btn i { font-size: 22px; }
+:root[data-theme='stratosphere'] .search, :root[data-theme='stratosphere'] .input { background: rgba(12, 18, 96, .5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .42); border: 0; color: #ffffff; }
+:root[data-theme='stratosphere'] .search:focus-within, :root[data-theme='stratosphere'] .input:focus-visible { box-shadow: inset 0 0 0 2px #ffffff; }
+:root[data-theme='stratosphere'] .search i { color: #ffffff; font-size: 20px; }
+:root[data-theme='stratosphere'] .btn-secondary { background: rgba(12, 18, 96, .55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); color: #ffffff; }
+:root[data-theme='stratosphere'] .btn-secondary:hover:not(:disabled) { background: rgba(12, 18, 96, .75); }
+:root[data-theme='stratosphere'] .btn-ghost { color: #ffffff; background: rgba(12, 18, 96, .5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4); }
+:root[data-theme='stratosphere'] .btn-ghost:hover:not(:disabled) { background: #ffffff; color: var(--color-on-accent); }
+:root[data-theme='stratosphere'] .link { color: #ffffff; padding: 4px 10px; border-radius: 8px; background: rgba(12, 18, 96, .5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4); text-decoration: none; }
+:root[data-theme='stratosphere'] .link:hover { background: #ffffff; color: var(--color-on-accent); }
+:root[data-theme='stratosphere'] aside nav button { color: #ffffff; font-weight: 500; }
+:root[data-theme='stratosphere'] aside nav button i { font-size: 22px; color: #ffffff; }
+:root[data-theme='stratosphere'] aside nav button:hover { background: rgba(255, 255, 255, .16); }
+:root[data-theme='stratosphere'] aside nav button.active { background: #ffffff; color: var(--color-on-accent); box-shadow: none; }
+:root[data-theme='stratosphere'] aside nav button.active i { color: var(--color-on-accent); }
+:root[data-theme='stratosphere'] .card-meta i { color: inherit; }
+:root[data-theme='stratosphere'] .kicker, :root[data-theme='stratosphere'] .card-kicker, :root[data-theme='stratosphere'] .study-kicker { color: #ffffff; font-weight: 500; }
 
 /* The scenario cards' picture: frosted white shapes on the glass, not tints mixed into it (which came out grey) */
 :root[data-theme='stratosphere'] .scen-band { background: linear-gradient(135deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, .08)) !important; }

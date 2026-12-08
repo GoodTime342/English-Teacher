@@ -13,11 +13,11 @@
       <stop offset="1" stop-color="#a6f4d8"/>
     </linearGradient>
   </defs>
-  <g filter="url(#soft)" opacity=".4">
+  <g filter="url(#soft)" opacity=".26">
     <path d="M560 560 C 800 520 1040 455 1440 360 L1440 392 C 1040 500 800 560 560 582 Z" fill="url(#nacre)"/>
     <path d="M300 664 C 660 622 1020 572 1440 470 L1440 494 C 1020 604 660 652 300 680 Z" fill="url(#nacre)" opacity=".8"/>
   </g>
-  <g filter="url(#fine)" fill="none" stroke="url(#nacre)" stroke-linecap="round" opacity=".45">
+  <g filter="url(#fine)" fill="none" stroke="url(#nacre)" stroke-linecap="round" opacity=".28">
     <path d="M640 548 C 860 512 1080 452 1440 372" stroke-width="2"/>
     <path d="M720 560 C 940 520 1140 470 1420 400" stroke-width="1.2"/>
     <path d="M420 660 C 720 624 1040 580 1440 482" stroke-width="2"/>
