@@ -1413,7 +1413,7 @@ export const vi: Record<Key, string> = {
   'set.pace': 'Tốc độ nói',
   'set.paceSub': '{buddy} nói nhanh hay chậm',
   'set.theme': 'Giao diện',
-  'set.themeSub': 'Sáng, tối, Stratosphere (bầu trời xanh dịu, khung kính) hoặc theo thiết bị',
+  'set.themeSub': 'Sáng, tối, Stratosphere (bầu trời đêm, tương phản cao) hoặc theo thiết bị',
   'theme.light': 'Sáng',
   'theme.dark': 'Tối',
   'theme.stratosphere': 'Stratosphere',

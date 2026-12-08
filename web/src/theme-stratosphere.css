@@ -262,3 +262,52 @@
 :root[data-theme='stratosphere'] .lp-art-blob, :root[data-theme='stratosphere'] .lp-art-pip, :root[data-theme='stratosphere'] .lp-cta svg, :root[data-theme='stratosphere'] .lp-cta-dot { animation: none !important; }
 :root[data-theme='stratosphere'] .lp-art-ring { display: none; }
 :root[data-theme='stratosphere'] .lp-art-blob { border-radius: 50%; background: rgba(69, 96, 224, .35); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+
+/* ===== Readability first (design board "Stratosphere · every tab"): when looks and ease of use pull apart, ease of use wins ===== */
+:root[data-theme='stratosphere'] {
+  --sel: #3a5ae8; /* an option that is on: bright blue, white text 5.8:1 (white is kept for the button to press) */
+  --sel-edge: #9fb1ff;
+  --color-sunk: #26348f; /* tracks, rings and empty cells must be visible against the card */
+}
+/* 1. Selected is not the same as "press me": options that are on are blue with a light edge; the white fill is only for actions */
+:root[data-theme='stratosphere'] .seg-opt[aria-pressed='true'], :root[data-theme='stratosphere'] .seg-opt[aria-checked='true'],
+:root[data-theme='stratosphere'] .pill[aria-pressed='true'], :root[data-theme='stratosphere'] .ws-later .ws-goal .pill[aria-pressed='true'],
+:root[data-theme='stratosphere'] .look-pick[aria-pressed='true'] {
+  background: var(--sel); color: #ffffff; box-shadow: inset 0 0 0 1px var(--sel-edge); border-color: var(--sel-edge);
+}
+:root[data-theme='stratosphere'] .sound-tile[aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--sel-edge); }
+:root[data-theme='stratosphere'] aside nav button.active { background: var(--sel); color: #ffffff; box-shadow: inset 0 0 0 1px var(--sel-edge); }
+:root[data-theme='stratosphere'] aside nav button.active i { color: #ffffff; }
+/* 2. Things you cannot press do not look like buttons: word chips are flat, with no edge */
+:root[data-theme='stratosphere'] .chip { background: rgba(255, 255, 255, .12); box-shadow: none; font-weight: 500; }
+/* 3. Labels in Inter (it reads better than mono, and carries Vietnamese marks well); mono is gone from the screens */
+:root[data-theme='stratosphere'] .kicker, :root[data-theme='stratosphere'] .card-kicker, :root[data-theme='stratosphere'] .study-kicker,
+:root[data-theme='stratosphere'] h6, :root[data-theme='stratosphere'] .set-group > h2, :root[data-theme='stratosphere'] .table th {
+  font-family: var(--font-body); font-size: 13px; font-weight: 600; letter-spacing: .01em; color: #d3dbff;
+}
+/* 4. No reading text under 14px: meta lines and figure captions grow */
+:root[data-theme='stratosphere'] .card-meta, :root[data-theme='stratosphere'] .stat > span { font-size: 14px; }
+/* 5. Secondary actions are real buttons of one size, not small boxed words */
+:root[data-theme='stratosphere'] .link {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; border-radius: 8px; font: 600 14px var(--font-body);
+  color: #ffffff; background: var(--well); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45); text-decoration: none;
+}
+:root[data-theme='stratosphere'] span.link { min-height: 30px; padding: 0 10px; }
+:root[data-theme='stratosphere'] .link.danger { color: var(--color-bad); }
+/* 6. Tracks, rings, memory dots and empty calendar days are visible before anything fills them */
+:root[data-theme='stratosphere'] .bar { background: var(--color-sunk); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+:root[data-theme='stratosphere'] .wl-mem > span[data-on='false'] { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .45); }
+:root[data-theme='stratosphere'] .cal-cell { background: #26348f; }
+:root[data-theme='stratosphere'] .cal-cell[data-l='1'] { background: #5568c9; }
+:root[data-theme='stratosphere'] .cal-cell[data-l='2'] { background: #8595e0; }
+:root[data-theme='stratosphere'] .cal-cell[data-l='3'] { background: #c0caf5; }
+:root[data-theme='stratosphere'] .cal-legend { color: var(--color-muted); font-size: 13px; }
+/* 7. A button that cannot be pressed still reads: muted text on a plain well, not a faded ghost */
+:root[data-theme='stratosphere'] .btn:disabled { opacity: 1; background: #1c2766; color: #aab6ec; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
+/* 8. The keyboard focus is always a white ring */
+:root[data-theme='stratosphere'] :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+:root[data-theme='stratosphere'] span.link { align-self: flex-start; }
+:root[data-theme='stratosphere'] .cal-cell[data-l='4'] { background: #ffffff; }
+/* small buttons are still a comfortable finger and a readable 14px */
+:root[data-theme='stratosphere'] .btn-sm { min-height: 34px; font-size: 14px; }
+:root[data-theme='stratosphere'] :is(.pill, .seg-opt)[aria-pressed='true'] * { opacity: 1; }

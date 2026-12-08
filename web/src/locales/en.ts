@@ -1421,7 +1421,7 @@ export const en = {
   'set.pace': 'Speaking pace',
   'set.paceSub': 'How fast {buddy} talks',
   'set.theme': 'Appearance',
-  'set.themeSub': 'Light, dark, Stratosphere (a calm sky, glass panels), or follow your device',
+  'set.themeSub': 'Light, dark, Stratosphere (a night sky, high contrast), or follow your device',
   'theme.light': 'Light',
   'theme.dark': 'Dark',
   'theme.stratosphere': 'Stratosphere',

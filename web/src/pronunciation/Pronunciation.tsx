@@ -95,7 +95,7 @@ function MyWords({ backend, badge, mic }: { backend: Backend } & Row) {
   if (!list.data) return <Pending error={list.error} reload={list.reload} />
   return (
     <div data-pron-mine style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <label className="search"><i className="ph ph-magnifying-glass" aria-hidden /><input type="search" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} placeholder={t('pron.searchMine')} aria-label={t('pron.searchMine')} /></label>
+      <label className="search" style={{ flex: 'none' }}><i className="ph ph-magnifying-glass" aria-hidden /><input type="search" value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} placeholder={t('pron.searchMine')} aria-label={t('pron.searchMine')} /></label>
       {words.length === 0 && <div className="card empty" style={{ padding: 20 }}><i className="ph ph-cards" />{t('pron.emptyMine')}</div>}
       <div className="card elev-sm" style={{ padding: '4px 20px', gap: 0 }}>
         {visible.map((w) => row(`${w.word}|${w.pos}`, <>

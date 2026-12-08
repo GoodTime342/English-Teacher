@@ -142,6 +142,8 @@
 .pron-detail[data-tone]::before { display: none; }
 .pron-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; border-bottom: 1px solid var(--color-divider); flex-wrap: wrap; }
 .pron-row:last-child { border-bottom: 0; }
+.pron-row > span:empty { display: none; } /* no IPA yet: no gap held for it */
+@media (max-width: 640px) { .pron-row > span:first-child { min-width: 0 !important; flex: 1 1 auto; } .pron-row { flex-wrap: nowrap; } }
 .sound-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 .sound-tile { height: 84px; border: 0; border-radius: 16px; background: var(--color-panel); color: var(--color-text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; font-family: var(--font-body); box-shadow: inset 0 0 0 1.5px var(--color-divider); }
 .sound-tile::before { display: none; }
