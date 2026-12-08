@@ -1,7 +1,8 @@
 /* Organic design system (from the Talkwise Claude Design project): tokens and component classes. */
-@import url('https://fonts.googleapis.com/css2?family=Caprasimo:wght@400&family=Figtree:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Caprasimo:wght@400&family=Figtree:wght@400;500;600;700&display=swap');
 /* Caprasimo and Figtree have no Vietnamese glyphs; these two do, and are used when the page language is vi: Fraunces 900 is the nearest to Caprasimo and Nunito Sans to Figtree (same weight, width and line breaks). */
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@800;900&family=Nunito+Sans:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@800;900&family=Nunito+Sans:wght@400;500;600;700&display=swap'); /* 500: titles of pop-ups and the menu */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@500&family=JetBrains+Mono:wght@400;500&display=swap'); /* the Stratosphere theme (theme-stratosphere.css): Inter Tight headings, Inter text, JetBrains Mono readouts; all three have Vietnamese */
 
 :root {
   --color-bg: #f5ead8;
@@ -22,6 +23,19 @@
   --color-ok: #3f6b2a; --color-ok-tint: #e6efd6; --color-ok-ink: #2a3d1c;
   --color-warn: #94650c; --color-warn-tint: #fbebc8; --color-warn-ink: #4a3300;
   --color-bad: #a8361f; --color-bad-tint: #f8ddd5; --color-bad-ink: #7a2a17;
+  /* "ink" panels: the dark blocks that stay dark in both themes (the banner of the next thing to do, the Premium card, the landing's closing
+     call), and what sits on them */
+  --color-ink: #201e1d;
+  --color-ink-face: #3a332c; /* a square inside an ink panel */
+  --color-on-ink: #fff7ea;
+  --color-on-ink-2: #f1e8da; /* list text */
+  --color-on-ink-3: #cbbfab; /* small print */
+  --color-ink-accent: #e08a4e; /* a button or badge on ink */
+  --color-ink-accent-hover: #eb9a62;
+  --color-ink-ok: #8fb06a; /* ticks on ink */
+  /* two more hues for the level bands (B2 blue, C1/C2 violet) */
+  --color-level-blue: #7c9cc0;
+  --color-level-violet: #a888b8;
 
   --color-neutral-100: #f9f4ed;
   --color-neutral-200: #eee7db;

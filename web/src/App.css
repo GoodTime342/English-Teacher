@@ -10,7 +10,7 @@
 }
 .theme-root > .shell {
   --color-neutral-100: var(--r-n900); --color-neutral-200: var(--r-n800); --color-neutral-300: var(--r-n700); --color-neutral-400: var(--r-n600); --color-neutral-500: var(--r-n500); --color-neutral-600: var(--r-n400); --color-neutral-700: var(--r-n300); --color-neutral-800: var(--r-n200); --color-neutral-900: var(--r-n100);
-  --color-accent-100: var(--r-a900); --color-accent-200: var(--r-a800); --color-accent-300: var(--r-a700); --color-accent-400: var(--r-a700); --color-accent-500: var(--r-a500); --color-accent-600: var(--r-a400); --color-accent-700: var(--r-a300); --color-accent-800: var(--r-a200); --color-accent-900: var(--r-a100);
+  --color-accent-100: var(--r-a900); --color-accent-200: var(--r-a800); --color-accent-300: var(--r-a700); --color-accent-400: var(--r-a600); --color-accent-500: var(--r-a500); --color-accent-600: var(--r-a400); --color-accent-700: var(--r-a300); --color-accent-800: var(--r-a200); --color-accent-900: var(--r-a100);
 }
 
 .shell { display: flex; min-height: 100vh; color: var(--color-text); font-family: var(--font-body); background: var(--color-bg); }
@@ -71,7 +71,7 @@ aside nav button.active { background: var(--color-surface); color: var(--color-a
 .micbtn { width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--color-accent); color: var(--color-on-accent); font-size: 24px; cursor: pointer; flex: none; display: grid; place-items: center; box-shadow: 0 0 0 6px var(--color-accent-tint); }
 .micbtn.on { animation: ring 1.2s infinite; }
 .side-card { padding: 20px; gap: 10px; }
-.chip.done { background: var(--color-ok); color: #fff; }
+.chip.done { background: var(--color-ok); color: var(--color-surface); }
 .togglerow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: inherit; font: 14px var(--font-body); cursor: pointer; text-align: left; }
 .switch { width: 48px; height: 28px; flex: none; border-radius: 999px; position: relative; display: inline-block; background: var(--color-neutral-500); transition: background .15s; }
 .switch[data-on='true'] { background: var(--color-ok); }
@@ -313,7 +313,7 @@ aside nav button.active { background: var(--color-surface); color: var(--color-a
 
 /* the language model's status light next to the version (LlmDot.tsx) */
 .llm-dot { display: inline-block; width: 9px; height: 9px; margin-left: 6px; border-radius: 50%; vertical-align: middle; flex: none; background: var(--color-danger); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-danger) 25%, transparent); }
-.llm-dot[data-llm-dot='ok'] { background: #2e9e5b; box-shadow: 0 0 0 2px color-mix(in srgb, #2e9e5b 25%, transparent); }
+.llm-dot[data-llm-dot='ok'] { background: var(--color-ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-ok) 25%, transparent); }
 
 /* The Parlavo mark (Logo.tsx): the P-bubble in the accent; its counter is cut out, so the page shows through */
 .logo-mark { --logo-bubble: var(--color-accent); }
@@ -376,7 +376,7 @@ aside nav button.active { background: var(--color-surface); color: var(--color-a
 .nudge[data-cheer='true'] { border-color: var(--color-accent); }
 .nudge-face { flex: none; display: grid; }
 .nudge-text { flex: 1; min-width: 0; text-align: left; font: inherit; font-size: 14px; line-height: 1.4; color: var(--color-text); background: none; border: 0; padding: 4px 2px; cursor: pointer; }
-.nudge-x { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--color-text-muted); background: none; border: 0; cursor: pointer; }
+.nudge-x { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--color-muted); background: none; border: 0; cursor: pointer; }
 .nudge-x:hover { background: var(--color-bg); }
 @keyframes nudge-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .nudge { animation: none; } }
@@ -398,7 +398,7 @@ aside nav button.active { background: var(--color-surface); color: var(--color-a
 .nudge-bubble[data-h='start']::after { left: 28px; }
 .nudge-bubble[data-h='end']::after { right: 28px; }
 .nudge-bubble-text { display: block; text-align: left; font: inherit; font-size: 14px; line-height: 1.4; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-.nudge-bubble-x { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; color: var(--color-text-muted); background: none; border: 0; cursor: pointer; }
+.nudge-bubble-x { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; color: var(--color-muted); background: none; border: 0; cursor: pointer; }
 .nudge-bubble-x:hover { background: var(--color-bg); }
 @keyframes bubble-pop { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .nudge-bubble { animation: none; } }

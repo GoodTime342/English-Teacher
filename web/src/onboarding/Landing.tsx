@@ -349,15 +349,15 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
           <div className="lp-cta-dot one" />
           <div className="lp-cta-dot two" />
           <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <h2 style={{ margin: 0, fontSize: 'clamp(36px,4.5vw,58px)', lineHeight: 1.02, color: '#fff7ea' }}>{t('lp.ctaTitle')}</h2>
-            <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55, color: '#fff7ea' }}>{t('lp.ctaText')}</p>
+            <h2 style={{ margin: 0, fontSize: 'clamp(36px,4.5vw,58px)', lineHeight: 1.02 }}>{t('lp.ctaTitle')}</h2>
+            <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55 }}>{t('lp.ctaText')}</p>
             <div><button type="button" className="btn btn-primary btn-lg" data-landing-cta onClick={open('signup')} style={pill}>{t('lp.start')}</button></div>
           </div>
           <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }} aria-hidden>
             <svg viewBox="0 0 100 100" width="200" style={{ animation: 'lp-float 3s ease-in-out infinite', overflow: 'visible' }}>
-              <rect x="16" y="10" width="70" height="60" rx="30" fill="#fff7ea" />
-              <path d="M16 40 V86 Q16 95 25 91 L42 79 V40 Z" fill="#fff7ea" />
-              <circle cx="54" cy="40" r="13" fill="#201e1d" style={{ transformOrigin: '54px 40px', animation: 'lp-counter 1.1s ease-in-out infinite' }} />
+              <rect x="16" y="10" width="70" height="60" rx="30" fill="var(--color-on-ink)" />
+              <path d="M16 40 V86 Q16 95 25 91 L42 79 V40 Z" fill="var(--color-on-ink)" />
+              <circle cx="54" cy="40" r="13" fill="var(--color-ink)" style={{ transformOrigin: '54px 40px', animation: 'lp-counter 1.1s ease-in-out infinite' }} />
             </svg>
           </div>
         </div>

@@ -1,0 +1,201 @@
+/* Stratosphere: a third theme, drawn from a reference card ("50 km · Stratosphere", one climb, ten skies) on the design canvas
+   "Parlavo — theme Stratosphere". The whole app sits on one sky, the card's four stops at 180° (the lower two softened: less violet, less saturated), with a thin crescent moon and a band
+   of nacreous cloud (ui/stratosphere-sky.svg). Text is white; what it sits on is navy glass, dense enough that every pair stays at
+   or above 4.5:1 even at the lightest point of the sky. White is the accent: a solid white fill is the thing to press or the option
+   that is on, with indigo on it. Headings in Inter Tight 500, text in Inter, readouts (kickers, meta, figures) in JetBrains Mono.
+   Applied by data-theme="stratosphere" on <html> (theme.ts). Every rule starts with :root[data-theme='stratosphere'] so it wins over
+   the base stylesheets that load after this one (App.css, pages.css). */
+
+:root[data-theme='stratosphere'] {
+  color-scheme: dark; /* native inputs, selects and scrollbars read on blue */
+  --color-bg: #6f96f0; /* the top of the sky (the browser bar); the page itself paints the whole gradient, below */
+  --sky: linear-gradient(180deg, #6f96f0 0%, #628dec 33%, #5f6fc2 67%, #5866b6 100%);
+  --glass: rgba(28, 34, 112, .5); /* white on it is 6.2:1 over the lightest stop */
+  --sky-ink: #1f2570; /* text on a solid white or mint fill */
+  --color-surface: var(--glass);
+  --color-sunk: rgba(22, 28, 100, .32); /* chips, tracks, the well of a segmented control */
+  --color-panel: rgba(22, 28, 100, .24);
+  --color-text: #ffffff;
+  --color-text-2: #eef0ff;
+  --color-muted: #e4e9ff;
+  --color-accent: #ffffff;
+  --color-on-accent: #2b3596; /* 10.2:1 on white */
+  --color-accent-ink: #ffffff;
+  --color-accent-tint: rgba(255, 255, 255, .18);
+  --color-accent-2: #b6f5da;
+  --color-divider: rgba(255, 255, 255, .22);
+  --color-danger: #ffd6e1;
+  /* the colours of the nacreous cloud: mint for right, pink for wrong, a pale amber for "almost" */
+  --color-ok: #b6f5da; --color-ok-tint: rgba(182, 245, 218, .18); --color-ok-ink: #e2fff2;
+  --color-warn: #ffe2a6; --color-warn-tint: rgba(255, 226, 166, .18); --color-warn-ink: #fff3d6;
+  --color-bad: #ffd6e1; --color-bad-tint: rgba(255, 214, 225, .2); --color-bad-ink: #fff0f4;
+  --color-ink: #262d82; /* the night above the stratosphere: the banner, the Premium card */
+  --color-ink-face: rgba(255, 255, 255, .1);
+  --color-on-ink: #ffffff;
+  --color-on-ink-2: #e6e9ff;
+  --color-on-ink-3: #c5ccf5;
+  --color-ink-accent: #ffffff;
+  --color-ink-accent-hover: #e6eaff;
+  --color-ink-ok: #b6f5da;
+  --color-level-blue: #a9c4ff;
+  --color-level-violet: #d2bfff;
+
+  /* Organic's orientation (100 = background side, 900 = text side), used by the login and onboarding screens */
+  --color-neutral-100: #2a3184;
+  --color-neutral-200: #343d98;
+  --color-neutral-300: #4a55b0;
+  --color-neutral-400: #6470c4;
+  --color-neutral-500: #8a95d8;
+  --color-neutral-600: #b0b9ec;
+  --color-neutral-700: #cdd3f6;
+  --color-neutral-800: #e4e9ff;
+  --color-neutral-900: #ffffff;
+  --color-accent-100: #2f388f;
+  --color-accent-200: #3a44a6;
+  --color-accent-300: #5a66c4;
+  --color-accent-400: #eef0ff;
+  --color-accent-500: #ffffff;
+  --color-accent-600: #ffffff;
+  --color-accent-700: #ffffff;
+  --color-accent-800: #ffffff;
+  --color-accent-900: #ffffff;
+  /* "correct": a deep tint to sit on, mint text to read on it */
+  --color-accent-2-100: #2c4a92;
+  --color-accent-2-200: #2f5aa0;
+  --color-accent-2-300: #3f7fae;
+  --color-accent-2-400: #5aa9bd;
+  --color-accent-2-500: #7fd0c8;
+  --color-accent-2-600: #9ee6d4;
+  --color-accent-2-700: #b6f5da;
+  --color-accent-2-800: #d4fbe9;
+  --color-accent-2-900: #ecfff6;
+
+  --font-heading: 'Inter Tight', 'Inter', system-ui, sans-serif;
+  --font-heading-weight: 500;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+
+  /* depth is a white hairline; only floating things get a soft navy shadow */
+  --shadow-sm: inset 0 0 0 1px rgba(255, 255, 255, .2);
+  --shadow-md: inset 0 0 0 1px rgba(255, 255, 255, .2), 0 10px 28px rgba(20, 24, 90, .18);
+  --shadow-lg: inset 0 0 0 1px rgba(255, 255, 255, .24), 0 20px 48px rgba(20, 24, 90, .28);
+}
+/* the screens read the ramps as 100 = lightest text side ... 900 = deepest (as in the dark theme) */
+:root[data-theme='stratosphere'] .theme-root > .shell {
+  --color-neutral-100: #ffffff; /* switch knob */
+  --color-neutral-200: #eef0ff;
+  --color-neutral-300: #eef0ff; /* menu text */
+  --color-neutral-400: #e4e9ff; /* secondary text */
+  --color-neutral-500: #b0b9ec;
+  --color-neutral-600: #8a95d8;
+  --color-neutral-700: #4a55b0; /* switch, off */
+  --color-neutral-800: #3d47a8; /* tracks, chat bubbles, empty calendar days */
+  --color-neutral-900: #2f388f;
+  --color-accent-100: #3a44a6; /* chips */
+  --color-accent-200: #ffffff;
+  --color-accent-300: #ffffff;
+  --color-accent-400: #eef0ff;
+  --color-accent-500: #ffffff;
+  --color-accent-600: #e6eaff; /* button hover */
+  --color-accent-700: #c9d0ff;
+  --color-accent-800: #3a44a6; /* your chat bubble, avatars */
+  --color-accent-900: #2f388f; /* tints, card gradients */
+}
+/* Vietnamese: the same three faces (they all have the letters), not App.css's Fraunces and Nunito Sans */
+:root[data-theme='stratosphere'][lang='vi'] { --font-heading: 'Inter Tight', 'Inter', system-ui, sans-serif; --font-heading-weight: 500; --font-body: 'Inter', system-ui, sans-serif; }
+
+/* The sky: painted once on the page, still while the content scrolls over it */
+:root[data-theme='stratosphere'] body {
+  background: url('./ui/stratosphere-sky.svg') right center / cover no-repeat fixed, var(--sky) fixed;
+  background-color: #5b78d8;
+}
+:root[data-theme='stratosphere'] .shell, :root[data-theme='stratosphere'] .lp, :root[data-theme='stratosphere'] .auth-page { background: transparent; }
+/* places the base styles fill with the page colour become glass */
+:root[data-theme='stratosphere'] .lp-step, :root[data-theme='stratosphere'] .lp-plan, :root[data-theme='stratosphere'] .chatside.open,
+:root[data-theme='stratosphere'] .ws-set .ws-mini, :root[data-theme='stratosphere'] .auth-card .input { background: var(--glass); }
+:root[data-theme='stratosphere'] .card, :root[data-theme='stratosphere'] .hero, :root[data-theme='stratosphere'] .dialog,
+:root[data-theme='stratosphere'] .chatmain, :root[data-theme='stratosphere'] .set-group, :root[data-theme='stratosphere'] .lp-chat {
+  -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+}
+
+/* Type: headings carry the card's soft glow; labels and figures read out in mono, sentence case */
+:root[data-theme='stratosphere'] h1, :root[data-theme='stratosphere'] h2, :root[data-theme='stratosphere'] h3 { letter-spacing: -0.025em; }
+:root[data-theme='stratosphere'] h1 { text-shadow: 0 2px 18px rgba(30, 40, 140, .35); }
+:root[data-theme='stratosphere'] .kicker, :root[data-theme='stratosphere'] .card-kicker, :root[data-theme='stratosphere'] .study-kicker,
+:root[data-theme='stratosphere'] h6, :root[data-theme='stratosphere'] .set-group > h2, :root[data-theme='stratosphere'] .table th,
+:root[data-theme='stratosphere'] .card-meta {
+  text-transform: none; letter-spacing: 0; font-weight: 400; font-family: var(--font-mono); font-size: 13px; color: var(--color-muted);
+}
+:root[data-theme='stratosphere'] .stat b, :root[data-theme='stratosphere'] .due-big, :root[data-theme='stratosphere'] .adm-tile-n { font-family: var(--font-heading); font-weight: 500; font-variant-numeric: tabular-nums; }
+:root[data-theme='stratosphere'] .stat > span { font-family: var(--font-mono); font-size: 13px; color: var(--color-muted); opacity: 1; }
+:root[data-theme='stratosphere'] .btn { font-weight: 600; }
+:root[data-theme='stratosphere'] .seg-opt, :root[data-theme='stratosphere'] .pill, :root[data-theme='stratosphere'] .tile, :root[data-theme='stratosphere'] .chip { font-weight: 500; }
+:root[data-theme='stratosphere'] .input::placeholder { color: var(--color-muted); opacity: .85; }
+
+/* White is the accent: the button to press and the option that is on are solid white with indigo on them */
+:root[data-theme='stratosphere'] .btn-primary:hover:not(:disabled) { background: #e6eaff; }
+:root[data-theme='stratosphere'] .btn-primary:active:not(:disabled) { background: #d6dcff; }
+:root[data-theme='stratosphere'] .btn-secondary { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+:root[data-theme='stratosphere'] .seg-opt[aria-pressed='true'], :root[data-theme='stratosphere'] .seg-opt[aria-checked='true'] { background: #ffffff; color: var(--color-on-accent); box-shadow: none; }
+:root[data-theme='stratosphere'] .btn-mic { box-shadow: none; }
+:root[data-theme='stratosphere'] .btn-mic-i { background: rgba(43, 53, 150, .12); }
+:root[data-theme='stratosphere'] .due-btn:hover:not(:disabled) { background: #e6eaff; }
+:root[data-theme='stratosphere'] aside nav button.active { color: var(--color-text); font-weight: 600; box-shadow: var(--shadow-sm); }
+:root[data-theme='stratosphere'] .side-premium { background: var(--color-ink); color: var(--color-on-ink); box-shadow: var(--shadow-sm); }
+:root[data-theme='stratosphere'] .side-premium-t i { color: var(--color-warn); }
+:root[data-theme='stratosphere'] .side-premium[aria-current='page'] { box-shadow: 0 0 0 2px #ffffff; }
+/* text that sits on a solid mint, pink or white fill (the base styles use the surface colour, which is glass here) */
+:root[data-theme='stratosphere'] .chip.done, :root[data-theme='stratosphere'] .check, :root[data-theme='stratosphere'] .stage-dot[data-state='done'],
+:root[data-theme='stratosphere'] .task-ico[data-done='true'], :root[data-theme='stratosphere'] .vt-chip i, :root[data-theme='stratosphere'] .study-chip.dark,
+:root[data-theme='stratosphere'] .study-option.correct .mark, :root[data-theme='stratosphere'] .study-option.wrong .mark,
+:root[data-theme='stratosphere'] .study-verdict { color: var(--sky-ink); }
+:root[data-theme='stratosphere'] .tag-accent { color: #ffffff; }
+/* the corrected words in mint, the colour of "right" */
+:root[data-theme='stratosphere'] .fixbox b, :root[data-theme='stratosphere'] .fix-card > b, :root[data-theme='stratosphere'] .lp-fix b,
+:root[data-theme='stratosphere'] .lp-fix-card b { color: var(--color-ok); font-weight: 600; }
+
+/* The streak and "learned" tiles are glass like the others; the figures carry them */
+:root[data-theme='stratosphere'] .stat-accent, :root[data-theme='stratosphere'] .stat-ok { background: var(--glass); color: var(--color-text); }
+:root[data-theme='stratosphere'] .stat-ok b { color: var(--color-ok); }
+/* The vocabulary's "ready to learn / due today" block: glass, with the white button to press */
+:root[data-theme='stratosphere'] .due-hero { background: var(--glass); color: var(--color-text); }
+:root[data-theme='stratosphere'] .due-btn { background: #ffffff; color: var(--color-on-accent); }
+/* The Ask Pip button is white: indigo on it */
+:root[data-theme='stratosphere'] .fab-ask { color: var(--color-on-accent); }
+:root[data-theme='stratosphere'] .fab-ask-face i { color: var(--color-on-accent); }
+/* Pip keeps the brand's terracotta, a warm figure against the cold sky (Emma.tsx draws it from the accent tokens) */
+:root[data-theme='stratosphere'] [data-emma], :root[data-theme='stratosphere'] [data-emma-face], :root[data-theme='stratosphere'] .lp-art-pip {
+  --color-accent: #a65524; --color-accent-300: #f6a06b; --color-accent-600: #8c491a; --color-text: #201e1d;
+  --color-accent-2: #7a8a5e; --color-accent-2-300: #ccdbb2; --color-accent-2-600: #728157; --color-accent-2-700: #56633f; --color-accent-2-800: #3d472b;
+}
+
+/* Radius by size: controls 8, tags 6, cards 14, the main panels 18 */
+:root[data-theme='stratosphere'] .btn, :root[data-theme='stratosphere'] .seg, :root[data-theme='stratosphere'] .input,
+:root[data-theme='stratosphere'] .search, :root[data-theme='stratosphere'] .topbar-btn, :root[data-theme='stratosphere'] .playbtn,
+:root[data-theme='stratosphere'] aside nav button { border-radius: 8px; }
+:root[data-theme='stratosphere'] .seg-opt, :root[data-theme='stratosphere'] .tag, :root[data-theme='stratosphere'] .chip,
+:root[data-theme='stratosphere'] .lvl, :root[data-theme='stratosphere'] .ask-act, :root[data-theme='stratosphere'] .pill { border-radius: 6px; }
+:root[data-theme='stratosphere'] .card, :root[data-theme='stratosphere'] .dialog, :root[data-theme='stratosphere'] .scen-card, :root[data-theme='stratosphere'] .set-card,
+:root[data-theme='stratosphere'] .set-group, :root[data-theme='stratosphere'] .banner-dark, :root[data-theme='stratosphere'] .adm-tile, :root[data-theme='stratosphere'] .adm-panel,
+:root[data-theme='stratosphere'] .stat, :root[data-theme='stratosphere'] .tile, :root[data-theme='stratosphere'] .badge, :root[data-theme='stratosphere'] .side-premium,
+:root[data-theme='stratosphere'] .bubble { border-radius: 14px; }
+:root[data-theme='stratosphere'] .hero, :root[data-theme='stratosphere'] .chatmain, :root[data-theme='stratosphere'] .plan-card, :root[data-theme='stratosphere'] .due-hero,
+:root[data-theme='stratosphere'] .lp-step, :root[data-theme='stratosphere'] .lp-plan, :root[data-theme='stratosphere'] .lp-lv, :root[data-theme='stratosphere'] .lp-fixes,
+:root[data-theme='stratosphere'] .lp-sounds, :root[data-theme='stratosphere'] .lp-chat, :root[data-theme='stratosphere'] .lp-cta { border-radius: 18px; }
+:root[data-theme='stratosphere'] .hero-side, :root[data-theme='stratosphere'] .fix-card, :root[data-theme='stratosphere'] .pron-panel, :root[data-theme='stratosphere'] .pron-detail,
+:root[data-theme='stratosphere'] .signup-box, :root[data-theme='stratosphere'] .hero-face, :root[data-theme='stratosphere'] .banner-face, :root[data-theme='stratosphere'] .fixbox { border-radius: 10px; }
+:root[data-theme='stratosphere'] .bubble.ai { border-bottom-left-radius: 4px; }
+:root[data-theme='stratosphere'] .bubble.me, :root[data-theme='stratosphere'] .bubble.interim { border-bottom-right-radius: 4px; }
+
+/* Still air: the waving crown, the lifts on hover, the landing's floating blob and spinning ring stop */
+:root[data-theme='stratosphere'] .topbar-premium i, :root[data-theme='stratosphere'] .topbar-premium::after { animation: none; }
+:root[data-theme='stratosphere'] .side-premium:hover, :root[data-theme='stratosphere'] .fab-ask:hover, :root[data-theme='stratosphere'] .fab-search:hover,
+:root[data-theme='stratosphere'] .scen-card:hover, :root[data-theme='stratosphere'] .set-card:hover, :root[data-theme='stratosphere'] .news-card:hover,
+:root[data-theme='stratosphere'] .lp-lift:hover { transform: none; }
+:root[data-theme='stratosphere'] .lp-art-blob, :root[data-theme='stratosphere'] .lp-art-pip, :root[data-theme='stratosphere'] .lp-cta svg, :root[data-theme='stratosphere'] .lp-cta-dot { animation: none !important; }
+:root[data-theme='stratosphere'] .lp-art-ring { display: none; }
+:root[data-theme='stratosphere'] .lp-art-blob { border-radius: 50%; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
