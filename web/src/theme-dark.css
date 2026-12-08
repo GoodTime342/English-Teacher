@@ -21,6 +21,7 @@
   --color-ok: #8fb06a; --color-ok-tint: #26301b; --color-ok-ink: #cfe4b3;
   --color-warn: #e0b04e; --color-warn-tint: #3a2e14; --color-warn-ink: #f6dca0;
   --color-bad: #ee8a73; --color-bad-tint: #3d1f17; --color-bad-ink: #ffc9bb;
+  --color-ink: #3a3027; /* a step lighter than the page, so an ink panel still stands out */
 
   /* the sage ramp is used for "correct": a dark tint to sit on, and light text to read on it */
   --color-accent-2-100: #242e1a;

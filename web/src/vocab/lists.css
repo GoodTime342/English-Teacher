@@ -106,7 +106,7 @@
 .vt-words { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .vt-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 0 14px 0 16px; border: 0; border-radius: 16px; background: var(--color-surface); color: var(--color-text); font: 600 16px var(--font-body); text-align: left; cursor: pointer; box-shadow: var(--shadow-sm); }
 .vt-chip span { overflow-wrap: anywhere; }
-.vt-chip i { width: 22px; height: 22px; flex: none; border-radius: 7px; box-shadow: inset 0 0 0 2px var(--color-neutral-400); display: grid; place-items: center; font-size: 14px; font-style: normal; color: #fff; }
+.vt-chip i { width: 22px; height: 22px; flex: none; border-radius: 7px; box-shadow: inset 0 0 0 2px var(--color-neutral-400); display: grid; place-items: center; font-size: 14px; font-style: normal; color: var(--color-surface); }
 .vt-chip[aria-pressed='true'] { background: var(--color-ok-tint); color: var(--color-ok-ink); box-shadow: inset 0 0 0 2px var(--color-ok); }
 .vt-chip[aria-pressed='true'] i { background: var(--color-ok); box-shadow: none; }
 .vt-foot { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; padding: 14px 18px; border-radius: 22px; background: var(--color-panel); position: sticky; bottom: 12px; }

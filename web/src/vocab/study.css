@@ -74,8 +74,8 @@
 .study-verdict .msg { flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px; }
 .study-verdict .msg b { font-size: 17px; }
 .study-verdict .msg span { font-size: 14px; opacity: .92; }
-.study-verdict .btn { min-height: 48px; padding: 0 22px; border-radius: 999px; background: #201e1d; color: #fff; }
-.study-verdict .btn:hover { background: #000; }
+.study-verdict .btn { min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--color-ink); color: var(--color-on-ink); }
+.study-verdict .btn:hover { background: color-mix(in srgb, var(--color-ink) 80%, #000); }
 .study-alert { color: var(--color-danger); font-size: 14px; font-weight: 600; }
 
 /* The answer, shown again after a miss */
