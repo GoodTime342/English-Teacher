@@ -13,7 +13,7 @@ const REFRESH_AFTER_CHANGE_MS = 1_500 // a burst of changes (reviewing five word
 /** Reads that are kept. Their answer depends on their arguments (board(by), news(q)), so the arguments are part of the key. */
 const KEPT = new Set(['dashboard', 'scenarios', 'teachers', 'vocab', 'vocabSchedule', 'vocabProgress', 'learningPath', 'vocabTestInfo', 'packs', 'progress', 'achievements', 'arena', 'board', 'newsTopics', 'news', 'pronSounds', 'pronWords', 'pronProgress'])
 /** Calls that neither change anything that is kept nor should be kept: polls, lookups, one-off reads. They leave the cache alone. */
-const NEUTRAL = new Set(['me', 'llmStatus', 'findPicturesStatus', 'arenaInbox', 'assistantChats', 'assistantChat', 'pronIpa', 'searchDictionary', 'suggestWord', 'dictionaryPictures', 'pictureCandidates', 'tutorToken', 'newsArticle', 'newsLiked', 'vocabPictures', 'pack', 'packWords', 'placementQuestions', 'duel', 'learnQueue'])
+const NEUTRAL = new Set(['me', 'llmStatus', 'findPicturesStatus', 'arenaInbox', 'assistantChats', 'assistantChat', 'pronIpa', 'searchDictionary', 'suggestWord', 'dictionaryPictures', 'pictureCandidates', 'tutorToken', 'newsArticle', 'newsLiked', 'vocabPictures', 'pack', 'packWords', 'placementQuestions', 'duel', 'learnQueue', 'activeSession', 'saveDraft', 'pastSessions', 'sessionDetail'])
 
 type Fn = (...args: unknown[]) => Promise<unknown>
 type Entry = { call: Fn; has: boolean; data?: unknown; at: number; stale: boolean; inflight?: Promise<unknown>; seen: boolean }

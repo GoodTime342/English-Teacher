@@ -46,6 +46,7 @@ import { VERSION } from '../version'
 import LlmDot from '../ui/LlmDot'
 import { PACES, sample, VOICE_SLOTS, availableSlots, setPace, setVoicePref, slotKey, speak, supported, getVoicePref, useEnglishVoices, useHostedSlots, DEFAULT_SLOT, type Pace, type VoiceSlot } from '../audio/speech'
 import type { MockSession } from '../auth/session'
+import { SessionReviewModal } from '../chat/PastSessions'
 import { LEVELS, type Level, type Scenario, type SessionResult, type Settings as UserSettings, type User, type VocabWord } from '../types'
 import { levelText, levelTitle } from '../vocab/levelText'
 
@@ -488,6 +489,7 @@ export function Progress({ backend }: Common) {
   const { t, locale } = useI18n()
   const { data, error, reload } = useLoad(() => backend.progress())
   const ach = useLoad(() => backend.achievements()) // a nice-to-have: the page works without it
+  const [review, setReview] = useState<{ id: string; title: string } | null>(null) // a recent conversation opened to read again
   if (!data) return <Pending error={error} reload={reload} />
   const top = Math.max(1, ...data.week.map((d) => d.minutes))
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
@@ -538,7 +540,7 @@ export function Progress({ backend }: Common) {
               <thead><tr><th>{t('prog.conversation')}</th><th>{t('prog.date')}</th><th style={{ textAlign: 'right' }}>{t('prog.score')}</th></tr></thead>
               <tbody>
                 {data.history.map((h) => (
-                  <tr key={h.id}><td style={{ fontWeight: 600 }}>{h.title}</td><td className="card-meta" style={{ display: 'table-cell' }}>{fmtDate(h.ended_at)}</td><td style={{ textAlign: 'right' }}>{h.score === null || h.score === undefined ? '–' : <span className={`tag tag-${h.score >= 80 ? 'ok' : h.score >= 60 ? 'warn' : 'bad'}`}>{h.score}</span>}</td></tr>
+                  <tr key={h.id} data-history-row={h.id} tabIndex={0} role="button" aria-label={`${t('prog.openSession')}: ${h.title}`} onClick={() => setReview(h)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setReview(h))} style={{ cursor: 'pointer' }}><td style={{ fontWeight: 600 }}><i className="ph ph-chats-circle" style={{ marginRight: 6, color: 'var(--color-accent)' }} />{h.title}</td><td className="card-meta" style={{ display: 'table-cell' }}>{fmtDate(h.ended_at)}</td><td style={{ textAlign: 'right' }}>{h.score === null || h.score === undefined ? '–' : <span className={`tag tag-${h.score >= 80 ? 'ok' : h.score >= 60 ? 'warn' : 'bad'}`}>{h.score}</span>}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -546,6 +548,7 @@ export function Progress({ backend }: Common) {
         </section>
       </div>
       {ach.data && <BadgeGrid a={ach.data} />}
+      {review && <SessionReviewModal backend={backend} id={review.id} title={review.title} onClose={() => setReview(null)} />}
     </div>
   )
 }

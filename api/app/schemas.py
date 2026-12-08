@@ -60,6 +60,10 @@ class SessionComplete(BaseModel):
     seconds: int = Field(ge=0, le=6 * 3600)
 
 
+class SessionDraft(SessionComplete):
+    """A chat still going on, kept after each turn so the learner can come back to it (the messages are ignored for English Tutor, which keeps its own)."""
+
+
 class UserPatch(BaseModel):
     name: str | None = Field(None, max_length=80)
     goal: str | None = Field(None, max_length=200)

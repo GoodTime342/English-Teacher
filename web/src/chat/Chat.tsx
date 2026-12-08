@@ -10,7 +10,9 @@ import { useI18n } from '../i18n'
 import Logo from '../ui/Logo'
 import TeacherPicker from './TeacherPicker'
 import { speak, speakFrom, stopSpeaking } from '../audio/speech'
-import type { AgeBand, ChatMsg, EnglishTutorConn, Fix, Scenario, Segment, SessionResult, Teacher } from '../types'
+import type { AgeBand, ChatMsg, EnglishTutorConn, Fix, Scenario, Segment, SessionRecord, SessionResult, Teacher } from '../types'
+import Modal from '../ui/Modal'
+import { PastSessionsModal } from './PastSessions'
 import { createMockSession, createPipecatSession, type VoiceSession, type VoiceStatus } from '../audio/voice'
 
 type Props = {
@@ -19,7 +21,16 @@ type Props = {
   ageBand?: AgeBand | null; lastTeacher?: string | null; onAgeBand: (band: AgeBand) => void
 }
 
-export default function Chat({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEnd, ageBand, lastTeacher, onAgeBand }: Props) {
+/** A practice chat. It carries on the learner's unfinished chat of the scenario when there is one; "Start over" sets that aside and
+ *  opens a new round (a fresh component, so nothing of the old one is left). */
+export default function Chat(props: Props) {
+  const [round, setRound] = useState(0)
+  return <ChatRound key={round} {...props} fresh={round > 0} onRestart={() => setRound((r) => r + 1)} />
+}
+
+const DRAFT_PAUSE_MS = 800 // the chat so far is kept this long after the last change (a burst of lines is saved once)
+
+function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEnd, ageBand, lastTeacher, onAgeBand, fresh, onRestart }: Props & { fresh: boolean; onRestart: () => void }) {
   const { t, lang, scenario: localize } = useI18n()
   const shown = localize(scenario)
   const [messages, setMessages] = useState<ChatMsg[]>([{ who: 'ai', text: scenario.opener }])
@@ -57,12 +68,34 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
   const speaker = useRef<string | null>(null) // the teacher saying the lines now (teacherId, without waiting for a render): marks their messages
   const [switchNote, setSwitchNote] = useState('')
   const [opened, setOpened] = useState(false) // the session exists on the server (after the teacher is picked)
+  const [past, setPast] = useState(false) // the scenario's past sessions are showing
+  const [restart, setRestart] = useState<'ask' | 'busy' | null>(null) // "Start over": asking to confirm, then setting the chat aside
+  const resumedLines = useRef<number | null>(null) // carrying on an unfinished chat: how many lines it had (the note shows until the next one)
+  const closing = useRef(false) // ending or starting over: the chat so far is no longer kept
+  const draftTimer = useRef<number | undefined>(undefined)
+  const saveNow = useRef<(() => void) | null>(null)
   const convo = useRef<ChatMsg[]>([])
   const startedAt = useRef(Date.now())
   const box = useRef<HTMLDivElement>(null)
   convo.current = messages
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [messages, interim, thinking])
   useEffect(() => () => (session.current?.disconnect(), stopSpeaking(), tutorAbort.current?.abort()), [])
+  // The chat so far is kept on the server a moment after each change, so leaving the page loses nothing. English Tutor keeps its own
+  // lines: then only the time is sent. A change still waiting is sent when the page leaves the chat.
+  useEffect(() => {
+    if (!opened || closing.current || backend.offline) return
+    const lines = tutorConn.current ? [] : messages.filter((m) => m.text)
+    const save = () => {
+      saveNow.current = null
+      const id = sessionId.current
+      if (!id || closing.current) return
+      void id.then((sid) => backend.saveDraft(sid, lines, (Date.now() - startedAt.current) / 1000)).catch(() => undefined)
+    }
+    saveNow.current = save
+    clearTimeout(draftTimer.current)
+    draftTimer.current = window.setTimeout(save, DRAFT_PAUSE_MS)
+  }, [messages, opened, backend])
+  useEffect(() => () => (clearTimeout(draftTimer.current), saveNow.current?.()), [])
   const gone = useRef(false)
   useEffect(() => {
     gone.current = false // reset on mount: React's strict mode mounts twice
@@ -83,19 +116,39 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
       })
       .catch(() => undefined)
   }
-  // When there are teachers to pick from, the learner picks one first; otherwise the chat opens straight away.
+  /** Carry on the learner's unfinished chat: its lines, its teacher, its time so far, and English Tutor's connection when it holds it. */
+  function pickUp(prev: SessionRecord) {
+    const lines: ChatMsg[] = prev.messages.map((m) => ({ who: m.role === 'user' ? 'me' : 'ai', text: m.text, fix: m.fix ?? undefined, by: m.by ?? undefined }))
+    sessionId.current = Promise.resolve(prev.id)
+    startedAt.current = Date.now() - prev.seconds * 1000
+    if (prev.persona_id) {
+      setTeacherId(prev.persona_id)
+      speaker.current = prev.persona_id
+    }
+    setOpened(true)
+    if (lines.length) {
+      setMessages(lines)
+      resumedLines.current = lines.length
+    }
+    if (prev.english_tutor) {
+      tutorConn.current = prev.english_tutor
+      setTutor(prev.english_tutor)
+      if (!lines.length) void tutorTurn(prev.id, null) // nothing was said yet: the teacher opens the scenario
+    }
+  }
+
+  // An unfinished chat of this scenario is carried on. Otherwise, when there are teachers to pick from, the learner picks one first;
+  // with none the chat opens straight away.
   useEffect(() => {
     let cancelled = false
-    backend
-      .teachers()
-      .catch(() => [] as Teacher[])
-      .then((list) => {
-        if (cancelled) return
-        if (list.length) {
-          setTeachers(list)
-          setPicker('start')
-        } else openSession()
-      })
+    const prev = fresh ? Promise.resolve(null) : backend.activeSession(scenario.id).catch(() => null)
+    Promise.all([backend.teachers().catch(() => [] as Teacher[]), prev]).then(([list, unfinished]) => {
+      if (cancelled) return
+      if (list.length) setTeachers(list)
+      if (unfinished) pickUp(unfinished)
+      else if (list.length) setPicker('start')
+      else openSession()
+    })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per chat (the chat is keyed by scenario)
   }, [backend, scenario.id])
@@ -249,8 +302,29 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
     await session.current.connect({ level, scenario, uiLang: lang, pace })
   }
 
+  /** "Start over": the unfinished chat is set aside (never scored) and a new round begins, with the teacher picker again. */
+  async function startOver() {
+    setRestart('busy')
+    closing.current = true
+    clearTimeout(draftTimer.current)
+    saveNow.current = null
+    session.current?.disconnect()
+    tutorAbort.current?.abort()
+    stopSpeaking()
+    try {
+      const id = await sessionId.current
+      if (id) await backend.discardSession(id)
+    } catch {
+      /* opening the next chat sets the old one aside on the server anyway */
+    }
+    onRestart()
+  }
+
   async function end() {
     session.current?.disconnect()
+    closing.current = true
+    clearTimeout(draftTimer.current)
+    saveNow.current = null
     setEnding(true)
     setEndError('')
     try {
@@ -260,12 +334,14 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
     } catch (e) {
       setEndError(t('chat.saveError', { msg: (e as Error).message }))
       setEnding(false)
+      closing.current = false
     }
   }
 
   const statusText =
     endError ||
     switchNote ||
+    (resumedLines.current !== null && messages.length <= resumedLines.current && status === 'idle' && !ending ? t('chat.resumed') : '') ||
     (status === 'error' ? detail : status === 'connecting' ? t('chat.connecting') : ending ? t('chat.analysing') : speaking === 'user' ? t('chat.listening') : speaking === 'bot' ? t('chat.speaking') : t('chat.idle', { level: scenario.level }))
   const bad = !!endError || status === 'error'
 
@@ -282,6 +358,16 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
           onClose={() => (picker === 'start' ? pickTeacher(teachers.find((x) => x.id === lastTeacher)?.id ?? teachers[0].id) : setPicker(null))}
         />
       )}
+      {past && <PastSessionsModal backend={backend} scenarioId={scenario.id} onClose={() => setPast(false)} />}
+      {restart && (
+        <Modal title={t('chat.restartTitle')} onClose={() => restart === 'ask' && setRestart(null)} width={440}>
+          <p style={{ margin: 0 }}>{t('chat.restartText')}</p>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+            <button type="button" className="btn btn-ghost" data-restart-cancel disabled={restart === 'busy'} onClick={() => setRestart(null)}>{t('chat.restartCancel')}</button>
+            <button type="button" className="btn btn-primary" data-restart-confirm disabled={restart === 'busy'} onClick={startOver}><i className="ph ph-arrow-counter-clockwise" />{t('chat.restartBtn')}</button>
+          </div>
+        </Modal>
+      )}
       <div className="elev-sm chatmain">
         <div className="chathead">
           <span className="hero-face" style={{ width: 44, height: 44, borderRadius: 14 }}><EmmaFace mode={mode} size={32} /></span>
@@ -293,7 +379,9 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
           {tutor && teachers.length > 1 && (
             <button className="btn btn-ghost" data-change-teacher onClick={() => setPicker('switch')} disabled={streaming} title={t('chat.changeTeacher')} aria-label={t('chat.changeTeacher')} style={{ padding: 8 }}><i className="ph ph-users-three" style={{ fontSize: 22 }} /></button>
           )}
-          <button className="btn btn-secondary" disabled={ending || !opened} onClick={end}>{ending ? t('chat.saving') : t('chat.end')}</button>
+          <button type="button" className="btn btn-ghost" data-past-sessions onClick={() => setPast(true)} title={t('chat.pastBtn')} aria-label={t('chat.pastBtn')} style={{ padding: 8 }}><i className="ph ph-clock-counter-clockwise" style={{ fontSize: 20 }} /><span className="hide-narrow">{t('chat.pastBtn')}</span></button>
+          <button type="button" className="btn btn-ghost" data-start-over disabled={ending || !opened || streaming || restart !== null} onClick={() => setRestart('ask')} title={t('chat.restartBtn')} aria-label={t('chat.restartBtn')} style={{ padding: 8 }}><i className="ph ph-arrow-counter-clockwise" style={{ fontSize: 20 }} /><span className="hide-narrow">{t('chat.restartBtn')}</span></button>
+          <button className="btn btn-secondary" disabled={ending || !opened || restart === 'busy'} onClick={end}>{ending ? t('chat.saving') : t('chat.end')}</button>
         </div>
         <div ref={box} className="msgs">
           {messages.map((m, i) => (
