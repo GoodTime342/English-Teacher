@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMaxYMid slice">
-  <!-- The Stratosphere theme's sky, laid over the gradient (theme-stratosphere.css): a thin crescent moon and two bands of
+  <!-- The Stratosphere theme's sky, laid over the gradient (theme-stratosphere.css): two bands of
        nacreous cloud, the pink-and-green clouds that only form in the stratosphere. Still, no motion. -->
   <defs>
     <filter id="soft" x="-10%" y="-60%" width="120%" height="220%"><feGaussianBlur stdDeviation="7"/></filter>
@@ -12,15 +12,7 @@
       <stop offset=".86" stop-color="#ffd6e8"/>
       <stop offset="1" stop-color="#a6f4d8"/>
     </linearGradient>
-    <mask id="crescent">
-      <circle cx="1180" cy="38" r="30" fill="#fff"/>
-      <circle cx="1166" cy="28" r="28" fill="#000"/>
-    </mask>
   </defs>
-  <g mask="url(#crescent)">
-    <circle cx="1180" cy="38" r="34" fill="#ffffff" filter="url(#glow)" opacity=".7"/>
-    <circle cx="1180" cy="38" r="30" fill="#f7f5ff"/>
-  </g>
   <g filter="url(#soft)" opacity=".4">
     <path d="M560 560 C 800 520 1040 455 1440 360 L1440 392 C 1040 500 800 560 560 582 Z" fill="url(#nacre)"/>
     <path d="M300 664 C 660 622 1020 572 1440 470 L1440 494 C 1020 604 660 652 300 680 Z" fill="url(#nacre)" opacity=".8"/>
