@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOverview, AdminTeacherVoice, AdminTeacherVoices, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOverview, AdminTeacherVoice, AdminTeacherVoices, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, PastSession, SessionRecord, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './vocab/dictionary'
 import { scriptedAssistant, scriptedReply } from './chat/chatReply'
@@ -64,6 +64,15 @@ export interface Backend {
   /** A fresh token for an AI-teacher chat that is still open. */
   tutorToken(sessionId: string): Promise<EnglishTutorConn>
   completeSession(id: string, messages: ChatMsg[], seconds: number): Promise<SessionResult>
+  /** The unfinished chat of a scenario, to carry on where the learner left off (null: none). */
+  activeSession(scenarioId: string): Promise<SessionRecord | null>
+  /** Keep the chat so far after each turn, so leaving the page loses nothing. */
+  saveDraft(id: string, messages: ChatMsg[], seconds: number): Promise<void>
+  /** "Start over": set the unfinished chat aside; the next one starts from the beginning. */
+  discardSession(id: string): Promise<void>
+  /** The finished chats, newest first (those of one scenario when given), and one of them with every line said. */
+  pastSessions(scenarioId?: string): Promise<PastSession[]>
+  sessionDetail(id: string): Promise<SessionRecord>
   /** The learner's "find pictures for my words" run: its state. */
   findPicturesStatus(): Promise<FindPicturesStatus>
   /** Start a run (up to 20 words, in the background on the server). */
@@ -324,6 +333,11 @@ export const apiBackend: Backend = {
   deleteAssistantChat: (id) => call(`/assistant/chats/${id}`, { method: 'DELETE' }),
   teacherReply: (id, _scenario, messages) => call(`/sessions/${id}/reply`, { method: 'POST', body: { messages: toApiMessages(messages.slice(-30)).map((m) => ({ role: m.role, text: m.text.slice(0, 500) })) } }),
   completeSession: (id, messages, seconds) => call(`/sessions/${id}/complete`, { method: 'POST', body: { messages: toApiMessages(messages), seconds: Math.round(seconds) } }),
+  activeSession: async (scenarioId) => (await call<{ session: SessionRecord | null }>(`/sessions/active?scenario_id=${encodeURIComponent(scenarioId)}`)).session,
+  saveDraft: async (id, messages, seconds) => void (await call(`/sessions/${id}/draft`, { method: 'PUT', body: { messages: toApiMessages(messages.filter((m) => m.text.trim()).slice(-200)).map((m) => ({ ...m, text: m.text.slice(0, 2000) })), seconds: Math.min(6 * 3600, Math.round(seconds)) } })),
+  discardSession: async (id) => void (await call(`/sessions/${id}/discard`, { method: 'POST' })),
+  pastSessions: (scenarioId) => call(`/sessions?limit=50${scenarioId ? `&scenario_id=${encodeURIComponent(scenarioId)}` : ''}`),
+  sessionDetail: (id) => call(`/sessions/${id}`),
   vocab: () => call('/vocab'),
   reviewWord: (id, grade) => call(`/vocab/${id}/review`, { method: 'POST', body: { grade } }),
   learnQueue: (limit) => call(`/vocab/learn?limit=${limit}`),
@@ -416,6 +430,8 @@ export function createOfflineBackend(): Backend {
   const buildPath = (target: Level, minutes: number) => offlinePath(user.level, user.level_progress, target, minutes, OFFLINE_SCENARIOS, new Set(), [...words.values()].filter((e) => e.due).length)
   const wordList = (): VocabWord[] => [...words.values()].map(({ w, reps, due, level, lapses, dueAt }) => ({ ...w, reps, srs_level: level, lapses, due_at: new Date(dueAt).toISOString(), status: level === 0 && reps === 0 ? 'new' : due ? 'due_now' : isLearned(level) ? 'learned' : 'due_soon' }))
   const history: Progress['history'] = []
+  const opened = new Map<string, string>() // session id -> scenario id
+  const finished = new Map<string, SessionRecord>() // the demo keeps finished chats until the page reloads; an unfinished one is not kept
   let nextWordId = 1000
   const reviewedToday = new Set<number>()
   const pictures = new Map<string, string>() // offline "uploads": key -> object URL, gone on reload like everything else
@@ -501,7 +517,20 @@ export function createOfflineBackend(): Backend {
         ],
       }
     },
-    startSession: async () => ({ id: `offline-${Date.now()}` }),
+    startSession: async (scenarioId) => {
+      const id = `offline-${Date.now()}`
+      opened.set(id, scenarioId)
+      return { id }
+    },
+    activeSession: async () => null,
+    saveDraft: async () => undefined,
+    discardSession: async (id) => void opened.delete(id),
+    pastSessions: async (scenarioId) => [...finished.values()].filter((s) => !scenarioId || s.scenario.id === scenarioId).map((s) => ({ id: s.id, scenario_id: s.scenario.id, title: s.scenario.title, ended_at: s.ended_at ?? '', seconds: s.seconds, score: s.score })),
+    sessionDetail: async (id) => {
+      const s = finished.get(id)
+      if (!s) throw new Error('404 {"detail":"Session not found"}')
+      return s
+    },
     teachers: async () => [], // offline the scripted teacher answers: no teacher to pick
     tutorToken: async () => { throw new Error('offline') },
     findPicturesStatus: async () => ({ running: false, busy: false, total: 0, done: 0, found: 0, no_match: 0, stopped: '', finished_at: null, waiting: 0, available: false }),
@@ -542,10 +571,13 @@ export function createOfflineBackend(): Backend {
     deleteAssistantChat: async (id) => void chats.delete(id),
     teacherReply: async (_id, scenario, messages) => ({ reply: scriptedReply(scenario, messages), source: 'scripted' }),
     completeSession: async (id, messages, secs) => {
-      const scenario = OFFLINE_SCENARIOS.find((s) => messages.length && s.opener === messages[0].text) ?? OFFLINE_SCENARIOS[0]
+      const scenario = OFFLINE_SCENARIOS.find((s) => s.id === opened.get(id)) ?? OFFLINE_SCENARIOS.find((s) => messages.length && s.opener === messages[0].text) ?? OFFLINE_SCENARIOS[0]
       const analysis = analyze(scenario, messages)
       seconds += secs
-      history.unshift({ id, title: scenario.title, ended_at: new Date().toISOString(), score: analysis.score })
+      const ended = new Date().toISOString()
+      history.unshift({ id, title: scenario.title, ended_at: ended, score: analysis.score })
+      finished.set(id, { id, scenario, status: 'done', started_at: null, ended_at: ended, seconds: Math.round(secs), score: analysis.score, analysis, messages: toApiMessages(messages) as SessionRecord['messages'] })
+      opened.delete(id)
       return { id, scenario, seconds: Math.round(secs), score: analysis.score, analysis, messages: toApiMessages(messages) as SessionResult['messages'], level_change: null, new_badges: history.length === 1 ? ['first_session'] : [], user }
     },
     vocab: async () => {

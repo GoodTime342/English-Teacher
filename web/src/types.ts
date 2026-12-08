@@ -74,6 +74,25 @@ export type SessionResult = {
   user: User
 }
 
+/** A finished practice chat as the lists show it (newest first). */
+export type PastSession = { id: string; scenario_id: string | null; title: string; ended_at: string; seconds: number; score: number | null }
+/** One practice chat, with every line said: a finished one to read again, or the unfinished one to carry on. */
+export type SessionRecord = {
+  id: string
+  scenario: Scenario
+  status: 'active' | 'done' | 'abandoned'
+  started_at: string | null
+  ended_at: string | null
+  seconds: number
+  score: number | null
+  analysis: Analysis | null
+  /** `by`: the teacher who said the line (unfinished English Tutor chats) */
+  messages: { role: 'user' | 'assistant'; text: string; fix?: Fix | null; by?: string | null }[]
+  /** the teacher of an unfinished chat, and where the page streams the teacher from when English Tutor holds it */
+  persona_id?: string | null
+  english_tutor?: EnglishTutorConn
+}
+
 export type Question = { id: number; prompt: string; options: string[] }
 export type PlacementResult = { score: number; total: number; answered?: number; by_level?: Record<string, { right: number; asked: number }>; level: Level; level_name: string; user: User }
 
