@@ -13,7 +13,7 @@
         var p = localStorage.getItem('talkwise.theme')
         var theme = p === 'stratosphere' ? 'stratosphere' : p === 'dark' || (p !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'
         document.documentElement.dataset.theme = theme
-        if (theme !== 'light') document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#1c1713' : '#6f96f0')
+        if (theme !== 'light') document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#1c1713' : '#4f6ac4')
       } catch (e) {}
     </script>
     <link rel="preload" href="/node_modules/@phosphor-icons/web/src/regular/Phosphor.woff2" as="font" type="font/woff2" crossorigin />
