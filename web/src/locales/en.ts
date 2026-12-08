@@ -320,6 +320,7 @@ export const en = {
   'scen.all': 'All',
   'scen.none': 'No scenarios for {level} yet.',
   'scen.targetCount': '{n} target words',
+  'scen.go': 'Start',
   // chat
   'chat.connecting': 'Connecting…',
   'chat.analysing': 'Analysing your session…',

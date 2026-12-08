@@ -311,3 +311,262 @@
 /* small buttons are still a comfortable finger and a readable 14px */
 :root[data-theme='stratosphere'] .btn-sm { min-height: 34px; font-size: 14px; }
 :root[data-theme='stratosphere'] :is(.pill, .seg-opt)[aria-pressed='true'] * { opacity: 1; }
+
+
+
+
+/* ===== Vivid (canvas boards "… · vivid (phone)"): colour that carries meaning, never decoration alone. Each scenario has its own colour and
+   picture, the levels A1–C2 are colour-coded wherever a level is shown (dot on a dark badge, bar under the filter), the four weekly figures are
+   solid colour tiles with dark text, and the hero blocks are bright blocks (royal blue for today, violet for the path, magenta for words).
+   White still means only "press this". All text on colour is dark #1a1440 (at least 7:1) or white on the deep blocks (at least 7:1). ===== */
+:root[data-theme='stratosphere'] {
+  --lv-a1: #6EE7B7; --lv-a2: #5EEAD4; --lv-b1: #FCD34D; --lv-b2: #FB923C; --lv-c1: #F472B6; --lv-c2: #A78BFA;
+  --on-color: #1a1440; /* text on a bright fill */
+  --block-blue: #3a3ad8; --block-blue-2: #2a2ab0; --block-violet: #4F35C9; --block-magenta: #A3247A;
+  --kick: #9ff0d6;
+  /* how well you remember: new → deep (VocabHome reads --mem-0 … --mem-6) */
+  --mem-0: #C9CFF0; --mem-1: #FF5FA2; --mem-2: #FF8A5B; --mem-3: #FFC83D; --mem-4: #A3E635; --mem-5: #22C3A6; --mem-6: #3D8BFF;
+}
+/* the sky gets the nacreous cloud's two colours as faint glows in the top corners */
+:root[data-theme='stratosphere'] body {
+  background:
+    radial-gradient(640px 440px at 100% 0, rgba(255, 120, 190, .22), rgba(255, 120, 190, 0) 70%) fixed,
+    radial-gradient(600px 400px at 0 40px, rgba(80, 230, 190, .14), rgba(80, 230, 190, 0) 70%) fixed,
+    radial-gradient(1300px 560px at 82% -170px, rgba(78, 105, 197, .85), rgba(78, 105, 197, 0) 72%) fixed,
+    radial-gradient(900px 560px at -8% 108%, rgba(72, 85, 172, .4), rgba(72, 85, 172, 0) 70%) fixed,
+    url('./ui/stratosphere-sky.svg') right center / cover no-repeat fixed,
+    var(--sky) fixed;
+  background-color: #0b1340;
+}
+:root[data-theme='stratosphere'] .page-head .kicker { color: var(--kick); font-size: 14px; }
+/* top bar: the crown is gold, the count of new notifications deep pink */
+:root[data-theme='stratosphere'] .topbar-premium { color: #FFD166; }
+:root[data-theme='stratosphere'] .fab-badge { background: #D61F69; color: #fff; font-weight: 700; } /* white on it: 4.9:1 */
+
+/* --- levels: a dark badge with the level's colour as a dot --- */
+:root[data-theme='stratosphere'] .lvl[data-level], :root[data-theme='stratosphere'] .tag[data-level] { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: #0b1340; color: #fff; font: 700 13px var(--font-body); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+:root[data-theme='stratosphere'] .lvl[data-level]::before, :root[data-theme='stratosphere'] .tag[data-level]::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--lv, #fff); }
+:root[data-theme='stratosphere'] [data-level='A1'] { --lv: var(--lv-a1); }
+:root[data-theme='stratosphere'] [data-level='A2'] { --lv: var(--lv-a2); }
+:root[data-theme='stratosphere'] [data-level='B1'] { --lv: var(--lv-b1); }
+:root[data-theme='stratosphere'] [data-level='B2'] { --lv: var(--lv-b2); }
+:root[data-theme='stratosphere'] [data-level='C1'] { --lv: var(--lv-c1); }
+:root[data-theme='stratosphere'] [data-level='C2'] { --lv: var(--lv-c2); }
+/* the level filter on Scenarios: each level with its colour as a bar under it */
+:root[data-theme='stratosphere'] label.search:has([data-scen-search]) + .pills .pill { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+:root[data-theme='stratosphere'] label.search:has([data-scen-search]) + .pills .pill::after { content: ''; width: 16px; height: 3px; border-radius: 2px; background: var(--lv, #fff); }
+:root[data-theme='stratosphere'] label.search:has([data-scen-search]) + .pills .pill:nth-child(2) { --lv: var(--lv-a1); }
+:root[data-theme='stratosphere'] label.search:has([data-scen-search]) + .pills .pill:nth-child(3) { --lv: var(--lv-a2); }
+:root[data-theme='stratosphere'] label.search:has([data-scen-search]) + .pills .pill:nth-child(4) { --lv: var(--lv-b1); }
+:root[data-theme='stratosphere'] label.search:has([data-scen-search]) + .pills .pill:nth-child(5) { --lv: var(--lv-b2); }
+:root[data-theme='stratosphere'] label.search:has([data-scen-search]) + .pills .pill:nth-child(6) { --lv: var(--lv-c1); }
+:root[data-theme='stratosphere'] label.search:has([data-scen-search]) + .pills .pill:nth-child(7) { --lv: var(--lv-c2); }
+@media (max-width: 640px) {
+  :root[data-theme='stratosphere'] label.search:has([data-scen-search]), :root[data-theme='stratosphere'] [data-pron-mine] > label.search { flex-basis: 100%; max-width: none; }
+  :root[data-theme='stratosphere'] [data-voice-slots] { display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+  :root[data-theme='stratosphere'] [data-voice-slots] .look-pick { justify-content: flex-start; }
+  :root[data-theme='stratosphere'] label.search:has([data-scen-search]) + .pills { width: 100%; flex-wrap: nowrap; gap: 6px; }
+  :root[data-theme='stratosphere'] label.search:has([data-scen-search]) + .pills .pill { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0; }
+}
+
+/* --- scenario cards: the scenario's own colour and picture, a white Start --- */
+:root[data-theme='stratosphere'] .scen-card { border-radius: 18px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), 0 10px 24px rgba(4, 8, 32, .45); }
+:root[data-theme='stratosphere'] .scen-band { height: 112px !important; background: var(--scen-c, #3D8BFF) var(--scen-art, none) right center / cover no-repeat !important; }
+:root[data-theme='stratosphere'] .scen-band > svg { display: none; }
+:root[data-theme='stratosphere'] .scen-band .lvl { position: absolute; left: 12px; top: 12px; }
+:root[data-theme='stratosphere'] .scen-title { font-size: 18px; font-weight: 600; }
+:root[data-theme='stratosphere'] .scen-desc { font-size: 15px; color: var(--color-text-2); }
+:root[data-theme='stratosphere'] .scen-foot .card-meta i { color: var(--scen-c, #fff); }
+:root[data-theme='stratosphere'] .scen-go { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 22px; background: #fff; color: var(--color-on-accent); font: 600 15px var(--font-body); }
+:root[data-theme='stratosphere'] .scen-go i { font-size: 13px; }
+:root[data-theme='stratosphere'] .scen-card:hover .scen-go { background: #e6eaff; }
+:root[data-theme='stratosphere'] .scen-card:nth-child(6n+1) { --scen-c: #FF8A5B; }
+:root[data-theme='stratosphere'] .scen-card:nth-child(6n+2) { --scen-c: #FFC83D; }
+:root[data-theme='stratosphere'] .scen-card:nth-child(6n+3) { --scen-c: #22C3A6; }
+:root[data-theme='stratosphere'] .scen-card:nth-child(6n+4) { --scen-c: #8B6CFF; }
+:root[data-theme='stratosphere'] .scen-card:nth-child(6n+5) { --scen-c: #FF5FA2; }
+:root[data-theme='stratosphere'] .scen-card:nth-child(6n+6) { --scen-c: #3D8BFF; }
+:root[data-theme='stratosphere'] .scen-card { --scen-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 358 112'%3E%3Ccircle cx='300' cy='124' r='96' fill='%23fff' fill-opacity='.18'/%3E%3Crect x='196' y='22' width='80' height='44' rx='14' fill='%23fff'/%3E%3Cpath d='M212 64l-4 14 16-12z' fill='%23fff'/%3E%3Crect x='258' y='52' width='78' height='42' rx='14' fill='%23FFD166'/%3E%3Cpath d='M318 92l6 12-16-10z' fill='%23FFD166'/%3E%3Cpath d='M170 30l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='%23fff'/%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .scen-card[data-scenario='cafe'] { --scen-c: #FF8A5B; --scen-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 358 112' preserveAspectRatio='xMaxYMid slice'%3E%3Crect width='358' height='112' fill='%23FF8A5B'%3E%3C/rect%3E%3Ccircle cx='300' cy='124' r='96' fill='%23FFA779'%3E%3C/circle%3E%3Ccircle cx='40' cy='122' r='40' fill='%23F26F45'%3E%3C/circle%3E%3Cellipse cx='262' cy='94' rx='54' ry='8' fill='%23fff'%3E%3C/ellipse%3E%3Cpath d='M228 52h64v16a26 26 0 0 1-26 24h-12a26 26 0 0 1-26-24z' fill='%23fff'%3E%3C/path%3E%3Ccircle cx='294' cy='66' r='11' fill='none' stroke='%23fff' stroke-width='6'%3E%3C/circle%3E%3Cellipse cx='260' cy='53' rx='32' ry='5' fill='%237A3E1D'%3E%3C/ellipse%3E%3Cpath d='M260 76c-6-5-10-9-6-12 2-1.5 5 0 6 2 1-2 4-3.5 6-2 4 3 0 7-6 12z' fill='%23FF5F7E'%3E%3C/path%3E%3Cpath d='M246 42c-6-8 6-12 0-20M260 42c-6-8 6-12 0-20M274 42c-6-8 6-12 0-20' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' opacity='.85'%3E%3C/path%3E%3Ccircle cx='186' cy='32' r='4' fill='%23FFE08A'%3E%3C/circle%3E%3Ccircle cx='332' cy='24' r='3' fill='%23fff'%3E%3C/circle%3E%3Ccircle cx='200' cy='80' r='3' fill='%23FFE08A'%3E%3C/circle%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .scen-card[data-scenario='intro'] { --scen-c: #FFC83D; --scen-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 358 112' preserveAspectRatio='xMaxYMid slice'%3E%3Crect width='358' height='112' fill='%23FFC83D'%3E%3C/rect%3E%3Ccircle cx='300' cy='124' r='96' fill='%23FFD96E'%3E%3C/circle%3E%3Ccircle cx='30' cy='-12' r='44' fill='%23F5B323'%3E%3C/circle%3E%3Cg transform='rotate(-6 261 60)'%3E%3Crect x='206' y='24' width='110' height='72' rx='12' fill='%23fff'%3E%3C/rect%3E%3Cpath d='M218 24h86a12 12 0 0 1 12 12v12H206V36a12 12 0 0 1 12-12z' fill='%23FF5FA2'%3E%3C/path%3E%3Ctext x='261' y='41' text-anchor='middle' font-family='Inter, sans-serif' font-weight='700' font-size='12' letter-spacing='2' fill='%23fff'%3EHELLO%3C/text%3E%3Crect x='222' y='60' width='78' height='9' rx='4.5' fill='%231a2370'%3E%3C/rect%3E%3Crect x='222' y='77' width='50' height='7' rx='3.5' fill='%23C9CFF0'%3E%3C/rect%3E%3C/g%3E%3Cpath d='M180 30l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='%23fff'%3E%3C/path%3E%3Cpath d='M336 22l2 4.5 4.5 2-4.5 2-2 4.5-2-4.5-4.5-2 4.5-2z' fill='%23FF5FA2'%3E%3C/path%3E%3Ccircle cx='190' cy='86' r='4' fill='%23FF8A5B'%3E%3C/circle%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .scen-card[data-scenario='directions'] { --scen-c: #22C3A6; --scen-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 358 112' preserveAspectRatio='xMaxYMid slice'%3E%3Crect width='358' height='112' fill='%2322C3A6'%3E%3C/rect%3E%3Ccircle cx='300' cy='124' r='96' fill='%234DD6BD'%3E%3C/circle%3E%3Ccircle cx='24' cy='118' r='36' fill='%2318A88E'%3E%3C/circle%3E%3Crect x='158' y='62' width='26' height='50' rx='3' fill='%23168F7A'%3E%3C/rect%3E%3Crect x='190' y='46' width='22' height='66' rx='3' fill='%231A9C85'%3E%3C/rect%3E%3Crect x='164' y='70' width='6' height='6' fill='%239ff0d6'%3E%3C/rect%3E%3Crect x='174' y='70' width='6' height='6' fill='%239ff0d6'%3E%3C/rect%3E%3Crect x='196' y='56' width='5' height='6' fill='%239ff0d6'%3E%3C/rect%3E%3Crect x='204' y='56' width='5' height='6' fill='%239ff0d6'%3E%3C/rect%3E%3Cpath d='M226 100C256 100 262 74 286 74S312 64 318 58' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-dasharray='2 9'%3E%3C/path%3E%3Ccircle cx='226' cy='100' r='6' fill='%23fff'%3E%3C/circle%3E%3Cpath d='M318 14a16 16 0 0 1 16 16c0 12-16 28-16 28s-16-16-16-28a16 16 0 0 1 16-16z' fill='%23FF4D6D'%3E%3C/path%3E%3Ccircle cx='318' cy='30' r='6' fill='%23fff'%3E%3C/circle%3E%3Cpath d='M250 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='%23FFD166'%3E%3C/path%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .scen-card[data-scenario='interview'] { --scen-c: #8B6CFF; --scen-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 358 112' preserveAspectRatio='xMaxYMid slice'%3E%3Crect width='358' height='112' fill='%238B6CFF'%3E%3C/rect%3E%3Ccircle cx='300' cy='124' r='96' fill='%23A38BFF'%3E%3C/circle%3E%3Ccircle cx='22' cy='112' r='34' fill='%237556F0'%3E%3C/circle%3E%3Cpath d='M244 42v-8a8 8 0 0 1 8-8h20a8 8 0 0 1 8 8v8' fill='none' stroke='%232B1D6B' stroke-width='6'%3E%3C/path%3E%3Crect x='220' y='40' width='84' height='56' rx='10' fill='%23FFD166'%3E%3C/rect%3E%3Crect x='220' y='58' width='84' height='6' fill='%23F2B53A'%3E%3C/rect%3E%3Crect x='254' y='54' width='16' height='14' rx='3' fill='%232B1D6B'%3E%3C/rect%3E%3Cpath d='M190 30l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='%23fff'%3E%3C/path%3E%3Cpath d='M332 24l2 4.5 4.5 2-4.5 2-2 4.5-2-4.5-4.5-2 4.5-2z' fill='%23FFD166'%3E%3C/path%3E%3Ccircle cx='196' cy='84' r='4' fill='%235EEAD4'%3E%3C/circle%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .scen-card[data-scenario='hotel'] { --scen-c: #FF5FA2; --scen-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 358 112' preserveAspectRatio='xMaxYMid slice'%3E%3Crect width='358' height='112' fill='%23FF5FA2'%3E%3C/rect%3E%3Ccircle cx='300' cy='124' r='96' fill='%23FF85BA'%3E%3C/circle%3E%3Ccircle cx='36' cy='-8' r='40' fill='%23F0478D'%3E%3C/circle%3E%3Cpath d='M222 88a40 40 0 0 1 80 0z' fill='%23FFD166'%3E%3C/path%3E%3Cpath d='M236 78a26 26 0 0 1 14-20' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' opacity='.75'%3E%3C/path%3E%3Crect x='256' y='40' width='12' height='8' rx='3' fill='%23fff'%3E%3C/rect%3E%3Crect x='210' y='88' width='104' height='10' rx='5' fill='%23fff'%3E%3C/rect%3E%3Ccircle cx='178' cy='42' r='9' fill='none' stroke='%23fff' stroke-width='4'%3E%3C/circle%3E%3Cpath d='M187 42h18M201 42v7M195 42v5' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'%3E%3C/path%3E%3Cpath d='M332 24l2 4.5 4.5 2-4.5 2-2 4.5-2-4.5-4.5-2 4.5-2z' fill='%23FFE08A'%3E%3C/path%3E%3Ccircle cx='188' cy='84' r='4' fill='%23FFE08A'%3E%3C/circle%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .scen-card[data-scenario='remote'] { --scen-c: #3D8BFF; --scen-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 358 112' preserveAspectRatio='xMaxYMid slice'%3E%3Crect width='358' height='112' fill='%233D8BFF'%3E%3C/rect%3E%3Ccircle cx='300' cy='124' r='96' fill='%236AA6FF'%3E%3C/circle%3E%3Ccircle cx='20' cy='114' r='30' fill='%232C74E8'%3E%3C/circle%3E%3Crect x='196' y='22' width='80' height='44' rx='14' fill='%23fff'%3E%3C/rect%3E%3Cpath d='M212 64l-4 14 16-12z' fill='%23fff'%3E%3C/path%3E%3Crect x='210' y='36' width='50' height='6' rx='3' fill='%233D8BFF'%3E%3C/rect%3E%3Crect x='210' y='48' width='32' height='6' rx='3' fill='%239CC2FF'%3E%3C/rect%3E%3Crect x='258' y='52' width='78' height='42' rx='14' fill='%23FFD166'%3E%3C/rect%3E%3Cpath d='M318 92l6 12-16-10z' fill='%23FFD166'%3E%3C/path%3E%3Crect x='272' y='65' width='46' height='6' rx='3' fill='%232B1D6B' opacity='.85'%3E%3C/rect%3E%3Crect x='272' y='77' width='28' height='6' rx='3' fill='%232B1D6B' opacity='.45'%3E%3C/rect%3E%3Cpath d='M170 30l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='%23fff'%3E%3C/path%3E%3Ccircle cx='182' cy='84' r='4' fill='%23FF5FA2'%3E%3C/circle%3E%3C/svg%3E"); }
+/* Home: the recommended scenarios as rows, the picture on the left */
+:root[data-theme='stratosphere'] .home .scen-card { position: relative; flex-direction: row; min-height: 96px; }
+:root[data-theme='stratosphere'] .home .scen-band { position: static; flex: none; width: 96px; height: auto !important; min-height: 96px; padding: 0; background-position: 88% center !important; background-size: auto 100% !important; }
+:root[data-theme='stratosphere'] .home .scen-band .lvl { left: 110px; top: 12px; }
+:root[data-theme='stratosphere'] .home .scen-body { justify-content: center; padding: 44px 14px 12px; }
+:root[data-theme='stratosphere'] .home .scen-title { font-size: 17px; }
+
+/* --- the bright blocks: today (royal blue), the path (violet), words and sounds (magenta) --- */
+:root[data-theme='stratosphere'] .hero[data-home-next], :root[data-theme='stratosphere'] .banner-dark[data-scen-next], :root[data-theme='stratosphere'] .hero:has([data-edit-profile]) { background: var(--block-blue); }
+:root[data-theme='stratosphere'] .card[data-home-path-cta] { background: var(--block-violet); }
+:root[data-theme='stratosphere'] .due-hero, :root[data-theme='stratosphere'] .card[data-pron-summary] { background: var(--block-magenta); color: #fff; }
+:root[data-theme='stratosphere'] .hero[data-home-next], :root[data-theme='stratosphere'] .banner-dark[data-scen-next], :root[data-theme='stratosphere'] .hero:has([data-edit-profile]), :root[data-theme='stratosphere'] .card[data-home-path-cta], :root[data-theme='stratosphere'] .due-hero, :root[data-theme='stratosphere'] .card[data-pron-summary] {
+  position: relative; isolation: isolate; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
+}
+:root[data-theme='stratosphere'] .hero[data-home-next]::before, :root[data-theme='stratosphere'] .banner-dark[data-scen-next]::before, :root[data-theme='stratosphere'] .hero:has([data-edit-profile])::before, :root[data-theme='stratosphere'] .card[data-home-path-cta]::before, :root[data-theme='stratosphere'] .due-hero::before, :root[data-theme='stratosphere'] .card[data-pron-summary]::before {
+  content: ''; position: absolute; z-index: -1; top: 0; right: 0; pointer-events: none; background: var(--deco) right top / contain no-repeat;
+}
+:root[data-theme='stratosphere'] .hero[data-home-next]::before { width: 170px; height: 120px; --deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 170 120'%3E%3Ccircle cx='150' cy='0' r='100' fill='%235050F0'%3E%3C/circle%3E%3Ccircle cx='160' cy='-6' r='56' fill='%236B6BFF'%3E%3C/circle%3E%3Cpath d='M150 14a13 13 0 0 1 13 13c0 10-13 23-13 23s-13-13-13-23a13 13 0 0 1 13-13z' fill='%23FF5FA2'%3E%3C/path%3E%3Ccircle cx='150' cy='27' r='5' fill='%23fff'%3E%3C/circle%3E%3Cpath d='M100 24l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='%23FFD166'%3E%3C/path%3E%3Ccircle cx='124' cy='70' r='3' fill='%239ff0d6'%3E%3C/circle%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .banner-dark[data-scen-next]::before { width: 220px; height: 140px; --deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 140'%3E%3Ccircle cx='190' cy='10' r='110' fill='%235050F0'%3E%3C/circle%3E%3Ccircle cx='200' cy='0' r='62' fill='%236B6BFF'%3E%3C/circle%3E%3Cpath d='M74 84C98 84 106 60 130 62S176 46 188 40' fill='none' stroke='%239ff0d6' stroke-width='4' stroke-linecap='round' stroke-dasharray='2 10'%3E%3C/path%3E%3Ccircle cx='74' cy='84' r='6' fill='%239ff0d6'%3E%3C/circle%3E%3Cpath d='M188 14a15 15 0 0 1 15 15c0 11-15 27-15 27s-15-16-15-27a15 15 0 0 1 15-15z' fill='%23FF5FA2'%3E%3C/path%3E%3Ccircle cx='188' cy='29' r='5.5' fill='%23fff'%3E%3C/circle%3E%3Cpath d='M110 22l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='%23FFD166'%3E%3C/path%3E%3Ccircle cx='150' cy='110' r='3' fill='%23fff'%3E%3C/circle%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .hero:has([data-edit-profile])::before { width: 140px; height: 132px; --deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 132'%3E%3Ccircle cx='130' cy='0' r='80' fill='%235050F0'%3E%3C/circle%3E%3Cpath d='M110 26l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='%23FFD166'%3E%3C/path%3E%3Ccircle cx='80' cy='18' r='3' fill='%239ff0d6'%3E%3C/circle%3E%3Ccircle cx='128' cy='70' r='4' fill='%23FF85BA'%3E%3C/circle%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .card[data-home-path-cta]::before { top: auto; bottom: 0; width: 170px; height: 96px; background-position: right bottom; --deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 170 96'%3E%3Ccircle cx='150' cy='110' r='80' fill='%236A4FE6'%3E%3C/circle%3E%3Cpath d='M30 80C60 80 64 52 92 52S128 26 150 22' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-dasharray='2 9' opacity='.8'%3E%3C/path%3E%3Ccircle cx='30' cy='80' r='9' fill='%235EEAD4'%3E%3C/circle%3E%3Ccircle cx='92' cy='52' r='9' fill='%23FFD166'%3E%3C/circle%3E%3Ccircle cx='150' cy='22' r='11' fill='%23FF5FA2'%3E%3C/circle%3E%3Cpath d='M146 22l3 3 6-6' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3C/path%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .due-hero::before { width: 180px; height: 130px; --deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 130'%3E%3Ccircle cx='160' cy='0' r='110' fill='%23B8358D'%3E%3C/circle%3E%3Cg transform='rotate(12 120 60)'%3E%3Crect x='92' y='14' width='62' height='78' rx='10' fill='%23FFC83D'%3E%3C/rect%3E%3C/g%3E%3Cg transform='rotate(-4 110 64)'%3E%3Crect x='80' y='14' width='62' height='78' rx='10' fill='%235EEAD4'%3E%3C/rect%3E%3C/g%3E%3Cg transform='rotate(-14 100 66)'%3E%3Crect x='68' y='16' width='62' height='78' rx='10' fill='%23fff'%3E%3C/rect%3E%3Ctext x='99' y='62' text-anchor='middle' font-family='Inter, sans-serif' font-weight='700' font-size='24' fill='%23A3247A'%3EAa%3C/text%3E%3C/g%3E%3Cpath d='M40 30l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='%23FFE08A'%3E%3C/path%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .card[data-pron-summary]::before { width: 120px; height: 80px; --deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 80'%3E%3Ccircle cx='110' cy='0' r='60' fill='%23B8358D'%3E%3C/circle%3E%3Cpath d='M64 40h6M76 28v24M88 20v40M100 30v20M112 36v8' stroke='%23FF85BA' stroke-width='4' stroke-linecap='round'%3E%3C/path%3E%3C/svg%3E"); }
+/* text on the blocks: white and near-white only (the deep blocks keep it at 7:1 or more) */
+:root[data-theme='stratosphere'] .hero[data-home-next] .card-meta, :root[data-theme='stratosphere'] .hero[data-home-next] p { color: #eef0ff !important; }
+:root[data-theme='stratosphere'] .hero[data-home-next] .hero-main .kicker { color: #fff; font-size: 14px; }
+:root[data-theme='stratosphere'] .hero[data-home-next] .hero-face, :root[data-theme='stratosphere'] .banner-dark[data-scen-next] .banner-face { background: #5a5af2; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+:root[data-theme='stratosphere'] .hero[data-home-next] .hero-side { background: var(--block-blue-2); }
+:root[data-theme='stratosphere'] .hero[data-home-next] .link, :root[data-theme='stratosphere'] .hero:has([data-edit-profile]) .link { background: var(--block-blue-2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); }
+:root[data-theme='stratosphere'] .banner-dark[data-scen-next] div { opacity: 1 !important; }
+:root[data-theme='stratosphere'] .banner-dark[data-scen-next] div:not(.banner-title) { color: #e8eaff; font-size: 14px !important; }
+/* the words you will use: four light colours with dark text (they are words to read, not buttons) */
+:root[data-theme='stratosphere'] .hero[data-home-next] .chip { padding: 6px 10px; border-radius: 8px; background: #9ff0d6; color: var(--on-color); font-weight: 600; }
+:root[data-theme='stratosphere'] .hero[data-home-next] .chip:nth-child(4n+2) { background: #FFE08A; }
+:root[data-theme='stratosphere'] .hero[data-home-next] .chip:nth-child(4n+3) { background: #FFC2DA; }
+:root[data-theme='stratosphere'] .hero[data-home-next] .chip:nth-child(4n+4) { background: #FFC7AE; }
+/* the daily goal: one colour per task, on the ring and on each task's circle */
+:root[data-theme='stratosphere'] [data-home-daily] [role='img'] { isolation: isolate; }
+:root[data-theme='stratosphere'] [data-home-daily] [role='img']::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 50%;
+  background: conic-gradient(rgba(94, 234, 212, .5) 0 31%, transparent 0 34%, rgba(255, 209, 102, .5) 0 64%, transparent 0 67%, rgba(255, 133, 186, .5) 0 97%, transparent 0);
+  -webkit-mask: radial-gradient(circle, transparent 27.5px, #000 28px); mask: radial-gradient(circle, transparent 27.5px, #000 28px); }
+:root[data-theme='stratosphere'] [data-home-daily] [role='img'] svg circle:first-child { stroke: transparent; }
+:root[data-theme='stratosphere'] [data-home-daily] [role='img'] svg circle + circle { stroke: #fff; }
+:root[data-theme='stratosphere'] [data-home-daily] .checklist li { --task: #5EEAD4; }
+:root[data-theme='stratosphere'] [data-home-daily] .checklist li:nth-child(3n+2) { --task: #FFD166; }
+:root[data-theme='stratosphere'] [data-home-daily] .checklist li:nth-child(3n+3) { --task: #FF85BA; }
+:root[data-theme='stratosphere'] [data-home-daily] .check { box-shadow: inset 0 0 0 2.5px var(--task); }
+:root[data-theme='stratosphere'] [data-home-daily] [data-done='true'] > .check { background: var(--task); color: var(--on-color); box-shadow: none; }
+:root[data-theme='stratosphere'] .card[data-home-path-cta] .card-kicker { color: #FFE08A; }
+:root[data-theme='stratosphere'] .card[data-home-path-cta] .card-meta { color: #efeaff; }
+:root[data-theme='stratosphere'] .card[data-home-search] .card-kicker { color: #FFC7AE; }
+:root[data-theme='stratosphere'] .card[data-home-search] .dict-search i { color: #FF8A5B; }
+
+/* --- the four weekly figures: solid colour tiles, dark text, an icon each --- */
+:root[data-theme='stratosphere'] .stat-grid > .stat { --tile: #FF8A5B; background: var(--tile); color: var(--on-color); box-shadow: none; min-height: 124px; border-radius: 16px; gap: 4px; }
+:root[data-theme='stratosphere'] .stat-grid > .stat:nth-child(4n+2) { --tile: #22C3A6; }
+:root[data-theme='stratosphere'] .stat-grid > .stat:nth-child(4n+3) { --tile: #FFC83D; }
+:root[data-theme='stratosphere'] .stat-grid > .stat:nth-child(4n+4) { --tile: #A38BFF; }
+:root[data-theme='stratosphere'] .stat-grid > .stat b { color: var(--on-color); font-size: 36px; font-weight: 600; }
+:root[data-theme='stratosphere'] .stat-grid > .stat > span { color: var(--on-color); font-size: 15px; font-weight: 500; opacity: 1; }
+:root[data-theme='stratosphere'] .stat-grid > .stat::before { content: ''; width: 22px; height: 22px; background: var(--ico) center / contain no-repeat; }
+:root[data-theme='stratosphere'] .stat-grid > .stat:nth-child(4n+1) { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%231a1440' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .stat-grid > .stat:nth-child(4n+2) { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%231a1440' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h6'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .stat-grid > .stat:nth-child(4n+3) { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%231a1440' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v3'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .stat-grid > .stat:nth-child(4n+4) { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%231a1440' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h16M7 20v-5M12 20V9M17 20V4'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .stat-grid > .stat .bar { background: #6A4FD6; box-shadow: inset 0 0 0 1px rgba(26, 20, 64, .35); }
+:root[data-theme='stratosphere'] .stat-grid > .stat .bar > span { background: var(--on-color); }
+
+/* --- link tiles (News, My words, Review plan, Review settings): the icon in a colour square --- */
+:root[data-theme='stratosphere'] .tile > i:first-child { flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-size: 18px; background: #3D8BFF; color: #fff; }
+:root[data-theme='stratosphere'] .tile[data-vh-open='plan'] > i:first-child, :root[data-theme='stratosphere'] .explore .tile:nth-child(2) > i:first-child { background: #FFC83D; color: var(--on-color); }
+:root[data-theme='stratosphere'] .tile[data-vh-open='settings'] > i:first-child { background: #FF5FA2; color: var(--on-color); }
+:root[data-theme='stratosphere'] .tile[data-vh-open='list'] > i:first-child { background: #3D8BFF; color: #fff; }
+
+/* --- Pronunciation --- */
+:root[data-theme='stratosphere'] .card[data-pron-summary] > i { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #FFC2DA; color: var(--on-color); font-size: 24px; }
+:root[data-theme='stratosphere'] .card[data-pron-summary] > span { padding-right: 40px; font-size: 15px; line-height: 1.5; color: #fff; }
+:root[data-theme='stratosphere'] [data-pronunciation] > .pills .pill { display: inline-flex; align-items: center; gap: 8px; }
+:root[data-theme='stratosphere'] [data-pronunciation] > .pills .pill:nth-child(n+2)::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+:root[data-theme='stratosphere'] [data-pronunciation] > .pills .pill:nth-child(2) { --dot: #5EEAD4; }
+:root[data-theme='stratosphere'] [data-pronunciation] > .pills .pill:nth-child(3) { --dot: #FFD166; }
+:root[data-theme='stratosphere'] [data-pronunciation] > .pills .pill:nth-child(4) { --dot: #FF85BA; }
+:root[data-theme='stratosphere'] [data-pron-mine] > label.search i { color: #FF85BA; }
+:root[data-theme='stratosphere'] .pron-row { gap: 12px; min-height: 60px; }
+:root[data-theme='stratosphere'] .pron-row > span:first-child { font-weight: 600; font-size: 17px !important; }
+:root[data-theme='stratosphere'] .pron-row:has(.tag[data-level])::before { content: ''; flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--lv, #C9CFF0) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%231a1440' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h1M8 8v8M12 5v14M16 9v6M20 11v2'/%3E%3C/g%3E%3C/svg%3E") center / 20px no-repeat; }
+:root[data-theme='stratosphere'] .pron-row:has(.tag[data-level='A1']) { --lv: var(--lv-a1); }
+:root[data-theme='stratosphere'] .pron-row:has(.tag[data-level='A2']) { --lv: var(--lv-a2); }
+:root[data-theme='stratosphere'] .pron-row:has(.tag[data-level='B1']) { --lv: var(--lv-b1); }
+:root[data-theme='stratosphere'] .pron-row:has(.tag[data-level='B2']) { --lv: var(--lv-b2); }
+:root[data-theme='stratosphere'] .pron-row:has(.tag[data-level='C1']) { --lv: var(--lv-c1); }
+:root[data-theme='stratosphere'] .pron-row:has(.tag[data-level='C2']) { --lv: var(--lv-c2); }
+/* the buddy's line in the corner: a warm yellow note with dark text */
+:root[data-theme='stratosphere'] .nudge { background: #FFE08A; border-color: transparent; }
+:root[data-theme='stratosphere'] .nudge-text, :root[data-theme='stratosphere'] .nudge-x { color: var(--on-color); }
+:root[data-theme='stratosphere'] .nudge-x:hover { background: rgba(26, 20, 64, .1); }
+
+/* --- Vocabulary: the memory levels in colour, the word sets with a picture --- */
+:root[data-theme='stratosphere'] .due-hero .kicker { color: #FFE3EF !important; opacity: 1 !important; }
+:root[data-theme='stratosphere'] .mem-legend > div > span:first-child { border-radius: 3px; }
+:root[data-theme='stratosphere'] .set-card { padding: 0 16px 16px; overflow: hidden; border-radius: 18px; }
+:root[data-theme='stratosphere'] .set-card .set-ico { margin: 0 -16px 6px; width: auto; height: 80px; border-radius: 0; background: var(--set-c, #22C3A6) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 358 80'%3E%3Ccircle cx='300' cy='96' r='80' fill='%23fff' fill-opacity='.18'%3E%3C/circle%3E%3Ccircle cx='30' cy='-6' r='34' fill='%23000' fill-opacity='.12'%3E%3C/circle%3E%3Cg transform='rotate(10 280 40)'%3E%3Crect x='258' y='14' width='44' height='56' rx='8' fill='%23FFC83D'%3E%3C/rect%3E%3C/g%3E%3Cg transform='rotate(-8 262 42)'%3E%3Crect x='240' y='16' width='44' height='56' rx='8' fill='%23fff'%3E%3C/rect%3E%3Ctext x='262' y='50' text-anchor='middle' font-family='Inter, sans-serif' font-weight='700' font-size='18' fill='%231a1440'%3EHi%3C/text%3E%3C/g%3E%3Cpath d='M200 26l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='%23fff'%3E%3C/path%3E%3Ccircle cx='330' cy='18' r='4' fill='%23FF5FA2'%3E%3C/circle%3E%3C/svg%3E") right center / cover no-repeat !important; }
+:root[data-theme='stratosphere'] .set-card .set-ico > i { display: none; }
+:root[data-theme='stratosphere'] .set-card:nth-child(6n+1) { --set-c: #22C3A6; }
+:root[data-theme='stratosphere'] .set-card:nth-child(6n+2) { --set-c: #FF8A5B; }
+:root[data-theme='stratosphere'] .set-card:nth-child(6n+3) { --set-c: #8B6CFF; }
+:root[data-theme='stratosphere'] .set-card:nth-child(6n+4) { --set-c: #FFC83D; }
+:root[data-theme='stratosphere'] .set-card:nth-child(6n+5) { --set-c: #FF5FA2; }
+:root[data-theme='stratosphere'] .set-card:nth-child(6n+6) { --set-c: #3D8BFF; }
+
+/* --- Progress --- */
+:root[data-theme='stratosphere'] .stepper li:nth-child(1) { --lv: var(--lv-a1); } :root[data-theme='stratosphere'] .stepper li:nth-child(2) { --lv: var(--lv-a2); } :root[data-theme='stratosphere'] .stepper li:nth-child(3) { --lv: var(--lv-b1); }
+:root[data-theme='stratosphere'] .stepper li:nth-child(4) { --lv: var(--lv-b2); } :root[data-theme='stratosphere'] .stepper li:nth-child(5) { --lv: var(--lv-c1); } :root[data-theme='stratosphere'] .stepper li:nth-child(6) { --lv: var(--lv-c2); }
+:root[data-theme='stratosphere'] .stepper .stage-dot { width: 48px; height: 48px; font-size: 16px; }
+:root[data-theme='stratosphere'] .stepper li::before { top: 22px; }
+:root[data-theme='stratosphere'] .stepper li[data-state='done']::before { background: #6EE7B7; }
+:root[data-theme='stratosphere'] .stepper .stage-dot[data-state='done'] { background: #6EE7B7; color: var(--on-color); box-shadow: none; }
+:root[data-theme='stratosphere'] .stepper .stage-dot[data-state='current'] { background: #fff; color: var(--color-on-accent); box-shadow: 0 0 0 4px var(--lv), 0 0 18px 4px rgba(94, 234, 212, .45); }
+:root[data-theme='stratosphere'] .stepper .stage-dot[data-state='locked'] { background: #0a1038; color: var(--lv); box-shadow: inset 0 0 0 2px var(--lv); }
+:root[data-theme='stratosphere'] .stepper-t { font-size: 15px; }
+:root[data-theme='stratosphere'] .stepper .card-meta { font-size: 14px !important; }
+/* on a phone, the level before, the current one and the next: three that fit, not six to scroll */
+@media (max-width: 640px) {
+  :root[data-theme='stratosphere'] .stepper li { flex: 1 1 0; }
+  :root[data-theme='stratosphere'] .stepper li[data-state='current'] + li::before { right: 50%; }
+  :root[data-theme='stratosphere'] .stepper li:has(+ li[data-state='current'])::before { left: 50%; }
+  :root[data-theme='stratosphere'] .stepper li:has(~ li + li[data-state='current']), :root[data-theme='stratosphere'] .stepper li[data-state='current'] + li + li, :root[data-theme='stratosphere'] .stepper li[data-state='current'] + li + li ~ li { display: none; }
+}
+:root[data-theme='stratosphere'] [data-streak-card] .ph-fire { color: #FF8A5B !important; }
+:root[data-theme='stratosphere'] [data-streak-card] .ph-lightning { color: #A38BFF !important; }
+:root[data-theme='stratosphere'] .cal-cell, :root[data-theme='stratosphere'] .cal-cell[data-l='0'] { background: #1c2a6e; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+:root[data-theme='stratosphere'] .cal-cell[data-l='1'] { background: #0E7C6B; box-shadow: none; }
+:root[data-theme='stratosphere'] .cal-cell[data-l='2'] { background: #22C3A6; box-shadow: none; }
+:root[data-theme='stratosphere'] .cal-cell[data-l='3'] { background: #5EEAD4; box-shadow: none; }
+:root[data-theme='stratosphere'] .cal-cell[data-l='4'] { background: #B6F5DA; box-shadow: none; }
+:root[data-theme='stratosphere'] .cal-cell.today { box-shadow: inset 0 0 0 2px #fff; }
+/* minutes this week: a gold track per day, filled as far as you spoke; today's outlined in white */
+:root[data-theme='stratosphere'] .week-chart > div { position: relative; }
+:root[data-theme='stratosphere'] .week-chart > div::before { content: ''; position: absolute; top: 28px; bottom: 28px; left: 0; right: 0; max-width: 44px; margin: 0 auto; border-radius: 8px; background: rgba(255, 200, 61, .12); box-shadow: inset 0 0 0 1px rgba(255, 200, 61, .45); }
+:root[data-theme='stratosphere'] .week-chart > div:has(> .week-bar[data-today='true'])::before { box-shadow: inset 0 0 0 2px #fff; }
+:root[data-theme='stratosphere'] .week-bar { position: relative; border-radius: 8px; background: #FFC83D; }
+:root[data-theme='stratosphere'] .week-bar[data-today='true'] { background: #FFD166; }
+:root[data-theme='stratosphere'] .empty .ph-chats-circle { color: #22C3A6; }
+/* badges: each kind of badge has its colour and icon; a locked one shows it in outline with a small lock */
+:root[data-theme='stratosphere'] .badge { opacity: 1; align-items: center; --bc: #5EEAD4; }
+:root[data-theme='stratosphere'] .badge-icon { position: relative; width: 48px; height: 48px; background: color-mix(in srgb, var(--bc) 18%, transparent); box-shadow: inset 0 0 0 2px var(--bc); color: var(--bc); }
+:root[data-theme='stratosphere'] .badge[data-earned='false'] .badge-icon::before { content: ''; width: 22px; height: 22px; background: var(--bi) center / contain no-repeat; }
+:root[data-theme='stratosphere'] .badge[data-earned='false'] .badge-icon > i { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: #0b1340; color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4); }
+:root[data-theme='stratosphere'] .badge.on .badge-icon { background: var(--bc); color: var(--on-color); box-shadow: none; }
+:root[data-theme='stratosphere'] .badge b { font-size: 16px !important; }
+:root[data-theme='stratosphere'] .badge b + div { font-size: 14px !important; color: var(--color-text-2) !important; }
+:root[data-theme='stratosphere'] .badge[data-badge^='first_session'], :root[data-theme='stratosphere'] .badge[data-badge^='sessions_'] { --bc: #5EEAD4; --bi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%235EEAD4' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v11H9l-5 4z'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .badge[data-badge^='streak_'] { --bc: #FF8A5B; --bi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23FF8A5B' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .badge[data-badge^='minutes_'] { --bc: #FFC83D; --bi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23FFC83D' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .badge[data-badge^='words_'] { --bc: #A38BFF; --bi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23A38BFF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h6'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .badge[data-badge='high_score'] { --bc: #FF85BA; --bi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23FF85BA' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .badge[data-badge^='duel_'], :root[data-theme='stratosphere'] .badge[data-badge^='friends_'] { --bc: #6AA6FF; --bi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%236AA6FF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2'/%3E%3C/g%3E%3C/svg%3E"); }
+
+/* --- Settings --- */
+:root[data-theme='stratosphere'] .hero:has([data-edit-profile]) .avatar { background: #FF85BA !important; color: var(--on-color) !important; box-shadow: 0 0 0 4px var(--block-blue), 0 0 0 6px #FFC2DA; }
+:root[data-theme='stratosphere'] .hero:has([data-edit-profile]) .card-meta { color: #eef0ff; }
+:root[data-theme='stratosphere'] .settings-grid > .set-group > h2 { display: flex; align-items: center; gap: 10px; font-size: 15px; color: #fff; letter-spacing: 0; text-transform: none; }
+:root[data-theme='stratosphere'] .settings-grid > .set-group > h2::before { content: ''; flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--gc, #22C3A6) var(--gi) center / 18px no-repeat; }
+:root[data-theme='stratosphere'] .settings-grid > .set-group:nth-child(1) > h2 { --gc: #22C3A6; --gi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%231a1440' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 8l10-5 10 5-10 5zM6 10v5c3 3 9 3 12 0v-5'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .settings-grid > .set-group:nth-child(2) > h2 { --gc: #FF85BA; --gi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Ccircle cx='22' cy='22' r='18' fill='%23C8642E'/%3E%3Cellipse cx='16' cy='21' rx='3.5' ry='5' fill='%23fff'/%3E%3Cellipse cx='28' cy='21' rx='3.5' ry='5' fill='%23fff'/%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .settings-grid > .set-group:nth-child(3) > h2 { --gc: #3D8BFF; --gi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='2' width='12' height='20' rx='3'/%3E%3Cpath d='M11 18h2'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .settings-grid > .set-group:nth-child(4) > h2 { --gc: #FFC83D; --gi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%231a1440' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='stratosphere'] .set-row > .tag.tag-neutral:not([data-level]) { background: #FFC2DA; color: var(--on-color); }
+:root[data-theme='stratosphere'] [data-voice-slots] .look-pick { border-radius: 20px; }
+:root[data-theme='stratosphere'] [data-voice-slots] .look-pick .ph-gender-female { color: #FFC2DA; }
+:root[data-theme='stratosphere'] [data-voice-slots] .look-pick .ph-gender-male { color: #9CC2FF; }
+:root[data-theme='stratosphere'] [data-voice-slots] .look-pick[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--sel-edge), 0 0 0 2px #0a1038, 0 0 0 4px var(--sel-edge); }
+:root[data-theme='stratosphere'] .switch[data-on='true'] { background: #6EE7B7; }
+:root[data-theme='stratosphere'] .switch[data-on='false'] { background: #26348f; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .45); }
+:root[data-theme='stratosphere'] .switch[data-on='false'] span { background: #C9CFF0; }
+:root[data-theme='stratosphere'] [data-replay-tour] i { color: #9ff0d6; }
+:root[data-theme='stratosphere'] .link.danger { color: #FFC2DA; }

@@ -317,6 +317,7 @@ export const vi: Record<Key, string> = {
   'scen.all': 'Tất cả',
   'scen.none': 'Chưa có tình huống cho {level}.',
   'scen.targetCount': '{n} từ cần dùng',
+  'scen.go': 'Bắt đầu',
   'chat.connecting': 'Đang kết nối…',
   'chat.analysing': 'Đang phân tích buổi học…',
   'chat.listening': 'Đang nghe bạn nói…',

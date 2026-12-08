@@ -64,12 +64,12 @@ export default function VocabHome({ backend, words, due, session, waiting, onRev
           <span className="card-meta"><b data-vh-learned={learned} style={{ color: 'var(--color-text)' }}>{learned.toLocaleString()}</b>&nbsp;/&nbsp;<span data-vh-total={words.length}>{words.length.toLocaleString()}</span>&nbsp;{t('vh.learned')}</span>
         </div>
         <div className="mem-bar" aria-hidden>
-          {counts.map((n, level) => n > 0 && <span key={level} style={{ flex: n, background: MEM[level] }} />)}
+          {counts.map((n, level) => n > 0 && <span key={level} style={{ flex: n, background: `var(--mem-${level}, ${MEM[level]})` }} />)}
           {words.length === 0 && <span style={{ flex: 1, background: 'var(--color-sunk)' }} />}
         </div>
         <div className="mem-legend">
           {counts.map((n, level) => (
-            <div key={level} data-vh-bar={level} data-count={n}><span style={{ background: MEM[level] }} /><span><b>{n}</b><br /><span className="card-meta" style={{ display: 'inline' }}>{label(level)}</span></span></div>
+            <div key={level} data-vh-bar={level} data-count={n}><span style={{ background: `var(--mem-${level}, ${MEM[level]})` }} /><span><b>{n}</b><br /><span className="card-meta" style={{ display: 'inline' }}>{label(level)}</span></span></div>
           ))}
         </div>
       </section>

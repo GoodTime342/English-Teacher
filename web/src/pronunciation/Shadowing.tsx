@@ -19,7 +19,7 @@ export default function Shadowing({ backend, sub, onSub }: { backend: Backend; s
   const setTab = (v: Tab) => onSub(v === 'mine' ? null : v)
   const [sentence, setSentence] = useState<string | null>(null)
   const go = (s: string) => (
-    <button type="button" className="btn btn-secondary" data-shadow-practise={s} aria-label={`${t('shadow.practise')}: ${s}`} onClick={() => setSentence(s)} style={{ minHeight: 40, paddingInline: 14, marginLeft: 'auto' }}><i className="ph ph-waveform" />{t('shadow.practise')}</button>
+    <button type="button" className="btn btn-secondary" data-shadow-practise={s} aria-label={`${t('shadow.practise')}: ${s}`} onClick={() => setSentence(s)} style={{ minHeight: 40, paddingInline: 14, marginLeft: 'auto', flex: 'none' }}><i className="ph ph-waveform" />{t('shadow.practise')}</button>
   )
   return (
     <div data-shadowing style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>

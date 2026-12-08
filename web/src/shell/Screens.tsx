@@ -69,12 +69,15 @@ function ScenarioCard({ s, onStart }: { s: Scenario; onStart: (s: Scenario) => v
     <button type="button" className="scen-card" data-scenario={s.id} onClick={() => onStart(s)}>
       <span className="scen-band" style={{ position: 'relative', height: 96, background: tint, overflow: 'hidden' }}>
         <svg width="100%" height="96" viewBox="0 0 240 96" preserveAspectRatio="xMidYMid slice" aria-hidden style={{ position: 'absolute', inset: 0 }}><circle cx="190" cy="70" r="54" fill={shape} /><rect x="24" y="28" width="70" height="38" rx="19" fill="var(--color-surface)" opacity=".7" /></svg>
-        <span className="lvl" style={{ position: 'absolute', left: 12, top: 12 }}>{s.level}</span>
+        <span className="lvl" data-level={s.level} style={{ position: 'absolute', left: 12, top: 12 }}>{s.level}</span>
       </span>
       <span className="scen-body">
         <span className="scen-title">{shown.title}</span>
         <span className="scen-desc">{shown.description}</span>
-        <span className="card-meta" style={{ marginTop: 4 }}><i className="ph ph-clock" />{t('common.min', { n: s.minutes })} · {t('scen.targetCount', { n: s.targets.length })}</span>
+        <span className="scen-foot">
+          <span className="card-meta"><i className="ph ph-clock" />{t('common.min', { n: s.minutes })} · {t('scen.targetCount', { n: s.targets.length })}</span>
+          <span className="scen-go" aria-hidden>{t('scen.go')}<i className="ph-fill ph-play" /></span>
+        </span>
       </span>
     </button>
   )
@@ -180,8 +183,8 @@ export function Home({ backend, onStart, goScen, goPath, go, onAddOwn, goPage }:
           {recommended.map((s, i) => {
             const shown = scenario(s)
             return (
-              <button key={s.id} className="scen-card" onClick={() => onStart(s)}>
-                <span className="scen-band" style={{ background: TINTS[i % TINTS.length] }}><span className="lvl">{s.level}</span></span>
+              <button key={s.id} className="scen-card" data-scenario={s.id} onClick={() => onStart(s)}>
+                <span className="scen-band" style={{ background: TINTS[i % TINTS.length] }}><span className="lvl" data-level={s.level}>{s.level}</span></span>
                 <span className="scen-body"><span className="scen-title">{shown.title}</span><span className="card-meta">{t('common.min', { n: s.minutes })} · {t('scen.targetCount', { n: s.targets.length })}</span></span>
               </button>
             )

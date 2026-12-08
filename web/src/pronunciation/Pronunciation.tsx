@@ -101,7 +101,7 @@ function MyWords({ backend, badge, mic }: { backend: Backend } & Row) {
         {visible.map((w) => row(`${w.word}|${w.pos}`, <>
           <span style={{ fontSize: 16, minWidth: 110 }}>{w.word}</span>
           <span style={{ color: 'var(--color-accent-ink)', minWidth: 90 }}>{ipa[w.word] ?? ''}</span>
-          <span className="tag tag-neutral" title={levelTitle(w, t('level.estimated'), t('level.estimatedAi'))}>{levelText(w)}</span>
+          <span className="tag tag-neutral" data-level={w.level} title={levelTitle(w, t('level.estimated'), t('level.estimatedAi'))}>{levelText(w)}</span>
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>{badge(w.word)}{mic(w.word)}</span>
         </>))}
       </div>
