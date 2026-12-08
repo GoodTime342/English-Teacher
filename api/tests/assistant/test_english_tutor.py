@@ -162,7 +162,7 @@ def test_published_teachers_with_their_vietnamese_description(client, english_tu
     ids = [t["id"] for t in items]
     assert "draft1" not in ids and {"lan", "minh"} <= set(ids)
     lan = next(t for t in items if t["id"] == "lan")
-    assert lan == {"id": "lan", "name": "Lan", "gender": "female", "age_band": "adult", "description": "Cô giáo hiền.", "avatar": None}
+    assert lan == {"id": "lan", "name": "Lan", "gender": "female", "age_band": "adult", "description": "Cô giáo hiền.", "avatar": None, "has_voice": False}
     assert next(t for t in items if t["id"] == "minh")["description"] == ""
 
 

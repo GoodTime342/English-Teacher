@@ -35,6 +35,17 @@ services:
         sync: false # English Tutor's ENGLISH_TUTOR_BACKEND_API_KEY
       - key: ENGLISH_TUTOR_TOKEN_SECRET
         sync: false # English Tutor's ENGLISH_TUTOR_TOKEN_SECRET
+      # The teachers' voice (Multilingual-TTS voice cloning on Modal, see TTS_URL in api/.env.example). Empty = the browser's voice.
+      - key: TTS_URL
+        sync: false # https://<workspace>--voice-cloning-voicecloning-web.modal.run
+      - key: TTS_MODAL_KEY
+        sync: false # Modal proxy token (wk-...)
+      - key: TTS_MODAL_SECRET
+        sync: false # (ws-...)
+      - key: TTS_REF_AUDIO
+        sync: false # optional default voice (a file in the image); each teacher's own voice is uploaded on the admin page
+      - key: TTS_REF_TEXT
+        sync: false # the words said in TTS_REF_AUDIO
       # Voice bot (Talkwise-Bot on Modal, audio through Daily). Baked into the web build, so redeploy after changing it.
       - key: VITE_BOT_URL
         sync: false # https://<workspace>--talkwise-bot-serve.modal.run/start ; empty = voice demo mode

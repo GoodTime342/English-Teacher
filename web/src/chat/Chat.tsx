@@ -9,7 +9,7 @@ import { attachFix, englishOf, needsRefresh, streamTurn, textOf } from './englis
 import { useI18n } from '../i18n'
 import Logo from '../ui/Logo'
 import TeacherPicker from './TeacherPicker'
-import { speak, stopSpeaking } from '../audio/speech'
+import { speak, speakFrom, stopSpeaking } from '../audio/speech'
 import type { AgeBand, ChatMsg, EnglishTutorConn, Fix, Scenario, Segment, SessionResult, Teacher } from '../types'
 import { createMockSession, createPipecatSession, type VoiceSession, type VoiceStatus } from '../audio/voice'
 
@@ -32,7 +32,7 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
   const [info, setInfo] = useState(false) // goal and words panel, shown from the header on phones
   const [ending, setEnding] = useState(false)
   const [thinking, setThinking] = useState(false) // waiting for the teacher's reply
-  const [readAloud, setReadAloud] = useState(() => { try { return localStorage.getItem('talkwise.readAloud') !== 'off' } catch { return true } })
+  const [playing, setPlaying] = useState<number | null>(null) // the message being read aloud (its speaker button was pressed)
   const [endError, setEndError] = useState('')
   const [focused, setFocused] = useState(false) // the learner is about to type: Emma leans in
   const [flash, setFlash] = useState<EmmaMode | null>(null) // a moment Emma reacts to (celebrates, corrects)
@@ -54,6 +54,7 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
   const [picker, setPicker] = useState<'start' | 'switch' | null>(null)
   const [teacherId, setTeacherId] = useState<string | null>(null)
   const switchTo = useRef<string | null>(null) // the teacher picked during the chat: sent with the next line, who then greets and answers
+  const speaker = useRef<string | null>(null) // the teacher saying the lines now (teacherId, without waiting for a render): marks their messages
   const [switchNote, setSwitchNote] = useState('')
   const [opened, setOpened] = useState(false) // the session exists on the server (after the teacher is picked)
   const convo = useRef<ChatMsg[]>([])
@@ -105,6 +106,7 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
     setPicker(null)
     if (first) {
       setTeacherId(id)
+      speaker.current = id
       openSession(id)
     } else if (id !== teacherId) {
       switchTo.current = id
@@ -144,8 +146,10 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
   async function tutorTurn(id: string, text: string | null): Promise<{ english: string; fix: Fix | null }> {
     const parts: Segment[] = []
     let fix: Fix | null = null
-    const show = () => setMessages((m) => [...m.slice(0, -1), { who: 'ai', text: textOf(parts), parts: parts.slice() }])
-    setMessages((m) => (text === null ? [{ who: 'ai', text: '', parts: [] }] : [...m, { who: 'ai', text: '', parts: [] }]))
+    const persona = text === null ? undefined : switchTo.current ?? undefined
+    const by = persona ?? speaker.current ?? undefined // a teacher taking over says this line
+    const show = () => setMessages((m) => [...m.slice(0, -1), { who: 'ai', text: textOf(parts), parts: parts.slice(), by }])
+    setMessages((m) => (text === null ? [{ who: 'ai', text: '', parts: [], by }] : [...m, { who: 'ai', text: '', parts: [], by }]))
     setThinking(true)
     setStreaming(true)
     const abort = (tutorAbort.current = new AbortController())
@@ -157,10 +161,10 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
         onSegment: (s: Segment) => (parts.push(s), setThinking(false), show()),
         onMistake: (f: Fix) => ((fix = f), setMessages((m) => attachFix(m, f))),
       }
-      const persona = text === null ? undefined : switchTo.current ?? undefined
       failed = (await streamTurn(conn, id, text, crypto.randomUUID(), handlers, abort.signal, persona)).failed
       if (persona && !failed) {
         setTeacherId(persona)
+        speaker.current = persona
         switchTo.current = null
         setSwitchNote('')
       }
@@ -177,14 +181,26 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
     return { english: englishOf(parts), fix }
   }
 
-  /** Read the teacher's line aloud, or just move Emma's mouth for as long as reading it would take. */
+  /** A new line from the teacher: Emma's mouth moves for as long as saying it would take. Nothing is read aloud until the learner
+   *  presses the speaker after the message (listen). */
   function sayReply(reply: string) {
     if (!reply) return
-    if (readAloud) speak(reply, { onstart: () => setReplyTalking(true), onend: () => setReplyTalking(false) })
-    else {
-      setReplyTalking(true)
-      timers.current.push(window.setTimeout(() => setReplyTalking(false), talkMs(reply)))
-    }
+    setReplyTalking(true)
+    timers.current.push(window.setTimeout(() => setReplyTalking(false), talkMs(reply)))
+  }
+
+  /** The English of a message read aloud: in the teacher's voice by the voice-cloning service when they have one, else (or when it
+   *  fails) by the browser's English voice. Pressing the speaker of the message being read stops it. */
+  function listen(i: number) {
+    if (playing === i) return void (stopSpeaking(), setPlaying(null), setReplyTalking(false))
+    const m = messages[i]
+    const english = m.parts ? englishOf(m.parts) : m.text
+    if (!english) return
+    const cb = { onstart: () => setReplyTalking(true), onend: () => (setReplyTalking(false), setPlaying((p) => (p === i ? null : p))) }
+    setPlaying(i)
+    const who = teachers.find((x) => x.id === m.by)
+    if (who?.has_voice) speakFrom(() => backend.teacherSpeech(who.id, english), english, cb)
+    else speak(english, cb)
   }
 
   async function sendText() {
@@ -208,13 +224,6 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
     setMessages((m) => [...m, { who: 'ai', text: reply }])
     react(text, fix)
     sayReply(reply)
-  }
-
-  function toggleReadAloud() {
-    const next = !readAloud
-    setReadAloud(next)
-    if (!next) stopSpeaking()
-    try { localStorage.setItem('talkwise.readAloud', next ? 'on' : 'off') } catch { /* not remembered */ }
   }
 
   async function toggleMic() {
@@ -280,7 +289,6 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
             <div className="chat-title">{shown.title}{tutor && teacherName && <span className="card-meta" style={{ display: 'inline', fontSize: 14 }}> · {t('chat.withTeacher', { name: teacherName })}</span>}</div>
             <div style={{ fontSize: 13, fontWeight: 600, color: bad ? 'var(--color-bad)' : 'var(--color-accent-ink)', display: 'flex', alignItems: 'center', gap: 6 }}>{live && <Logo size={16} animate={speaking !== null} />}{statusText}</div>
           </div>
-          <button className="btn btn-ghost" data-read-aloud aria-pressed={readAloud} aria-label={t(readAloud ? 'chat.readOn' : 'chat.readOff')} title={t(readAloud ? 'chat.readOn' : 'chat.readOff')} onClick={toggleReadAloud} style={{ padding: 8 }}><i className={`ph ${readAloud ? 'ph-speaker-high' : 'ph-speaker-slash'}`} style={{ fontSize: 22 }} /></button>
           <button className="btn btn-ghost only-mobile" aria-label={t('chat.info')} aria-expanded={info} onClick={() => setInfo(!info)} style={{ padding: 8 }}><i className={`ph ${info ? 'ph-x' : 'ph-info'}`} style={{ fontSize: 22 }} /></button>
           {tutor && teachers.length > 1 && (
             <button className="btn btn-ghost" data-change-teacher onClick={() => setPicker('switch')} disabled={streaming} title={t('chat.changeTeacher')} aria-label={t('chat.changeTeacher')} style={{ padding: 8 }}><i className="ph ph-users-three" style={{ fontSize: 22 }} /></button>
@@ -300,6 +308,11 @@ export default function Chat({ backend, scenario, level, pace, demo, fixOn, setF
                         </span>
                       ))
                     : m.text}
+                  {m.who === 'ai' && !(i === messages.length - 1 && streaming) && (m.parts ? englishOf(m.parts) : m.text) && (
+                    <button type="button" data-listen className="btn btn-ghost" onClick={() => listen(i)} aria-pressed={playing === i} aria-label={t(playing === i ? 'chat.stopListen' : 'chat.listen')} title={t(playing === i ? 'chat.stopListen' : 'chat.listen')} style={{ padding: '0 4px', marginLeft: 6, minHeight: 0, verticalAlign: 'middle' }}>
+                      <i className={`ph ${playing === i ? 'ph-stop-circle' : 'ph-speaker-high'}`} style={{ fontSize: 16 }} />
+                    </button>
+                  )}
                 </div>
               )}
               {m.fix && fixOn && (

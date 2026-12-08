@@ -26,6 +26,9 @@ class Storage(Protocol):
     def put(self, key: str, data: bytes, content_type: str) -> None:
         """Store a file from the server itself (a picture it downloaded), not through the browser."""
 
+    def get(self, key: str) -> bytes | None:
+        """The bytes of a stored file, or None when it is not there (the server reads a teacher's voice clip this way)."""
+
     def view_url(self, key: str) -> str: ...
 
     def delete(self, key: str) -> None: ...
@@ -101,6 +104,16 @@ class R2Storage:
     def put(self, key: str, data: bytes, content_type: str) -> None:
         self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)
 
+    def get(self, key: str) -> bytes | None:
+        from botocore.exceptions import ClientError
+
+        try:
+            return self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+                return None
+            raise
+
     def view_url(self, key: str) -> str:
         if self.public:
             return f"{self.public}/{key}"
@@ -128,6 +141,10 @@ class MemoryStorage:
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
         self.files[key] = (data, content_type)
+
+    def get(self, key: str) -> bytes | None:
+        f = self.files.get(key)
+        return f[0] if f else None
 
     def view_url(self, key: str) -> str:
         return f"/api/dev-uploads/{key}"

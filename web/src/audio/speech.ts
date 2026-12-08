@@ -239,6 +239,34 @@ function speakBrowser(text: string, cb: Callbacks): void {
   speechSynthesis.speak(u)
 }
 
+/** Play audio the server made (a teacher's own voice, which also reads Vietnamese) at the learner's pace; when it cannot be had,
+ *  read `fallback` aloud with speak() instead. Replaces anything still being spoken, and stopSpeaking() stops it. */
+export function speakFrom(fetchAudio: () => Promise<Blob>, fallback: string, cb: Callbacks = {}): void {
+  const me = ++turn
+  stopAudio()
+  if (supported()) speechSynthesis.cancel()
+  void (async () => {
+    let url = ''
+    try {
+      const blob = await fetchAudio()
+      if (me !== turn) return // something newer replaced it while it was coming
+      url = URL.createObjectURL(blob)
+      const a = new Audio(url)
+      a.playbackRate = cb.rate ?? PACE_RATE[pace]
+      const end = () => { URL.revokeObjectURL(url); cb.onend?.() }
+      a.onplay = () => cb.onstart?.()
+      a.onended = end
+      a.onerror = end
+      audio = a
+      await a.play()
+    } catch {
+      if (url) URL.revokeObjectURL(url)
+      if (me === turn && fallback) speak(fallback, cb)
+      else if (me === turn) cb.onend?.()
+    }
+  })()
+}
+
 export function stopSpeaking(): void {
   turn++
   stopAudio()

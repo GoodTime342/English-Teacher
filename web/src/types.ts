@@ -45,11 +45,11 @@ export type Fix = { wrong: string; right: string; why: string }
 /** A piece of the AI teacher's line (English Tutor): English practice text, or a Vietnamese explanation. */
 export type Segment = { lang: 'vi' | 'en'; text: string }
 /** `parts`: the teacher's line from English Tutor, piece by piece (`text` is all of it). */
-export type ChatMsg = { who: 'ai' | 'me'; text: string; fix?: Fix; parts?: Segment[] }
+export type ChatMsg = { who: 'ai' | 'me'; text: string; fix?: Fix; parts?: Segment[]; /** the teacher who said it (their voice reads it) */ by?: string }
 /** Where the page talks to the AI teacher service for one practice chat: its address and a short-lived token. */
 export type AgeBand = 'under_18' | 'adult' | 'senior'
 /** A teacher the learner can pick for a practice chat (English Tutor's teachers). */
-export type Teacher = { id: string; name: string; gender: 'female' | 'male'; age_band: string; description: string; avatar: string | null }
+export type Teacher = { id: string; name: string; gender: 'female' | 'male'; age_band: string; description: string; avatar: string | null; /** their lines can be read by the voice-cloning service */ has_voice?: boolean }
 export type EnglishTutorConn = { url: string; token: string; expires_at: string }
 
 export type Analysis = {
@@ -215,10 +215,18 @@ export type AdminPerson = { ref: string; name: string; email: string; level: str
 export type AdminFeedback = { id: number; person: AdminPerson; category: FeedbackCategory; message: string; page: string; version: string; status: FeedbackStatus; created_at: string; images: string[] }
 export type AdminFeedbackPage = { total: number; counts: Record<FeedbackStatus, number>; items: AdminFeedback[] }
 export type AdminUserRow = AdminPerson & { id: string; joined: string; last_active: string; words: number; disabled: boolean; protected: boolean } // protected: an admin, whom no admin can change here
-export type AdminLogItem = { admin: string; action: 'rename' | 'level' | 'suspend' | 'restore' | 'delete' | 'key_set' | 'key_clear' | 'key_view' | 'redeploy'; target: string; detail: string; at: string }
+export type AdminLogItem = { admin: string; action: 'rename' | 'level' | 'suspend' | 'restore' | 'delete' | 'key_set' | 'key_clear' | 'key_view' | 'redeploy' | 'voice_set' | 'voice_clear'; target: string; detail: string; at: string }
 /** One API key on the keys page. The server never sends a value: only whether it is set, where it comes from and its last characters. */
 export type AdminKey = { name: string; group: string; label: string; set: boolean; source: 'admin' | 'env' | 'none'; last4: string; updated_at: string | null; custom: boolean; ignored: boolean; revealable: boolean }
 export type AdminKeys = { enabled: boolean; redeploy: boolean; items: AdminKey[] }
+/** A teacher on the voices page: which voice reads it (its own uploaded clip, the default voice or none) and the clip's details. */
+export type AdminTeacherVoice = {
+  id: string; name: string; gender: string; age_band: string; status: string; description_vi: string | null
+  source: 'own' | 'default' | 'none'
+  clip: { type: string; size: number; text?: string; updated_at: string } | null
+}
+/** What is set up for the teachers' voices: the service (TTS_URL), the bucket (R2) and a default voice. */
+export type AdminTeacherVoices = { service: boolean; storage: boolean; default_voice: boolean; items: AdminTeacherVoice[] }
 export type AdminKeysSaved = AdminKeys & { saved?: string[]; cleared?: string; deploy: 'started' | 'cooldown' | 'not_configured' | 'rejected' | 'failed' }
 export type AdminOverview = { users: number; kinds: { google: number; password: number; guest: number }; new_7d: number; active_7d: number; feedback_new: number; feedback_total: number; /** the last 30 days, oldest first */ days?: AdminDay[]; premium?: number; paid_30d?: { orders: number; amount: number } }
 export type AdminDay = { day: string; joined: number; active: number; minutes: number; reviews: number }

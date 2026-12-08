@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOverview, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOverview, AdminTeacherVoice, AdminTeacherVoices, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './vocab/dictionary'
 import { scriptedAssistant, scriptedReply } from './chat/chatReply'
@@ -39,6 +39,13 @@ export interface Backend {
   adminRevealKey(name: string): Promise<{ name: string; value: string }>
   /** Ask Render to redeploy now (a deploy hook), without saving anything. */
   adminRedeploy(): Promise<{ deploy: AdminKeysSaved['deploy'] }>
+  /** The teachers' voices: the list, uploading a reference clip (with the words said in it, optional), removing it, the clip itself, and a
+   *  sentence read in the cloned voice (rejects with the reason's code, e.g. `502 {"detail":"unreachable"}` while the service sleeps). */
+  adminTeacherVoices(): Promise<AdminTeacherVoices>
+  adminSetTeacherVoice(id: string, clip: Blob, text: string): Promise<AdminTeacherVoice>
+  adminClearTeacherVoice(id: string): Promise<AdminTeacherVoice>
+  adminTeacherClip(id: string): Promise<Blob>
+  adminTryTeacherVoice(id: string, text?: string): Promise<Blob>
   /** Credits and the monthly plan, paid through PayOS: the price list with the learner's balance, starting a payment (the page then goes to `checkout_url`), and one order's state (asks PayOS, so a paid order is settled when the learner comes back). */
   billing(): Promise<BillingInfo>
   checkout(product: string): Promise<{ checkout_url: string }>
@@ -81,6 +88,8 @@ export interface Backend {
   assistantReply(turns: { who: 'me' | 'ai'; text: string }[], chatId?: string | null): Promise<{ reply: string; source: 'llm' | 'scripted'; chat_id: string }>
   /** The answer read aloud by the hosted voice, as audio (rejects with `voice_not_set_up` when the server has none). */
   assistantSpeech(text: string): Promise<Blob>
+  /** A teacher's line read aloud by the voice-cloning service, in their voice (a WAV); fails when there is no voice or it does not answer. */
+  teacherSpeech(teacherId: string, text: string): Promise<Blob>
   /** Which of the four voices (`female-us`, `female-uk`, `male-us`, `male-uk`) the server's hosted voice can read; all false when it has none. */
   speechVoices(): Promise<Record<string, boolean>>
   /** A word or short phrase read by the hosted voice, as audio (rejects when that voice is not set up). */
@@ -237,6 +246,24 @@ export const apiBackend: Backend = {
   adminClearKey: (name) => call(`/admin/keys/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   adminRevealKey: (name) => call(`/admin/keys/${encodeURIComponent(name)}/reveal`, { method: 'POST' }),
   adminRedeploy: () => call('/admin/redeploy', { method: 'POST' }),
+  adminTeacherVoices: () => call('/admin/teachers'),
+  adminSetTeacherVoice: async (id, clip, text) => {
+    const q = text.trim() ? `?text=${encodeURIComponent(text.trim().slice(0, 1000))}` : ''
+    const r = await fetch(`${BASE}/admin/teachers/${encodeURIComponent(id)}/voice${q}`, { method: 'PUT', headers: { 'Content-Type': clip.type || 'audio/wav', 'X-Device-Id': deviceId() }, body: clip, credentials: 'include' })
+    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
+    return r.json()
+  },
+  adminClearTeacherVoice: (id) => call(`/admin/teachers/${encodeURIComponent(id)}/voice`, { method: 'DELETE' }),
+  adminTeacherClip: async (id) => {
+    const r = await fetch(`${BASE}/admin/teachers/${encodeURIComponent(id)}/voice`, { headers: { 'X-Device-Id': deviceId() }, credentials: 'include' })
+    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
+    return r.blob()
+  },
+  adminTryTeacherVoice: async (id, text) => {
+    const r = await fetch(`${BASE}/admin/teachers/${encodeURIComponent(id)}/voice/try`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId() }, body: JSON.stringify(text ? { text: text.slice(0, 800) } : {}), credentials: 'include' })
+    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
+    return r.blob()
+  },
   billing: () => call('/billing'),
   checkout: (product) => call('/billing/checkout', { method: 'POST', body: { product } }),
   billingOrder: (code, cancelled) => call(`/billing/orders/${code}${cancelled ? '?cancelled=true' : ''}`),
@@ -277,6 +304,11 @@ export const apiBackend: Backend = {
   assistantReply: (turns, chatId) => call('/assistant/chat', { method: 'POST', body: { messages: turns.slice(-20).map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', text: m.text.slice(0, 500) })), chat_id: chatId ?? null } }),
   assistantSpeech: async (text) => {
     const r = await fetch(BASE + '/assistant/speech', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId() }, body: JSON.stringify({ text: text.slice(0, 800) }) })
+    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
+    return r.blob()
+  },
+  teacherSpeech: async (teacherId, text) => {
+    const r = await fetch(`${BASE}/teachers/${encodeURIComponent(teacherId)}/speech`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId() }, body: JSON.stringify({ text: text.slice(0, 800) }) })
     if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
     return r.blob()
   },
@@ -433,6 +465,11 @@ export function createOfflineBackend(): Backend {
     adminClearKey: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminRevealKey: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminRedeploy: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminTeacherVoices: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminSetTeacherVoice: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminClearTeacherVoice: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminTeacherClip: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminTryTeacherVoice: async () => { throw new Error('403 {"detail":"forbidden"}') },
     billing: async () => ({ enabled: false, account: false, premium: false, premium_until: null, limits: null, products: [], orders: [] }), // no server, nothing to buy from
     checkout: async () => { throw new Error('503 {"detail":"payments_not_set_up"}') },
     billingOrder: async () => { throw new Error('404 {"detail":"order_not_found"}') },
@@ -481,6 +518,7 @@ export function createOfflineBackend(): Backend {
     pronProgress: async () => ({ items: [], average: null }),
     llmStatus: async () => ({ configured: false, ok: false, model: '', detail: 'offline' }),
     assistantSpeech: async () => { throw new Error('offline') },
+    teacherSpeech: async () => { throw new Error('offline') },
     speechVoices: async () => ({}),
     wordSpeech: async () => { throw new Error('offline') },
     assistantReply: async (turns, chatId) => {
