@@ -61,6 +61,7 @@ EDITABLE: dict[str, tuple[str, str]] = {
     "tts_modal_key": ("Teachers' voice (Modal)", "Modal proxy token key"),
     "tts_modal_secret": ("Teachers' voice (Modal)", "Modal proxy token secret"),
     "tts_api_key": ("Teachers' voice (Modal)", "Server API key"),
+    "voice_bot_api_key": ("Teachers' voice (Modal)", "Voice bot key (VA_VOICE_API_KEY)"),
     "brevo_api_key": ("Email", "Brevo API key"),
     "resend_api_key": ("Email", "Resend API key"),
     "smtp_password": ("Email", "SMTP password"),

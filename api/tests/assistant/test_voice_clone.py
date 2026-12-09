@@ -283,3 +283,25 @@ def test_trying_a_voice_shows_the_admin_why_it_failed(client, teachers, boss, mo
     monkeypatch.setattr(voices_router.voice_clone, "synthesize", fail)
     assert client.post("/api/admin/teachers/lan/voice/try", json={"text": "Hi"}).json()["detail"] == "unreachable"
     assert client.post("/api/admin/teachers/minh/voice/try", json={}).json()["detail"] == "voice_not_set_up"
+
+
+
+# ---- the voice bot's clip ----
+
+BOT_KEY = "vb-test-not-real"
+
+
+def test_the_voice_bot_gets_a_teachers_clip_with_its_key(client, teachers, monkeypatch):
+    monkeypatch.setattr(teachers, "voice_bot_api_key", BOT_KEY)
+    r = client.get("/api/teachers/lan/clip", headers={"X-API-Key": BOT_KEY})
+    assert r.status_code == 200 and r.content == b"RIFFlan" and r.headers["content-type"] == "audio/wav"
+    assert client.get("/api/teachers/minh/clip", headers={"X-API-Key": BOT_KEY}).status_code == 204  # the bot's default voice
+    assert client.get("/api/teachers/draft1/clip", headers={"X-API-Key": BOT_KEY}).status_code == 404
+    assert client.get("/api/teachers/nobody/clip", headers={"X-API-Key": BOT_KEY}).status_code == 404
+
+
+def test_the_clip_is_refused_without_the_bots_key(client, teachers, monkeypatch):
+    assert client.get("/api/teachers/lan/clip", headers={"X-API-Key": BOT_KEY}).json()["detail"] == "voice_bot_off"
+    monkeypatch.setattr(teachers, "voice_bot_api_key", BOT_KEY)
+    assert client.get("/api/teachers/lan/clip").status_code == 401  # a signed-in learner's browser has no key
+    assert client.get("/api/teachers/lan/clip", headers={"X-API-Key": "wrong"}).status_code == 401

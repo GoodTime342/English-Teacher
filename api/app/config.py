@@ -121,6 +121,10 @@ class Settings(BaseSettings):
     tts_ref_text: str | None = None
     model_connect_timeout_s: float = 5.0
     model_request_timeout_s: float = 15.0
+    # The voice bot (VoiceAgent-Engine) speaks a practice chat in the teacher's own voice: it fetches the clip from
+    # GET /api/teachers/{id}/clip with this key (X-API-Key), the same value as its VA_VOICE_API_KEY. Empty = that route is off and
+    # the bot uses its default voice. The clip goes from here to the bot only, never through a browser.
+    voice_bot_api_key: str | None = None
     openverse_client_id: str | None = None  # optional: a registered Openverse application, for a higher search allowance
     openverse_client_secret: str | None = None
     image_search_fake_urls: str = ""  # with IMAGE_SEARCH=fake: comma separated picture links to offer (testing only)
