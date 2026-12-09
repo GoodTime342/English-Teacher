@@ -3,7 +3,10 @@ import { DailyTransport } from '@pipecat-ai/daily-transport'
 import { SmallWebRTCTransport } from '@pipecat-ai/small-webrtc-transport'
 import { config } from '../config'
 import { speak, stopSpeaking } from './speech'
-import type { Scenario } from '../types'
+import type { Segment } from '../types'
+import { requestBody, serverEvent, type BotMistake, type ConnectOpts } from './botProtocol'
+
+export type { BotMistake } from './botProtocol'
 
 export type Msg = { role: 'user' | 'assistant'; content: string }
 export type VoiceStatus = 'idle' | 'connecting' | 'live' | 'error'
@@ -14,14 +17,22 @@ export interface VoiceHandlers {
   onUserText(text: string, final: boolean): void
   onBotText(text: string): void
   onSpeaking(who: 'user' | 'bot' | null): void
+  /** Voice chats in an AI teacher service session: each piece of the teacher's line, in its language, as it is spoken (in place of onBotText) */
+  onSegment?(segment: Segment): void
+  onMistake?(mistake: BotMistake): void
+  /** true: the learner should wait (the teacher is greeting or speaking); false: they may talk */
+  onMicLocked?(locked: boolean): void
 }
 
 /** What the UI needs from a realtime voice backend. */
 export interface VoiceSession {
-  /** `uiLang` is the learner's interface language, so the bot can give hints and explanations in it. */
-  connect(opts: { level: string; scenario?: Scenario; uiLang?: 'en' | 'vi'; pace?: string; /** 'stt' = the bot only listens and sends back what it heard (the assistant answers elsewhere) */ mode?: 'stt' }): Promise<void>
+  /** `uiLang` is the learner's interface language, so the bot can give hints and explanations in it. `sessionId`: the AI teacher service
+   *  session this chat already has (the bot joins it and talks in it); `teacherId`: the teacher, whose voice the bot speaks in. */
+  connect(opts: ConnectOpts): Promise<void>
   disconnect(): void
   setMuted(muted: boolean): void
+  /** Push-to-talk: true when the learner starts a line, false when they are done (the bot then answers it). */
+  talk(on: boolean): void
 }
 
 /** A bot URL ending in /api/offer is the SmallWebRTC offer endpoint (local bot); anything else is the runner's /start, which hands back a Daily room. */
@@ -42,7 +53,8 @@ export function createPipecatSession(h: VoiceHandlers): VoiceSession {
         else h.onStatus('connecting')
       },
       onUserTranscript: (d) => h.onUserText(d.text, d.final),
-      onBotTranscript: (d) => h.onBotText(d.text),
+      onBotTranscript: (d) => !h.onSegment && h.onBotText(d.text), // with subtitles, those carry the teacher's lines
+      onServerMessage: (data) => serverEvent(h, data),
       onUserStartedSpeaking: () => h.onSpeaking('user'),
       onBotStartedSpeaking: () => h.onSpeaking('bot'),
       onUserStoppedSpeaking: () => h.onSpeaking(null),
@@ -57,15 +69,13 @@ export function createPipecatSession(h: VoiceHandlers): VoiceSession {
   })
 
   return {
-    async connect({ level, scenario, uiLang = 'en', pace = 'Normal', mode }) {
+    async connect(opts) {
       if (!config.botUrl) throw new Error('VITE_BOT_URL is not set')
       h.onStatus('connecting')
       try {
-        // The fields are a contract with Talkwise-Bot: level, scenario (id), ui_lang, pace.
-        // mode 'stt' = listen only. Vietnamese learners may speak either language, so let the recogniser detect it.
-        const body = mode === 'stt'
-          ? { mode, level, ui_lang: uiLang, language: uiLang === 'vi' ? 'auto' : 'en' }
-          : { level, scenario: scenario?.id, ui_lang: uiLang, pace: pace.toLowerCase() }
+        // The fields are a contract with VoiceAgent-Engine: session_id and persona_id (a chat of the AI teacher service), else level,
+        // scenario (id), ui_lang, pace. mode 'stt' = listen only. Vietnamese learners may speak either language, so let the recogniser detect it.
+        const body = requestBody(opts)
         if (viaDaily()) await client.startBotAndConnect({ endpoint: config.botUrl, requestData: { transport: 'daily', createDailyRoom: true, body } } as never)
         else await client.connect({ webrtcRequestParams: { endpoint: config.botUrl, requestData: body } } as never)
       } catch (e) {
@@ -74,6 +84,13 @@ export function createPipecatSession(h: VoiceHandlers): VoiceSession {
     },
     disconnect: () => void client.disconnect(),
     setMuted: (m) => client.enableMic(!m),
+    talk(on) {
+      try {
+        client.sendClientMessage(on ? 'ptt_start' : 'ptt_end')
+      } catch {
+        // not connected (any more): nothing to tell the bot
+      }
+    },
   }
 }
 
@@ -151,5 +168,6 @@ export function createMockSession(h: VoiceHandlers, getReply?: (text: string) =>
       if (m) rec?.stop()
       else listen()
     },
+    talk() {}, // the mock listens by itself
   }
 }

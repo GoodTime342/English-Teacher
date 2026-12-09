@@ -5,7 +5,7 @@ import { emmaMode, newTargetHits, talkMs, type EmmaMode } from './emmaMode'
 import type { Backend } from '../backend'
 import { scriptedReply } from './chatReply'
 import { checkGrammar } from '../data'
-import { attachFix, englishOf, needsRefresh, streamTurn, textOf } from './englishTutor'
+import { attachFix, englishOf, needsRefresh, streamTurn, textOf, toFix } from './englishTutor'
 import { useI18n } from '../i18n'
 import Logo from '../ui/Logo'
 import TeacherPicker from './TeacherPicker'
@@ -13,7 +13,7 @@ import { speak, speakFrom, stopSpeaking } from '../audio/speech'
 import type { AgeBand, ChatMsg, EnglishTutorConn, Fix, Scenario, Segment, SessionRecord, SessionResult, Teacher } from '../types'
 import Modal from '../ui/Modal'
 import { PastSessionsModal } from './PastSessions'
-import { createMockSession, createPipecatSession, type VoiceSession, type VoiceStatus } from '../audio/voice'
+import { createMockSession, createPipecatSession, type BotMistake, type VoiceHandlers, type VoiceSession, type VoiceStatus } from '../audio/voice'
 
 type Props = {
   backend: Backend; scenario: Scenario; level: string; pace: string; demo: boolean; fixOn: boolean; setFixOn: (v: boolean) => void; onEnd: (r: SessionResult) => void
@@ -39,6 +39,9 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
   const [status, setStatus] = useState<VoiceStatus>('idle')
   const [detail, setDetail] = useState('')
   const [speaking, setSpeaking] = useState<'user' | 'bot' | null>(null)
+  const [talking, setTalking] = useState(false) // a voice chat with the AI teacher service: the learner is saying a line (push-to-talk)
+  const [micLocked, setMicLocked] = useState(false) // ... and the teacher is speaking: wait before talking
+  const botLine = useRef(false) // the teacher's spoken line is still coming in: the next pieces join its bubble
   const [hintWord, setHintWord] = useState('')
   const [info, setInfo] = useState(false) // goal and words panel, shown from the header on phones
   const [ending, setEnding] = useState(false)
@@ -171,6 +174,7 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
   const used = messages.filter((m) => m.who === 'me').map((m) => m.text.toLowerCase()).join(' ')
   const live = status === 'live' || status === 'connecting'
   const typing = demo || tutor !== null // typed chat: the demo, or the AI teacher service (otherwise the practice is spoken)
+  const voiceChat = !demo && tutor !== null // ... which the voice bot can also speak (the mic button starts it)
   const mode = emmaMode({ flash, talking: replyTalking || speaking === 'bot', thinking, listening: speaking === 'user' || (focused && !live) })
 
   /** Emma reacts to what the learner just said: she celebrates a target word and helps with a mistake. */
@@ -286,6 +290,7 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
       return
     }
     setDetail('')
+    if (tutorConn.current && !demo) return startTutorVoice()
     const handlers = {
       onStatus: (s: VoiceStatus, d?: string) => (setStatus(s), d && setDetail(d)),
       onUserText: (text: string, final: boolean) => {
@@ -301,6 +306,96 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
     session.current = (demo ? createMockSession(handlers, teacher) : createPipecatSession(handlers))
     await session.current.connect({ level, scenario, uiLang: lang, pace })
   }
+
+  /** A spoken chat with the AI teacher service: the voice bot joins this chat's session and speaks in the teacher's voice. The learner
+   *  presses the talk button (or Space) to start a line and again to send it; the teacher's line comes back in pieces, shown as spoken. */
+  async function startTutorVoice() {
+    stopSpeaking()
+    setTalking(false)
+    setMicLocked(false)
+    botLine.current = false
+    const handlers: VoiceHandlers = {
+      onStatus: (s, d) => {
+        setStatus(s)
+        if (d) setDetail(d)
+        if (s !== 'live') {
+          setTalking(false)
+          setThinking(false)
+        }
+      },
+      onUserText: (text, final) => {
+        if (!final) return setInterim(text)
+        setInterim('')
+        if (!text.trim()) return
+        botLine.current = false // the teacher's next pieces answer this line
+        setMessages((m) => [...m, { who: 'me', text }])
+        setThinking(true)
+        react(text, null)
+      },
+      onBotText: () => {}, // the pieces arrive as segments
+      onSegment: (s) => {
+        setThinking(false)
+        const by = speaker.current ?? undefined
+        if (!botLine.current) {
+          botLine.current = true
+          setMessages((m) => [...m, { who: 'ai', text: s.text, parts: [s], by }])
+          return
+        }
+        setMessages((m) => {
+          const last = m.at(-1)
+          if (!last || last.who !== 'ai') return [...m, { who: 'ai', text: s.text, parts: [s], by }]
+          const parts = [...(last.parts ?? []), s]
+          return [...m.slice(0, -1), { ...last, parts, text: textOf(parts) }]
+        })
+      },
+      onMistake: (b: BotMistake) => {
+        const fix = toFix({ original: b.original, corrected: b.corrected, explanation_vi: b.explanation })
+        setMessages((m) => attachFix(m, fix))
+        if (fixOn) {
+          setFlash('correcting')
+          timers.current.push(window.setTimeout(() => setFlash(null), 1300))
+        }
+      },
+      onMicLocked: setMicLocked,
+      onSpeaking: setSpeaking,
+    }
+    session.current = createPipecatSession(handlers)
+    try {
+      const id = await sessionId.current!
+      await session.current.connect({ level, scenario, uiLang: lang, pace, sessionId: id, teacherId: speaker.current ?? undefined })
+    } catch (e) {
+      setStatus('error')
+      setDetail(String((e as Error).message ?? e))
+    }
+  }
+
+  /** Push-to-talk in a spoken chat: the first press starts the learner's line, the second sends it. */
+  function toggleTalk() {
+    if (!session.current || status !== 'live') return
+    if (talking) {
+      session.current.talk(false)
+      setTalking(false)
+      return
+    }
+    if (micLocked) return
+    stopSpeaking()
+    session.current.talk(true)
+    setTalking(true)
+  }
+  const talkRef = useRef(toggleTalk)
+  talkRef.current = toggleTalk
+  // Space starts and sends a line during a spoken chat (not while typing in a field).
+  useEffect(() => {
+    if (!voiceChat || status !== 'live') return
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (e.code !== 'Space' || e.repeat || el?.closest('input, textarea, select, [contenteditable="true"]')) return
+      e.preventDefault()
+      talkRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [voiceChat, status])
 
   /** "Start over": the unfinished chat is set aside (never scored) and a new round begins, with the teacher picker again. */
   async function startOver() {
@@ -342,7 +437,7 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
     endError ||
     switchNote ||
     (resumedLines.current !== null && messages.length <= resumedLines.current && status === 'idle' && !ending ? t('chat.resumed') : '') ||
-    (status === 'error' ? detail : status === 'connecting' ? t('chat.connecting') : ending ? t('chat.analysing') : speaking === 'user' ? t('chat.listening') : speaking === 'bot' ? t('chat.speaking') : t('chat.idle', { level: scenario.level }))
+    (status === 'error' ? detail : status === 'connecting' ? t('chat.connecting') : ending ? t('chat.analysing') : talking || speaking === 'user' ? t('chat.listening') : speaking === 'bot' ? t('chat.speaking') : t('chat.idle', { level: scenario.level }))
   const bad = !!endError || status === 'error'
 
   return (
@@ -415,23 +510,40 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
           {interim && <div style={{ alignSelf: 'flex-end' }} className="bubble interim">{interim}</div>}
         </div>
         <div className="composer">
-          <button onClick={toggleMic} aria-label={t('chat.mic')} className={`micbtn ${live ? 'on' : ''}`}>
+          <button onClick={toggleMic} aria-label={t(voiceChat ? (live ? 'chat.voiceEnd' : 'chat.voiceStart') : 'chat.mic')} title={voiceChat ? t(live ? 'chat.voiceEnd' : 'chat.voiceStart') : undefined} disabled={voiceChat && !live && streaming} className={`micbtn ${live ? 'on' : ''}`}>
             <i className={`ph ${live ? 'ph-stop' : 'ph-microphone'}`} />
           </button>
-          <input
-            className="input"
-            style={{ flex: 1 }}
-            value={draft}
-            disabled={!typing || live}
-            onChange={(e) => setDraft(e.target.value)}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            onKeyDown={(e) => e.key === 'Enter' && sendText()}
-            placeholder={!typing ? t('chat.voiceOnly') : live ? t('chat.listeningPh') : t('chat.typePh')}
-          />
-          <button className="btn btn-primary" disabled={!typing || live || thinking || streaming} onClick={sendText} aria-label={t('chat.send')} style={{ paddingInline: 16 }}>
-            <i className="ph ph-paper-plane-right" /><span className="hide-narrow">{t('chat.send')}</span>
-          </button>
+          {voiceChat && live ? (
+            <button
+              type="button"
+              data-talk
+              className={`btn ${talking ? 'btn-primary' : 'btn-secondary'}`}
+              style={{ flex: 1 }}
+              aria-pressed={talking}
+              disabled={status !== 'live' || (micLocked && !talking)}
+              onClick={toggleTalk}
+            >
+              <i className={`ph ${talking ? 'ph-paper-plane-right' : 'ph-microphone'}`} />
+              {status !== 'live' ? t('chat.connecting') : talking ? t('chat.talkSend') : micLocked ? t('chat.talkWait') : t('chat.talkStart')}
+            </button>
+          ) : (
+            <>
+              <input
+                className="input"
+                style={{ flex: 1 }}
+                value={draft}
+                disabled={!typing || live}
+                onChange={(e) => setDraft(e.target.value)}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                onKeyDown={(e) => e.key === 'Enter' && sendText()}
+                placeholder={!typing ? t('chat.voiceOnly') : live ? t('chat.listeningPh') : t('chat.typePh')}
+              />
+              <button className="btn btn-primary" disabled={!typing || live || thinking || streaming} onClick={sendText} aria-label={t('chat.send')} style={{ paddingInline: 16 }}>
+                <i className="ph ph-paper-plane-right" /><span className="hide-narrow">{t('chat.send')}</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
       <div className={`chatside${info ? ' open' : ''}`} style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'auto' }}>

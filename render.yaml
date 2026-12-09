@@ -46,9 +46,11 @@ services:
         sync: false # optional default voice (a file in the image); each teacher's own voice is uploaded on the admin page
       - key: TTS_REF_TEXT
         sync: false # the words said in TTS_REF_AUDIO
-      # Voice bot (Talkwise-Bot on Modal, audio through Daily). Baked into the web build, so redeploy after changing it.
+      # Voice bot (VoiceAgent-Engine on Railway, audio through Daily). Baked into the web build, so redeploy after changing it.
       - key: VITE_BOT_URL
-        sync: false # https://<workspace>--talkwise-bot-serve.modal.run/start ; empty = voice demo mode
+        sync: false # https://<engine>.up.railway.app/start ; empty = voice demo mode
+      - key: VOICE_BOT_API_KEY
+        sync: false # the bot fetches teachers' clips with it (its VA_VOICE_API_KEY); empty = the bot's default voice
       # Word pictures on Cloudflare R2 (see "Pictures" in api/README.md). Without the first four, pictures are simply off.
       - key: R2_ACCOUNT_ID
         sync: false
