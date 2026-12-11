@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ClipboardEvent } from 'react'
 import type { Backend } from '../backend'
 import { useI18n, type Key } from '../i18n'
 import Modal from '../ui/Modal'
+import FeatureHeading from '../ui/FeatureHeading'
 import { NAME_RE, formatVariables, parseVariables } from './pasteVariables'
 import Segmented from '../ui/Segmented'
 import type { AdminDay, AdminFeedback, AdminFeedbackPage, AdminKey, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOverview, AdminPerson, AdminUserRow, FeedbackStatus } from '../types'
@@ -23,8 +24,10 @@ export default function Admin({ backend, sub, onSub }: { backend: Backend; sub: 
   const setTab = (v: Tab) => onSub(v === 'feedback' ? null : v)
   return (
     <div data-admin style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 1100 }}>
-      <h1 style={{ margin: 0 }}>{t('adm.title')}</h1>
-      <div className="card-meta">{t('adm.privacy')}</div>
+      <FeatureHeading icon="shield-check" tone="blue">
+        <h1>{t('adm.title')}</h1>
+        <p>{t('adm.privacy')}</p>
+      </FeatureHeading>
       <Segmented label={t('adm.title')} value={tab} onChange={setTab} options={[{ value: 'feedback', label: t('adm.feedback') }, { value: 'overview', label: t('adm.overview') }, { value: 'users', label: t('adm.users') }, { value: 'log', label: t('adm.tabLog') }, { value: 'keys', label: t('adm.tabKeys') }, { value: 'voices', label: t('adm.tabVoices') }]} />
       {tab === 'overview' && <Overview backend={backend} />}
       {tab === 'feedback' && <Feedbacks backend={backend} />}

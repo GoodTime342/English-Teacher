@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <title>Parlavo</title>
-  <rect width="64" height="64" rx="15" fill="#c67139"/>
-  <g transform="translate(5 5) scale(0.54)">
-    <rect x="16" y="10" width="70" height="60" rx="30" fill="#fff7ea"/>
-    <path d="M16 40 V86 Q16 95 25 91 L42 79 V40 Z" fill="#fff7ea"/>
-    <circle cx="54" cy="40" r="13" fill="#c67139"/>
+  <rect width="64" height="64" rx="15" fill="#55339a"/>
+  <g transform="translate(5.5 5.5) scale(0.52)" fill="#e8f4a5">
+    <rect x="16" y="10" width="70" height="60" rx="30"/>
+    <path d="M16 40 V86 Q16 95 25 91 L42 79 V40 Z"/>
+    <circle cx="54" cy="40" r="13" fill="#55339a"/>
   </g>
 </svg>

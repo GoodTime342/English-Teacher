@@ -1,7 +1,14 @@
 /* The sign-in card (Login.tsx, EmailForm.tsx): a page of its own, or the inside of the pop-up over the landing page. */
-.auth-card { width: 100%; max-width: 440px; margin: auto; padding: 32px; gap: 18px; border-radius: 28px; background: var(--color-surface); color: var(--color-text); }
-.auth-head { display: flex; flex-direction: column; gap: 6px; }
-.auth-head h2 { margin: 0; font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: 34px; line-height: 1.1; }
+.auth-card { width: 100%; max-width: 440px; margin: auto; padding: 32px; gap: 18px; border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); }
+.auth-head { display: flex; flex-direction: column; gap: 4px; }
+.auth-head .auth-switch { text-align: left; }
+.auth-methods { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.auth-availability { margin: 0; }
+.auth-guest { width: 100%; }
+.google-auth { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px; min-width: 0; }
+.google-button { width: min(100%, 400px); min-width: 0; min-height: 40px; display: flex; justify-content: center; }
+.google-auth:has([data-google-blocked]) .google-button:empty { display: none; }
+.auth-head h2 { margin: 0; font: 600 clamp(29px, 4vw, 38px)/1.05 var(--font-display); letter-spacing: -.025em; }
 .auth-sub { margin: 0; color: var(--color-text-2); font-size: 15px; line-height: 1.5; }
 .auth-card .brand-large-tag { color: var(--color-muted); font-size: 15px; }
 .auth-card .brand-large-name { font-size: 34px; }
@@ -28,6 +35,7 @@
 
 .auth-card .btn-lg, .auth-form .btn-lg { width: 100%; }
 .auth-link { align-self: flex-start; min-height: 36px; padding: 0 6px; font-size: 14px; font-weight: 700; color: var(--color-accent-ink); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.auth-head .auth-link { padding-inline: 2px; }
 .auth-link:hover { color: var(--color-accent); }
 .auth-switch { text-align: center; font-size: 14px; color: var(--color-muted); }
 .auth-switch .auth-link { align-self: auto; }
@@ -39,8 +47,15 @@
 .auth-page .auth-card { box-shadow: var(--shadow-md); }
 
 /* inside the landing page's pop-up the modal is the card */
-.lp-modal .modal-box { border-radius: 28px; padding: 24px 28px 28px; background: var(--color-surface); }
-.lp-modal .auth-card { padding: 0; box-shadow: none; max-width: none; background: transparent; }
+.lp-modal .modal-box { border-radius: var(--radius-lg); padding: 24px 28px 28px; background: var(--color-surface); }
+.lp-modal .auth-card { padding: 0; gap: 12px; box-shadow: none; max-width: none; background: transparent; }
+.lp-modal .auth-form { gap: 10px; }
+.lp-modal .auth-card .brand-large > .logo-mark { width: 36px; height: 36px; }
+.lp-modal .auth-card .brand-large { gap: 8px; padding-right: 38px; }
+.lp-modal .auth-card .brand-large-name { font-size: 26px; }
+.lp-modal .auth-card .brand-large-tag { font-size: 12px; }
+.lp-modal .auth-card .input { min-height: 46px; }
+.lp-modal .auth-card .btn-lg { min-height: 48px; }
 
 @media (max-width: 860px) {
   .auth-card { padding: 24px 20px; }

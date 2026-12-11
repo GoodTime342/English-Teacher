@@ -6,7 +6,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(detect)
 
   useEffect(() => {
-    document.documentElement.lang = lang // also switches the font stack in CSS
+    document.documentElement.lang = lang
   }, [lang])
 
   const setLang = useCallback((l: Lang) => {

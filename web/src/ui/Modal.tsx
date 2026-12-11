@@ -1,26 +1,29 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useLatest } from './hooks'
 import { useI18n } from '../i18n'
 
 const open: symbol[] = [] // the pop-ups showing, the last one on top: Escape closes only that one
+let pageOverflow = ''
 
 /** A pop-up over the page: closes with Escape, the close button or a click on the dim area; keeps the page from scrolling behind. */
 export default function Modal({ title, onClose, children, width = 560 }: { title: string; onClose: () => void; children: ReactNode; width?: number }) {
   const { t } = useI18n()
   const close = useRef<HTMLButtonElement>(null)
   const latest = useLatest(onClose)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const me = Symbol()
     open.push(me)
+    if (open.length === 1) {
+      pageOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    }
     const onKey = (ev: KeyboardEvent) => ev.code === 'Escape' && open[open.length - 1] === me && latest.current()
     window.addEventListener('keydown', onKey)
-    const was = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    close.current?.focus()
+    close.current?.focus({ preventScroll: true })
     return () => {
       open.splice(open.indexOf(me), 1)
       window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = was
+      if (open.length === 0) document.body.style.overflow = pageOverflow
     }
   }, [latest])
   return (

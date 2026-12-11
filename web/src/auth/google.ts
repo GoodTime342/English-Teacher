@@ -3,7 +3,7 @@
 export type GoogleCredential = { credential: string }
 type Id = {
   initialize(config: { client_id: string; nonce?: string; callback: (r: GoogleCredential) => void; ux_mode?: 'popup'; auto_select?: boolean; itp_support?: boolean }): void
-  renderButton(parent: HTMLElement, options: { type?: 'standard'; theme?: 'outline' | 'filled_black'; size?: 'large'; text?: 'continue_with'; shape?: 'pill'; width?: number; locale?: string }): void
+  renderButton(parent: HTMLElement, options: { type?: 'standard'; theme?: 'outline' | 'filled_black'; size?: 'large'; text?: 'continue_with' | 'signin_with'; shape?: 'pill'; width?: number; locale?: string }): void
   disableAutoSelect(): void
 }
 declare global {

@@ -3,7 +3,7 @@
 .ob-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .ob-head { display: flex; align-items: center; gap: 14px; }
 .ob-back, .ob-back-gap { width: 44px; height: 44px; flex: none; }
-.ob-back { border: 0; border-radius: 50%; background: var(--color-surface); color: var(--color-text); display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 2px rgba(46, 43, 37, .08); }
+.ob-back { border: 0; border-radius: 50%; background: var(--color-surface); color: var(--color-text); display: grid; place-items: center; cursor: pointer; box-shadow: var(--shadow-sm); }
 .ob-back i { font-size: 20px; }
 .ob-back:hover { background: color-mix(in srgb, var(--color-text) 6%, var(--color-surface)); }
 .ob-bar { flex: 1; display: grid; gap: 6px; }
@@ -12,7 +12,7 @@
 .ob-count { font-size: 14px; color: var(--color-muted); white-space: nowrap; }
 
 .ob-step { display: flex; flex-direction: column; gap: 16px; }
-.ob-title { margin: 0; font-size: 36px; line-height: 1.1; }
+.ob-title { margin: 0; font: 600 clamp(30px, 4.4vw, 50px)/1.04 var(--font-display); letter-spacing: -.035em; }
 .ob-sub { margin: 0; color: var(--color-text-2); line-height: 1.5; }
 .ob-field > label { font-size: 15px; font-weight: 600; color: var(--color-text-2); margin-bottom: 8px; }
 .ob-field .input { min-height: 56px; font-size: 17px; padding-inline: 20px; max-width: 360px; background: var(--color-surface); border-color: transparent; }
@@ -24,7 +24,7 @@
 
 /* goals: two columns of cards, a ring and a tint when picked */
 .goal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.goal-card { min-height: 76px; padding: 14px 16px; border: 0; border-radius: 20px; background: var(--color-surface); color: var(--color-text); display: flex; align-items: center; gap: 12px; text-align: left; font: inherit; cursor: pointer; box-shadow: 0 1px 2px rgba(46, 43, 37, .08); transition: background .15s, box-shadow .15s; }
+.goal-card { min-height: 76px; padding: 14px 16px; border: 0; border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); display: flex; align-items: center; gap: 12px; text-align: left; font: inherit; cursor: pointer; box-shadow: var(--shadow-sm); transition: background .15s, box-shadow .15s; }
 .goal-card:hover { background: color-mix(in srgb, var(--color-accent) 5%, var(--color-surface)); }
 .goal-card[aria-pressed='true'] { background: var(--color-accent-tint); box-shadow: inset 0 0 0 2.5px var(--color-accent); }
 .goal-card-icon { font-size: 24px; color: var(--color-accent-ink); flex: none; }
@@ -39,12 +39,12 @@
 /* the level test */
 .ob-q { margin: 0; font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: 30px; line-height: 1.2; }
 .ob-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
-.ob-opt { min-height: 64px; padding: 12px 18px; border: 0; border-radius: 20px; background: var(--color-surface); color: var(--color-text); font: 600 17px var(--font-body); text-align: center; cursor: pointer; box-shadow: 0 1px 2px rgba(46, 43, 37, .08); transition: background .15s, box-shadow .15s; }
+.ob-opt { min-height: 64px; padding: 12px 18px; border: 0; border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); font: 600 17px var(--font-body); text-align: center; cursor: pointer; box-shadow: var(--shadow-sm); transition: background .15s, box-shadow .15s; }
 .ob-opt:hover:not(:disabled) { background: var(--color-accent-tint); box-shadow: inset 0 0 0 2.5px var(--color-accent); }
 .ob-opt:disabled { opacity: .6; cursor: default; }
 
 /* the result */
-.ob-result { padding: 36px 32px; border-radius: 32px; background: var(--color-surface); box-shadow: 0 16px 40px rgba(46, 43, 37, .12); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.ob-result { padding: 36px 32px; border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .ob-level { font-family: var(--font-heading); font-size: 88px; line-height: 1; color: var(--color-accent); }
 .ob-level-name { font-size: 20px; }
 .ob-result .ob-sub { max-width: 460px; }

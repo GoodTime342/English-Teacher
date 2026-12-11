@@ -1,4 +1,4 @@
-/** A pill-shaped single-choice control (used for language, pace and daily goal). */
+/** A segmented single-choice control (used for language, pace and daily goal). */
 export default function Segmented<T extends string | number>({ options, value, onChange, label, wrap }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string; wrap?: boolean }) {
   return (
     <div className={wrap ? 'seg seg-wrap' : 'seg'} role="group" aria-label={label}>

@@ -1,3 +1,4 @@
+import FeatureHeading from '../ui/FeatureHeading'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Backend } from '../backend'
 import CoachModal from './CoachModal'
@@ -37,10 +38,10 @@ export default function Pronunciation({ backend, sub, onSub }: { backend: Backen
 
   return (
     <div data-pronunciation style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <header className="page-head">
+      <FeatureHeading icon="waveform" tone="lilac">
         <div className="kicker">{t('nav.speak')} · {t('pron.kicker')}</div>
         <h1>{t('pron.title')}</h1>
-      </header>
+      </FeatureHeading>
       <Summary progress={progress.data} />
       <div role="group" aria-label={t('pron.title')} className="pills">
         {([['mine', 'pron.tabMine'], ['sounds', 'pron.tabSounds'], ['basic', 'pron.tabBasic'], ['text', 'pron.tabText']] as const).map(([v, k]) => (

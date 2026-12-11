@@ -4,6 +4,7 @@ import { useLoad } from '../ui/hooks'
 import { lookOfPack, suggestedPacks } from './packGroups'
 import { byLevel } from './reviewQueue'
 import type { VocabWord } from '../types'
+import cardsPhoto from '../assets/vocabulary-cards.webp'
 
 export type VocabView = 'home' | 'learn' | 'cards' | 'quiz' | 'list' | 'plan' | 'sets' | 'settings'
 
@@ -26,27 +27,30 @@ export default function VocabHome({ backend, words, due, session, waiting, onRev
   return (
     <div data-vocab-home style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-        {next === 'none' ? (
-          <section className="card elev-sm empty" data-vh-next="none" style={{ flex: '3 1 380px', padding: 28 }}>
-            <i className="ph ph-check-circle" />
-            <div data-vh-none style={{ fontSize: 17, color: 'var(--color-text)' }}>{t('vh.none')}</div>
-            <button type="button" className="btn btn-primary" onClick={() => onPack(null)}><i className="ph ph-stack" />{t('vh.addFromSet')}</button>
-          </section>
-        ) : (
-          <section className="due-hero" data-vh-next={next} aria-label={t(next === 'learn' ? 'vh.newWords' : 'vh.due')}>
-            <div style={{ flex: '1 1 220px' }}>
-              <div className="kicker" style={{ color: 'inherit', opacity: 0.85 }}>{t(next === 'learn' ? 'vh.readyLearn' : 'vh.dueToday')}</div>
-              <div className="due-big" data-vh-due-count={due} data-vh-new-count={waiting}>{big.toLocaleString()}</div>
-              <div style={{ fontWeight: 700, fontSize: 17, marginTop: 4 }}>{t(next === 'learn' ? 'vh.newWords' : 'vh.due')}</div>
-              {next === 'review' && <div style={{ opacity: 0.88, marginTop: 6 }}>{t('vh.session', { n: session })}</div>}
-            </div>
-            {next === 'review' ? (
-              <button type="button" className="btn btn-lg due-btn" data-vh-review disabled={session === 0} onClick={onReview}><i className="ph ph-play" />{t('vh.reviewNow')}</button>
+        <section className={next === 'none' ? 'vocab-hero' : 'due-hero vocab-hero'} data-vh-next={next} aria-label={t(next === 'learn' ? 'vh.newWords' : next === 'review' ? 'vh.due' : 'vocab.title')}>
+          <div className="vocab-hero-copy">
+            {next === 'none' ? (
+              <>
+                <i className="ph ph-check-circle" aria-hidden />
+                <div data-vh-none className="vocab-hero-label">{t('vh.none')}</div>
+                <button type="button" className="btn btn-primary" onClick={() => onPack(null)}><i className="ph ph-stack" />{t('vh.addFromSet')}</button>
+              </>
             ) : (
-              <button type="button" className="btn btn-lg due-btn" data-vh-learn onClick={() => onOpen('learn')}><i className="ph ph-target" />{t('vh.learnNow')}</button>
+              <>
+                <div className="kicker">{t(next === 'learn' ? 'vh.readyLearn' : 'vh.dueToday')}</div>
+                <div className="due-big" data-vh-due-count={due} data-vh-new-count={waiting}>{big.toLocaleString()}</div>
+                <div className="vocab-hero-label">{t(next === 'learn' ? 'vh.newWords' : 'vh.due')}</div>
+                {next === 'review' && <div>{t('vh.session', { n: session })}</div>}
+                {next === 'review' ? (
+                  <button type="button" className="btn btn-primary" data-vh-review disabled={session === 0} onClick={onReview}><i className="ph ph-play" />{t('vh.reviewNow')}</button>
+                ) : (
+                  <button type="button" className="btn btn-primary" data-vh-learn onClick={() => onOpen('learn')}><i className="ph ph-target" />{t('vh.learnNow')}</button>
+                )}
+              </>
             )}
-          </section>
-        )}
+          </div>
+          <img src={cardsPhoto} className="vocab-hero-photo" alt="" width="900" height="600" loading="lazy" />
+        </section>
         {next === 'review' && waiting > 0 && (
           <section className="card elev-sm" style={{ flex: '2 1 260px', padding: 24, gap: 8, justifyContent: 'space-between' }}>
             <div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Backend } from '../backend'
 import { apiErrorCode } from '../vocab/wordForm'
 import { Pending } from '../ui/Pending'
+import FeatureHeading from '../ui/FeatureHeading'
 import { useLoad } from '../ui/hooks'
 import { returnedOrder, vnd } from './billingUi'
 import UsageBars from './UsageBars'
@@ -80,11 +81,11 @@ export default function Billing({ backend }: { backend: Backend }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }} data-billing>
-      <header className="page-head">
+      <FeatureHeading icon="crown" tone="mint">
         <div className="kicker">{t('bill.kicker')}</div>
         <h1>{t('bill.title')}</h1>
         <p>{t('bill.sub')}</p>
-      </header>
+      </FeatureHeading>
 
       {back && (
         <div className="card elev-sm" role="status" data-billing-result style={{ padding: 16, gap: 8 }}>

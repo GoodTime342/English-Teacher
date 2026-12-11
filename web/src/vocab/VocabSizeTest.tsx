@@ -193,7 +193,7 @@ export default function VocabTest({ backend, go }: { backend: Backend; go: (to: 
 
   return (
     <div data-vt-intro className="vt">
-      <header className="page-head">
+      <header className="page-head vt-intro-head">
         <div className="kicker">{t('vt2.kicker')}</div>
         <h1>{t('vtest.title')}</h1>
         <p>{t('vtest.intro')}</p>

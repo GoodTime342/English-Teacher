@@ -1,27 +1,34 @@
-/* Dark theme: warm browns in place of the cream, the same terracotta accent. Applied by data-theme="dark" on <html>
-   (see theme.ts). The colours were checked for contrast (every text pair is at least 4.5:1). */
+/* Dark palette. The shell uses the same light-to-dark ramps for legacy components. */
 :root[data-theme='light'] { color-scheme: light; }
 
 :root[data-theme='dark'] {
   color-scheme: dark; /* native inputs, selects and scrollbars follow */
-  --color-bg: #1c1713;
-  --color-surface: #2a231d;
-  --color-sunk: #352c24;
-  --color-panel: #241e19;
-  --color-text: #f1e8da;
-  --color-text-2: #d8ccb9;
-  --color-muted: #b0a38e;
-  --color-accent: #e08a4e;
-  --color-on-accent: #1c1713;
-  --color-accent-ink: #ffc299;
-  --color-accent-tint: #3b2414;
+  --tone-blue: #332e57;
+  --tone-blue-ink: #d8d1ff;
+  --tone-lilac: #413053;
+  --tone-lilac-ink: #ecdbff;
+  --tone-mint: #283c29;
+  --tone-mint-ink: #cee7bc;
+  --tone-peach: #4d2d2e;
+  --tone-peach-ink: #ffdbd0;
+  --color-bg: #1b1524;
+  --color-surface: #251c30;
+  --color-sunk: #352940;
+  --color-panel: #2e2339;
+  --color-text: #f6eef9;
+  --color-text-2: #ded1e5;
+  --color-muted: #c5b5d1;
+  --color-accent: #d4b8ff;
+  --color-on-accent: #1b1524;
+  --color-accent-ink: #e0cbff;
+  --color-accent-tint: #3f2b58;
   --color-accent-2: #8fb06a;
-  --color-divider: color-mix(in srgb, #f1e8da 14%, transparent);
+  --color-divider: color-mix(in srgb, #f6eef9 14%, transparent);
   --color-danger: #ee8a73;
   --color-ok: #8fb06a; --color-ok-tint: #26301b; --color-ok-ink: #cfe4b3;
   --color-warn: #e0b04e; --color-warn-tint: #3a2e14; --color-warn-ink: #f6dca0;
   --color-bad: #ee8a73; --color-bad-tint: #3d1f17; --color-bad-ink: #ffc9bb;
-  --color-ink: #3a3027; /* a step lighter than the page, so an ink panel still stands out */
+  --color-ink: #34224d; /* a step lighter than the page, so an ink panel still stands out */
 
   /* the sage ramp is used for "correct": a dark tint to sit on, and light text to read on it */
   --color-accent-2-100: #242e1a;
@@ -35,26 +42,26 @@
   --color-accent-2-900: #e8f3d8;
 
   /* Organic's own orientation (100 = background side, 900 = text side), used by the login and onboarding screens */
-  --color-neutral-100: #2a241d;
-  --color-neutral-200: #3a3228;
-  --color-neutral-300: #5a5044;
-  --color-neutral-400: #7c705f;
-  --color-neutral-500: #968a77;
-  --color-neutral-600: #b0a38e;
-  --color-neutral-700: #cbbfab;
-  --color-neutral-800: #e3d9c8;
-  --color-neutral-900: #f1e8da;
-  --color-accent-100: #3b2414;
-  --color-accent-200: #5e3a1c;
-  --color-accent-300: #a8622b;
-  --color-accent-400: #eb9a62;
-  --color-accent-500: #e08a4e;
-  --color-accent-600: #f5a66d;
-  --color-accent-700: #ffc299;
-  --color-accent-800: #ffd9bd;
-  --color-accent-900: #ffe8d6;
+  --color-neutral-100: #251c30;
+  --color-neutral-200: #352940;
+  --color-neutral-300: #51425f;
+  --color-neutral-400: #74637f;
+  --color-neutral-500: #9a88a6;
+  --color-neutral-600: #c5b5d1;
+  --color-neutral-700: #d2c2dc;
+  --color-neutral-800: #eee2f3;
+  --color-neutral-900: #f6eef9;
+  --color-accent-100: #3f2b58;
+  --color-accent-200: #523872;
+  --color-accent-300: #7658a5;
+  --color-accent-400: #d9c1fd;
+  --color-accent-500: #d4b8ff;
+  --color-accent-600: #d9befd;
+  --color-accent-700: #e0cbff;
+  --color-accent-800: #e9daf9;
+  --color-accent-900: #f3e9fc;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-sm: inset 0 0 0 1px var(--color-divider);
   --shadow-md: 0 3px 10px rgba(0, 0, 0, 0.5);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
 }
@@ -62,25 +69,25 @@
 /* The screens read the neutral and accent ramps as 100 = darkest ... 900 = lightest (the light theme reverses Organic's ramps
    to get that), so the dark theme sets them directly instead of reversing. */
 :root[data-theme='dark'] .theme-root > .shell {
-  --color-neutral-100: #f1e8da; /* switch knob */
-  --color-neutral-200: #e3d9c8;
-  --color-neutral-300: #cbbfab; /* menu text */
-  --color-neutral-400: #b0a38e; /* secondary text */
-  --color-neutral-500: #968a77;
-  --color-neutral-600: #7c705f;
-  --color-neutral-700: #5a5044; /* switch, off */
-  --color-neutral-800: #3a3228; /* tracks, chat bubbles, empty calendar days */
-  --color-neutral-900: #2a241d;
+  --color-neutral-100: #f6eef9; /* switch knob */
+  --color-neutral-200: #eee2f3;
+  --color-neutral-300: #d2c2dc; /* menu text */
+  --color-neutral-400: #c5b5d1; /* secondary text */
+  --color-neutral-500: #9a88a6;
+  --color-neutral-600: #74637f;
+  --color-neutral-700: #51425f; /* switch, off */
+  --color-neutral-800: #352940; /* tracks, chat bubbles, empty calendar days */
+  --color-neutral-900: #251c30;
 
-  --color-accent-100: #4d2d17; /* chips */
-  --color-accent-200: #ffd9bd;
-  --color-accent-300: #ffc299;
-  --color-accent-400: #f5a66d;
-  --color-accent-500: #e08a4e;
-  --color-accent-600: #eb9a62; /* button hover */
-  --color-accent-700: #a8622b;
-  --color-accent-800: #5e3a1c; /* your chat bubble, avatars */
-  --color-accent-900: #3b2414; /* tints, card gradients */
+  --color-accent-100: #4b3567; /* chips */
+  --color-accent-200: #e9daf9;
+  --color-accent-300: #e0cbff;
+  --color-accent-400: #d9befd;
+  --color-accent-500: #d4b8ff;
+  --color-accent-600: #d9c1fd; /* button hover */
+  --color-accent-700: #7658a5;
+  --color-accent-800: #523872; /* your chat bubble, avatars */
+  --color-accent-900: #3f2b58; /* tints, card gradients */
 }
 
 /* Two places where a token is both a background and a text colour in the screens, so dark needs its own text colour. */

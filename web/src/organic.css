@@ -1,61 +1,59 @@
-/* Organic design system (from the Talkwise Claude Design project): tokens and component classes. */
-@import url('https://fonts.googleapis.com/css2?family=Caprasimo:wght@400&family=Figtree:wght@400;500;600;700&display=swap');
-/* Caprasimo and Figtree have no Vietnamese glyphs; these two do, and are used when the page language is vi: Fraunces 900 is the nearest to Caprasimo and Nunito Sans to Figtree (same weight, width and line breaks). */
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@800;900&family=Nunito+Sans:wght@400;500;600;700&display=swap'); /* 500: titles of pop-ups and the menu */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@500&family=JetBrains+Mono:wght@400;500&display=swap'); /* the Stratosphere theme (theme-stratosphere.css): Inter Tight headings, Inter text, JetBrains Mono readouts; all three have Vietnamese */
+/* Shared palette, type and controls. Both typefaces cover English and Vietnamese. */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600&family=Inter+Tight:wght@500&family=JetBrains+Mono:wght@400;500&display=swap');
 
 :root {
-  --color-bg: #f5ead8;
-  --color-surface: #fdf8f0; /* cards sit lighter than the page */
-  --color-sunk: #efe3cf; /* chips, tracks, the well of a segmented control */
-  --color-panel: #f7eee1; /* a panel inside a card */
-  --color-text: #201e1d;
-  --color-text-2: #474238; /* secondary text */
-  --color-muted: #6b6257; /* captions and meta: 4.9:1 on the page */
-  --color-accent: #a65524; /* buttons and links: white text on it is 5.3:1 */
+  scrollbar-gutter: stable; /* Modal scroll locks keep both the page width and viewport-relative spacing steady. */
+  --color-bg: #f5eee3;
+  --color-surface: #fffbf5;
+  --color-sunk: #eee8f0; /* chips, tracks, the well of a segmented control */
+  --color-panel: #f5f0f5; /* a panel inside a card */
+  --color-text: #261d33;
+  --color-text-2: #51445d; /* secondary text */
+  --color-muted: #62556b;
+  --color-accent: #55339a;
   --color-on-accent: #ffffff;
-  --color-accent-ink: #8c491a; /* accent as text */
-  --color-accent-tint: #fbe3d2;
-  --color-accent-2: #7a8a5e;
-  --color-divider: color-mix(in srgb, #201e1d 12%, transparent);
-  --color-danger: #a8361f;
+  --color-accent-ink: #50318a; /* accent as text */
+  --color-accent-tint: #eee6fb;
+  --color-accent-2: #347261;
+  --color-divider: #e2d9e4;
+  --color-danger: #ab392f;
   /* status: a strong colour, a tint to sit on, and text to read on the tint */
   --color-ok: #3f6b2a; --color-ok-tint: #e6efd6; --color-ok-ink: #2a3d1c;
   --color-warn: #94650c; --color-warn-tint: #fbebc8; --color-warn-ink: #4a3300;
   --color-bad: #a8361f; --color-bad-tint: #f8ddd5; --color-bad-ink: #7a2a17;
   /* "ink" panels: the dark blocks that stay dark in both themes (the banner of the next thing to do, the Premium card, the landing's closing
      call), and what sits on them */
-  --color-ink: #201e1d;
-  --color-ink-face: #3a332c; /* a square inside an ink panel */
-  --color-on-ink: #fff7ea;
-  --color-on-ink-2: #f1e8da; /* list text */
-  --color-on-ink-3: #cbbfab; /* small print */
-  --color-ink-accent: #e08a4e; /* a button or badge on ink */
-  --color-ink-accent-hover: #eb9a62;
-  --color-ink-ok: #8fb06a; /* ticks on ink */
+  --color-ink: #2c1c45;
+  --color-ink-face: #4e356b; /* a square inside an ink panel */
+  --color-on-ink: #fffefa;
+  --color-on-ink-2: #f1e9ff; /* list text */
+  --color-on-ink-3: #e4d6f5; /* small print */
+  --color-ink-accent: #e8f4a5; /* a button or badge on ink */
+  --color-ink-accent-hover: #f0fac9;
+  --color-ink-ok: #b6e5ca; /* ticks on ink */
   /* two more hues for the level bands (B2 blue, C1/C2 violet) */
   --color-level-blue: #7c9cc0;
   --color-level-violet: #a888b8;
 
-  --color-neutral-100: #f9f4ed;
-  --color-neutral-200: #eee7db;
-  --color-neutral-300: #dcd3c4;
-  --color-neutral-400: #c0b6a5;
-  --color-neutral-500: #a19786;
-  --color-neutral-600: #6b6257;
-  --color-neutral-700: #645c50;
-  --color-neutral-800: #474238;
-  --color-neutral-900: #2e2b25;
+  --color-neutral-100: #fffefa;
+  --color-neutral-200: #eee8f0;
+  --color-neutral-300: #e2d9e4;
+  --color-neutral-400: #cec1d1;
+  --color-neutral-500: #96879c;
+  --color-neutral-600: #685a72;
+  --color-neutral-700: #55465e;
+  --color-neutral-800: #43364d;
+  --color-neutral-900: #30263a;
 
-  --color-accent-100: #fff2eb;
-  --color-accent-200: #ffe1d0;
-  --color-accent-300: #ffc6a5;
-  --color-accent-400: #f6a06b;
-  --color-accent-500: #d67f48;
-  --color-accent-600: #b2622d;
-  --color-accent-700: #8c491a;
-  --color-accent-800: #643312;
-  --color-accent-900: #402310;
+  --color-accent-100: #f1eafb;
+  --color-accent-200: #e9dcf8;
+  --color-accent-300: #dac3f0;
+  --color-accent-400: #bd9bdf;
+  --color-accent-500: #9b75ce;
+  --color-accent-600: #7650b6;
+  --color-accent-700: #55358e;
+  --color-accent-800: #40296d;
+  --color-accent-900: #342252;
 
   --color-accent-2-100: #f0fae1;
   --color-accent-2-200: #e1eecc;
@@ -67,28 +65,39 @@
   --color-accent-2-800: #3d472b;
   --color-accent-2-900: #272e1b;
 
-  --font-heading: "Caprasimo", system-ui, sans-serif;
-  --font-heading-weight: 400;
-  --font-body: "Figtree", system-ui, sans-serif;
+  --font-heading: "Manrope", system-ui, sans-serif;
+  --font-display: "Source Serif 4", Georgia, serif;
+  --font-reading: var(--font-display);
+  --font-heading-weight: 800;
+  --font-body: "Manrope", system-ui, sans-serif;
 
-  --space-1: 4.4px;
-  --space-2: 8.8px;
-  --space-3: 13.2px;
-  --space-4: 17.6px;
-  --space-6: 26.4px;
-  --space-8: 35.2px;
+  --tone-blue: #e8e9fb;
+  --tone-blue-ink: #423e89;
+  --tone-lilac: #efe4f9;
+  --tone-lilac-ink: #59318d;
+  --tone-mint: #e6efd8;
+  --tone-mint-ink: #384e24;
+  --tone-peach: #fce6de;
+  --tone-peach-ink: #853a27;
 
-  --radius-sm: 8px;
-  --radius-md: 16px;
-  --radius-lg: 28px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
 
-  --shadow-sm: 0 1px 2px rgba(46, 43, 37, .05), 0 4px 14px rgba(46, 43, 37, .06);
-  --shadow-md: 0 2px 4px rgba(46, 43, 37, .05), 0 12px 32px rgba(46, 43, 37, .10);
-  --shadow-lg: 0 24px 60px rgba(46, 43, 37, .16);
+  --radius-sm: 9px;
+  --radius-md: 14px;
+  --radius-lg: 24px;
+
+  --shadow-sm: inset 0 0 0 1px var(--color-divider);
+  --shadow-md: 0 12px 36px rgba(44, 28, 69, .12);
+  --shadow-lg: 0 24px 68px rgba(44, 28, 69, .21);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); font-size: 15px; line-height: 1.55; font-weight: 400; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); font-size: 15px; line-height: 1.6; font-weight: 400; }
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading); font-weight: var(--font-heading-weight);
   line-height: 1.12; letter-spacing: -0.015em; margin: 0 0 var(--space-2);
@@ -111,7 +120,7 @@ button { font-family: inherit; }
   font-family: var(--font-body); font-weight: 700;
   font-size: 15px; line-height: 1.2; color: var(--color-text);
   background: transparent; border: 1px solid transparent;
-  min-height: 44px; padding: 0 20px;
+  min-height: 44px; padding: 0 16px;
   border-radius: var(--radius-md);
   transition: background .15s, box-shadow .15s, transform .1s;
 }
@@ -122,7 +131,7 @@ button { font-family: inherit; }
 .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 86%, var(--color-text)); }
 .btn-primary:active:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 76%, var(--color-text)); }
 .btn-lg { min-height: 56px; padding: 0 28px; font-size: 17px; }
-.btn-secondary { background: var(--color-sunk); }
+.btn-secondary { background: var(--color-surface); border-color: var(--color-divider); }
 .btn-secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--color-text) 10%, var(--color-sunk)); }
 .btn-secondary:active:not(:disabled) { background: color-mix(in srgb, var(--color-text) 16%, var(--color-sunk)); }
 .btn-ghost { color: var(--color-accent-ink); padding-inline: 12px; }
@@ -144,13 +153,13 @@ button { font-family: inherit; }
 .input:focus-visible { border-color: var(--color-accent); outline-offset: 0; }
 .input:disabled { opacity: 0.5; }
 .seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--color-sunk); border-radius: var(--radius-md); }
-.seg-opt { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--color-text-2); font: 700 14px var(--font-body); cursor: pointer; white-space: nowrap; }
+.seg-opt { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-2); font: 700 14px var(--font-body); cursor: pointer; white-space: nowrap; }
 .seg-opt:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-surface) 50%, transparent); }
-.seg-opt[aria-pressed='true'], .seg-opt[aria-checked='true'] { background: var(--color-surface); color: var(--color-accent-ink); box-shadow: 0 1px 3px rgba(46, 43, 37, .12); }
+.seg-opt[aria-pressed='true'], .seg-opt[aria-checked='true'] { background: var(--color-surface); color: var(--color-accent-ink); box-shadow: inset 0 0 0 1px var(--color-divider); }
 
 .card {
   display: flex; flex-direction: column; gap: var(--space-2);
-  padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface);
+  padding: var(--space-3); border-radius: var(--radius-lg); background: var(--color-surface);
 }
 .card-kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-accent-ink); }
 .card-title { font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: 17px; line-height: 1.2; }
@@ -176,10 +185,8 @@ button { font-family: inherit; }
 .table td { padding: var(--space-2); border-bottom: 1px solid color-mix(in srgb, var(--color-text) 8%, transparent); }
 .table tbody tr:hover { background: color-mix(in srgb, var(--color-text) 4%, transparent); }
 
-/* rounded frame: everything softens, small controls go pill */
-.card, .dialog { border-radius: calc(var(--radius-lg) * 1.15); }
-.btn, .tag, .seg, .input { border-radius: 999px; }
+.dialog { border-radius: var(--radius-lg); }
 .input { padding-inline: 14px; }
 
-/* A drop-down with its arrow drawn here, so it sits well inside the rounded border instead of against it. */
+/* Keep native select behavior while aligning the chevron with other fields. */
 select.input { appearance: none; -webkit-appearance: none; padding-right: 38px; background-repeat: no-repeat; background-position: right 16px center; background-size: 12px 8px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%238a7f72' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); }

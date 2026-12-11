@@ -1,3 +1,4 @@
+import FeatureHeading from '../ui/FeatureHeading'
 import { useCallback, useEffect, useState } from 'react'
 import type { Backend } from '../backend'
 import { shortAgo } from './highlight'
@@ -56,12 +57,12 @@ export default function News({ backend, user, open, setOpen, onSetting, onAddOwn
 
   return (
     <div data-news style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <header className="page-head">
+      <FeatureHeading icon="newspaper" tone="peach">
         <div className="kicker">{t('news.kicker')}</div>
         <h1>{t('news.title')}</h1>
-      </header>
+      </FeatureHeading>
 
-      <div className="card elev-sm" style={{ padding: 20, gap: 14 }}>
+      <div className="card elev-sm news-filters">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ fontSize: 14, fontWeight: 700 }}>{t('news.myTopics')} <span className="card-meta">{mine.length ? '' : t('news.allTopics')}</span></div>
           <div role="group" aria-label={t('news.myTopics')} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -96,21 +97,21 @@ export default function News({ backend, user, open, setOpen, onSetting, onAddOwn
       {items && items.length === 0 && (
         <div data-news-empty className="card empty empty-center"><i className="ph ph-newspaper" />{refreshing ? t('news.gathering') : mine.length || levels.length || maxMinutes ? t('news.nothing') : t('news.none')}{(mine.length > 0 || levels.length > 0 || maxMinutes > 0) && <button type="button" className="btn btn-secondary" onClick={() => (onSetting({ news_topics: [] }), setLevels([]), setMaxMinutes(0))}>{t('news.clearFilters')}</button>}</div>
       )}
-      <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+      <div className="news-grid">
         {items?.map((a) => (
-          <button key={a.id} type="button" className="card elev-sm news-card" data-article={a.id} data-kind={a.kind} onClick={() => setOpen(a.id)} style={{ padding: 0, textAlign: 'left', gap: 0, overflow: 'hidden', cursor: 'pointer', border: 0, color: 'inherit', justifyContent: 'flex-start' }}>
-            {a.image && <img src={a.image} alt="" loading="lazy" referrerPolicy="no-referrer" style={{ width: '100%', height: 150, objectFit: 'cover' }} />}
-            <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button key={a.id} type="button" className="card elev-sm news-card" data-article={a.id} data-kind={a.kind} onClick={() => setOpen(a.id)}>
+            {a.image && <img src={a.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="news-card-photo" />}
+            <span className="news-card-copy">
+              <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span className="lvl" data-card-level>{a.level}</span>
                 <span className="card-meta" data-card-minutes>{t('news.min', { n: a.minutes })}</span>
                 {a.new_words > 0 && <span className="tag tag-accent" data-card-new>{t('news.newWords', { n: a.new_words })}</span>}
                 {a.kind === 'brief' && !a.has_body && <span className="card-meta" data-card-brief>{t('news.brief')}</span>}
-              </div>
-              <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>{lang === 'vi' && a.title_vi ? a.title_vi : a.title}</div>
-              <div className="card-meta" style={{ lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.summary}</div>
-              <div className="card-meta" style={{ fontSize: 12 }}>{a.source_name} · {topicName(a.topic)} · {shortAgo(a.published_at, Date.now(), locale)}</div>
-            </div>
+              </span>
+              <span className="news-card-title">{lang === 'vi' && a.title_vi ? a.title_vi : a.title}</span>
+              <span className="card-meta" style={{ lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.summary}</span>
+              <span className="card-meta news-card-source">{a.source_name} · {topicName(a.topic)} · {shortAgo(a.published_at, Date.now(), locale)}</span>
+            </span>
           </button>
         ))}
       </div>

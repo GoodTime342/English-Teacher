@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { signOut, type SignIn } from './auth/auth'
 import GuestLogoutDialog from './auth/GuestLogoutDialog'
 import { detectBackend, type Backend } from './backend'
@@ -13,7 +13,7 @@ import SideMe from './shell/SideMe'
 import Segmented from './ui/Segmented'
 import Chat from './chat/Chat'
 import { config } from './config'
-import { Pending } from './ui/Pending'
+import { Loading, Pending } from './ui/Pending'
 import { Admin, ArenaPage, Billing, Board, Friends, LearningPath, News, Pronunciation, Shadowing, VocabSizeTest, prefetchScreens } from './shell/lazyScreens'
 import { setBuddyName } from './buddyState.ts'
 import { toApiLang, useI18n, type Key } from './i18n'
@@ -53,7 +53,8 @@ export default function App() {
   const [link, setLink] = useState(() => emailLinkOf(window.location.pathname, window.location.search)) // opened from a link in an email (see EmailLinkPage.tsx)
   const [screen, setScreenState] = useState<Screen>('onboard')
   const [sub, setSub] = useState<string | null>(null) // the part of the page that is in the address too (/vocabulary/words); a new page starts without one
-  const setScreen = useCallback((s: Screen | ((cur: Screen) => Screen)) => (setSub(null), setScreenState(s)), [])
+  const [reviewNotice, setReviewNotice] = useState<Key | null>(null)
+  const setScreen = useCallback((s: Screen | ((cur: Screen) => Screen)) => (setReviewNotice(null), setSub(null), setScreenState(s)), [])
   const [newsId, setNewsId] = useState<number | null>(null) // the news article being read: part of the address (/news/42)
   const justSignedIn = useRef(false) // the learner has just signed in on the landing page: the app opens on the home page, not on the landing page again
   const firstUrl = useRef(true) // the first address written after loading replaces the entry the browser opened with
@@ -72,6 +73,19 @@ export default function App() {
   const [goalOnly, setGoalOnly] = useState(false) // a guest has just made an account: only the goal is asked (a guest is asked nothing)
   const [tour, setTour] = useState(false) // the guided tour: right after onboarding, and from Settings
   const [addReq, setAddReq] = useState<{ word: string; n: number } | null>(null) // a word to put in the add form on the Vocabulary page
+  const nav = useRef<HTMLElement>(null)
+  const [assistantHost, setAssistantHost] = useState<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const list = nav.current
+    const active = list?.querySelector<HTMLButtonElement>('[aria-current="page"]')
+    if (!list || !active || list.scrollWidth <= list.clientWidth) return
+    const bounds = list.getBoundingClientRect()
+    const item = active.getBoundingClientRect()
+    if (item.left < bounds.left || item.right > bounds.right) {
+      list.scrollLeft += item.left - bounds.left - (bounds.width - item.width) / 2
+    }
+  }, [screen, user?.settings.arena_on, user?.admin, lang])
 
   const signedInReady = !!user
   useEffect(() => { if (signedInReady) prefetchScreens(!!user?.admin) }, [signedInReady]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -110,6 +124,10 @@ export default function App() {
       })
       .catch((e) => setBootFail({ boot, session, msg: String(e.message ?? e) }))
   }, [boot, session, setScreen])
+
+  useLayoutEffect(() => {
+    if (!popped.current) window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [screen, newsId])
 
   // The address follows the page (each page is a step in the browser's history), and the back and forward buttons change the page.
   useEffect(() => {
@@ -217,74 +235,100 @@ export default function App() {
     const on = groupOf(screen)?.id === g.id && !(screen === 'billing' && g.id === 'settings' && !user.premium) // Premium has its own card in the menu
     return (
       <button key={g.id} type="button" className={on ? 'active' : ''} aria-current={on ? 'page' : undefined} aria-label={t(g.label as Key)} data-nav={g.id} onClick={() => (setAddReq(null), setNewsId(null), setScreen(((g.pages as string[]).includes(screen) ? screen : (lastIn.current[g.id] ?? g.pages[0])) as Screen))}>
-        <i className={`ph${on ? '-fill' : ''} ${g.icon}`} /><span className="nav-label">{t(g.label as Key)}</span>
-        {(g.id === 'settings' || g.id === 'vocab') && <span className="nav-short" aria-hidden>{t(g.id === 'settings' ? 'side.me' : 'side.words')}</span>}
+        <i className={`ph${on ? '-fill' : ''} ${g.icon}`} aria-hidden="true" /><span className="nav-label">{t(g.label as Key)}</span>
+        {g.id === 'vocab' && <span className="nav-short" aria-hidden>{t('side.words')}</span>}
       </button>
     )
   }
 
   return (
     <div className="theme-root">
-    <div className={`shell${screen === 'chat' ? ' in-chat' : ''}${focus ? ' focus' : ''}`}>
+    <div className={`shell${screen !== 'onboard' && !focus ? ' has-navigation' : ''}${screen === 'chat' ? ' in-chat' : ''}${focus ? ' focus' : ''}`}>
       {screen !== 'onboard' && !focus && (
-        <aside>
-          <Brand onClick={() => (screen === 'home' ? window.location.reload() : (setAddReq(null), setNewsId(null), setScreen('home')))} />
-          <nav className="side-main" aria-label={t('side.main')}>
-            {GROUPS.filter((g) => !FOOT.includes(g.id) && (g.id !== 'arena' || user.settings.arena_on)).map(navButton)}
-          </nav>
-          {!user.premium && (
-            <button type="button" className="side-premium" data-side-premium aria-current={screen === 'billing' ? 'page' : undefined} onClick={() => setScreen('billing')}>
-              <span className="side-premium-t"><i className="ph ph-crown" />{t('side.premium')}</span>
-              <span className="side-premium-s">{t('side.premiumSub')}</span>
-            </button>
-          )}
-          <div className="aside-foot">
-            <nav className="side-foot" aria-label={t('nav.settings')}>
-              {GROUPS.filter((g) => FOOT.includes(g.id) && (g.id !== 'admin' || user.admin)).map(navButton)}
-            </nav>
-            <SideMe backend={backend} user={user} onOpen={() => setProfileOpen(true)} onLogout={requestLogout} />
+        <header className="site-header">
+          <a className="skip-link" href="#main-content">{t('common.skipToContent')}</a>
+          <div className="site-masthead">
+            <Brand onClick={() => (screen === 'home' ? window.location.reload() : (setAddReq(null), setNewsId(null), setScreen('home')))} />
+            <div className="site-account">
+              <SideMe backend={backend} user={user} onOpen={() => setProfileOpen(true)} onLogout={requestLogout} />
+            </div>
+            {screen !== 'chat' && (
+              <div className="workspace-tools">
+                <QuickActions backend={backend} user={user} demo={demo} assistantHost={assistantHost} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />
+                <TopBar backend={backend} premium={!!user.premium} arenaOn={!!user.settings.arena_on} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />
+              </div>
+            )}
           </div>
-        </aside>
+          <nav ref={nav} className="site-nav" aria-label={t('side.main')}>
+            <div className="site-nav-pages">
+              {GROUPS.filter((g) => !FOOT.includes(g.id) && (g.id !== 'arena' || user.settings.arena_on)).map(navButton)}
+            </div>
+            <div className="site-nav-footer">
+              {screen !== 'chat' && isMascot(user.settings.mascot) && <Buddy id={user.settings.mascot} settings={user.settings} />}
+              {!user.premium && (
+                <button type="button" className="side-premium" data-side-premium aria-current={screen === 'billing' ? 'page' : undefined} onClick={() => setScreen('billing')}>
+                  <span className="side-premium-t"><i className="ph ph-crown" aria-hidden />{t('side.premium')}</span>
+                  <span className="side-premium-s">{t('side.premiumSub')}</span>
+                </button>
+              )}
+              {GROUPS.filter((g) => FOOT.includes(g.id) && (g.id !== 'admin' || user.admin)).map(navButton)}
+            </div>
+          </nav>
+        </header>
       )}
-      <main>
-        {screen !== 'onboard' && screen !== 'chat' && !focus && <TopBar backend={backend} premium={!!user.premium} arenaOn={!!user.settings.arena_on} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />}
+      <main id="main-content" tabIndex={-1}>
+        {tabs.length > 0 && !focus && (
+          <div className="workspace-bar" data-page-tabs>
+            <Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} />
+          </div>
+        )}
         <VerifyBanner user={user} onUser={setUser} />
         <FreeLimitNotice onUpgrade={() => setScreen('billing')} />
-        {tabs.length > 0 && !focus && <div data-page-tabs style={{ marginBottom: 20 }}><Segmented label={t('nav.sections')} value={screen} onChange={(v) => setScreen(v as Screen)} options={tabs.map((x) => ({ value: x.page, label: t(x.label as Key) }))} /></div>}
-        {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} goalOnly={goalOnly} onDone={(u) => (setUser(u), setGoalOnly(false), setScreen('home'), setTour(!goalOnly))} />}
-        {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} goPage={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
-        {screen === 'path' && <Suspense fallback={null}><LearningPath backend={backend} user={user} onStart={start} go={setScreen} /></Suspense>}
-        {screen === 'scen' && <Scenarios backend={backend} onStart={start} />}
-        {screen === 'chat' && scenario && (
-          <Chat
-            key={scenario.id}
-            backend={backend}
-            scenario={scenario}
-            level={user.level}
-            pace={user.settings.pace}
-            demo={demo}
-            fixOn={user.settings.fix_on}
-            setFixOn={setFixOn}
-            onEnd={(r) => (setResult(r), setUser(r.user), setScreen('summary'))}
-            ageBand={user.age_band}
-            lastTeacher={user.persona_id}
-            onAgeBand={(band) => (setUser({ ...user, age_band: band }), backend.updateMe({ age_band: band }).then(setUser, () => undefined))}
-          />
-        )}
-        {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => setScreen('vocab')} />}
-        {screen === 'vocab' && <Vocab backend={backend} addWord={addReq} settings={user.settings} onSetting={patchSettings} sub={sub} onSub={setSub} />}
-        {screen === 'pron' && <Suspense fallback={null}><Pronunciation backend={backend} sub={sub} onSub={setSub} /></Suspense>}
-        {screen === 'shadow' && <Suspense fallback={null}><Shadowing backend={backend} sub={sub} onSub={setSub} /></Suspense>}
-        {screen === 'news' && <Suspense fallback={null}><News backend={backend} user={user} open={newsId} setOpen={setNewsId} onSetting={patchSettings} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} /></Suspense>}
-        {screen === 'progress' && <Progress backend={backend} />}
-        {screen === 'vtest' && <Suspense fallback={null}><VocabSizeTest backend={backend} go={setScreen} /></Suspense>}
-        {screen === 'arena' && user.settings.arena_on && <Suspense fallback={null}><ArenaPage backend={backend} sub={sub} onSub={setSub} go={setScreen} /></Suspense>}
-        {screen === 'board' && user.settings.arena_on && <Suspense fallback={null}><Board backend={backend} go={setScreen} /></Suspense>}
-        {screen === 'friends' && user.settings.arena_on && <Suspense fallback={null}><Friends backend={backend} sub={sub} onSub={setSub} openDuel={(id) => (setScreen('arena'), setSub(`duel/${id}`))} /></Suspense>}
-        {screen === 'billing' && <Suspense fallback={null}><Billing backend={backend} /></Suspense>}
-        {screen === 'admin' && user.admin && <Suspense fallback={null}><Admin backend={backend} sub={sub} onSub={setSub} /></Suspense>}
-        {screen === 'settings' && <Settings backend={backend} user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={onSignedIn} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={requestLogout} goBilling={() => setScreen('billing')} />}
+        <Suspense fallback={<Loading />}>
+          {screen === 'onboard' && <Onboarding backend={backend} user={user} defaultName={session.name} goalOnly={goalOnly} onDone={(u) => (setUser(u), setGoalOnly(false), setScreen('home'), setTour(!goalOnly))} />}
+          {screen === 'home' && <Home backend={backend} onStart={start} goScen={() => setScreen('scen')} goPath={() => setScreen('path')} go={setScreen} goPage={setScreen} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
+          {screen === 'path' && <LearningPath backend={backend} user={user} onStart={start} go={setScreen} />}
+          {screen === 'scen' && <Scenarios backend={backend} onStart={start} />}
+          {screen === 'chat' && scenario && (
+            <Chat
+              key={scenario.id}
+              backend={backend}
+              scenario={scenario}
+              level={user.level}
+              pace={user.settings.pace}
+              demo={demo}
+              fixOn={user.settings.fix_on}
+              setFixOn={setFixOn}
+              onEnd={(r) => (setResult(r), setUser(r.user), setScreen('summary'))}
+              ageBand={user.age_band}
+              lastTeacher={user.persona_id}
+              onAgeBand={(band) => (setUser({ ...user, age_band: band }), backend.updateMe({ age_band: band }).then(setUser, () => undefined))}
+            />
+          )}
+          {screen === 'summary' && result && <Summary backend={backend} result={result} goScen={() => setScreen('scen')} goHome={() => setScreen('home')} goVocab={() => {
+            setScreen('vocab')
+            setReviewNotice(backend.offline ? 'sum.demoNotSaved' : 'sum.added')
+          }} />}
+          {screen === 'vocab' && !focus && reviewNotice && (
+            <div className={`feedback review-added${backend.offline ? '' : ' ok'}`} role="status">
+              <i className={backend.offline ? 'ph ph-info' : 'ph ph-check-circle'} aria-hidden />{t(reviewNotice)}
+            </div>
+          )}
+          {screen === 'vocab' && <Vocab backend={backend} addWord={addReq} settings={user.settings} onSetting={patchSettings} sub={sub} onSub={setSub} />}
+          {screen === 'pron' && <Pronunciation backend={backend} sub={sub} onSub={setSub} />}
+          {screen === 'shadow' && <Shadowing backend={backend} sub={sub} onSub={setSub} />}
+          {screen === 'news' && <News backend={backend} user={user} open={newsId} setOpen={setNewsId} onSetting={patchSettings} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
+          {screen === 'progress' && <Progress backend={backend} />}
+          {screen === 'vtest' && <VocabSizeTest backend={backend} go={setScreen} />}
+          {screen === 'arena' && user.settings.arena_on && <ArenaPage backend={backend} sub={sub} onSub={setSub} go={setScreen} />}
+          {screen === 'board' && user.settings.arena_on && <Board backend={backend} go={setScreen} />}
+          {screen === 'friends' && user.settings.arena_on && <Friends backend={backend} sub={sub} onSub={setSub} openDuel={(id) => (setScreen('arena'), setSub(`duel/${id}`))} />}
+          {screen === 'billing' && <Billing backend={backend} />}
+          {screen === 'admin' && user.admin && <Admin backend={backend} sub={sub} onSub={setSub} />}
+          {screen === 'settings' && <Settings backend={backend} user={user} session={session} demo={demo} setDemo={setDemo} offline={backend.offline} onSetting={patchSettings} onOpenProfile={() => setProfileOpen(true)} onSignedIn={onSignedIn} replay={() => setScreen('onboard')} replayTour={() => setTour(true)} onLogout={requestLogout} goBilling={() => setScreen('billing')} />}
+        </Suspense>
       </main>
+      <div className="buddy-slot" ref={setAssistantHost} />
       {screen !== 'onboard' && <LevelUp backend={backend} screen={screen} />}
       {tour && screen !== 'onboard' && <GuideTour go={setScreen} onClose={() => setTour(false)} />}
       {guestLogout && <GuestLogoutDialog onClose={() => setGuestLogout(false)} onLogout={() => (setGuestLogout(false), void logout())} onSignedIn={onSignedIn} />}
@@ -298,9 +342,7 @@ export default function App() {
         )}
         <ProfileCard backend={backend} onPremium={() => (setProfileOpen(false), setScreen('billing'))} user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} />
       </Modal>}
-      {screen !== 'onboard' && screen !== 'chat' && !focus && isMascot(user.settings.mascot) && <Buddy id={user.settings.mascot} settings={user.settings} />}
       {screen !== 'onboard' && screen !== 'chat' && !focus && isMascot(user.settings.mascot) && <BuddyNudge backend={backend} buddy={user.settings.mascot} settings={user.settings} goto={setScreen} />}
-      {screen !== 'chat' && screen !== 'onboard' && !focus && <QuickActions backend={backend} user={user} demo={demo} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />}
     </div>
     </div>
   )
