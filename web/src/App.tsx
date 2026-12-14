@@ -249,15 +249,15 @@ export default function App() {
           <a className="skip-link" href="#main-content">{t('common.skipToContent')}</a>
           <div className="site-masthead">
             <Brand onClick={() => (screen === 'home' ? window.location.reload() : (setAddReq(null), setNewsId(null), setScreen('home')))} />
-            <div className="site-account">
-              <SideMe backend={backend} user={user} onOpen={() => setProfileOpen(true)} onLogout={requestLogout} />
-            </div>
             {screen !== 'chat' && (
               <div className="workspace-tools">
                 <QuickActions backend={backend} user={user} demo={demo} assistantHost={assistantHost} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />
                 <TopBar backend={backend} premium={!!user.premium} arenaOn={!!user.settings.arena_on} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />
               </div>
             )}
+            <div className="site-account">
+              <SideMe backend={backend} user={user} onOpen={() => setProfileOpen(true)} onLogout={requestLogout} />
+            </div>
           </div>
           <nav ref={nav} className="site-nav" aria-label={t('side.main')}>
             <div className="site-nav-pages">

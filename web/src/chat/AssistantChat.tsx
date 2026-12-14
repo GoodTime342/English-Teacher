@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNow } from '../ui/hooks'
 import { config } from '../config'
 import { speak, stopSpeaking } from '../audio/speech'
@@ -16,7 +16,7 @@ type Turn = { who: 'me' | 'ai'; text: string }
 
 /** Ask about an English word, grammar, how to say something, or just chat.
  *  The parent keeps the conversation when the panel is closed. */
-export default function AssistantChat({ backend, buddy, turns, setTurns, chatId, setChatId }: { backend: Backend; buddy: MascotId; turns: Turn[]; setTurns: (f: (t: Turn[]) => Turn[]) => void; chatId: string | null; setChatId: (id: string | null) => void }) {
+export default function AssistantChat({ backend, buddy, title, actions, turns, setTurns, chatId, setChatId }: { backend: Backend; buddy: MascotId; title: string; actions: ReactNode; turns: Turn[]; setTurns: (f: (t: Turn[]) => Turn[]) => void; chatId: string | null; setChatId: (id: string | null) => void }) {
   const now = useNow()
   const { t, locale } = useI18n()
   const [talking, setTalking] = useState(false) // her answer has just appeared
@@ -164,9 +164,18 @@ export default function AssistantChat({ backend, buddy, turns, setTurns, chatId,
     if (showHistory) closeHistory()
   }
 
+  const header = (
+    <header className="buddy-panel-head">
+      <span className="buddy-panel-avatar" aria-hidden><Mascot id={buddy} size={36} moving={talking} label="" /></span>
+      <h2 id="buddy-panel-title">{title}</h2>
+      <div className="buddy-panel-actions">{actions}</div>
+    </header>
+  )
+
   if (showHistory) {
     return (
       <div className="buddy-conversation" data-assistant data-asst-history>
+        {header}
         <div className="buddy-conversation-bar">
           <button autoFocus type="button" className="btn btn-ghost" data-asst-back onClick={closeHistory} style={{ padding: '2px 8px' }}><i className="ph ph-arrow-left" />{t('asst.back')}</button>
           <button type="button" className="btn btn-secondary" data-asst-new onClick={fresh} style={{ padding: '4px 10px' }}><i className="ph ph-plus" />{t('asst.new')}</button>
@@ -175,16 +184,16 @@ export default function AssistantChat({ backend, buddy, turns, setTurns, chatId,
           {history === null && <div className="card-meta">{t('common.loading')}</div>}
           {history?.length === 0 && <div data-asst-none className="card-meta">{t('asst.none')}</div>}
           {history?.map((c) => (
-          <div key={c.id} data-asst-chat={c.id} data-current={c.id === chatId} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <button type="button" className="btn btn-ghost" data-asst-open onClick={() => resume(c.id)} style={{ flex: 1, minWidth: 0, justifyContent: 'flex-start', textAlign: 'left', padding: '6px 8px', boxShadow: c.id === chatId ? 'inset 0 0 0 1.5px var(--color-accent)' : undefined }}>
-              <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, gap: 2 }}>
-                <span style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.title}</span>
-                <span className="card-meta" style={{ fontSize: 11 }}>{shortAgo(c.updated_at, now, locale)} · {t('asst.msgs', { n: c.messages })}</span>
-              </span>
-            </button>
-            <button type="button" className="btn btn-ghost" data-asst-delete aria-label={t('asst.delete')} title={t('asst.delete')} onClick={() => forget(c.id)} style={{ padding: 6 }}><i className="ph ph-trash" /></button>
-          </div>
-        ))}
+            <div key={c.id} data-asst-chat={c.id} data-current={c.id === chatId} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <button type="button" className="btn btn-ghost" data-asst-open onClick={() => resume(c.id)} style={{ flex: 1, minWidth: 0, justifyContent: 'flex-start', textAlign: 'left', padding: '6px 8px', boxShadow: c.id === chatId ? 'inset 0 0 0 1.5px var(--color-accent)' : undefined }}>
+                <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, gap: 2 }}>
+                  <span style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.title}</span>
+                  <span className="card-meta" style={{ fontSize: 11 }}>{shortAgo(c.updated_at, now, locale)} · {t('asst.msgs', { n: c.messages })}</span>
+                </span>
+              </button>
+              <button type="button" className="btn btn-ghost" data-asst-delete aria-label={t('asst.delete')} title={t('asst.delete')} onClick={() => forget(c.id)} style={{ padding: 6 }}><i className="ph ph-trash" /></button>
+            </div>
+          ))}
         </div>
       </div>
     )
@@ -192,8 +201,8 @@ export default function AssistantChat({ backend, buddy, turns, setTurns, chatId,
 
   return (
     <div className="buddy-conversation" data-assistant>
+      {header}
       <div className="buddy-conversation-bar">
-        <span className="buddy-conversation-mascot"><Mascot id={buddy} size={38} moving={talking} /></span>
         <button ref={historyTrigger} type="button" className="btn btn-ghost" data-asst-history-open onClick={openHistory} style={{ padding: '2px 8px', fontSize: 12 }}><i className="ph ph-clock-counter-clockwise" />{t('asst.history')}</button>
         {turns.length > 0 && <button type="button" className="btn btn-ghost" data-asst-new-chat onClick={fresh} style={{ padding: '2px 8px', fontSize: 12 }}><i className="ph ph-plus" />{t('asst.new')}</button>}
       </div>

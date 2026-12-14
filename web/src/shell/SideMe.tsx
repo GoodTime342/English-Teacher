@@ -4,7 +4,7 @@ import { useI18n } from '../i18n'
 import Avatar from '../profile/Avatar'
 import type { User, VocabProgress } from '../types'
 
-/** The learner at the foot of the side menu: picture, name, level and streak. Opens the profile; the button beside it logs out. */
+/** The masthead account controls show the learner's picture, name, level and streak. */
 export default function SideMe({ backend, user, onOpen, onLogout }: { backend: Backend; user: User; onOpen: () => void; onLogout: () => void }) {
   const { t } = useI18n()
   const [progress, setProgress] = useState<VocabProgress | null>(null)
@@ -19,7 +19,7 @@ export default function SideMe({ backend, user, onOpen, onLogout }: { backend: B
     <div className="me">
       <button type="button" className="me-open" data-me-open aria-label={t('prof.title')} title={t('prof.title')} onClick={onOpen}>
         <Avatar user={user} size={36} frame={user.settings.frame} />
-        <span style={{ flex: 1, minWidth: 0, textAlign: 'left', display: 'flex', flexDirection: 'column' }}>
+        <span className="me-details">
           <span className="me-name">{user.name || t('common.learner')}</span>
           <span className="me-sub" data-me-streak={streak}>
             {t('common.levelLabel', { level: user.level })}
@@ -28,7 +28,10 @@ export default function SideMe({ backend, user, onOpen, onLogout }: { backend: B
           </span>
         </span>
       </button>
-      <button type="button" className="btn btn-ghost me-out" onClick={onLogout} aria-label={t('common.logout')} title={t('common.logout')}><i className="ph ph-sign-out" /></button>
+      <button type="button" className="btn btn-primary me-out" onClick={onLogout} aria-label={t('common.logout')} title={t('common.logout')}>
+        <i className="ph ph-sign-out" aria-hidden="true" />
+        <span className="me-out-label">{t('common.logout')}</span>
+      </button>
     </div>
   )
 }

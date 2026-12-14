@@ -439,6 +439,7 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
     (resumedLines.current !== null && messages.length <= resumedLines.current && status === 'idle' && !ending ? t('chat.resumed') : '') ||
     (status === 'error' ? detail : status === 'connecting' ? t('chat.connecting') : ending ? t('chat.analysing') : talking || speaking === 'user' ? t('chat.listening') : speaking === 'bot' ? t('chat.speaking') : t('chat.idle', { level: scenario.level }))
   const bad = !!endError || status === 'error'
+  const statusIcon = bad ? 'ph-warning-circle' : status === 'connecting' ? 'ph-circle-notch' : 'ph-chat-circle-dots'
 
   return (
     <div className="chatgrid">
@@ -485,7 +486,10 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
           </button>
           <div className="chat-identity">
             <h1 className="chat-title">{shown.title}{tutor && teacherName && <span className="card-meta" style={{ display: 'inline', fontSize: 14 }}> · {t('chat.withTeacher', { name: teacherName })}</span>}</h1>
-            <div style={{ fontSize: 13, fontWeight: 600, color: bad ? 'var(--color-bad)' : 'var(--color-accent-ink)', display: 'flex', alignItems: 'center', gap: 6 }}>{live && <Logo size={16} animate={speaking !== null} />}{statusText}</div>
+            <div className="chat-status" data-status={bad ? 'error' : status} data-speaking={talking ? 'user' : speaking}>
+              {status === 'live' && !bad ? <Logo size={15} color="currentColor" animate={speaking !== null} /> : <i className={`ph ${statusIcon}`} aria-hidden />}
+              <span>{statusText}</span>
+            </div>
           </div>
           <div className="chat-head-actions">
             <button className="btn btn-ghost only-mobile" aria-label={t('chat.info')} aria-expanded={info} onClick={() => setInfo(!info)} style={{ padding: 8 }}><i className={`ph ${info ? 'ph-x' : 'ph-info'}`} style={{ fontSize: 22 }} /></button>
@@ -521,7 +525,7 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
               )}
               {m.fix && fixOn && (
                 <div className="fixbox">
-                  <div><s>{m.fix.wrong}</s> <i className="ph ph-arrow-right" />{' '}<b>{m.fix.right}</b></div>
+                  <div><s>{m.fix.wrong}</s> <i className="ph ph-arrow-right" aria-hidden />{' '}<b>{m.fix.right}</b></div>
                   {m.fix.why && <div style={{ fontSize: 13 }}>{m.fix.why}</div>}
                 </div>
               )}
@@ -531,7 +535,7 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
           {interim && <div style={{ alignSelf: 'flex-end' }} className="bubble interim">{interim}</div>}
         </div>
         <div className="composer">
-          <button type="button" onClick={toggleMic} aria-pressed={live} aria-label={t(voiceChat ? (live ? 'chat.voiceEnd' : 'chat.voiceStart') : 'chat.mic')} title={voiceChat ? t(live ? 'chat.voiceEnd' : 'chat.voiceStart') : undefined} disabled={voiceChat && !live && streaming} className={`micbtn ${live ? 'on' : ''}`}>
+          <button type="button" onClick={toggleMic} aria-pressed={live} aria-label={t(voiceChat ? (live ? 'chat.voiceEnd' : 'chat.voiceStart') : 'chat.mic')} title={voiceChat ? t(live ? 'chat.voiceEnd' : 'chat.voiceStart') : undefined} disabled={voiceChat && !live && streaming} className={`micbtn ${live ? 'on' : ''}`} data-status={status} data-recording={voiceChat ? talking : status === 'live'}>
             <i className={`ph ${live ? 'ph-stop' : 'ph-microphone'}`} aria-hidden />
           </button>
           {voiceChat && live ? (
@@ -539,7 +543,6 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
               type="button"
               data-talk
               className={`btn ${talking ? 'btn-primary' : 'btn-secondary'}`}
-              style={{ flex: 1 }}
               aria-pressed={talking}
               disabled={status !== 'live' || (micLocked && !talking)}
               onClick={toggleTalk}
@@ -551,7 +554,6 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
             <>
               <input
                 className="input"
-                style={{ flex: 1 }}
                 value={draft}
                 disabled={!typing || live}
                 onChange={(e) => setDraft(e.target.value)}

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 const KEY = 'talkwise.lookupFab' // this device only, like the voice
 const CHANGED = 'talkwise:lookupFab'
 
-/** Is the look-up button (the magnifying glass above the chatbot) shown? On unless the learner turned it off. */
+/** Is the dictionary shortcut shown in the header? On unless the learner turned it off. */
 export const lookupFabOn = (): boolean => {
   try {
     return localStorage.getItem(KEY) !== '0'

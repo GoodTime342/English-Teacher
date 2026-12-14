@@ -719,7 +719,7 @@ export const vi: Record<Key, string> = {
   'fab.lookup': 'Tra từ',
   'fab.lookupTitle': 'Tra từ',
   'set.lookupFab': 'Nút tra từ',
-  'set.lookupFabSub': 'Biểu tượng kính lúp phía trên chatbot: tra một từ, hoặc gõ tiếng Việt để tìm từ tiếng Anh. Lưu riêng trên thiết bị này.',
+  'set.lookupFabSub': 'Hiện ô tra từ Anh–Việt ở đầu trang. Cài đặt áp dụng trên thiết bị này.',
   'fab.chatTitle': 'Trợ lý chatbot',
   'fp.button': 'Tìm ảnh cho các từ của tôi',
   'fp.chipRunning': 'Ảnh {done}/{total}',

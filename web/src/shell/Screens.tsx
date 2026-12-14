@@ -541,14 +541,14 @@ export function Progress({ backend }: Common) {
       </section>
       {ach.data && <StreakCard a={ach.data} />}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'stretch' }}>
-        <section className="card elev-sm" style={{ flex: '2 1 320px', padding: 24, gap: 14 }}>
-          <div className="section-head"><h3>{t('prog.minutes')}</h3><span className="card-meta">{t('home.minWeek')}: <b style={{ color: 'var(--color-text)' }}>{minutes}</b></span></div>
+        <section className="card elev-sm progress-week">
+          <div className="section-head"><h3>{t('prog.minutes')}</h3><span className="metric-caption">{t('home.minWeek')}: <b>{minutes}</b></span></div>
           <div className="week-chart">
             {data.week.map((d, i) => (
               <div key={d.date} title={t('common.min', { n: d.minutes })}>
-                <span className="card-meta" style={{ fontWeight: 700, color: 'var(--color-text)' }}>{d.minutes || ''}</span>
-                <span className="week-bar" data-today={i === data.week.length - 1} style={{ height: `${Math.max((d.minutes / top) * 100, 4)}%` }} />
-                <span className="card-meta">{weekday(d.date)}</span>
+                <span className="week-value">{d.minutes || ''}</span>
+                <span className="week-track" aria-hidden="true"><span className="week-bar" data-today={i === data.week.length - 1} style={{ height: `${Math.max((d.minutes / top) * 100, 4)}%` }} /></span>
+                <span className="week-label">{weekday(d.date)}</span>
               </div>
             ))}
           </div>

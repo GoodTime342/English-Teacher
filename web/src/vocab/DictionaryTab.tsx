@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Backend } from '../backend'
 import { addProblem } from './addProblem'
 import AddMeaning from './AddMeaning'
@@ -30,7 +30,7 @@ function AddOwnDialog({ backend, word, onDone, onClose }: { backend: Backend; wo
   )
 }
 
-export default function Dictionary({ backend, onAdded }: { backend: Backend; onAdded: (w: VocabWord) => void; onAddOwn?: (word: string) => void }) {
+export default function Dictionary({ backend, onAdded, searchRef }: { backend: Backend; onAdded: (w: VocabWord) => void; onAddOwn?: (word: string) => void; searchRef?: RefObject<HTMLInputElement | null> }) {
   const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [busyId, setBusyId] = useState<number | null>(null)
@@ -107,7 +107,7 @@ export default function Dictionary({ backend, onAdded }: { backend: Backend; onA
     <div data-dictionary style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <label className="dict-search">
         <i className="ph ph-magnifying-glass" aria-hidden />
-        <input data-dict-search type="search" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-label={t('dict.search')} placeholder={t('dict.search')} value={query} onChange={(e) => (setQuery(e.target.value), setPicked(null), setActive(-1), setNote(null))} onKeyDown={onKeyDown} />
+        <input ref={searchRef} data-dict-search type="search" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-label={t('dict.search')} placeholder={t('dict.search')} value={query} onChange={(e) => (setQuery(e.target.value), setPicked(null), setActive(-1), setNote(null))} onKeyDown={onKeyDown} />
       </label>
       {note && <div role={note.kind === 'error' ? 'alert' : 'status'} data-dict-note={note.kind} style={{ fontSize: 13, color: note.kind === 'error' ? 'var(--color-danger)' : 'var(--color-accent-300)' }}>{note.text}</div>}
       {dict.query && !dict.loading && dict.failed && <div role="alert" style={{ fontSize: 13, color: 'var(--color-danger)' }}>{t('vocab.errGeneric')}</div>}

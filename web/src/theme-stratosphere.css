@@ -187,9 +187,6 @@
 /* The vocabulary's "ready to learn / due today" block: a card, with the white button to press */
 :root[data-theme='stratosphere'] .due-hero { background: var(--color-surface); color: var(--color-text); }
 :root[data-theme='stratosphere'] .due-btn { background: #ffffff; color: var(--color-on-accent); }
-/* The Ask Pip button is white: indigo on it */
-:root[data-theme='stratosphere'] .fab-ask { color: var(--color-on-accent); }
-:root[data-theme='stratosphere'] .fab-ask-face i { color: var(--color-on-accent); }
 /* The buddies keep their light-theme colours (Emma.tsx and Mascot.tsx draw them from the accent tokens, which are white here): pin the
    tokens they read to the light theme's values. Inside the app the ramps are flipped, on the landing page they are not */
 :root[data-theme='stratosphere'] [data-emma], :root[data-theme='stratosphere'] [data-emma-face], :root[data-theme='stratosphere'] [data-mascot-art], :root[data-theme='stratosphere'] .lp-art-pip {
@@ -253,7 +250,7 @@
 
 /* Still air: the waving crown, the lifts on hover, the landing's floating blob and spinning ring stop */
 :root[data-theme='stratosphere'] .topbar-premium i, :root[data-theme='stratosphere'] .topbar-premium::after { animation: none; }
-:root[data-theme='stratosphere'] .side-premium:hover, :root[data-theme='stratosphere'] .fab-ask:hover, :root[data-theme='stratosphere'] .fab-search:hover,
+:root[data-theme='stratosphere'] .side-premium:hover,
 :root[data-theme='stratosphere'] .scen-card:hover, :root[data-theme='stratosphere'] .set-card:hover, :root[data-theme='stratosphere'] .news-card:hover,
 :root[data-theme='stratosphere'] .lp-lift:hover { transform: none; }
 :root[data-theme='stratosphere'] .lp-art-blob, :root[data-theme='stratosphere'] .lp-art-pip, :root[data-theme='stratosphere'] .lp-cta svg, :root[data-theme='stratosphere'] .lp-cta-dot { animation: none !important; }
@@ -505,10 +502,9 @@
 :root[data-theme='stratosphere'] .cal-cell[data-l='4'] { background: #B6F5DA; box-shadow: none; }
 :root[data-theme='stratosphere'] .cal-cell.today { box-shadow: inset 0 0 0 2px #fff; }
 /* minutes this week: a gold track per day, filled as far as you spoke; today's outlined in white */
-:root[data-theme='stratosphere'] .week-chart > div { position: relative; }
-:root[data-theme='stratosphere'] .week-chart > div::before { content: ''; position: absolute; top: 28px; bottom: 28px; left: 0; right: 0; max-width: 44px; margin: 0 auto; border-radius: 8px; background: rgba(255, 200, 61, .12); box-shadow: inset 0 0 0 1px rgba(255, 200, 61, .45); }
-:root[data-theme='stratosphere'] .week-chart > div:has(> .week-bar[data-today='true'])::before { box-shadow: inset 0 0 0 2px #fff; }
-:root[data-theme='stratosphere'] .week-bar { position: relative; border-radius: 8px; background: #FFC83D; }
+:root[data-theme='stratosphere'] .week-track { background: rgba(255, 200, 61, .12); box-shadow: inset 0 0 0 1px rgba(255, 200, 61, .45); }
+:root[data-theme='stratosphere'] .week-track:has(.week-bar[data-today='true']) { box-shadow: inset 0 0 0 1px #fff; }
+:root[data-theme='stratosphere'] .week-bar { background: #FFC83D; }
 :root[data-theme='stratosphere'] .week-bar[data-today='true'] { background: #FFD166; }
 :root[data-theme='stratosphere'] .empty .ph-chats-circle { color: #22C3A6; }
 /* badges: each kind of badge has its colour and icon; a locked one shows it in outline with a small lock */
@@ -547,14 +543,10 @@
 :root[data-theme='stratosphere'] .link.danger { color: #FFC2DA; }
 /* Keep the workspace controls readable over the sky. */
 :root[data-theme='stratosphere'] .site-masthead, :root[data-theme='stratosphere'] .site-nav { background: var(--color-surface); }
-:root[data-theme='stratosphere'] .workspace-bar .seg-opt[aria-pressed='true'] { background: var(--color-accent-tint); }
-:root[data-theme='stratosphere'] .workspace-tools .fab-ask { background: var(--color-accent); color: var(--color-on-accent); }
-:root[data-theme='stratosphere'] .workspace-tools .fab-ask:hover { background: var(--color-ink-accent-hover); }
+:root[data-theme='stratosphere'] .workspace-bar .seg-opt[aria-pressed='true'] { background: var(--color-accent-tint); color: var(--color-text); font-weight: 700; }
 :root[data-theme='stratosphere'] .workspace-bar .seg,
 :root[data-theme='stratosphere'] .workspace-bar .seg-opt { background: transparent; box-shadow: none; }
 :root[data-theme='stratosphere'] .home-lesson :is(.home-teacher, .home-targets) { color: var(--color-on-ink-2); }
-:root[data-theme='stratosphere'] .home-metrics { gap: 8px; border: 0; }
-:root[data-theme='stratosphere'] .home-metrics > div { border: 0; }
 :root[data-theme='stratosphere'] .scen-band.has-art::before { display: none; }
 :root[data-theme='stratosphere'] .home .scen-band.has-art { overflow: visible !important; }
 @media (max-width: 540px) {

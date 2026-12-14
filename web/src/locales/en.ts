@@ -725,7 +725,7 @@ export const en = {
   'fab.lookup': 'Look up a word',
   'fab.lookupTitle': 'Look up a word',
   'set.lookupFab': 'Look-up button',
-  'set.lookupFabSub': 'The magnifying glass above the chatbot: look up a word, or type Vietnamese to find the English word. Kept on this device.',
+  'set.lookupFabSub': 'Show dictionary search in the header for English or Vietnamese. This setting applies to this device.',
   'fab.chatTitle': 'Chatbot assistant',
   'fp.button': 'Find pictures for my words',
   'fp.chipRunning': 'Pictures {done}/{total}',

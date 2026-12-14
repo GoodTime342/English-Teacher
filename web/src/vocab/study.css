@@ -102,6 +102,25 @@
 .dict-result { border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); padding: 4px 20px; }
 .dict-result > div + div { border-top: 1px solid var(--color-divider); }
 .lookup .dict-result { box-shadow: none; padding: 0; background: transparent; }
+.modal-scrim:has(> .lookup-palette) { padding: clamp(24px, 15dvh, 140px) 14px 14px; background: #170e2d63; }
+.modal-scrim:has(> .lookup-palette)::before { content: ''; position: absolute; inset: 0; backdrop-filter: blur(4px); pointer-events: none; }
+.modal-box.lookup-palette {
+  position: relative; gap: 12px; max-height: calc(100dvh - clamp(24px, 15dvh, 140px) - 14px);
+  padding: clamp(14px, 3vw, 22px); border-radius: 22px; box-shadow: 0 22px 70px #170e2d4d;
+  animation: lookup-in .2s cubic-bezier(.2, .75, .3, 1) both;
+}
+@keyframes lookup-in { from { opacity: 0; transform: translateY(6px); } }
+.lookup-palette > .modal-head > div { font: 600 25px/1.1 var(--font-display); }
+.lookup-palette [data-modal-close] { min-height: 44px; min-width: 44px; padding: 0; color: var(--color-text-2); }
+.lookup-palette .dict-search { max-width: none; min-height: 52px; border-color: var(--color-divider); background: var(--color-panel); }
+.lookup-palette .dict-search i { color: var(--color-accent-ink); font-size: 20px; }
+.lookup-palette .dict-search input { min-height: 50px; }
+.lookup-palette .dict-suggest { border-radius: var(--radius-md); }
+@media (max-width: 620px) {
+  .modal-scrim:has(> .lookup-palette) { padding-top: max(14px, env(safe-area-inset-top)); }
+  .modal-box.lookup-palette { max-height: calc(100dvh - max(14px, env(safe-area-inset-top)) - 14px); }
+}
+@media (prefers-reduced-motion: reduce) { .modal-box.lookup-palette { animation: none; } }
 
 .dict-word { display: flex; flex-direction: column; gap: 14px; padding: 18px 0; }
 .dict-word-head { display: flex; gap: 16px; align-items: flex-start; }
