@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import Mascot from './Mascot'
 import NudgeBubble, { type Edge, type Speech } from '../shell/NudgeBubble'
 import { useI18n } from '../i18n'
-import { bounceStep, bounds, DRAG_THRESHOLD, DROP_HOLD_MS, FLING_STOP_SPEED, flingVelocity, nextSpot, walkSeconds, type Area, type MascotId, type PointerSample, type Spot } from './mascots'
+import { bounceStep, bounds, DRAG_THRESHOLD, FLING_STOP_SPEED, flingVelocity, nextClearSpot, nextSpot, RELEASE_WINDOW_MS, walkSeconds, type Area, type MascotId, type PointerSample, type Spot } from './mascots'
+import { contentBoxes } from './pageContent'
 
 const PAUSE_MS: [number, number] = [2500, 6500] // how long it rests between walks
 const PARK_MS = 30_000
@@ -15,7 +16,7 @@ function recordPointer(samples: PointerSample[], { clientX: x, clientY: y, timeS
   samples.push({ x, y, time })
 }
 
-/** The chosen study buddy roams the workspace while leaving the navigation and launcher clear. */
+/** The chosen study buddy roams the empty parts of the workspace, off the words, pictures and controls, while leaving the navigation and launcher clear. */
 export default function MascotRoamer({ id, size, speech, onTalk }: { id: MascotId; size: number; speech: Speech | null; onTalk: () => void }) {
   const { t } = useI18n()
   const region = useRef<HTMLDivElement>(null)
@@ -62,7 +63,11 @@ export default function MascotRoamer({ id, size, speech, onTalk }: { id: MascotI
     let arrive: number | undefined
     let frame: number | undefined
     const go = () => {
-      const to = nextSpot(Math.random, area(), spot)
+      const to = nextClearSpot(Math.random, area(), spot, contentBoxes(track))
+      if (!to) {
+        rest = window.setTimeout(go, PAUSE_MS[1]) // no empty place to walk to now: look again later, the page may have changed
+        return
+      }
       const seconds = walkSeconds(spot, to)
       setFacingLeft(to.x < spot.x)
       setWalking(true)
@@ -190,7 +195,7 @@ export default function MascotRoamer({ id, size, speech, onTalk }: { id: MascotI
     if (!track || !active || active.pointerId !== e.pointerId) return
     for (const sample of e.nativeEvent.getCoalescedEvents?.() ?? []) recordPointer(active.samples, sample)
     recordPointer(active.samples, e)
-    while (active.samples.length > 2 && e.timeStamp - active.samples[1].time > DROP_HOLD_MS) active.samples.shift()
+    while (active.samples.length > 2 && e.timeStamp - active.samples[1].time > RELEASE_WINDOW_MS) active.samples.shift()
     active.moved ||= Math.hypot(e.clientX - active.start.x, e.clientY - active.start.y) >= DRAG_THRESHOLD
       || active.samples.some((point) => Math.hypot(point.x - active.start.x, point.y - active.start.y) >= DRAG_THRESHOLD)
     if (!active.moved) return
@@ -226,6 +231,8 @@ export default function MascotRoamer({ id, size, speech, onTalk }: { id: MascotI
             if (flinging) controls.current?.reset()
             onTalk()
           }}
+          // A quick throw leaves the button before the capture starts: the browser would then drag the picture or link behind it, and cancel ours.
+          onMouseDown={(e) => e.preventDefault()}
           onPointerDown={startGrab}
           onPointerMove={moveGrab}
           onPointerUp={(e) => { moveGrab(e); endGrab(e) }}

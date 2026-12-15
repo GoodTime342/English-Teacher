@@ -40,6 +40,52 @@ export function nextSpot(rand: () => number, a: Area, from: Spot, minMove = 140)
   return spot
 }
 
+export type Box = { left: number; top: number; right: number; bottom: number }
+
+const CONTENT_OVERLAP = 5 // px of the buddy's box that may touch content: its drawing does not reach the edges
+const GRID = 16 // px between the spots that are tried
+
+/** Whether a buddy walking straight from one spot to another (or standing, when they are the same) would cover the box. */
+function covers(from: Spot, to: Spot, size: number, box: Box) {
+  let enter = 0
+  let leave = 1
+  for (const [start, end, min, max] of [
+    [from.x, to.x, box.left - size + CONTENT_OVERLAP, box.right - CONTENT_OVERLAP],
+    [from.y, to.y, box.top - size + CONTENT_OVERLAP, box.bottom - CONTENT_OVERLAP],
+  ]) {
+    if (start === end) {
+      if (start <= min || start >= max) return false
+      continue
+    }
+    const a = (min - start) / (end - start)
+    const b = (max - start) / (end - start)
+    enter = Math.max(enter, Math.min(a, b))
+    leave = Math.min(leave, Math.max(a, b))
+    if (enter >= leave) return false
+  }
+  return true
+}
+
+export const isClear = (from: Spot, to: Spot, size: number, content: Box[]) => !content.some((box) => covers(from, to, size, box))
+
+/** The next place to walk to without covering any content on the way. A buddy that stands on content goes to the nearest empty place.
+ *  Null when there is nowhere to go: it stays where it is. */
+export function nextClearSpot(rand: () => number, a: Area, from: Spot, content: Box[], minMove = 140): Spot | null {
+  const { minX, minY, maxX, maxY } = bounds(a)
+  const free: Spot[] = []
+  for (let y = minY; y <= maxY; y += GRID) {
+    for (let x = minX; x <= maxX; x += GRID) if (isClear({ x, y }, { x, y }, a.size, content)) free.push({ x, y })
+  }
+  const distance = (spot: Spot) => Math.hypot(spot.x - from.x, spot.y - from.y)
+  if (!isClear(from, from, a.size, content)) {
+    return free.length ? free.reduce((best, spot) => (distance(spot) < distance(best) ? spot : best)) : null
+  }
+  const reachable = free.filter((spot) => distance(spot) >= GRID && isClear(from, spot, a.size, content))
+  const far = reachable.filter((spot) => distance(spot) >= minMove)
+  const choices = far.length ? far : reachable
+  return choices.length ? choices[Math.floor(rand() * choices.length)] : null
+}
+
 /** Seconds to walk between two spots at WALK_SPEED, so a long way takes longer and the pace looks even. */
 export const walkSeconds = (from: Spot, to: Spot) => Math.max(0.6, Math.hypot(to.x - from.x, to.y - from.y) / WALK_SPEED)
 
@@ -48,24 +94,32 @@ export type PointerSample = Spot & { time: number }
 const FLING_FRICTION = 1.2 // velocity decay per second
 const BOUNCE_RETAINED = 0.8
 export const DRAG_THRESHOLD = 5
-export const DROP_HOLD_MS = 200
+export const RELEASE_WINDOW_MS = 80 // the hand's speed at the release is measured over this last part of the drag
+const MIN_WINDOW_MS = 16 // a drag shorter than this is too short to measure a speed on
+const THROW_SPEED = 300 // px/s: a hand slower than this when it lets go is putting the buddy down
+const MAX_THROW_SPEED = 2600
 export const FLING_STOP_SPEED = 65
 
-/** Motion sets the strength and direction of a throw. Holding the pointer still parks the buddy. */
+/** The throw is the hand's own speed and direction as it lets go: still moving throws the buddy, slowed down or stopped puts it down (null). */
 export function flingVelocity(samples: PointerSample[], releasedAt: number): Spot | null {
   const last = samples.at(-1)
-  const previous = samples.at(-2)
-  if (!last || !previous || releasedAt - last.time >= DROP_HOLD_MS) return null
+  if (!last || samples.length < 2) return null
 
-  const start = samples.findLast((sample) => last.time - sample.time <= 70 && Math.hypot(last.x - sample.x, last.y - sample.y) >= DRAG_THRESHOLD) ?? previous
-  const dx = last.x - start.x
-  const dy = last.y - start.y
-  const distance = Math.hypot(dx, dy)
-  if (!distance) return null
+  const from = Math.max(samples[0].time, releasedAt - RELEASE_WINDOW_MS)
+  const next = samples.findIndex((sample) => sample.time > from)
+  if (next < 1) return null // nothing moved inside the window
+  // Where the hand was when the window opened, between the two points around that moment.
+  const a = samples[next - 1]
+  const b = samples[next]
+  const part = (from - a.time) / (b.time - a.time)
+  const dx = last.x - (a.x + (b.x - a.x) * part)
+  const dy = last.y - (a.y + (b.y - a.y) * part)
 
-  const seconds = Math.max(16, last.time - start.time) / 1000
-  const speed = Math.max(210, Math.min(2600, distance / seconds))
-  return { x: dx * speed / distance, y: dy * speed / distance }
+  const seconds = Math.max(MIN_WINDOW_MS, releasedAt - from) / 1000
+  const speed = Math.hypot(dx, dy) / seconds
+  if (speed < THROW_SPEED) return null
+  const scale = Math.min(1, MAX_THROW_SPEED / speed) / seconds
+  return { x: dx * scale, y: dy * scale }
 }
 
 function bounceAxis(position: number, velocity: number, min: number, max: number, travel: number, drag: number) {
