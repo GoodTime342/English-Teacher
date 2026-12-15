@@ -1,3 +1,4 @@
+import FeatureHeading from '../ui/FeatureHeading'
 import { useMemo, useState } from 'react'
 import type { Backend } from '../backend'
 import { useLoad } from '../ui/hooks'
@@ -23,11 +24,11 @@ export default function Shadowing({ backend, sub, onSub }: { backend: Backend; s
   )
   return (
     <div data-shadowing style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <header className="page-head">
+      <FeatureHeading icon="waveform" tone="lilac">
         <div className="kicker">{t('nav.speak')} · {t('shadow.kicker')}</div>
         <h1>{t('shadow.title')}</h1>
         <p>{t('shadow.how')}</p>
-      </header>
+      </FeatureHeading>
       <div role="group" aria-label={t('shadow.title')} className="pills">
         {([['mine', 'shadow.tabMine'], ['levels', 'shadow.tabLevels'], ['text', 'shadow.tabText']] as const).map(([v, k]) => (
           <button key={v} type="button" className="pill" aria-pressed={tab === v} onClick={() => setTab(v)}>{t(k)}</button>

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { authConfig, type AuthConfig } from './auth'
+import { authConfig } from './auth'
 import EmailForm from './EmailForm'
 import GoogleButton from './GoogleButton'
 import { useI18n, type Key } from '../i18n'
@@ -12,10 +12,10 @@ import './auth.css'
 
 type Mode = 'login' | 'signup'
 
-/** Mock login screen: validates the form shape only and never contacts a server. */
+/** Configured account sign-in methods and the offline demo form. */
 export default function Login({ onLogin, notice, framed = true, initialMode = 'login' }: { onLogin: (s: MockSession) => void; notice?: Key | null; framed?: boolean; initialMode?: Mode }) {
   const { t } = useI18n()
-  const [cfg, setCfg] = useState<AuthConfig | null>(null) // null until the API has said whether Google sign-in is set up
+  const [cfg, setCfg] = useState<Awaited<ReturnType<typeof authConfig>> | null>(null) // null until the API has said whether Google sign-in is set up
   useEffect(() => {
     authConfig().then(setCfg)
   }, [])
@@ -62,6 +62,13 @@ export default function Login({ onLogin, notice, framed = true, initialMode = 'l
 
   // Accounts are on: Google (when set up), an email and password, or a guest. The demo form below is only for when the API cannot
   // be reached, or when neither kind of account is set up.
+  const googleUnavailable = cfg.offline ? 'login.offlineGoogle' : 'login.googleUnavailable'
+  const googleNote = <p className="auth-hint auth-availability" data-google-unavailable>{t(googleUnavailable)}</p>
+  const guest = (
+    <button className="btn btn-secondary auth-guest" type="button" data-guest onClick={() => onLogin({ email: '', name: '', guest: true })}>
+      {t('login.guest')}
+    </button>
+  )
   const finish = (r: SignIn) => onLogin({ email: r.user.account?.email ?? '', name: r.user.name, guest: false, account: true })
   if (cfg.password_login) {
     return frame(
@@ -72,19 +79,16 @@ export default function Login({ onLogin, notice, framed = true, initialMode = 'l
           <p className="auth-sub">{t('login.sub')}</p>
         </div>
         {notice && <div role="status" data-login-notice className="auth-note warn"><i className="ph ph-info" aria-hidden />{t(notice)}</div>}
-        {cfg.google_client_id && (
-          <>
-            <GoogleButton clientId={cfg.google_client_id} onSignedIn={finish} />
-            <div className="divider"><span>{t('login.orEmail')}</span></div>
-          </>
-        )}
-        <EmailForm key={mode} mode={mode} askName={mode === 'signup'} canReset={cfg.email_confirmation} onDone={finish} />
         <div className="auth-switch">
           <span>{t(mode === 'login' ? 'login.noAccount' : 'login.haveAccount')} </span>
           <button type="button" className="auth-link" data-ef-switch onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>{t(mode === 'login' ? 'login.signupLink' : 'login.loginLink')}</button>
         </div>
-        <div className="divider"><span>{t('login.or')}</span></div>
-        <button className="btn btn-secondary btn-lg" type="button" data-guest onClick={() => onLogin({ email: '', name: '', guest: true })}>{t('login.guest')}</button>
+        <div className="auth-methods">
+          {cfg.google_client_id ? <GoogleButton clientId={cfg.google_client_id} onSignedIn={finish} /> : googleNote}
+          {guest}
+        </div>
+        <div className="divider"><span>{t('login.orEmail')}</span></div>
+        <EmailForm key={mode} mode={mode} askName={mode === 'signup'} canReset={cfg.email_confirmation} onDone={finish} />
       </div>,
     )
   }
@@ -101,7 +105,7 @@ export default function Login({ onLogin, notice, framed = true, initialMode = 'l
         {notice && <div role="status" data-login-notice className="auth-note warn"><i className="ph ph-info" aria-hidden />{t(notice)}</div>}
         <GoogleButton clientId={cfg.google_client_id} onSignedIn={finish} />
         <div className="divider"><span>{t('login.or')}</span></div>
-        <button className="btn btn-secondary btn-lg" type="button" data-guest onClick={() => onLogin({ email: '', name: '', guest: true })}>{t('login.guest')}</button>
+        {guest}
       </div>,
     )
   }
@@ -113,6 +117,9 @@ export default function Login({ onLogin, notice, framed = true, initialMode = 'l
             <h2>{t(mode === 'login' ? 'login.welcome' : 'login.createTitle')}</h2>
             <p className="auth-sub">{t('login.sub')}</p>
           </div>
+          {googleNote}
+          {guest}
+          <div className="divider"><span>{t('login.orEmail')}</span></div>
 
           {mode === 'signup' && field('name', 'login.name', <input id="name" className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />)}
           {field('email', 'login.email', <input id="email" className="input" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />)}
@@ -128,9 +135,6 @@ export default function Login({ onLogin, notice, framed = true, initialMode = 'l
           )}
 
           <button className="btn btn-primary btn-lg" type="submit">{t(mode === 'login' ? 'login.submitLogin' : 'login.submitSignup')}</button>
-
-          <div className="divider"><span>{t('login.or')}</span></div>
-          <button className="btn btn-secondary btn-lg" type="button" onClick={() => onLogin({ email: '', name: '', guest: true })}>{t('login.guest')}</button>
 
           <div className="auth-switch">
             <span>{t(mode === 'login' ? 'login.noAccount' : 'login.haveAccount')} </span>

@@ -9,6 +9,7 @@ import type { User } from '../types'
 export { AuthApiError, signInProblem } from './authProblems'
 
 export type AuthConfig = { google_client_id: string | null; password_login: boolean; email_confirmation: boolean } // password_login: accounts with an email and password are on; email_confirmation: the server can send email (an address is confirmed, a password can be reset)
+type AuthAvailability = AuthConfig & { offline?: true }
 export type SignIn = { user: User; how: 'login' | 'claimed' | 'created' }
 
 async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -35,12 +36,12 @@ let config: AuthConfig | null = null
 
 /** Whether Google sign-in is set up (kept once known). When the API cannot be reached the answer is "no" for now, and the demo
  *  login shows; that answer is not kept, so the next look asks again. */
-export async function authConfig(): Promise<AuthConfig> {
+export async function authConfig(): Promise<AuthAvailability> {
   if (config) return config
   try {
     return (config = await call<AuthConfig>('/auth/config'))
   } catch {
-    return { google_client_id: null, password_login: false, email_confirmation: false }
+    return { google_client_id: null, password_login: false, email_confirmation: false, offline: true }
   }
 }
 

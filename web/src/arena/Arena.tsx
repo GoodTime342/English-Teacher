@@ -4,6 +4,7 @@ import Avatar from '../profile/Avatar'
 import type { Backend } from '../backend'
 import { useLoad } from '../ui/hooks'
 import { Pending } from '../ui/Pending'
+import FeatureHeading from '../ui/FeatureHeading'
 import { useI18n, type Key } from '../i18n'
 import Req from '../ui/Req'
 import Modal from '../ui/Modal'
@@ -156,7 +157,8 @@ export default function ArenaPage({ backend, sub, onSub, go }: { backend: Backen
     )
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }} data-arena>
-      <div className="card elev-sm" style={{ padding: 20, gap: 16 }}>
+      <FeatureHeading icon="sword" tone="peach"><h1>{t('nav.duels')}</h1></FeatureHeading>
+      <div className="card elev-sm arena-overview" style={{ padding: 20, gap: 16 }}>
         <div style={{ display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
           <Who p={{ ...a.me, xp_level: undefined }} size={48} />
           <div style={{ flex: 1, minWidth: 200 }}><XpBar xp={a.me.xp} /></div>
@@ -371,6 +373,7 @@ export function Board({ backend, go }: { backend: Backend; go: Go }) {
   const b = board.data
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }} data-board>
+      <FeatureHeading icon="ranking" tone="peach"><h1>{t('nav.board')}</h1></FeatureHeading>
       <Segmented label={t('nav.board')} value={by} onChange={setBy} wrap options={(['week', 'total', 'streak', 'wins'] as const).map((k) => ({ value: k, label: t(`arena.by.${k}` as Key) }))} />
       {!b || b.by !== by ? (
         <Pending error={board.error && problem(new Error(board.error))} reload={board.reload} />
@@ -454,7 +457,8 @@ export function Friends({ backend, sub, onSub, openDuel }: { backend: Backend; s
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }} data-friends>
-      <div className="card elev-sm" style={{ padding: 20, gap: 12 }}>
+      <FeatureHeading icon="users-three" tone="peach"><h1>{t('nav.friends')}</h1></FeatureHeading>
+      <div className="card elev-sm arena-overview" style={{ padding: 20, gap: 12 }}>
         <div className="card-meta">{t('arena.myCode')}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           <span data-my-code style={{ fontSize: 32, fontWeight: 600, letterSpacing: '.12em', fontFamily: 'var(--font-mono, monospace)' }}>{a.code}</span>

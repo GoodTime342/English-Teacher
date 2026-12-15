@@ -19,6 +19,7 @@ export default function GoogleButton({ clientId, claimGuest = false, onSignedIn 
 
   useEffect(() => {
     let live = true
+    let observer: ResizeObserver | undefined
     ;(async () => {
       try {
         const google = await loadGoogle()
@@ -39,8 +40,20 @@ export default function GoogleButton({ clientId, claimGuest = false, onSignedIn 
             }
           },
         })
-        box.current.replaceChildren()
-        google.renderButton(box.current, { type: 'standard', theme: theme === 'dark' ? 'filled_black' : 'outline', size: 'large', text: 'continue_with', shape: 'pill', width: 280, locale: lang === 'vi' ? 'vi' : 'en' })
+        const button = box.current
+        let width = 0
+        const render = () => {
+          const available = Math.floor(button.getBoundingClientRect().width)
+          if (available < 1 || available === width) return
+          width = available
+          button.replaceChildren()
+          google.renderButton(button, { type: 'standard', theme: theme === 'light' ? 'outline' : 'filled_black', size: 'large', text: width < 300 ? 'signin_with' : 'continue_with', shape: 'pill', width, locale: lang === 'vi' ? 'vi' : 'en' })
+        }
+        render()
+        if (typeof ResizeObserver !== 'undefined') {
+          observer = new ResizeObserver(render)
+          observer.observe(button)
+        }
         setState('ready')
       } catch {
         if (live) setState('blocked')
@@ -48,12 +61,13 @@ export default function GoogleButton({ clientId, claimGuest = false, onSignedIn 
     })()
     return () => {
       live = false
+      observer?.disconnect()
     }
   }, [clientId, theme, lang, again, done, claim])
 
   return (
-    <div data-google style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
-      <div ref={box} data-google-button style={{ minHeight: 44, display: 'flex', justifyContent: 'center' }} />
+    <div data-google className="google-auth">
+      <div ref={box} data-google-button className="google-button" />
       {state === 'loading' && <div role="status" className="auth-hint">{t('login.googleLoading')}</div>}
       {state === 'blocked' && <div role="alert" data-google-blocked className="auth-note bad">{t('login.googleBlocked')}</div>}
       {problem && <div role="alert" data-google-problem className="auth-note bad">{t(problem)}</div>}

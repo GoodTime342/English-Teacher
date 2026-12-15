@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import Emma, { EmmaFace } from './Emma'
+import Emma from './Emma'
 import { useLook } from './useLook'
 import { emmaMode, newTargetHits, talkMs, type EmmaMode } from './emmaMode'
 import type { Backend } from '../backend'
@@ -52,7 +52,7 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
   const [flash, setFlash] = useState<EmmaMode | null>(null) // a moment Emma reacts to (celebrates, corrects)
   const [replyTalking, setReplyTalking] = useState(false) // Emma's reply is being read out
   const [hover, setHover] = useState(false)
-  const stage = useRef<HTMLDivElement>(null)
+  const stage = useRef<HTMLButtonElement>(null)
   const look = useLook(stage)
   const timers = useRef<number[]>([])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
@@ -439,6 +439,7 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
     (resumedLines.current !== null && messages.length <= resumedLines.current && status === 'idle' && !ending ? t('chat.resumed') : '') ||
     (status === 'error' ? detail : status === 'connecting' ? t('chat.connecting') : ending ? t('chat.analysing') : talking || speaking === 'user' ? t('chat.listening') : speaking === 'bot' ? t('chat.speaking') : t('chat.idle', { level: scenario.level }))
   const bad = !!endError || status === 'error'
+  const statusIcon = bad ? 'ph-warning-circle' : status === 'connecting' ? 'ph-circle-notch' : 'ph-chat-circle-dots'
 
   return (
     <div className="chatgrid">
@@ -465,18 +466,42 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
       )}
       <div className="elev-sm chatmain">
         <div className="chathead">
-          <span className="hero-face" style={{ width: 44, height: 44, borderRadius: 14 }}><EmmaFace mode={mode} size={32} /></span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="chat-title">{shown.title}{tutor && teacherName && <span className="card-meta" style={{ display: 'inline', fontSize: 14 }}> · {t('chat.withTeacher', { name: teacherName })}</span>}</div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: bad ? 'var(--color-bad)' : 'var(--color-accent-ink)', display: 'flex', alignItems: 'center', gap: 6 }}>{live && <Logo size={16} animate={speaking !== null} />}{statusText}</div>
+          <button
+            ref={stage}
+            type="button"
+            className="btn btn-ghost chat-mascot"
+            data-emma-stage
+            title={t('chat.emmaTip')}
+            aria-label={t('chat.hintBtn')}
+            onMouseEnter={() => setHover(true)}
+            onMouseLeave={() => setHover(false)}
+            onClick={() => {
+              setFlash('happy')
+              timers.current.push(window.setTimeout(() => setFlash(null), 900))
+              setHintWord(scenario.targets.find((w) => !used.includes(w.toLowerCase())) ?? scenario.targets[0])
+              setInfo(true)
+            }}
+          >
+            <Emma mode={mode} size={35} hover={hover} look={look} />
+          </button>
+          <div className="chat-identity">
+            <h1 className="chat-title">{shown.title}{tutor && teacherName && <span className="card-meta" style={{ display: 'inline', fontSize: 14 }}> · {t('chat.withTeacher', { name: teacherName })}</span>}</h1>
+            <div className="chat-status" data-status={bad ? 'error' : status} data-speaking={talking ? 'user' : speaking}>
+              {status === 'live' && !bad ? <Logo size={15} color="currentColor" animate={speaking !== null} /> : <i className={`ph ${statusIcon}`} aria-hidden />}
+              <span>{statusText}</span>
+            </div>
           </div>
-          <button className="btn btn-ghost only-mobile" aria-label={t('chat.info')} aria-expanded={info} onClick={() => setInfo(!info)} style={{ padding: 8 }}><i className={`ph ${info ? 'ph-x' : 'ph-info'}`} style={{ fontSize: 22 }} /></button>
-          {tutor && teachers.length > 1 && (
-            <button className="btn btn-ghost" data-change-teacher onClick={() => setPicker('switch')} disabled={streaming} title={t('chat.changeTeacher')} aria-label={t('chat.changeTeacher')} style={{ padding: 8 }}><i className="ph ph-users-three" style={{ fontSize: 22 }} /></button>
-          )}
-          <button type="button" className="btn btn-ghost" data-past-sessions onClick={() => setPast(true)} title={t('chat.pastBtn')} aria-label={t('chat.pastBtn')} style={{ padding: 8 }}><i className="ph ph-clock-counter-clockwise" style={{ fontSize: 20 }} /><span className="hide-narrow">{t('chat.pastBtn')}</span></button>
-          <button type="button" className="btn btn-ghost" data-start-over disabled={ending || !opened || streaming || restart !== null} onClick={() => setRestart('ask')} title={t('chat.restartBtn')} aria-label={t('chat.restartBtn')} style={{ padding: 8 }}><i className="ph ph-arrow-counter-clockwise" style={{ fontSize: 20 }} /><span className="hide-narrow">{t('chat.restartBtn')}</span></button>
-          <button className="btn btn-secondary" disabled={ending || !opened || restart === 'busy'} onClick={end}>{ending ? t('chat.saving') : t('chat.end')}</button>
+          <div className="chat-head-actions">
+            <button className="btn btn-ghost only-mobile" aria-label={t('chat.info')} aria-expanded={info} onClick={() => setInfo(!info)} style={{ padding: 8 }}><i className={`ph ${info ? 'ph-x' : 'ph-info'}`} style={{ fontSize: 22 }} /></button>
+            {tutor && teachers.length > 1 && (
+              <button className="btn btn-ghost" data-change-teacher onClick={() => setPicker('switch')} disabled={streaming} title={t('chat.changeTeacher')} aria-label={t('chat.changeTeacher')} style={{ padding: 8 }}><i className="ph ph-users-three" style={{ fontSize: 22 }} /></button>
+            )}
+            <button type="button" className="btn btn-ghost" data-past-sessions onClick={() => setPast(true)} title={t('chat.pastBtn')} aria-label={t('chat.pastBtn')} style={{ padding: 8 }}><i className="ph ph-clock-counter-clockwise" style={{ fontSize: 20 }} /><span className="hide-narrow">{t('chat.pastBtn')}</span></button>
+            <button type="button" className="btn btn-ghost" data-start-over disabled={ending || !opened || streaming || restart !== null} onClick={() => setRestart('ask')} title={t('chat.restartBtn')} aria-label={t('chat.restartBtn')} style={{ padding: 8 }}><i className="ph ph-arrow-counter-clockwise" style={{ fontSize: 20 }} /><span className="hide-narrow">{t('chat.restartBtn')}</span></button>
+            <button type="button" className="btn btn-secondary" disabled={ending || !opened || restart === 'busy'} aria-busy={ending} onClick={end}>
+              {ending && <i className="ph ph-circle-notch" aria-hidden />}{ending ? t('chat.saving') : t('chat.end')}
+            </button>
+          </div>
         </div>
         <div ref={box} className="msgs">
           {messages.map((m, i) => (
@@ -500,7 +525,7 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
               )}
               {m.fix && fixOn && (
                 <div className="fixbox">
-                  <div><s>{m.fix.wrong}</s> <i className="ph ph-arrow-right" />{' '}<b>{m.fix.right}</b></div>
+                  <div><s>{m.fix.wrong}</s> <i className="ph ph-arrow-right" aria-hidden />{' '}<b>{m.fix.right}</b></div>
                   {m.fix.why && <div style={{ fontSize: 13 }}>{m.fix.why}</div>}
                 </div>
               )}
@@ -510,15 +535,14 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
           {interim && <div style={{ alignSelf: 'flex-end' }} className="bubble interim">{interim}</div>}
         </div>
         <div className="composer">
-          <button onClick={toggleMic} aria-label={t(voiceChat ? (live ? 'chat.voiceEnd' : 'chat.voiceStart') : 'chat.mic')} title={voiceChat ? t(live ? 'chat.voiceEnd' : 'chat.voiceStart') : undefined} disabled={voiceChat && !live && streaming} className={`micbtn ${live ? 'on' : ''}`}>
-            <i className={`ph ${live ? 'ph-stop' : 'ph-microphone'}`} />
+          <button type="button" onClick={toggleMic} aria-pressed={live} aria-label={t(voiceChat ? (live ? 'chat.voiceEnd' : 'chat.voiceStart') : 'chat.mic')} title={voiceChat ? t(live ? 'chat.voiceEnd' : 'chat.voiceStart') : undefined} disabled={voiceChat && !live && streaming} className={`micbtn ${live ? 'on' : ''}`} data-status={status} data-recording={voiceChat ? talking : status === 'live'}>
+            <i className={`ph ${live ? 'ph-stop' : 'ph-microphone'}`} aria-hidden />
           </button>
           {voiceChat && live ? (
             <button
               type="button"
               data-talk
               className={`btn ${talking ? 'btn-primary' : 'btn-secondary'}`}
-              style={{ flex: 1 }}
               aria-pressed={talking}
               disabled={status !== 'live' || (micLocked && !talking)}
               onClick={toggleTalk}
@@ -530,7 +554,6 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
             <>
               <input
                 className="input"
-                style={{ flex: 1 }}
                 value={draft}
                 disabled={!typing || live}
                 onChange={(e) => setDraft(e.target.value)}
@@ -539,17 +562,14 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
                 onKeyDown={(e) => e.key === 'Enter' && sendText()}
                 placeholder={!typing ? t('chat.voiceOnly') : live ? t('chat.listeningPh') : t('chat.typePh')}
               />
-              <button className="btn btn-primary" disabled={!typing || live || thinking || streaming} onClick={sendText} aria-label={t('chat.send')} style={{ paddingInline: 16 }}>
+              <button type="button" className="btn btn-secondary" disabled={!typing || live || thinking || streaming} onClick={sendText} aria-label={t('chat.send')}>
                 <i className="ph ph-paper-plane-right" /><span className="hide-narrow">{t('chat.send')}</span>
               </button>
             </>
           )}
         </div>
       </div>
-      <div className={`chatside${info ? ' open' : ''}`} style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'auto' }}>
-        <div ref={stage} className="card" data-emma-stage style={{ alignItems: 'center', cursor: 'pointer', background: 'var(--color-ok-tint)', padding: '18px 12px 10px' }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onClick={() => { setFlash('happy'); timers.current.push(window.setTimeout(() => setFlash(null), 900)); setHintWord(scenario.targets.find((w) => !used.includes(w.toLowerCase())) ?? scenario.targets[0]) }} title={t('chat.emmaTip')}>
-          <Emma mode={mode} size={150} hover={hover} look={look} />
-        </div>
+      <div className={`chatside${info ? ' open' : ''}`}>
         <div className="card elev-sm side-card">
           <div className="card-kicker">{t('chat.goal')}</div>
           <div style={{ fontSize: 15, lineHeight: 1.5 }}>{shown.goal}</div>
@@ -563,7 +583,7 @@ function ChatRound({ backend, scenario, level, pace, demo, fixOn, setFixOn, onEn
         </div>
         <div className="card elev-sm side-card">
           <div className="card-kicker">{t('chat.liveCorr')}</div>
-          <button className="togglerow" onClick={() => setFixOn(!fixOn)}>
+          <button type="button" className="togglerow" aria-pressed={fixOn} onClick={() => setFixOn(!fixOn)}>
             {fixOn ? t('chat.showCorr') : t('chat.hideCorr')}
             <span className="switch" data-on={fixOn}><span /></span>
           </button>

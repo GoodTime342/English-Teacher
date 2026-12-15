@@ -1,3 +1,4 @@
+import FeatureHeading from '../ui/FeatureHeading'
 import { useState } from 'react'
 import type { Backend } from '../backend'
 import { useLoad } from '../ui/hooks'
@@ -88,7 +89,9 @@ function Setup({ backend, user, path, onMade, onCancel }: { backend: Backend; us
         </div>
       </div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button type="button" className="btn btn-primary" data-path-make disabled={busy} onClick={make}><i className="ph ph-path" />{busy ? t('path.writing') : t(path ? 'path.remake' : 'path.make')}</button>
+        <button type="button" className="btn btn-primary" data-path-make disabled={busy} aria-busy={busy} onClick={make}>
+          <i className={busy ? 'ph ph-circle-notch' : 'ph ph-path'} aria-hidden />{busy ? t('path.writing') : t(path ? 'path.remake' : 'path.make')}
+        </button>
         {onCancel && <button type="button" className="btn btn-ghost" data-path-cancel disabled={busy} onClick={onCancel}>{t('path.cancel')}</button>}
         {busy && <span className="card-meta" role="status">{t('path.wait')}</span>}
       </div>
@@ -152,10 +155,10 @@ export default function LearningPath({ backend, user, onStart, go }: { backend: 
   }
 
   const header = (
-    <header className="page-head">
+    <FeatureHeading icon="path" tone="blue">
       <div className="kicker">{t('path.kicker')}</div>
       <h1>{t('path.title')}</h1>
-    </header>
+    </FeatureHeading>
   )
 
   if (!p || editing) {

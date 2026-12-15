@@ -31,37 +31,41 @@ export function StreakCard({ a }: { a: Achievements }) {
   const today = a.calendar[a.calendar.length - 1].date
 
   const stat = (label: string, value: string, icon?: string, hint?: string) => (
-    <div title={hint}>
-      <div style={{ fontSize: 24, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6 }}>
-        {icon && <i className={`ph ${icon}`} style={{ color: 'var(--color-accent)', fontSize: 22 }} />}
+    <div className="streak-stat" title={hint}>
+      <dt className="card-meta">{label}</dt>
+      <dd>
+        {icon && <i className={`ph ${icon}`} aria-hidden />}
         {value}
-      </div>
-      <div className="card-meta">{label}</div>
+      </dd>
     </div>
   )
 
   return (
-    <div className="card elev-sm" style={{ padding: 18, gap: 16 }} data-streak-card>
-      <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap' }}>
-        {stat(t('ach.streakNow'), days(a.streak.current), 'ph-fire')}
-        {stat(t('ach.streakBest'), days(a.streak.longest))}
-        {stat('XP', a.xp.toLocaleString(locale), 'ph-lightning', t('ach.xpHelp'))}
-        {a.xp_level && <div style={{ flex: 1, minWidth: 200, alignSelf: 'center' }} title={t('ach.xpHelp')}><XpBar xp={a.xp_level} /></div>}
+    <div className="card elev-sm streak-card" data-streak-card>
+      <div className="streak-chart">
+        <div className="card-kicker">{t('ach.calendar')}</div>
+        <div className="cal" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 24px))` }}>
+          {cells.map((c, i) =>
+            c ? (
+              <span key={c.date} className={`cal-cell${c.date === today ? ' today' : ''}`} data-l={dayLevel(c.minutes)} data-date={c.date} title={t('ach.calTip', { date: fmt(c.date), minutes: c.minutes })} />
+            ) : (
+              <span key={`blank-${i}`} />
+            ),
+          )}
+        </div>
+        <div className="cal-legend">
+          <span>{t('ach.less')}</span>
+          {[0, 1, 2, 3, 4].map((l) => <span key={l} className="cal-cell" data-l={l} />)}
+          <span>{t('ach.more')}</span>
+        </div>
       </div>
-      <div className="card-kicker">{t('ach.calendar')}</div>
-      <div className="cal" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 24px))` }}>
-        {cells.map((c, i) =>
-          c ? (
-            <span key={c.date} className={`cal-cell${c.date === today ? ' today' : ''}`} data-l={dayLevel(c.minutes)} data-date={c.date} title={t('ach.calTip', { date: fmt(c.date), minutes: c.minutes })} />
-          ) : (
-            <span key={`blank-${i}`} />
-          ),
-        )}
-      </div>
-      <div className="cal-legend">
-        <span>{t('ach.less')}</span>
-        {[0, 1, 2, 3, 4].map((l) => <span key={l} className="cal-cell" data-l={l} />)}
-        <span>{t('ach.more')}</span>
+      <div>
+        <dl className="streak-stats">
+          {stat(t('ach.streakNow'), days(a.streak.current), 'ph-fire')}
+          {stat(t('ach.streakBest'), days(a.streak.longest))}
+          {stat('XP', a.xp.toLocaleString(locale), 'ph-lightning', t('ach.xpHelp'))}
+        </dl>
+        {a.xp_level && <div className="streak-xp" title={t('ach.xpHelp')}><XpBar xp={a.xp_level} /></div>}
       </div>
     </div>
   )

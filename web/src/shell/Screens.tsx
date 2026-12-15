@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { VOCAB_CHANGED, type Backend } from '../backend'
 import { useLatest, useLoad, useNow } from '../ui/hooks'
 import { Pending } from '../ui/Pending'
+import FeatureHeading from '../ui/FeatureHeading'
 import { NUDGE_TEST } from './nudgeLines'
 import { useI18n, type Key } from '../i18n'
 import LangSwitch from '../ui/LangSwitch'
@@ -11,6 +12,7 @@ import { EmmaFace } from '../chat/Emma'
 import Avatar from '../profile/Avatar'
 import Ring from '../ui/Ring'
 import { greetKey } from './greeting'
+import speakingPhoto from '../assets/speaking-practice.webp'
 import { useBuddyWalk } from '../profile/useBuddyWalk'
 import { setLookupFab, useLookupFab } from '../vocab/lookupFab'
 import { PathToday, type PathGo } from '../progress/LearningPath'
@@ -88,8 +90,6 @@ function ScenarioCard({ s, onStart }: { s: Scenario; onStart: (s: Scenario) => v
 
 type Common = { backend: Backend }
 
-const TINTS = ['var(--color-accent-tint)', 'var(--color-ok-tint)', 'var(--color-warn-tint)']
-
 export function Home({ backend, onStart, goScen, goPath, go, onAddOwn, goPage }: Common & { onStart: (s: Scenario) => void; goScen: () => void; goPath: () => void; go: (to: PathGo) => void; onAddOwn: (word: string) => void; goPage: (to: 'news' | 'arena') => void }) {
   const { t, locale, scenario } = useI18n()
   const { data, error, reload } = useLoad(() => backend.dashboard())
@@ -103,72 +103,84 @@ export function Home({ backend, onStart, goScen, goPath, go, onAddOwn, goPage }:
   const done = daily.filter((d) => d.done).length
   const minutes = prog.data ? prog.data.week.reduce((n, d) => n + d.minutes, 0) : null
   return (
-    <div className="home" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      <header data-home-greeting className="page-head">
-        <div className="kicker">{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-        <h1>{greet}, {user.name || t('greet.there')}.</h1>
+    <div className="home">
+      <header data-home-greeting className="page-head home-greeting">
+        <time dateTime={now.toISOString()}><i className="ph ph-calendar-blank" aria-hidden />{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</time>
+        <h1>{user.name ? `${greet}, ${user.name}.` : `${greet}.`}</h1>
       </header>
 
-      <section className="hero" aria-label={t('home.next')} data-home-next>
-        <div className="hero-main">
-          {next && nextShown ? (
-            <>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span className="hero-face"><EmmaFace mode="idle" size={40} /></span>
-                <div>
-                  <div className="kicker">{t('home.todaySession', { n: next.minutes })}</div>
-                  <div className="card-meta" style={{ fontSize: 14 }}>{t('home.withEmma')}</div>
+      <div className="home-lead">
+        <section className="home-lesson" aria-label={t('home.next')} data-home-next>
+          <div className="home-lesson-copy">
+            {next && nextShown ? (
+              <>
+                <div className="home-lesson-meta">
+                  <span><i className="ph ph-waveform" aria-hidden />{t('home.todaySession', { n: next.minutes })}</span>
+                  <span className="tag tag-neutral">{next.level}</span>
                 </div>
+                <h2>{nextShown.title}</h2>
+                <p>{nextShown.description}</p>
+                <div className="home-teacher"><EmmaFace mode="idle" size={24} /><span>{t('home.withEmma')}</span></div>
+                {next.targets.length > 0 && (
+                  <div className="home-targets">
+                    <span>{t('home.useWords')}</span>
+                    <div className="chips">{next.targets.map((w) => <span key={w} className="chip">{w}</span>)}</div>
+                  </div>
+                )}
+                <div className="home-lesson-actions">
+                  <button type="button" className="btn btn-primary" data-home-start onClick={() => onStart(next)}><i className="ph ph-play" aria-hidden />{t('home.start')}</button>
+                  <button type="button" className="link" onClick={goScen}>{t('home.otherScen')} <i className="ph ph-arrow-up-right" aria-hidden /></button>
+                </div>
+              </>
+            ) : (
+              <div className="empty">
+                <div>{t('home.noScenarios')}</div>
+                <button type="button" className="btn btn-primary" onClick={goScen}>{t('home.all')}</button>
               </div>
-              <h2 className="hero-title">{nextShown.title}</h2>
-              <p style={{ margin: 0, color: 'var(--color-text-2)', maxWidth: 520 }}>{nextShown.description} {next.targets.length > 0 && t('home.useWords')}</p>
-              {next.targets.length > 0 && <div className="chips">{next.targets.map((w) => <span key={w} className="chip">{w}</span>)}</div>}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 6 }}>
-                <button className="btn btn-primary btn-lg btn-mic" data-home-start onClick={() => onStart(next)}><span className="btn-mic-i"><i className="ph ph-microphone" /></span>{t('home.start')}</button>
-                <button type="button" className="link" onClick={goScen}>{t('home.otherScen')}</button>
-              </div>
-            </>
-          ) : (
-            <div className="empty">
-              <i className="ph ph-chats-circle" />
-              <div>{t('home.noScenarios')}</div>
-              <button className="btn btn-primary" onClick={goScen}>{t('home.all')}</button>
+            )}
+          </div>
+          {next && nextShown && (
+            <div className="scenario-spotlight-art" aria-hidden>
+              <img src={speakingPhoto} alt="" width="1050" height="700" />
             </div>
           )}
-        </div>
-        <div className="hero-side" data-home-daily>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <Ring value={done} max={daily.length || 1} size={72} label={t('home.tasksLeft', { n: done, t: daily.length })}><b style={{ fontSize: 16 }}>{done}/{daily.length}</b></Ring>
-            <div><div style={{ fontWeight: 700 }}>{t('home.dailyGoal')}</div><div className="card-meta" style={{ fontSize: 14 }}>{done === daily.length ? t('home.allDone') : t('home.tasksLeft', { n: done, t: daily.length })}</div></div>
+        </section>
+
+        <section className="home-daily" data-home-daily aria-label={t('home.dailyGoal')}>
+          <div className="home-daily-head">
+            <div>
+              <h2><i className="ph ph-target" aria-hidden />{t('home.dailyGoal')}</h2>
+              <div className="card-meta">{done === daily.length ? t('home.allDone') : t('home.tasksLeft', { n: done, t: daily.length })}</div>
+            </div>
+            <Ring value={done} max={daily.length || 1} size={54} stroke={6} label={t('home.tasksLeft', { n: done, t: daily.length })}><b>{done}/{daily.length}</b></Ring>
           </div>
           <ul className="checklist">
             {daily.map((d) => (
               <li key={d.key} data-done={d.done}>
                 <span className="check" aria-hidden>{d.done && <i className="ph ph-check" />}</span>
-                <span style={{ flex: 1 }}>{t(`daily.${d.key}.t` as Key, { n: d.target })}<span className="card-meta">{t(`daily.${d.key}.s` as Key, { v: d.value, t: d.target })}</span></span>
+                <span>{t(`daily.${d.key}.t` as Key, { n: d.target })}<span className="card-meta">{t(`daily.${d.key}.s` as Key, { v: d.value, t: d.target })}</span></span>
               </li>
             ))}
           </ul>
+        </section>
+      </div>
+
+      <section className="home-metrics" aria-label={t('nav.progress')}>
+        <div data-metric="streak"><i className="ph ph-flame" aria-hidden /><b>{streak}</b><span>{t('home.streak')}</span></div>
+        <div data-metric="words"><i className="ph ph-book-open" aria-hidden /><b>{words_learned}</b><span>{t('home.learned')}</span></div>
+        {minutes !== null && <div data-metric="minutes"><i className="ph ph-clock" aria-hidden /><b>{minutes}</b><span>{t('home.minWeek')}</span></div>}
+        <div data-metric="level">
+          <i className="ph ph-chart-line-up" aria-hidden /><b>{user.level}</b>
+          <span>{user.next_level ? t('home.levelTo', { pct: user.level_progress, level: user.next_level }) : t('home.topLevel')}</span>
+          {user.next_level && <span className="bar" aria-hidden><span style={{ width: `${user.level_progress}%` }} /></span>}
         </div>
       </section>
 
-      <div className="home-row">
-        <div style={{ flex: '3 1 420px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <PathToday backend={backend} onStart={onStart} go={go} goPath={goPath} />
-          <div className="card elev-sm" data-home-search style={{ padding: 20, gap: 10 }}>
-            <div className="card-kicker">{t('home.lookup')}</div>
-            <DictionaryTab backend={backend} onAdded={() => undefined} onAddOwn={onAddOwn} />
-          </div>
-        </div>
-        <section className="stat-grid" aria-label={t('home.thisWeek')} style={{ flex: '2 1 260px' }}>
-          <div className="stat stat-accent"><b>{streak}</b><span>{t('home.streak')}</span></div>
-          <div className="stat stat-ok"><b>{words_learned}</b><span>{t('home.learned')}</span></div>
-          {minutes !== null && <div className="stat"><b>{minutes}</b><span>{t('home.minWeek')}</span></div>}
-          <div className="stat">
-            <b>{user.level}</b>
-            <span>{user.next_level ? t('home.levelTo', { pct: user.level_progress, level: user.next_level }) : t('home.topLevel')}</span>
-            {user.next_level && <span className="bar"><span style={{ width: `${user.level_progress}%` }} /></span>}
-          </div>
+      <div className="home-tools">
+        <PathToday backend={backend} onStart={onStart} go={go} goPath={goPath} />
+        <section className="card elev-sm home-dictionary" data-home-search aria-label={t('home.lookup')}>
+          <h2><i className="ph ph-magnifying-glass" aria-hidden />{t('home.lookup')}</h2>
+          <DictionaryTab backend={backend} onAdded={() => undefined} onAddOwn={onAddOwn} />
         </section>
       </div>
 
@@ -183,16 +195,7 @@ export function Home({ backend, onStart, goScen, goPath, go, onAddOwn, goPage }:
           <button className="link" onClick={goScen}>{t('home.all')}</button>
         </div>
         <div className="scen-grid">
-          {recommended.map((s, i) => {
-            const shown = scenario(s)
-            const art = scenarioArt(s.id)
-            return (
-              <button key={s.id} className="scen-card" data-scenario={s.id} onClick={() => onStart(s)}>
-                <span className={art ? 'scen-band has-art' : 'scen-band'} style={{ background: TINTS[i % TINTS.length], ...art }}><span className="lvl" data-level={s.level}>{s.level}</span></span>
-                <span className="scen-body"><span className="scen-title">{shown.title}</span><span className="card-meta">{t('common.min', { n: s.minutes })} · {t('scen.targetCount', { n: s.targets.length })}</span></span>
-              </button>
-            )
-          })}
+          {recommended.map((s) => <ScenarioCard key={s.id} s={s} onStart={onStart} />)}
         </div>
       </section>
     </div>
@@ -212,23 +215,23 @@ export function Scenarios({ backend, onStart }: Common & { onStart: (s: Scenario
   const next = dash.data?.next
   return (
     <div style={{ ...stack, gap: 20 }}>
-      <header className="page-head">
+      <FeatureHeading icon="microphone-stage" tone="lilac">
         <div className="kicker">{t('nav.speak')}</div>
         <h1>{t('scen.title2')}</h1>
         <p>{t('scen.sub')}</p>
-      </header>
+      </FeatureHeading>
       {next && (
-        <section className="banner-dark" aria-label={t('home.next')} data-scen-next>
+        <section className="banner-dark speaking-feature" aria-label={t('home.next')} data-scen-next>
           <span className="banner-face"><EmmaFace mode="idle" size={44} /></span>
-          <div style={{ flex: '1 1 280px', minWidth: 0 }}>
-            <div style={{ fontSize: 13, opacity: 0.85 }}>{t('scen.nextOnPath', { level: next.level, n: next.minutes })}</div>
+          <div className="speaking-feature-copy">
+            <div className="speaking-feature-meta">{t('scen.nextOnPath', { level: next.level, n: next.minutes })}</div>
             <div className="banner-title">{scenario(next).title}</div>
-            <div style={{ fontSize: 14, opacity: 0.85 }}>{next.targets.join(' · ')}</div>
+            <div className="speaking-feature-words">{next.targets.join(' · ')}</div>
           </div>
           <button type="button" className="btn btn-lg banner-btn" onClick={() => onStart(next)}><i className="ph ph-microphone" />{t('home.start')}</button>
         </section>
       )}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+      <div className="scenario-filters">
         <label className="search">
           <i className="ph ph-magnifying-glass" aria-hidden />
           <span className="sr-only">{t('scen.search')}</span>
@@ -249,7 +252,7 @@ export function Scenarios({ backend, onStart }: Common & { onStart: (s: Scenario
           <button type="button" className="btn btn-secondary" onClick={() => (setQ(''), setFilter('All'))}>{t('scen.showAll')}</button>
         </div>
       ) : (
-        <div className="scen-grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(240px,1fr))' }}>
+        <div className="scen-grid">
           {list.map((s) => <ScenarioCard key={s.id} s={s} onStart={onStart} />)}
         </div>
       )}
@@ -267,32 +270,53 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
   const { scenario, analysis, seconds } = result
   const newBadges = result.new_badges ?? []
   const [busy, setBusy] = useState(false)
-  const mm = Math.floor(seconds / 60)
-  const ss = String(Math.round(seconds % 60)).padStart(2, '0')
+  const [addFailed, setAddFailed] = useState(false)
+  const active = useRef(false)
+  useEffect(() => {
+    active.current = true
+    return () => { active.current = false }
+  }, [])
+  const elapsed = Math.round(seconds)
+  const mm = Math.floor(elapsed / 60)
+  const ss = String(elapsed % 60).padStart(2, '0')
   const used = analysis.used_targets.map((w) => w.toLowerCase())
   const usedN = scenario.targets.filter((w) => used.includes(w.toLowerCase())).length
+  const title = backend.offline
+    ? (analysis.corrections.length > 0 ? t('sum.demoReview') : analysis.score === 0 ? t('sum.demoSilent') : '')
+    : analysis.title
   async function addToReview() {
     setBusy(true)
+    setAddFailed(false)
     try {
       await backend.addWords([...scenario.targets, ...analysis.new_words.map((w) => w.word)])
+      if (active.current) goVocab()
+    } catch {
+      if (active.current) setAddFailed(true)
     } finally {
-      setBusy(false)
-      goVocab()
+      if (active.current) setBusy(false)
     }
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <section className="hero" aria-label={t('sum.score')} style={{ alignItems: 'center', gap: 28 }}>
-        <Ring value={analysis.score} size={140} stroke={12} color={TONE_COLOR[scoreTone(analysis.score)]} label={`${t('sum.score')} ${analysis.score}`}>
-          <span style={{ fontFamily: 'var(--font-heading)', fontSize: 42, display: 'block' }}>{analysis.score}</span>
-          <span className="card-meta" style={{ justifyContent: 'center' }}>{t('sum.score')}</span>
-        </Ring>
-        <div style={{ flex: '1 1 320px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div className="kicker">{t('sum.kicker', { title: localize(scenario).title })}</div>
-          <h1 style={{ margin: 0, fontSize: 36, lineHeight: 1.1 }}>{analysis.title}</h1>
-          {analysis.notes && <p style={{ margin: 0, color: 'var(--color-text-2)' }}>{analysis.notes}</p>}
-          {result.level_change && <span className="chip ok" style={{ alignSelf: 'flex-start' }}><i className="ph ph-arrow-up" />{t('sum.levelUp', { from: result.level_change.from, to: result.level_change.to })}</span>}
-        </div>
+    <div className="session-summary">
+      <header className="summary-heading">
+        <div className="kicker">{t('sum.heading')}</div>
+        <h1>{localize(scenario).title}</h1>
+        {title && <p>{title}</p>}
+        {analysis.notes && <p>{analysis.notes}</p>}
+        {result.level_change && <span className="chip ok"><i className="ph ph-arrow-up" aria-hidden />{t('sum.levelUp', { from: result.level_change.from, to: result.level_change.to })}</span>}
+      </header>
+      <section className="card elev-sm summary-numbers" aria-label={t('sum.numbers')}>
+        <span className="summary-score">
+          <Ring value={analysis.score} size={52} stroke={5} color={TONE_COLOR[scoreTone(analysis.score)]} label={`${t('sum.score')} ${analysis.score}`}>
+            <b className="summary-score-value">{analysis.score}</b>
+          </Ring>
+          <span className="card-meta" aria-hidden>{t('sum.score')}</span>
+        </span>
+        <dl className="summary-stats">
+          <div><dt>{t('sum.time')}</dt><dd>{mm}:{ss}</dd></div>
+          <div><dt>{t('sum.targetUsed')}</dt><dd>{usedN} / {scenario.targets.length}</dd></div>
+          <div><dt>{t('sum.corrections')}</dt><dd>{analysis.corrections.length}</dd></div>
+        </dl>
       </section>
       {newBadges.length > 0 && (
         <div className="feedback ok" role="status" data-new-badges style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -300,15 +324,10 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
           <span><b>{t(newBadges.length === 1 ? 'ach.newBadge' : 'ach.newBadges', { names: newBadges.map((id) => badgeText(id, 'name')).join(', ') })}</b></span>
         </div>
       )}
-      <section className="stat-row" aria-label={t('sum.numbers')}>
-        <div className="stat"><b>{mm}:{ss}</b><span>{t('sum.time')}</span></div>
-        <div className="stat stat-ok"><b>{usedN} / {scenario.targets.length}</b><span>{t('sum.targetUsed')}</span></div>
-        <div className="stat" style={{ background: 'var(--color-warn-tint)', color: 'var(--color-warn-ink)' }}><b>{analysis.corrections.length}</b><span style={{ color: 'inherit' }}>{t('sum.corrections')}</span></div>
-      </section>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
-        <section className="card elev-sm" style={{ flex: '3 1 420px', minWidth: 0, padding: 24, gap: 14 }}>
-          <h2 style={{ margin: 0, fontSize: 22 }}>{t('sum.fixTitle')}</h2>
-          {analysis.corrections.length === 0 && <div className="empty"><i className="ph ph-sparkle" />{t('sum.noFix')}</div>}
+      <div className="summary-results">
+        <section className="card elev-sm">
+          <h2>{t('sum.fixTitle')}</h2>
+          {analysis.corrections.length === 0 && <p className="card-meta" style={{ margin: 0 }}>{t('sum.noFix')}</p>}
           {analysis.corrections.map((f, i) => (
             <div key={i} className="fix-card">
               <s style={{ color: 'var(--color-muted)' }}>{f.wrong}</s>
@@ -316,10 +335,10 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
               {f.why && <span style={{ fontSize: 14, color: 'var(--color-text-2)' }}>{f.why}</span>}
             </div>
           ))}
-          <p className="card-meta" style={{ margin: 0 }}>{analysis.source === 'llm' ? t('sum.llm') : t('sum.basic')}</p>
+          {analysis.source !== 'llm' && <p className="card-meta" style={{ margin: 0 }}>{t('sum.basic')}</p>}
         </section>
-        <section className="card elev-sm" style={{ flex: '2 1 300px', minWidth: 0, padding: 20, gap: 4 }}>
-          <h3 style={{ margin: '0 0 6px', font: '700 17px var(--font-body)' }}>{t('sum.targets')}</h3>
+        <section className="card elev-sm">
+          <h2>{t('sum.targets')}</h2>
           {scenario.targets.map((w) => {
             const ok = used.includes(w.toLowerCase())
             return (
@@ -335,12 +354,15 @@ export function Summary({ backend, result, goScen, goHome, goVocab }: Common & {
               <span className="card-meta" style={{ textAlign: 'right' }}>{w.definition}</span>
             </div>
           ))}
-          <button className="btn btn-secondary" disabled={busy} onClick={addToReview} style={{ alignSelf: 'flex-start', marginTop: 10 }}><i className="ph ph-plus" />{t('sum.add')}</button>
+          <button type="button" className="btn btn-secondary summary-add" disabled={busy} aria-busy={busy} onClick={addToReview}>
+            <i className={busy ? 'ph ph-circle-notch' : 'ph ph-plus'} aria-hidden />{t(busy ? 'sum.adding' : 'sum.add')}
+          </button>
+          {addFailed && <p role="alert" className="summary-add-error">{t('sum.addFailed')}</p>}
         </section>
       </div>
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-        <button className="btn btn-primary btn-lg" onClick={goScen}>{t('sum.next')}<i className="ph ph-arrow-right" /></button>
-        <button type="button" className="link" onClick={goHome} style={{ marginLeft: 8 }}>{t('sum.back')}</button>
+      <div className="summary-actions">
+        <button type="button" className="btn btn-primary" onClick={goScen}>{t('sum.next')}<i className="ph ph-arrow-right" aria-hidden /></button>
+        <button type="button" className="link" onClick={goHome}>{t('sum.back')}</button>
       </div>
     </div>
   )
@@ -430,13 +452,10 @@ export function Vocab({ backend, addWord, settings, onSetting, sub, onSub }: Com
   return (
     <div style={stack}>
       {view !== 'learn' && view !== 'cards' && (
-        <header className="page-head" style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-          <div>
-            <div className="kicker">{t('vocab.kicker', { n: dueNow.length })}</div>
-            <h1>{t('vocab.title')}</h1>
-          </div>
-          {!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}
-        </header>
+        <FeatureHeading icon="cards" tone="peach" action={!adding && <button className="btn btn-secondary" data-open-add onClick={() => setAdding(true)}><i className="ph ph-plus" />{t('vocab.add')}</button>}>
+          <div className="kicker">{t('vocab.kicker', { n: dueNow.length })}</div>
+          <h1>{t('vocab.title')}</h1>
+        </FeatureHeading>
       )}
       {view !== 'home' && view !== 'learn' && view !== 'cards' && <button className="btn btn-ghost" data-vocab-back onClick={() => (setView('home'), setQueue(null), setSrsNote(null))} style={{ alignSelf: 'flex-start', paddingLeft: 8 }}><i className="ph ph-arrow-left" />{t('vh.back')}</button>}
       {adding && <WordsPanel key={prefill.n} backend={backend} imagesEnabled={!!data.images_enabled} pictureSearch={!!data.picture_search} initialWord={prefill.word} onClose={() => setAdding(false)} onAdded={() => (setQueue(null), reload())} />}
@@ -503,11 +522,11 @@ export function Progress({ backend }: Common) {
   const minutes = data.week.reduce((n, d) => n + d.minutes, 0)
   return (
     <div style={stack}>
-      <header className="page-head">
+      <FeatureHeading icon="chart-line-up" tone="mint">
         <div className="kicker">{t('prog.kicker')}</div>
         <h1>{now && nextLevel ? t('prog.wayTo', { pct: now.percent, level: nextLevel.level }) : t('prog.title')}</h1>
-      </header>
-      <section className="hero" style={{ flexDirection: 'column', gap: 16 }} aria-label={t('prog.cefr')}>
+      </FeatureHeading>
+      <section className="hero progress-levels" aria-label={t('prog.cefr')}>
         <div className="section-head"><h3>{t('prog.cefr')}</h3></div>
         <ol className="stepper">
           {data.levels.map((l) => (
@@ -522,14 +541,14 @@ export function Progress({ backend }: Common) {
       </section>
       {ach.data && <StreakCard a={ach.data} />}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'stretch' }}>
-        <section className="card elev-sm" style={{ flex: '2 1 320px', padding: 24, gap: 14 }}>
-          <div className="section-head"><h3>{t('prog.minutes')}</h3><span className="card-meta">{t('home.minWeek')}: <b style={{ color: 'var(--color-text)' }}>{minutes}</b></span></div>
+        <section className="card elev-sm progress-week">
+          <div className="section-head"><h3>{t('prog.minutes')}</h3><span className="metric-caption">{t('home.minWeek')}: <b>{minutes}</b></span></div>
           <div className="week-chart">
             {data.week.map((d, i) => (
               <div key={d.date} title={t('common.min', { n: d.minutes })}>
-                <span className="card-meta" style={{ fontWeight: 700, color: 'var(--color-text)' }}>{d.minutes || ''}</span>
-                <span className="week-bar" data-today={i === data.week.length - 1} style={{ height: `${Math.max((d.minutes / top) * 100, 4)}%` }} />
-                <span className="card-meta">{weekday(d.date)}</span>
+                <span className="week-value">{d.minutes || ''}</span>
+                <span className="week-track" aria-hidden="true"><span className="week-bar" data-today={i === data.week.length - 1} style={{ height: `${Math.max((d.minutes / top) * 100, 4)}%` }} /></span>
+                <span className="week-label">{weekday(d.date)}</span>
               </div>
             ))}
           </div>
@@ -603,78 +622,80 @@ export function Settings({ backend, user, session, demo, setDemo, offline, onSet
   const account = user.account?.provider === 'google' ? t('set.googleAs', { email: user.account.email ?? '' }) : user.account ? t('set.signedInAs', { email: user.account.email ?? '' }) : session.guest ? t('set.guest') : t('set.signedInAs', { email: session.email })
   return (
     <div style={{ ...stack, maxWidth: 1000 }}>
-      <header className="page-head"><div className="kicker">{t('set.kicker')}</div><h1>{t('set.title')}</h1></header>
+      <FeatureHeading icon="sliders-horizontal" tone="blue"><div className="kicker">{t('set.kicker')}</div><h1>{t('set.title')}</h1></FeatureHeading>
 
-      <section className="hero" aria-label={t('set.account')} style={{ alignItems: 'center', gap: 18 }}>
-        <button type="button" className="me-open" data-edit-profile onClick={onOpenProfile} style={{ flex: '1 1 260px', gap: 16 }} aria-label={t('prof.title')}>
-          <Avatar user={user} size={72} frame={user.settings.frame} />
-          <span style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
-            <b style={{ fontSize: 20 }}>{user.name || t('common.learner')}</b>
-            <span className="card-meta" style={{ fontSize: 14 }}>{account} · {t('common.levelLabel', { level: user.level })}</span>
-            <span className="link" style={{ fontSize: 14, marginTop: 2 }}>{t('prof.title')}</span>
-          </span>
-        </button>
-        {!user.account && !offline && auth?.password_login ? (
-          <div data-settings-signup className="signup-box">
-            <div><b>{t('set.signupTitle')}</b> <span>{t('set.signupSub')}</span></div>
-            {googleId && (
-              <div data-settings-google>
-                <GoogleButton clientId={googleId} claimGuest onSignedIn={onSignedIn} />
-                <div className="divider" style={{ marginTop: 12 }}><span>{t('login.orEmail')}</span></div>
-              </div>
-            )}
-            <EmailForm mode="signup" claimGuest onDone={onSignedIn} />
-          </div>
-        ) : (
-          !user.account && googleId && !offline && <div data-settings-google className="signup-box"><div><b>{t('set.googleTitle')}</b> <span>{t('set.googleSub')}</span></div><GoogleButton clientId={googleId} claimGuest onSignedIn={onSignedIn} /></div>
-        )}
-      </section>
-
-      <div className="settings-grid">
-        <section className="set-group" aria-label={t('set.learning')}>
-          <h2>{t('set.learning')}</h2>
-          {row(t('set.daily'), t('set.dailySub'), <Segmented label={t('set.daily')} value={s.daily_goal_min} onChange={(n) => onSetting({ daily_goal_min: n })} options={goals.map((n) => ({ value: n, label: String(n) }))} />)}
-          {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => onSetting({ fix_on: !s.fix_on }), t('set.liveCorr')))}
-          {row(t('set.level'), t('common.levelLabel', { level: user.level }), <button type="button" className="link" onClick={replay}>{t('set.retake')}</button>)}
-        </section>
-
-        <section className="set-group" aria-label={t('set.teacher')}>
-          <h2>{t('set.voiceGroup')}</h2>
-          {row(t('set.teacher'), t('set.teacherSub'), <span className="tag tag-neutral">{t('set.teacherVal')}</span>)}
-          {row(t('set.pace'), t('set.paceSub'), <Segmented label={t('set.pace')} value={pace} onChange={choosePace} options={PACES.map((p) => ({ value: p, label: t(`pace.${p}` as Key) }))} />)}
-          {row(
-            t('set.voice'),
-            supported() && voices.length ? t('set.voiceSub') : t('set.voiceNone'),
-            supported() && voices.length > 0 && (
-              <div data-voice-slots style={{ display: 'grid', gridTemplateColumns: 'repeat(2, auto)', gap: 6, maxWidth: '100%' }}>
-                {VOICE_SLOTS.map((s) => (
-                  <button key={slotKey(s)} type="button" className="look-pick" data-voice-slot={slotKey(s)} aria-pressed={slotKey(s) === slotKey(slot)} disabled={!slots[slotKey(s)]} title={slots[slotKey(s)] ? undefined : t('set.voiceMissing')} onClick={() => chooseVoice(s)} style={{ flexDirection: 'row', gap: 8, padding: '8px 12px', opacity: slots[slotKey(s)] ? 1 : 0.45 }}>
-                    <i className={`ph ${s.gender === 'female' ? 'ph-gender-female' : 'ph-gender-male'}`} />
-                    <span>{t(`voice.${s.gender}` as Key)} · {s.accent.toUpperCase()}</span>
-                  </button>
-                ))}
-              </div>
-            ),
+      <div className="settings-layout">
+        <section className="hero settings-account" aria-label={t('set.account')}>
+          <button type="button" className="me-open" data-edit-profile onClick={onOpenProfile} style={{ flex: '0 1 auto', gap: 12 }} aria-label={t('prof.title')}>
+            <Avatar user={user} size={72} frame={user.settings.frame} />
+            <span style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
+              <b style={{ fontSize: 20 }}>{user.name || t('common.learner')}</b>
+              <span className="card-meta" style={{ fontSize: 14 }}>{account} · {t('common.levelLabel', { level: user.level })}</span>
+              <span className="link" style={{ fontSize: 14, marginTop: 2 }}>{t('prof.title')}</span>
+            </span>
+          </button>
+          {!user.account && !offline && auth?.password_login ? (
+            <div data-settings-signup className="signup-box">
+              <div><b>{t('set.signupTitle')}</b> <span>{t('set.signupSub')}</span></div>
+              {googleId && (
+                <div data-settings-google>
+                  <GoogleButton clientId={googleId} claimGuest onSignedIn={onSignedIn} />
+                  <div className="divider" style={{ marginTop: 12 }}><span>{t('login.orEmail')}</span></div>
+                </div>
+              )}
+              <EmailForm mode="signup" claimGuest onDone={onSignedIn} />
+            </div>
+          ) : (
+            !user.account && googleId && !offline && <div data-settings-google className="signup-box"><div><b>{t('set.googleTitle')}</b> <span>{t('set.googleSub')}</span></div><GoogleButton clientId={googleId} claimGuest onSignedIn={onSignedIn} /></div>
           )}
         </section>
 
-        <section className="set-group" aria-label={t('set.app')}>
-          <h2>{t('set.app')}</h2>
-          {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
-          {row(t('set.theme'), t('set.themeSub'), <Segmented label={t('set.theme')} value={pref} onChange={setPref} options={THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}` as Key) }))} />)}
-          {row(t('look.walk'), isMascot(s.mascot) ? t(buddy.narrow ? 'look.walkPhone' : 'look.walkSub') : t('set.buddyPick'), <span data-settings-buddy style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && buddy.on, () => buddy.set(!buddy.on), t('look.walk'))}</span>)}
-          {row(t('look.nudge'), isMascot(s.mascot) ? t('look.nudgeSub') : t('set.buddyPick'), <span data-settings-nudge style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && s.nudge_on !== false, () => onSetting({ nudge_on: s.nudge_on === false }), t('look.nudge'))}</span>)}
-          {row(t('look.nudgeTry'), t('look.nudgeTrySub'), <button type="button" className="btn btn-secondary btn-sm" data-settings-nudge-try disabled={!(isMascot(s.mascot) && s.nudge_on !== false)} onClick={() => window.dispatchEvent(new Event(NUDGE_TEST))}>{t('look.nudgeTryBtn')}</button>)}
-          {row(t('set.lookupFab'), t('set.lookupFabSub'), <span data-settings-lookup>{toggle(lookupFab, () => setLookupFab(!lookupFab), t('set.lookupFab'))}</span>)}
-          {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
-        </section>
+        <div className="settings-grid">
+          <section className="set-group" aria-label={t('set.learning')}>
+            <h2>{t('set.learning')}</h2>
+            {row(t('set.daily'), t('set.dailySub'), <Segmented label={t('set.daily')} value={s.daily_goal_min} onChange={(n) => onSetting({ daily_goal_min: n })} options={goals.map((n) => ({ value: n, label: String(n) }))} />)}
+            {row(t('set.liveCorr'), t('set.liveCorrSub'), toggle(s.fix_on, () => onSetting({ fix_on: !s.fix_on }), t('set.liveCorr')))}
+            {row(t('set.level'), t('common.levelLabel', { level: user.level }), <button type="button" className="link" onClick={replay}>{t('set.retake')}</button>)}
+          </section>
 
-        <section className="set-group" aria-label={t('set.arenaGroup')}>
-          <h2>{t('set.arenaGroup')}</h2>
-          {!offline && row(t('set.arena'), t('set.arenaSub'), <span data-settings-arena>{toggle(!!s.arena_on, () => onSetting({ arena_on: !s.arena_on }), t('set.arena'))}</span>)}
-          {!offline && s.arena_on && row(t('set.board'), t('set.boardSub'), <span data-settings-board>{toggle(!s.board_hidden, () => onSetting({ board_hidden: !s.board_hidden }), t('set.board'))}</span>)}
-          {row('Premium', user.admin ? t('bill.adminPremium') : user.premium ? t('set.premiumOn') : t('set.premiumOff'), user.admin ? null : <button type="button" className="link" onClick={goBilling}>{t('set.seePlans')}</button>)}
-        </section>
+          <section className="set-group" aria-label={t('set.teacher')}>
+            <h2>{t('set.voiceGroup')}</h2>
+            {row(t('set.teacher'), t('set.teacherSub'), <span className="tag tag-neutral">{t('set.teacherVal')}</span>)}
+            {row(t('set.pace'), t('set.paceSub'), <Segmented label={t('set.pace')} value={pace} onChange={choosePace} options={PACES.map((p) => ({ value: p, label: t(`pace.${p}` as Key) }))} />)}
+            {row(
+              t('set.voice'),
+              supported() && voices.length ? t('set.voiceSub') : t('set.voiceNone'),
+              supported() && voices.length > 0 && (
+                <div data-voice-slots style={{ display: 'grid', gridTemplateColumns: 'repeat(2, auto)', gap: 6, maxWidth: '100%' }}>
+                  {VOICE_SLOTS.map((s) => (
+                    <button key={slotKey(s)} type="button" className="look-pick" data-voice-slot={slotKey(s)} aria-pressed={slotKey(s) === slotKey(slot)} disabled={!slots[slotKey(s)]} title={slots[slotKey(s)] ? undefined : t('set.voiceMissing')} onClick={() => chooseVoice(s)} style={{ flexDirection: 'row', gap: 8, padding: '8px 12px', opacity: slots[slotKey(s)] ? 1 : 0.45 }}>
+                      <i className={`ph ${s.gender === 'female' ? 'ph-gender-female' : 'ph-gender-male'}`} />
+                      <span>{t(`voice.${s.gender}` as Key)} · {s.accent.toUpperCase()}</span>
+                    </button>
+                  ))}
+                </div>
+              ),
+            )}
+          </section>
+
+          <section className="set-group" aria-label={t('set.app')}>
+            <h2>{t('set.app')}</h2>
+            {row(t('set.language'), t('set.languageSub'), <LangSwitch />)}
+            {row(t('set.theme'), t('set.themeSub'), <Segmented label={t('set.theme')} value={pref} onChange={setPref} options={THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}` as Key) }))} />)}
+            {row(t('look.walk'), isMascot(s.mascot) ? t(buddy.narrow ? 'look.walkPhone' : 'look.walkSub') : t('set.buddyPick'), <span data-settings-buddy style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && buddy.on, () => buddy.set(!buddy.on), t('look.walk'))}</span>)}
+            {row(t('look.nudge'), isMascot(s.mascot) ? t('look.nudgeSub') : t('set.buddyPick'), <span data-settings-nudge style={isMascot(s.mascot) ? undefined : { opacity: 0.45, pointerEvents: 'none' }}>{toggle(isMascot(s.mascot) && s.nudge_on !== false, () => onSetting({ nudge_on: s.nudge_on === false }), t('look.nudge'))}</span>)}
+            {row(t('look.nudgeTry'), t('look.nudgeTrySub'), <button type="button" className="btn btn-secondary btn-sm" data-settings-nudge-try disabled={!(isMascot(s.mascot) && s.nudge_on !== false)} onClick={() => window.dispatchEvent(new Event(NUDGE_TEST))}>{t('look.nudgeTryBtn')}</button>)}
+            {row(t('set.lookupFab'), t('set.lookupFabSub'), <span data-settings-lookup>{toggle(lookupFab, () => setLookupFab(!lookupFab), t('set.lookupFab'))}</span>)}
+            {row(t('set.demo'), t('set.demoSub'), toggle(demo, () => setDemo(!demo), t('set.demo')))}
+          </section>
+
+          <section className="set-group" aria-label={t('set.arenaGroup')}>
+            <h2>{t('set.arenaGroup')}</h2>
+            {!offline && row(t('set.arena'), t('set.arenaSub'), <span data-settings-arena>{toggle(!!s.arena_on, () => onSetting({ arena_on: !s.arena_on }), t('set.arena'))}</span>)}
+            {!offline && s.arena_on && row(t('set.board'), t('set.boardSub'), <span data-settings-board>{toggle(!s.board_hidden, () => onSetting({ board_hidden: !s.board_hidden }), t('set.board'))}</span>)}
+            {row('Premium', user.admin ? t('bill.adminPremium') : user.premium ? t('set.premiumOn') : t('set.premiumOff'), user.admin ? null : <button type="button" className="link" onClick={goBilling}>{t('set.seePlans')}</button>)}
+          </section>
+        </div>
       </div>
       {offline && <p className="card-meta" style={{ margin: 0 }}>{t('set.offline')}</p>}
       <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center' }}>

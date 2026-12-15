@@ -4,36 +4,45 @@ import Logo from '../ui/Logo'
 import { VERSION } from '../version'
 import { useI18n, type Key } from '../i18n'
 import Login from '../auth/Login'
+import Emma from '../chat/Emma'
+import type { EmmaMode } from '../chat/emmaMode'
 import Mascot from '../profile/Mascot'
 import { MASCOTS, type MascotId } from '../profile/mascots'
 import Modal from '../ui/Modal'
 import { authDialogOf } from '../shell/route'
 import type { MockSession } from '../auth/session'
 import { useTheme } from '../ui/themeContext'
+import cafePhoto from '../assets/conversation-cafe.webp'
 import './landing.css'
 
-type Line = { who: 'ai' | 'me'; text: string; fix?: string; talk?: number }
+type Line = { who: 'ai' | 'me'; text: string; fix?: string; talk?: number; reaction?: 'correcting' | 'happy' }
 
 /** What the demo conversation says (practice lines stay English, as in the app's scenarios). */
 const SCRIPT: Line[] = [
   { who: 'ai', text: 'Hi! Welcome to Blue Door Café. What can I get you?', talk: 1800 },
   { who: 'me', text: 'I want a latte, please.' },
-  { who: 'ai', text: 'Coming right up! Polite tip:', fix: "I'd like a latte", talk: 1800 },
+  { who: 'ai', text: 'Coming right up! Polite tip:', fix: "I'd like a latte", talk: 1800, reaction: 'correcting' },
   { who: 'me', text: "I'd like it to go, please." },
-  { who: 'ai', text: 'Perfect! That sounded very natural.', talk: 1600 },
+  { who: 'ai', text: 'Perfect! That sounded very natural.', talk: 1600, reaction: 'happy' },
 ]
 /** The pronunciation section's sound chart: a made-up attempt at "latte", one tile a sound. */
 const SOUNDS: { s: string; n: number; band: 'ok' | 'warn' | 'bad' }[] = [{ s: 'l', n: 90, band: 'ok' }, { s: 'æ', n: 38, band: 'bad' }, { s: 't', n: 70, band: 'warn' }, { s: 'eɪ', n: 84, band: 'ok' }]
 const SCENARIOS: [string, string][] = [['A1', 'Introducing yourself'], ['A2', 'Asking for directions'], ['B1', 'Ordering at a café'], ['B1', 'Booking a hotel'], ['B2', 'Job interview'], ['C1', 'Debating remote work'], ['A2', 'Shopping for clothes'], ['B2', 'Small talk at work'], ['C2', 'Negotiating a contract'], ['B1', 'Seeing a doctor']]
-const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
+const LEVELS = [
+  { level: 'A1', tone: 'mint', icon: 'hand-waving' },
+  { level: 'A2', tone: 'mint', icon: 'map-pin' },
+  { level: 'B1', tone: 'peach', icon: 'coffee' },
+  { level: 'B2', tone: 'peach', icon: 'briefcase' },
+  { level: 'C1', tone: 'violet', icon: 'chats-circle' },
+  { level: 'C2', tone: 'ink', icon: 'handshake' },
+] as const
 const WAVE = [0.9, 0.6, 1.1, 0.7, 1, 0.5, 0.8]
 const BUDDY_TAG: Record<MascotId, string> = { pip: 'tag-accent-2', olu: 'tag-accent', fenn: 'tag-accent', tilly: 'tag-accent-2', hedgy: 'tag-neutral' }
 const PATROL: Record<MascotId, { secs: number; delay: number }> = { pip: { secs: 11, delay: -3 }, olu: { secs: 16, delay: -9 }, fenn: { secs: 8, delay: -1 }, tilly: { secs: 24, delay: -12 }, hedgy: { secs: 14, delay: -6 } }
 
 const section: CSSProperties = { maxWidth: 1200, margin: '0 auto', padding: '80px 32px' }
-const h2: CSSProperties = { margin: 0, fontSize: 'clamp(34px,4vw,52px)', lineHeight: 1.05 }
-const kicker: CSSProperties = { margin: 0, color: 'var(--color-accent-700)' }
-const pill: CSSProperties = { borderRadius: 999, whiteSpace: 'nowrap' }
+const h2: CSSProperties = { margin: 0 }
+const CENTER_LOOK = { x: 0, y: 0 }
 
 /** The landing page for people who are not signed in: what Parlavo is, and a small "Log in" in the corner that opens the sign-in card in a
  *  pop-up (every button that starts the app opens it too). `notice` (the session ended) opens it straight away. */
@@ -42,8 +51,10 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
   const { theme, setPref } = useTheme()
   const [dialog, setDialog] = useState<null | 'login' | 'signup'>(signedIn ? null : (authDialogOf(window.location.pathname) ?? (notice ? 'login' : null)))
   const pushed = useRef(false) // the pop-up added an entry to the browser's history (so closing it can go back)
-  const [step, setStep] = useState(0)
-  const [look, setLook] = useState({ x: 0, y: 0 })
+  const [step, setStep] = useState(3)
+
+  const [look, setLook] = useState(CENTER_LOOK)
+  const [greeting, setGreeting] = useState(false)
   const emma = useRef<HTMLDivElement>(null)
   const raf = useRef(0)
 
@@ -57,20 +68,26 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
 
   // sections fade in as they scroll into view (the ones already on screen stay as they are)
   useEffect(() => {
-    if (!('IntersectionObserver' in window)) return
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { (e.target as HTMLElement).style.cssText += ';opacity:1;transform:none'; io.unobserve(e.target) } }), { threshold: 0.12 })
-    document.querySelectorAll<HTMLElement>('[data-reveal]').forEach((el) => {
-      if (el.getBoundingClientRect().top > window.innerHeight) {
-        el.style.cssText += ';opacity:0;transform:translateY(40px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)'
-        io.observe(el)
+    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const io = new IntersectionObserver((entries) => entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible')
+        io.unobserve(entry.target)
       }
+    }), { threshold: 0.08 })
+    document.querySelectorAll('[data-reveal]').forEach((el) => {
+      if (el.getBoundingClientRect().top <= window.innerHeight) return
+      el.classList.add('is-revealing')
+      io.observe(el)
     })
     return () => io.disconnect()
   }, [])
 
-  const onMove = (e: React.MouseEvent) => {
+  useEffect(() => () => cancelAnimationFrame(raf.current), [])
+
+  const onMove = (e: React.PointerEvent) => {
     const el = emma.current
-    if (!el || raf.current) return
+    if (!el || e.pointerType === 'touch' || raf.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const { clientX: cx, clientY: cy } = e
     raf.current = requestAnimationFrame(() => {
       raf.current = 0
@@ -80,17 +97,23 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
       setLook({ x: +((dx / d) * k).toFixed(1), y: +((dy / d) * k).toFixed(1) })
     })
   }
+  const resetLook = () => {
+    cancelAnimationFrame(raf.current)
+    raf.current = 0
+    setLook(CENTER_LOOK)
+  }
 
   const shown = Math.floor(step / 2) + (step % 2 === 1 ? 1 : 0)
   const next = SCRIPT[step % 2 === 0 ? Math.floor(step / 2) : -1]
   const typing = !!next && next.who === 'ai'
-  const listening = !!next && next.who === 'me'
   const last = SCRIPT[shown - 1]
-  const talking = step % 2 === 1 && !!last && last.who === 'ai'
   const demo = SCRIPT.slice(0, shown).slice(-3)
-  const lean = listening ? 6 : talking ? 2 : 0
-  const px = listening ? 5 : look.x, py = listening ? 2 : look.y
-  const mouthD = talking ? 'M86 114 Q100 138 114 114 Z' : listening ? 'M92 120 Q100 112 108 120 Q100 130 92 120 Z' : 'M84 116 Q100 132 116 116'
+  const activeLine = next ?? (step % 2 === 1 ? last : undefined)
+  let mode: EmmaMode = 'idle'
+  if (greeting) mode = 'happy'
+  else if (typing) mode = 'thinking'
+  else if (activeLine?.who === 'me') mode = 'listening'
+  else if (activeLine) mode = activeLine.reaction ?? 'talking'
   const dark = theme === 'dark'
   // the pop-up has an address (/login, /signup) when the visitor is on the landing page itself; the back button closes it
   const open = (m: 'login' | 'signup') => () => {
@@ -115,9 +138,9 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
   }, [])
 
   const steps = [
-    { n: '1', t: t('lp.step1'), d: t('lp.step1d'), rot: -1.5 },
-    { n: '2', t: t('lp.step2'), d: t('lp.step2d'), rot: 1.5 },
-    { n: '3', t: t('lp.step3'), d: t('lp.step3d'), rot: -1.5 },
+    { icon: 'map-trifold', title: t('lp.step1'), text: t('lp.step1d') },
+    { icon: 'microphone-stage', title: t('lp.step2'), text: t('lp.step2d') },
+    { icon: 'chart-line-up', title: t('lp.step3'), text: t('lp.step3d') },
   ]
   const fixes = [
     { pre: '', wrong: 'I want', post: ' a coffee, please.', right: "I'd like a coffee, please.", why: t('lp.why1'), delay: '0s' },
@@ -126,7 +149,7 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
   ]
 
   return (
-    <div className="lp" data-landing onMouseMove={onMove}>
+    <div className="lp" data-landing>
       <header className="lp-header">
         <div className="lp-header-in">
           <Brand style={{ padding: 0 }} />
@@ -141,67 +164,43 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
             <button type="button" className="topbar-btn" data-landing-lang={lang} aria-label={t('top.lang')} title={t('top.lang')} onClick={() => setLang(lang === 'en' ? 'vi' : 'en')}><i className="ph ph-translate" /><span className="topbar-code">{lang.toUpperCase()}</span></button>
             <button type="button" className="topbar-btn" data-landing-theme aria-label={t(dark ? 'top.toLight' : 'top.toDark')} title={t(dark ? 'top.toLight' : 'top.toDark')} onClick={() => setPref(dark ? 'light' : 'dark')}><i className={`ph ${dark ? 'ph-sun' : 'ph-moon'}`} /></button>
             {signedIn ? (
-              <button type="button" className="btn btn-primary" data-landing-open onClick={onOpen} style={pill}>{t('lp.open')}<i className="ph ph-arrow-right" /></button>
+              <button type="button" className="btn btn-primary" data-landing-open onClick={onOpen}>{t('lp.open')}<i className="ph ph-arrow-right" /></button>
             ) : (
               <>
-                <button type="button" className="btn btn-ghost" data-landing-login onClick={open('login')} style={{ ...pill, fontWeight: 600 }}><i className="ph ph-sign-in" />{t('lp.login')}</button>
-                <button type="button" className="btn btn-primary lp-start" data-landing-start onClick={open('signup')} style={pill}>{t('lp.start')}</button>
+                <button type="button" className="btn btn-secondary" data-landing-login onClick={open('login')}><i className="ph ph-sign-in" />{t('lp.login')}</button>
+                <button type="button" className="btn btn-primary lp-start" data-landing-start onClick={open('signup')}>{t('lp.start')}</button>
               </>
             )}
           </div>
         </div>
       </header>
 
-      <section className="lp-hero" style={{ ...section, padding: '48px 32px 72px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,440px),1fr))', gap: 48, alignItems: 'center' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 22, animation: 'lp-pop .7s ease-out both' }}>
-          <span className="lp-hero-tag">{t('lp.heroTag')}</span>
-          <h1 className="lp-hero-h1">{t('lp.heroTitle')}</h1>
+      <section className="lp-hero" onPointerMove={onMove} onPointerLeave={resetLook}>
+        <div className="lp-hero-copy">
+          <span className="lp-hero-tag"><i className="ph ph-waveform" aria-hidden />{t('lp.heroTag')}</span>
+          <h1 className="lp-hero-h1"><span>{t('lp.heroTitle')}</span>{' '}<em>{t('lp.heroTitleEmphasis')}</em></h1>
           <p className="lp-hero-text">{t('lp.heroText')}</p>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-primary btn-lg" data-landing-test onClick={open('signup')} style={pill}>{t('lp.test')}</button>
-            <a href="#how" className="btn btn-lg lp-btn-surface" style={{ ...pill, textDecoration: 'none' }}>{t('lp.see')}</a>
+          <div className="lp-hero-actions">
+            <button type="button" className="btn btn-primary btn-lg" data-landing-test onClick={open('signup')}>{t(signedIn ? 'lp.open' : 'lp.start')}<i className="ph ph-arrow-right" aria-hidden /></button>
+            <a href="#how" className="btn btn-lg lp-btn-surface">{t('lp.see')}</a>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 14, color: 'var(--color-text-2)' }}>
+          <div className="lp-hero-available">
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 22 }} aria-hidden>
-              {WAVE.map((d, i) => <span key={i} style={{ width: 4, height: 22, borderRadius: 2, background: 'var(--color-accent)', transformOrigin: 'bottom', animation: `lp-wavebar ${d}s ease-in-out infinite` }} />)}
+              {WAVE.map((d, i) => <span key={i} style={{ width: 3, height: 18, borderRadius: 2, background: 'var(--color-accent)', transformOrigin: 'bottom', animation: `lp-wavebar ${d}s ease-in-out infinite` }} />)}
             </div>
             {t('lp.always')}
           </div>
-          <span className="lp-muted" data-landing-free>{t('land2.free')}</span>
+          <span className="lp-muted" data-landing-free>{t('land2.free')} · {t('lp.levelCheck')}</span>
         </div>
 
         <div className="lp-art" aria-hidden>
-          <div className="lp-art-blob" />
-          <div className="lp-art-ring" />
-          <div ref={emma} className="lp-art-pip">
-            <svg viewBox="0 0 200 210" width="100%" style={{ display: 'block', overflow: 'visible' }}>
-              <ellipse cx="100" cy="200" rx="50" ry="7" fill="var(--color-accent-2-800)" opacity=".18" />
-              <g style={{ transform: `rotate(${lean}deg)`, transformOrigin: '100px 180px', transition: 'transform .45s cubic-bezier(.3,1.4,.5,1)' }}>
-                <g style={{ transformOrigin: '100px 44px', animation: 'lp-sway 2.6s ease-in-out infinite' }}>
-                  <path d="M100 44 Q99 32 104 22" stroke="var(--color-accent-2-700)" strokeWidth="4" fill="none" strokeLinecap="round" />
-                  <ellipse cx="94" cy="24" rx="10" ry="5.5" transform="rotate(-30 94 24)" fill="var(--color-accent-2)" />
-                  <ellipse cx="113" cy="18" rx="11" ry="6" transform="rotate(25 113 18)" fill="var(--color-accent-2-600)" />
-                </g>
-                <ellipse cx="34" cy="128" rx="13" ry="17" transform="rotate(20 34 128)" fill="var(--color-accent-600)" />
-                <ellipse cx="166" cy="126" rx="13" ry="17" transform="rotate(-20 166 126)" fill="var(--color-accent-600)" />
-                <polygon points="60,146 46,182 96,154" fill="var(--color-accent)" stroke="var(--color-accent)" strokeWidth="8" strokeLinejoin="round" />
-                <rect x="30" y="42" width="140" height="116" rx="54" fill="var(--color-accent)" />
-                <ellipse cx="86" cy="64" rx="28" ry="10" fill="#fff" opacity=".14" />
-                <g style={{ transformOrigin: '100px 94px', animation: 'lp-blink 4.6s infinite' }}>
-                  <ellipse cx="76" cy="94" rx="15" ry="16" fill="#fffaf2" /><ellipse cx="124" cy="94" rx="15" ry="16" fill="#fffaf2" />
-                  <g style={{ transform: `translate(${px}px,${py}px)`, transition: 'transform .18s ease-out' }}>
-                    <circle cx="76" cy="95" r="8" fill="var(--color-text)" /><circle cx="79" cy="92" r="2.6" fill="#fff" />
-                    <circle cx="124" cy="95" r="8" fill="var(--color-text)" /><circle cx="127" cy="92" r="2.6" fill="#fff" />
-                  </g>
-                </g>
-                <circle cx="56" cy="118" r="9" fill="var(--color-accent-300)" opacity=".6" /><circle cx="144" cy="118" r="9" fill="var(--color-accent-300)" opacity=".6" />
-                <g style={{ transformOrigin: '100px 120px', animation: talking ? 'lp-talk .22s ease-in-out infinite' : 'none' }}><path d={mouthD} fill={talking || listening ? 'var(--color-text)' : 'none'} stroke="var(--color-text)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></g>
-              </g>
-            </svg>
+          <img className="lp-hero-photo" src={cafePhoto} width="1280" height="854" alt="" fetchPriority="high" />
+          <div ref={emma} className="lp-art-pip" onPointerEnter={(e) => setGreeting(e.pointerType !== 'touch')} onPointerLeave={() => setGreeting(false)}>
+            <Emma mode={mode} look={look} hover={greeting || step === 1} hero />
           </div>
           <div className="lp-chat" data-landing-chat>
             <div className="lp-chat-head"><span className="lp-chat-ava"><Logo size={26} /></span><b>{t('land2.chatWith')}</b></div>
-            <div className="lp-chat-body">
+            <div className="lp-chat-body" lang="en">
               {demo.map((m, i) => (
                 <div key={`${shown}-${i}`} className={`lp-bub lp-bub-${m.who}`}>
                   {m.text}
@@ -222,28 +221,30 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
         </div>
       </section>
 
-      <div style={{ padding: '18px 0', background: 'var(--color-accent)', overflow: 'hidden', transform: 'rotate(-1.2deg)', margin: '0 -20px' }} aria-hidden>
-        <div style={{ display: 'flex', gap: 14, width: 'max-content', animation: 'lp-marq 40s linear infinite' }}>
-          {[...SCENARIOS, ...SCENARIOS].map(([l, s], i) => (
-            <span key={i} className="lp-marq-chip">
-              <span className="lp-marq-lv">{l}</span>{s}
-            </span>
+      <div className="lp-scenarios">
+        <div className="lp-scenario-track">
+          {[false, true].map((clone) => (
+            <ul key={String(clone)} aria-hidden={clone || undefined} className={clone ? 'lp-scenario-copy' : undefined}>
+              {SCENARIOS.map(([l, title]) => (
+                <li key={title}><span lang="en">{title}</span><span className="tag tag-neutral">{l}</span></li>
+              ))}
+            </ul>
           ))}
         </div>
       </div>
 
-      <div className="lp-band" style={{ marginTop: 56 }}>
+      <div className="lp-band">
       <section id="how" data-reveal style={{ ...section, display: 'flex', flexDirection: 'column', gap: 40 }}>
         <div style={{ maxWidth: 620, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <h6 style={kicker}>{t('lp.howKicker')}</h6>
+          <p className="kicker lp-kicker">{t('lp.howKicker')}</p>
           <h2 style={h2}>{t('lp.howTitle')}</h2>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 24 }}>
           {steps.map((s) => (
-            <div key={s.n} className="lp-step lp-lift" style={{ ['--lp-rot' as string]: `${s.rot}deg` }}>
-              <div className="lp-step-n">{s.n}</div>
-              <div className="lp-step-t">{s.t}</div>
-              <div className="lp-step-d">{s.d}</div>
+            <div key={s.icon} className="lp-step lp-lift">
+              <i className={`ph ph-${s.icon}`} aria-hidden />
+              <h3 className="lp-step-t">{s.title}</h3>
+              <p className="lp-step-d">{s.text}</p>
             </div>
           ))}
         </div>
@@ -252,7 +253,7 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
 
       <section id="corrections" data-reveal style={{ ...section, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,420px),1fr))', gap: 48, alignItems: 'center' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 500 }}>
-          <h6 style={kicker}>{t('lp.corrKicker')}</h6>
+          <p className="kicker lp-kicker">{t('lp.corrKicker')}</p>
           <h2 style={h2}>{t('lp.corrTitle')}</h2>
           <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6 }}>{t('lp.corrText')}</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -262,7 +263,6 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
           </div>
         </div>
         <div className="lp-fixes" aria-hidden>
-          <div className="lp-fixes-dot" />
           {fixes.map((f) => (
             <div key={f.wrong} className="lp-fix-card">
               <div style={{ fontSize: 16 }}>{f.pre}<span style={{ background: 'linear-gradient(var(--color-accent),var(--color-accent)) no-repeat 0 55%', backgroundSize: '0 2px', color: 'var(--color-bad)', animation: `lp-strike 4s ${f.delay} ease-in-out infinite` }}>{f.wrong}</span>{f.post}</div>
@@ -274,7 +274,7 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
 
       <section id="pron" data-reveal style={{ ...section, paddingTop: 24, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,380px),1fr))', gap: 48, alignItems: 'center' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 500 }}>
-          <h6 style={kicker}>{t('land2.pronKicker')}</h6>
+          <p className="kicker lp-kicker">{t('land2.pronKicker')}</p>
           <h2 style={h2}>{t('land2.pronTitle')}</h2>
           <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6 }}>{t('land2.pronText')}</p>
         </div>
@@ -288,7 +288,7 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
 
       <section id="buddies" data-reveal style={{ ...section, display: 'flex', flexDirection: 'column', gap: 28 }}>
         <div style={{ maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <h6 style={kicker}>{t('lp.budKicker')}</h6>
+          <p className="kicker lp-kicker">{t('lp.budKicker')}</p>
           <h2 style={h2}>{t('lp.budTitle')}</h2>
           <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6 }}>{t('lp.budText')}</p>
         </div>
@@ -305,33 +305,36 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
         </div>
       </section>
 
-      <section id="levels" data-reveal style={{ ...section, display: 'flex', flexDirection: 'column', gap: 32 }}>
+      <section id="levels" className="lp-levels" data-reveal style={section}>
         <div style={{ maxWidth: 620, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <h6 style={kicker}>{t('lp.lvKicker')}</h6>
+          <p className="kicker lp-kicker">{t('lp.lvKicker')}</p>
           <h2 style={h2}>{t('lp.lvTitle')}</h2>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,170px),1fr))', gap: 14, alignItems: 'end' }}>
-          {LEVELS.map((l, i) => (
-            <div key={l} className={`lp-lift lp-lv lp-lv-${i < 2 ? 'a' : i < 4 ? 'b' : i < 5 ? 'c' : 'd'}`} style={{ minHeight: 170 + i * 26 }}>
-              <span style={{ fontFamily: 'var(--font-heading)', fontSize: 40, lineHeight: 1 }}>{l}</span>
-              <span style={{ fontSize: 15, fontWeight: 600 }}>{t(`level.${l}` as Key)}</span>
-              <span style={{ fontSize: 14, lineHeight: 1.4 }}>{t(`lp.lv.${l}` as Key)}</span>
-            </div>
+        <ul className="lp-level-grid">
+          {LEVELS.map(({ level, tone, icon }, i) => (
+            <li key={level} className="lp-lv lp-lift" data-level-tone={tone} style={{ '--level-step': i } as CSSProperties}>
+              <i className={`ph ph-${icon}`} aria-hidden />
+              <div className="lp-lv-copy">
+                <b className="lp-lv-code">{level}</b>
+                <strong>{t(`level.${level}` as Key)}</strong>
+                <p>{t(`lp.lv.${level}` as Key)}</p>
+              </div>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
       <div className="lp-band">
         <section id="price" data-reveal style={{ ...section, maxWidth: 960, display: 'flex', flexDirection: 'column', gap: 28 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center', textAlign: 'center' }}>
-            <h6 style={kicker}>{t('land2.priceKicker')}</h6>
+            <p className="kicker lp-kicker">{t('land2.priceKicker')}</p>
             <h2 style={h2}>{t('land2.priceTitle')}</h2>
           </div>
           <div className="lp-plans">
             <div className="lp-plan" data-landing-plan="free">
               <b className="lp-plan-name">{t('land2.freeName')}</b>
               <span className="lp-plan-text">{t('land2.freeText')}</span>
-              <button type="button" className="btn btn-primary btn-lg" onClick={open('signup')} style={{ ...pill, marginTop: 'auto' }}>{t('lp.start')}</button>
+              <button type="button" className="btn btn-primary btn-lg" onClick={open('signup')} style={{ marginTop: 'auto' }}>{t('lp.start')}</button>
             </div>
             <div className="lp-plan dark" data-landing-plan="premium">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><b className="lp-plan-name">{t('bill.planName')}</b><span className="lp-plan-badge">{t('bill.noRenew')}</span></div>
@@ -346,12 +349,10 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
 
       <section data-reveal style={{ ...section, padding: '80px 32px 100px' }}>
         <div className="lp-cta">
-          <div className="lp-cta-dot one" />
-          <div className="lp-cta-dot two" />
           <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 18 }}>
             <h2 style={{ margin: 0, fontSize: 'clamp(36px,4.5vw,58px)', lineHeight: 1.02 }}>{t('lp.ctaTitle')}</h2>
             <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55 }}>{t('lp.ctaText')}</p>
-            <div><button type="button" className="btn btn-primary btn-lg" data-landing-cta onClick={open('signup')} style={pill}>{t('lp.start')}</button></div>
+            <div><button type="button" className="btn btn-primary btn-lg" data-landing-cta onClick={open('signup')}>{t('lp.start')}</button></div>
           </div>
           <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }} aria-hidden>
             <svg viewBox="0 0 100 100" width="200" style={{ animation: 'lp-float 3s ease-in-out infinite', overflow: 'visible' }}>
