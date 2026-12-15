@@ -187,13 +187,11 @@
 /* The vocabulary's "ready to learn / due today" block: a card, with the white button to press */
 :root[data-theme='stratosphere'] .due-hero { background: var(--color-surface); color: var(--color-text); }
 :root[data-theme='stratosphere'] .due-btn { background: #ffffff; color: var(--color-on-accent); }
-/* The buddies keep their light-theme colours (Emma.tsx and Mascot.tsx draw them from the accent tokens, which are white here): pin the
-   tokens they read to the light theme's values. Inside the app the ramps are flipped, on the landing page they are not */
-:root[data-theme='stratosphere'] [data-emma], :root[data-theme='stratosphere'] [data-emma-face], :root[data-theme='stratosphere'] [data-mascot-art], :root[data-theme='stratosphere'] .lp-art-pip {
+/* The in-app buddies keep the warm palette when the theme gives white to the accent tokens. */
+:root[data-theme='stratosphere'] [data-emma]:not([data-emma-hero]), :root[data-theme='stratosphere'] [data-emma-face], :root[data-theme='stratosphere'] [data-mascot-art] {
   --color-accent: #a65524; --color-accent-300: #8c491a; --color-accent-600: #f6a06b; --color-text: #201e1d;
   --color-accent-2: #7a8a5e; --color-accent-2-200: #e1eecc; --color-accent-2-300: #ccdbb2; --color-accent-2-600: #728157; --color-accent-2-700: #56633f; --color-accent-2-800: #3d472b;
 }
-:root[data-theme='stratosphere'] .lp-art-pip { --color-accent-300: #ffc6a5; --color-accent-600: #b2622d; }
 
 /* Controls: a darker well than the card they sit on, a visible edge, white text; every icon is full white and larger */
 :root[data-theme='stratosphere'] .seg { background: var(--well); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
@@ -253,7 +251,7 @@
 :root[data-theme='stratosphere'] .side-premium:hover,
 :root[data-theme='stratosphere'] .scen-card:hover, :root[data-theme='stratosphere'] .set-card:hover, :root[data-theme='stratosphere'] .news-card:hover,
 :root[data-theme='stratosphere'] .lp-lift:hover { transform: none; }
-:root[data-theme='stratosphere'] .lp-art-blob, :root[data-theme='stratosphere'] .lp-art-pip, :root[data-theme='stratosphere'] .lp-cta svg, :root[data-theme='stratosphere'] .lp-cta-dot { animation: none !important; }
+:root[data-theme='stratosphere'] .lp-art-blob, :root[data-theme='stratosphere'] .lp-cta svg, :root[data-theme='stratosphere'] .lp-cta-dot { animation: none !important; }
 :root[data-theme='stratosphere'] .lp-art-ring { display: none; }
 :root[data-theme='stratosphere'] .lp-art-blob { border-radius: 50%; background: rgba(69, 96, 224, .35); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
 

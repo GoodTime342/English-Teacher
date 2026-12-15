@@ -4,6 +4,8 @@ import Logo from '../ui/Logo'
 import { VERSION } from '../version'
 import { useI18n, type Key } from '../i18n'
 import Login from '../auth/Login'
+import Emma from '../chat/Emma'
+import type { EmmaMode } from '../chat/emmaMode'
 import Mascot from '../profile/Mascot'
 import { MASCOTS, type MascotId } from '../profile/mascots'
 import Modal from '../ui/Modal'
@@ -13,15 +15,15 @@ import { useTheme } from '../ui/themeContext'
 import cafePhoto from '../assets/conversation-cafe.webp'
 import './landing.css'
 
-type Line = { who: 'ai' | 'me'; text: string; fix?: string; talk?: number }
+type Line = { who: 'ai' | 'me'; text: string; fix?: string; talk?: number; reaction?: 'correcting' | 'happy' }
 
 /** What the demo conversation says (practice lines stay English, as in the app's scenarios). */
 const SCRIPT: Line[] = [
   { who: 'ai', text: 'Hi! Welcome to Blue Door Café. What can I get you?', talk: 1800 },
   { who: 'me', text: 'I want a latte, please.' },
-  { who: 'ai', text: 'Coming right up! Polite tip:', fix: "I'd like a latte", talk: 1800 },
+  { who: 'ai', text: 'Coming right up! Polite tip:', fix: "I'd like a latte", talk: 1800, reaction: 'correcting' },
   { who: 'me', text: "I'd like it to go, please." },
-  { who: 'ai', text: 'Perfect! That sounded very natural.', talk: 1600 },
+  { who: 'ai', text: 'Perfect! That sounded very natural.', talk: 1600, reaction: 'happy' },
 ]
 /** The pronunciation section's sound chart: a made-up attempt at "latte", one tile a sound. */
 const SOUNDS: { s: string; n: number; band: 'ok' | 'warn' | 'bad' }[] = [{ s: 'l', n: 90, band: 'ok' }, { s: 'æ', n: 38, band: 'bad' }, { s: 't', n: 70, band: 'warn' }, { s: 'eɪ', n: 84, band: 'ok' }]
@@ -40,6 +42,7 @@ const PATROL: Record<MascotId, { secs: number; delay: number }> = { pip: { secs:
 
 const section: CSSProperties = { maxWidth: 1200, margin: '0 auto', padding: '80px 32px' }
 const h2: CSSProperties = { margin: 0 }
+const CENTER_LOOK = { x: 0, y: 0 }
 
 /** The landing page for people who are not signed in: what Parlavo is, and a small "Log in" in the corner that opens the sign-in card in a
  *  pop-up (every button that starts the app opens it too). `notice` (the session ended) opens it straight away. */
@@ -50,7 +53,8 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
   const pushed = useRef(false) // the pop-up added an entry to the browser's history (so closing it can go back)
   const [step, setStep] = useState(3)
 
-  const [look, setLook] = useState({ x: 0, y: 0 })
+  const [look, setLook] = useState(CENTER_LOOK)
+  const [greeting, setGreeting] = useState(false)
   const emma = useRef<HTMLDivElement>(null)
   const raf = useRef(0)
 
@@ -79,9 +83,11 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
     return () => io.disconnect()
   }, [])
 
-  const onMove = (e: React.MouseEvent) => {
+  useEffect(() => () => cancelAnimationFrame(raf.current), [])
+
+  const onMove = (e: React.PointerEvent) => {
     const el = emma.current
-    if (!el || raf.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!el || e.pointerType === 'touch' || raf.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const { clientX: cx, clientY: cy } = e
     raf.current = requestAnimationFrame(() => {
       raf.current = 0
@@ -91,17 +97,23 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
       setLook({ x: +((dx / d) * k).toFixed(1), y: +((dy / d) * k).toFixed(1) })
     })
   }
+  const resetLook = () => {
+    cancelAnimationFrame(raf.current)
+    raf.current = 0
+    setLook(CENTER_LOOK)
+  }
 
   const shown = Math.floor(step / 2) + (step % 2 === 1 ? 1 : 0)
   const next = SCRIPT[step % 2 === 0 ? Math.floor(step / 2) : -1]
   const typing = !!next && next.who === 'ai'
-  const listening = !!next && next.who === 'me'
   const last = SCRIPT[shown - 1]
-  const talking = step % 2 === 1 && !!last && last.who === 'ai'
   const demo = SCRIPT.slice(0, shown).slice(-3)
-  const lean = listening ? 6 : talking ? 2 : 0
-  const px = listening ? 5 : look.x, py = listening ? 2 : look.y
-  const mouthD = talking ? 'M86 114 Q100 138 114 114 Z' : listening ? 'M92 120 Q100 112 108 120 Q100 130 92 120 Z' : 'M84 116 Q100 132 116 116'
+  const activeLine = next ?? (step % 2 === 1 ? last : undefined)
+  let mode: EmmaMode = 'idle'
+  if (greeting) mode = 'happy'
+  else if (typing) mode = 'thinking'
+  else if (activeLine?.who === 'me') mode = 'listening'
+  else if (activeLine) mode = activeLine.reaction ?? 'talking'
   const dark = theme === 'dark'
   // the pop-up has an address (/login, /signup) when the visitor is on the landing page itself; the back button closes it
   const open = (m: 'login' | 'signup') => () => {
@@ -137,7 +149,7 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
   ]
 
   return (
-    <div className="lp" data-landing onMouseMove={onMove}>
+    <div className="lp" data-landing>
       <header className="lp-header">
         <div className="lp-header-in">
           <Brand style={{ padding: 0 }} />
@@ -163,7 +175,7 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
         </div>
       </header>
 
-      <section className="lp-hero">
+      <section className="lp-hero" onPointerMove={onMove} onPointerLeave={resetLook}>
         <div className="lp-hero-copy">
           <span className="lp-hero-tag"><i className="ph ph-waveform" aria-hidden />{t('lp.heroTag')}</span>
           <h1 className="lp-hero-h1"><span>{t('lp.heroTitle')}</span>{' '}<em>{t('lp.heroTitleEmphasis')}</em></h1>
@@ -183,31 +195,8 @@ export default function Landing({ onLogin, notice, signedIn = false, onOpen }: {
 
         <div className="lp-art" aria-hidden>
           <img className="lp-hero-photo" src={cafePhoto} width="1280" height="854" alt="" fetchPriority="high" />
-          <div ref={emma} className="lp-art-pip">
-            <svg viewBox="0 0 200 210" width="100%" style={{ display: 'block', overflow: 'visible' }}>
-              <ellipse cx="100" cy="200" rx="50" ry="7" fill="var(--color-accent-2-800)" opacity=".18" />
-              <g style={{ transform: `rotate(${lean}deg)`, transformOrigin: '100px 180px', transition: 'transform .45s cubic-bezier(.3,1.4,.5,1)' }}>
-                <g style={{ transformOrigin: '100px 44px', animation: 'lp-sway 2.6s ease-in-out infinite' }}>
-                  <path d="M100 44 Q99 32 104 22" stroke="var(--color-accent-2-700)" strokeWidth="4" fill="none" strokeLinecap="round" />
-                  <ellipse cx="94" cy="24" rx="10" ry="5.5" transform="rotate(-30 94 24)" fill="var(--color-accent-2)" />
-                  <ellipse cx="113" cy="18" rx="11" ry="6" transform="rotate(25 113 18)" fill="var(--color-accent-2-600)" />
-                </g>
-                <ellipse cx="34" cy="128" rx="13" ry="17" transform="rotate(20 34 128)" fill="var(--color-accent-600)" />
-                <ellipse cx="166" cy="126" rx="13" ry="17" transform="rotate(-20 166 126)" fill="var(--color-accent-600)" />
-                <polygon points="60,146 46,182 96,154" fill="var(--color-accent)" stroke="var(--color-accent)" strokeWidth="8" strokeLinejoin="round" />
-                <rect x="30" y="42" width="140" height="116" rx="54" fill="var(--color-accent)" />
-                <ellipse cx="86" cy="64" rx="28" ry="10" fill="#fff" opacity=".14" />
-                <g style={{ transformOrigin: '100px 94px', animation: 'lp-blink 4.6s infinite' }}>
-                  <ellipse cx="76" cy="94" rx="15" ry="16" fill="#fffaf2" /><ellipse cx="124" cy="94" rx="15" ry="16" fill="#fffaf2" />
-                  <g style={{ transform: `translate(${px}px,${py}px)`, transition: 'transform .18s ease-out' }}>
-                    <circle cx="76" cy="95" r="8" fill="var(--color-text)" /><circle cx="79" cy="92" r="2.6" fill="#fff" />
-                    <circle cx="124" cy="95" r="8" fill="var(--color-text)" /><circle cx="127" cy="92" r="2.6" fill="#fff" />
-                  </g>
-                </g>
-                <circle cx="56" cy="118" r="9" fill="var(--color-accent-300)" opacity=".6" /><circle cx="144" cy="118" r="9" fill="var(--color-accent-300)" opacity=".6" />
-                <g style={{ transformOrigin: '100px 120px', animation: talking ? 'lp-talk .22s ease-in-out infinite' : 'none' }}><path d={mouthD} fill={talking || listening ? 'var(--color-text)' : 'none'} stroke="var(--color-text)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></g>
-              </g>
-            </svg>
+          <div ref={emma} className="lp-art-pip" onPointerEnter={(e) => setGreeting(e.pointerType !== 'touch')} onPointerLeave={() => setGreeting(false)}>
+            <Emma mode={mode} look={look} hover={greeting || step === 1} hero />
           </div>
           <div className="lp-chat" data-landing-chat>
             <div className="lp-chat-head"><span className="lp-chat-ava"><Logo size={26} /></span><b>{t('land2.chatWith')}</b></div>

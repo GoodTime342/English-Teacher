@@ -43,6 +43,52 @@ export function nextSpot(rand: () => number, a: Area, from: Spot, minMove = 140)
 /** Seconds to walk between two spots at WALK_SPEED, so a long way takes longer and the pace looks even. */
 export const walkSeconds = (from: Spot, to: Spot) => Math.max(0.6, Math.hypot(to.x - from.x, to.y - from.y) / WALK_SPEED)
 
+export type PointerSample = Spot & { time: number }
+
+const FLING_FRICTION = 1.2 // velocity decay per second
+const BOUNCE_RETAINED = 0.8
+export const DRAG_THRESHOLD = 5
+export const DROP_HOLD_MS = 200
+export const FLING_STOP_SPEED = 65
+
+/** Motion sets the strength and direction of a throw. Holding the pointer still parks the buddy. */
+export function flingVelocity(samples: PointerSample[], releasedAt: number): Spot | null {
+  const last = samples.at(-1)
+  const previous = samples.at(-2)
+  if (!last || !previous || releasedAt - last.time >= DROP_HOLD_MS) return null
+
+  const start = samples.findLast((sample) => last.time - sample.time <= 70 && Math.hypot(last.x - sample.x, last.y - sample.y) >= DRAG_THRESHOLD) ?? previous
+  const dx = last.x - start.x
+  const dy = last.y - start.y
+  const distance = Math.hypot(dx, dy)
+  if (!distance) return null
+
+  const seconds = Math.max(16, last.time - start.time) / 1000
+  const speed = Math.max(210, Math.min(2600, distance / seconds))
+  return { x: dx * speed / distance, y: dy * speed / distance }
+}
+
+function bounceAxis(position: number, velocity: number, min: number, max: number, travel: number, drag: number) {
+  if (min === max) return { position: min, velocity: 0 }
+  let next = position + velocity * travel
+  let speed = velocity * drag
+  while (next < min || next > max) {
+    const wall = next < min ? min : max
+    next = wall + (wall - next) * BOUNCE_RETAINED
+    speed *= -BOUNCE_RETAINED
+  }
+  return { position: next, velocity: speed }
+}
+
+/** Advance a fling while slowing it down and reflecting any overshoot at the workspace edges. */
+export function bounceStep(position: Spot, velocity: Spot, limits: ReturnType<typeof bounds>, seconds: number) {
+  const drag = Math.exp(-FLING_FRICTION * seconds)
+  const travel = (1 - drag) / FLING_FRICTION
+  const x = bounceAxis(position.x, velocity.x, limits.minX, limits.maxX, travel, drag)
+  const y = bounceAxis(position.y, velocity.y, limits.minY, limits.maxY, travel, drag)
+  return { position: { x: x.position, y: y.position }, velocity: { x: x.velocity, y: y.velocity } }
+}
+
 /** The points of the hedgehog's spiky back (a 48 point star), as an SVG `points` value. */
 export function spikes(): string {
   const p: string[] = []

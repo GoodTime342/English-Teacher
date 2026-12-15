@@ -22,6 +22,10 @@ export const NUDGE_TEST = 'parlavo:nudge-test'
 /** Streak lengths worth a celebration of their own. */
 export const MILESTONES = [3, 7, 14, 30, 50, 100, 200, 365]
 
+export function helloNudge(hour: number, day: string, goal: number): Nudge {
+  return { id: `hello-${day}`, text: `nudge.${greetKey(hour).replace('greet.', 'hello.')}` as NudgeText, n: goal, to: 'vocab', cheer: false }
+}
+
 /** The one thing to say now, or null when there is nothing worth interrupting for. The most encouraging news first. */
 export function pickNudge({ progress, due, hour, day }: NudgeInput): Nudge | null {
   if (!progress) return null
@@ -32,7 +36,7 @@ export function pickNudge({ progress, due, hour, day }: NudgeInput): Nudge | nul
   if (today > 0 && goal - today > 0 && goal - today <= 2) return { id: `almost-${day}-${goal - today}`, text: 'nudge.almost', n: goal - today, to: 'vocab', cheer: true }
   if (today === 0 && streak === 0 && longest > 0) return { id: `back-${day}`, text: 'nudge.back', to: 'vocab', cheer: false } // had a streak once, none now
   if (today === 0 && due > 0) return { id: `due-${day}`, text: 'nudge.due', n: due, to: 'vocab', cheer: false }
-  if (today === 0 && goal > 0) return { id: `hello-${day}`, text: `nudge.${greetKey(hour).replace('greet.', 'hello.')}` as NudgeText, n: goal, to: 'vocab', cheer: false }
+  if (today === 0 && goal > 0) return helloNudge(hour, day, goal)
   return null
 }
 

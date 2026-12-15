@@ -1,9 +1,8 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { signOut, type SignIn } from './auth/auth'
 import GuestLogoutDialog from './auth/GuestLogoutDialog'
 import { detectBackend, type Backend } from './backend'
 import TopBar from './shell/TopBar'
-import Buddy from './profile/Buddy'
 import BuddyNudge from './shell/BuddyNudge'
 import { isMascot } from './profile/mascots'
 import { enableHostedVoice } from './audio/speech'
@@ -40,9 +39,17 @@ import './pages.css'
 
 type Screen = Page
 
+const desktopRail = () => window.matchMedia('(min-width: 961px)')
+const hasDesktopRail = () => desktopRail().matches
+const subscribeDesktopRail = (change: () => void) => {
+  const query = desktopRail()
+  query.addEventListener('change', change)
+  return () => query.removeEventListener('change', change)
+}
 
 export default function App() {
   const { t, lang } = useI18n()
+  const showRail = useSyncExternalStore(subscribeDesktopRail, hasDesktopRail)
   const [session, setSession] = useState<MockSession | null>(getSession)
   const [backend, setBackend] = useState<Backend | null>(null)
   const [user, setUser] = useState<User | null>(null)
@@ -232,14 +239,26 @@ export default function App() {
   // focus mode: learning new words, a review session and a duel fill the page, without the menu, the top buttons or Ask
   const focus = (screen === 'vocab' && (sub === 'learn' || sub === 'review')) || (screen === 'arena' && /^duel\/\d+$/.test(sub ?? ''))
   const navButton = (g: NavGroup) => {
-    const on = groupOf(screen)?.id === g.id && !(screen === 'billing' && g.id === 'settings' && !user.premium) // Premium has its own card in the menu
+    const inGroup = groupOf(screen)?.id === g.id
+    const on = inGroup && !(screen === 'billing' && g.id === 'settings' && !user.premium) // Premium has its own card in the menu
+    const openPage = () => {
+      const target = g.id === 'settings' ? 'settings' : (inGroup ? screen : (lastIn.current[g.id] ?? g.pages[0]))
+      setAddReq(null)
+      setNewsId(null)
+      setScreen(target)
+    }
     return (
-      <button key={g.id} type="button" className={on ? 'active' : ''} aria-current={on ? 'page' : undefined} aria-label={t(g.label as Key)} data-nav={g.id} onClick={() => (setAddReq(null), setNewsId(null), setScreen(((g.pages as string[]).includes(screen) ? screen : (lastIn.current[g.id] ?? g.pages[0])) as Screen))}>
+      <button key={g.id} type="button" className={on ? 'active' : ''} aria-current={on ? 'page' : undefined} aria-label={t(g.label as Key)} data-nav={g.id} onClick={openPage}>
         <i className={`ph${on ? '-fill' : ''} ${g.icon}`} aria-hidden="true" /><span className="nav-label">{t(g.label as Key)}</span>
         {g.id === 'vocab' && <span className="nav-short" aria-hidden>{t('side.words')}</span>}
       </button>
     )
   }
+  const account = (
+    <div className="site-account">
+      <SideMe backend={backend} user={user} inRail={showRail} onOpen={() => setProfileOpen(true)} onLogout={requestLogout} />
+    </div>
+  )
 
   return (
     <div className="theme-root">
@@ -249,29 +268,35 @@ export default function App() {
           <a className="skip-link" href="#main-content">{t('common.skipToContent')}</a>
           <div className="site-masthead">
             <Brand onClick={() => (screen === 'home' ? window.location.reload() : (setAddReq(null), setNewsId(null), setScreen('home')))} />
+            {!showRail && account}
             {screen !== 'chat' && (
               <div className="workspace-tools">
                 <QuickActions backend={backend} user={user} demo={demo} assistantHost={assistantHost} onAddOwn={(word) => (setAddReq((r) => ({ word, n: (r?.n ?? 0) + 1 })), setScreen('vocab'))} />
                 <TopBar backend={backend} premium={!!user.premium} arenaOn={!!user.settings.arena_on} hasMascot={isMascot(user.settings.mascot)} goto={setScreen} />
               </div>
             )}
-            <div className="site-account">
-              <SideMe backend={backend} user={user} onOpen={() => setProfileOpen(true)} onLogout={requestLogout} />
-            </div>
           </div>
           <nav ref={nav} className="site-nav" aria-label={t('side.main')}>
             <div className="site-nav-pages">
               {GROUPS.filter((g) => !FOOT.includes(g.id) && (g.id !== 'arena' || user.settings.arena_on)).map(navButton)}
             </div>
             <div className="site-nav-footer">
-              {screen !== 'chat' && isMascot(user.settings.mascot) && <Buddy id={user.settings.mascot} settings={user.settings} />}
               {!user.premium && (
                 <button type="button" className="side-premium" data-side-premium aria-current={screen === 'billing' ? 'page' : undefined} onClick={() => setScreen('billing')}>
-                  <span className="side-premium-t"><i className="ph ph-crown" aria-hidden />{t('side.premium')}</span>
+                  <span className="side-premium-t">
+                    <i className="ph ph-crown" aria-hidden />
+                    <span>{t('side.premium')}</span>
+                    <i className="ph ph-caret-right" aria-hidden />
+                  </span>
                   <span className="side-premium-s">{t('side.premiumSub')}</span>
                 </button>
               )}
-              {GROUPS.filter((g) => FOOT.includes(g.id) && (g.id !== 'admin' || user.admin)).map(navButton)}
+              {GROUPS.filter((g) => FOOT.includes(g.id) && (g.id !== 'admin' || user.admin)).map((g) => (
+                <Fragment key={g.id}>
+                  {navButton(g)}
+                  {showRail && g.id === 'settings' && account}
+                </Fragment>
+              ))}
             </div>
           </nav>
         </header>
@@ -342,7 +367,9 @@ export default function App() {
         )}
         <ProfileCard backend={backend} onPremium={() => (setProfileOpen(false), setScreen('billing'))} user={user} onSave={saveProfile} onAvatar={changeAvatar} onSetting={patchSettings} />
       </Modal>}
-      {screen !== 'onboard' && screen !== 'chat' && !focus && isMascot(user.settings.mascot) && <BuddyNudge backend={backend} buddy={user.settings.mascot} settings={user.settings} goto={setScreen} />}
+      {screen !== 'onboard' && screen !== 'chat' && !focus && isMascot(user.settings.mascot) && (
+        <BuddyNudge backend={backend} buddy={user.settings.mascot} settings={user.settings} goto={setScreen} onGuide={() => setTour(true)} />
+      )}
     </div>
     </div>
   )
