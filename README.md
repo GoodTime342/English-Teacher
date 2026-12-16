@@ -1,23 +1,23 @@
-# Talkwise
+# Parlavo
 
 An AI English teacher you speak with one-on-one, plus the tools around it: a personal dictionary with spaced repetition, a vocabulary-size test, a learning path, pronunciation coaching and bilingual news. The app runs in English and Vietnamese.
 
-Vite + React frontend (`web/`), FastAPI + Postgres API (`api/`), Gemini (through OpenRouter) for the AI parts, and a separate Pipecat voice bot (another repo) for the live conversation. Every feature is described in more detail in [docs/features.md](docs/features.md).
+Vite + React frontend (`web/`), FastAPI + Postgres API (`api/`), Claude and Gemini (through OpenRouter) for the AI parts, and a separate Pipecat voice bot (another repo) for the live conversation. Every feature is described in more detail in [docs/features.md](docs/features.md).
 
 ![Home](docs/home.png)
 
 | | |
 |---|---|
-| ![A practice conversation with Emma, with a live correction](docs/chat.png) | ![My learning path](docs/path.png) |
-| **Practice conversation.** Emma plays the scenario, corrections appear under your line, target words tick off. | **Learning path.** Pick the level you want and the minutes a day; stages by rules, the plan written by Gemini, today's tasks. |
+| ![A practice conversation with the AI teacher, with a live correction](docs/chat.png) | ![My learning path](docs/path.png) |
+| **Practice conversation.** The AI teacher plays the scenario, corrections appear under your line, target words tick off. | **Learning path.** Pick the level you want and the minutes a day; stages by rules, the plan written by AI, today's tasks. |
 | ![Looking up a word](docs/lookup.png) | ![Adding a word by meaning](docs/add-meaning.png) |
-| **Lookup.** One card per word, Vietnamese meanings first, add the part of speech you need. | **Add by meaning.** Choose the meanings, edit the definition and example, set the level, add a picture. |
+| **Lookup.** One card per word, Vietnamese meanings first, tap the meaning you want to add. | **Add by meaning.** Choose the meanings, edit the definition and example, set the level, add a picture. |
 | ![Vocabulary-size test result](docs/vtest-result.png) | ![The same result in Vietnamese, dark theme](docs/vtest-result-vi-dark.png) |
 | **Vocabulary test.** Two steps (tick the words you know); the result is about how many words you know and your CEFR level. | The same result in Vietnamese and in the dark theme. |
-| ![Flashcards and my words](docs/vocab-list.png) | ![Pronunciation coach](docs/pronunciation.png) |
-| **Vocabulary.** Flashcards with six memory levels, quiz, my words, review plan, word sets. | **Pronunciation coach.** Say a word or sentence; the AI scores each word and sound. |
+| ![Vocabulary overview](docs/vocab-list.png) | ![Pronunciation coach](docs/pronunciation.png) |
+| **Vocabulary.** Words due today, new words to learn, six memory levels, my words, review plan, word sets. | **Pronunciation coach.** Say a word or sentence; the AI scores each word and sound. |
 | ![The chatbot assistant](docs/assistant.png) | ![Scenarios](docs/scenarios.png) |
-| **Assistant.** The round chat button: questions about English, in the language you ask in, with your last five chats kept. | **Scenarios.** 20 situations from A1 to C2. |
+| **Assistant.** The study buddy button (Ask Pip): questions about English, in the language you ask in, with your last five chats kept. | **Scenarios.** 20 situations from A1 to C2. |
 
 <img src="docs/mobile-home.png" alt="Home on a phone" width="240"> <img src="docs/mobile-vtest.png" alt="The vocabulary test on a phone" width="240"> <img src="docs/home-vi.png" alt="Home in Vietnamese" width="480">
 
@@ -25,13 +25,13 @@ On phones (up to 860px wide) the sidebar becomes a bottom tab bar. Settings hold
 
 ## Features
 
-- **Speaking practice.** 20 scenarios (A1 to C2, each with Vietnamese text), a 25-question placement test, live corrections, a hint button, a summary with a score, and the CEFR level moving up with practice. Emma answers with Gemini at your level (a scripted teacher without a key); in the app a voice bot can take over through Pipecat.
+- **Speaking practice.** 20 scenarios (A1 to C2, each with Vietnamese text), a 25-question placement test, live corrections, a hint button, a summary with a score, and the CEFR level moving up with practice. The AI teacher answers at your level (a scripted teacher without a key); in the app a voice bot can take over through Pipecat.
 - **Personal learning path.** Level wanted + minutes a day, then stages, today's tasks and weekly progress.
 - **Vocabulary.** A shared dictionary of about 88,000 entries (9,800 with CEFR levels, the rest from an open English-Vietnamese dictionary), lookup with the Vietnamese meaning first, add by meaning (pick the meanings, edit them, own part of speech, level and picture), an AI-written meaning for words the dictionary lacks, flashcards and quizzes, **six memory levels** of spaced repetition, review plan, ready-made word sets (TOEIC, Business, Everyday, A1 to C2), pictures, UK and US voices.
 - **Vocabulary-size test.** The Preply-style two steps: tick known words, then a closer list around your level; the result is about N words with a range and a CEFR level, plus the words you missed to add in one tap.
 - **Pronunciation coach.** Your words, the 40 sounds of English, hard basic words or your own sentence; Gemini scores the recording, and you can replay yourself with karaoke-style highlighting.
-- **Bilingual news.** Fresh articles by topic, level and reading time, read in English beside the Vietnamese, with the words worth adding, and **select any word or phrase in the text to look it up or add it**; translated ahead of time by the best available Gemini model.
-- **Assistant (round chat button).** Emma answers questions about English and knows your level, goal, streak and the words due today; the latest five chats are kept.
+- **Bilingual news.** Fresh articles by topic, level and reading time, read in English beside the Vietnamese, with the words worth adding, and **select any word or phrase in the text to look it up or add it**; translated ahead of time by the first AI model in the list that answers.
+- **Assistant (study buddy button).** Your study buddy (Pip by default) answers questions about English and knows your level, goal, streak and the words due today; the latest five chats are kept.
 - **Progress.** Practice calendar, streaks, XP and badges.
 - **Accounts and settings.** Guest, email and password or Google sign-in (the guest profile is kept), profile photo and frame, study buddies, dark mode, English and Vietnamese, and a **Sources** section crediting the data and its licences.
 

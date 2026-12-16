@@ -367,7 +367,7 @@ export const apiBackend: Backend = {
   vocabPictures: () => call('/vocab/pictures'),
   uploadImage: async (image) => {
     const r = await call<{ image_key: string; url: string; headers: Record<string, string> }>('/vocab/images', { method: 'POST', body: { content_type: image.type, size: image.size } })
-    // straight to the bucket: the picture never passes through the API, and the bucket gets no Talkwise headers
+    // straight to the bucket: the picture never passes through the API, and the bucket gets no Parlavo headers
     const put = await fetch(r.url, { method: 'PUT', headers: r.headers, body: image })
     if (!put.ok) throw new Error(`${put.status} {"detail":"upload_failed"}`)
     return r.image_key

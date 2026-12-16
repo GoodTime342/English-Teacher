@@ -1,4 +1,4 @@
-// What Emma, the Talkwise speech bubble come to life, is doing: she leans in while the learner types or speaks, thinks before she
+// What Emma, the Parlavo speech bubble come to life, is doing: she leans in while the learner types or speaks, thinks before she
 // answers, talks while her reply is read out, celebrates when a target word was used and helps when something needs correcting.
 // Pure, so it is tested (emmaMode.test.ts). The design is "Emma Mascot" in the Talkwise design project.
 
