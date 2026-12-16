@@ -4,7 +4,7 @@
 export type Page = 'landing' | 'onboard' | 'home' | 'path' | 'scen' | 'chat' | 'summary' | 'vocab' | 'pron' | 'shadow' | 'news' | 'progress' | 'vtest' | 'arena' | 'board' | 'friends' | 'settings' | 'billing' | 'admin'
 
 const PATH: Record<Page, string> = {
-  landing: '/', // the page about Talkwise, for everybody (a signed-in learner gets a button into the app)
+  landing: '/', // the page about Parlavo, for everybody (a signed-in learner gets a button into the app)
   onboard: '/home',
   home: '/home',
   path: '/path',

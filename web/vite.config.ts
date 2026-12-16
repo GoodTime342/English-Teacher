@@ -5,7 +5,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // The Talkwise API (api/, uvicorn on :8010). Set VITE_API_URL to bypass the proxy.
+    // The Parlavo API (api/, uvicorn on :8010). Set VITE_API_URL to bypass the proxy.
     proxy: { '/api': `http://localhost:${process.env.API_PORT ?? 8010}` },
   },
 })

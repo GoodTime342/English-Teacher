@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import type { EmmaMode } from './emmaMode'
 
-// Emma, the Talkwise speech bubble come to life (the "Emma Mascot" design). Her look changes with what is going on in the chat.
+// Emma, the Parlavo speech bubble come to life (the "Emma Mascot" design). Her look changes with what is going on in the chat.
 const LOOK: Record<EmmaMode, { mouth: string; fill: string; body: string; lean: number }> = {
   idle: { mouth: 'M84 116 Q100 132 116 116', fill: 'none', body: 'emma-float 3.2s ease-in-out infinite', lean: 0 },
   listening: { mouth: 'M92 120 Q100 112 108 120 Q100 130 92 120 Z', fill: 'var(--color-text)', body: 'emma-float 2.4s ease-in-out infinite', lean: 7 },

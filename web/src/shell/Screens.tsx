@@ -101,7 +101,7 @@ export function Home({ backend, onStart, goScen, goPath, go, onAddOwn, goPage }:
   const greet = t(greetKey(now.getHours()))
   const nextShown = next && scenario(next)
   const done = daily.filter((d) => d.done).length
-  const minutes = prog.data ? prog.data.week.reduce((n, d) => n + d.minutes, 0) : null
+  const minutes = prog.data ? Math.round(prog.data.week.reduce((n, d) => n + d.minutes, 0)) : null
   return (
     <div className="home">
       <header data-home-greeting className="page-head home-greeting">
@@ -519,7 +519,7 @@ export function Progress({ backend }: Common) {
   const cur = data.levels.findIndex((l) => l.state === 'current')
   const now = cur >= 0 ? data.levels[cur] : null
   const nextLevel = cur >= 0 ? data.levels[cur + 1] : null
-  const minutes = data.week.reduce((n, d) => n + d.minutes, 0)
+  const minutes = Math.round(data.week.reduce((n, d) => n + d.minutes, 0))
   return (
     <div style={stack}>
       <FeatureHeading icon="chart-line-up" tone="mint">

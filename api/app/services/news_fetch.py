@@ -1,6 +1,6 @@
 """Reading the whole article of a big paper (BBC, The Guardian, NPR) from its page, when the owner has switched that on.
 
-Off by default (`NEWS_FULLTEXT=1` turns it on): those papers' articles are theirs, so this is for a private copy of Talkwise used by
+Off by default (`NEWS_FULLTEXT=1` turns it on): those papers' articles are theirs, so this is for a private copy of Parlavo used by
 its owner and a few people they know, which reads a page when somebody opens it, as a reader mode would. Nothing is shown as the
 paper's own listing; the credit and the link to the original stay on the page, and the text is dropped after FULL_DAYS days.
 """
