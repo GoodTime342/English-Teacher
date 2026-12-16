@@ -381,7 +381,7 @@ class AppSecret(Base):
 
     __tablename__ = "app_secrets"
 
-    name: Mapped[str] = mapped_column(String(64), primary_key=True)  # a Settings field, e.g. gemini_api_key
+    name: Mapped[str] = mapped_column(String(64), primary_key=True)  # a Settings field, e.g. openrouter_api_key
     ciphertext: Mapped[str] = mapped_column(Text)
     last4: Mapped[str] = mapped_column(String(4), default="")  # "" when the value is too short to show any of it
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

@@ -232,7 +232,7 @@ def test_llm_prompt_asks_for_the_learners_language(monkeypatch):
 
     seen = {}
 
-    class FakeGemini:
+    class FakeOpenRouter:
         def __init__(self, key):
             seen["key"] = key
 
@@ -240,8 +240,8 @@ def test_llm_prompt_asks_for_the_learners_language(monkeypatch):
             seen.update(model=model, system=system, prompt=prompt)
             return '{"score": 80, "title": "Tốt lắm", "corrections": [], "used_targets": [], "new_words": [], "notes": ""}'
 
-    monkeypatch.setattr(analysis, "Gemini", FakeGemini)
-    monkeypatch.setattr(analysis, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
+    monkeypatch.setattr(analysis, "OpenRouter", FakeOpenRouter)
+    monkeypatch.setattr(analysis, "get_settings", lambda: SimpleNamespace(openrouter_api_key="k", analysis_model="m"))
     scenario = {"title": "Café", "goal": "Order", "targets": ["refill"]}
     msgs = [{"role": "user", "text": "hello"}]
     assert analysis.analyze(scenario, "B1", msgs, 30, "Vietnamese").source == "llm"
@@ -255,17 +255,17 @@ def test_a_failing_gemini_call_falls_back_to_the_heuristics(monkeypatch):
     from types import SimpleNamespace
 
     from app.services import analysis
-    from app.services.gemini import GeminiError
+    from app.services.openrouter import OpenRouterError
 
     class Broken:
         def __init__(self, key):
             pass
 
         def generate(self, *a, **kw):
-            raise GeminiError("Gemini answered 429")
+            raise OpenRouterError("OpenRouter answered 429")
 
-    monkeypatch.setattr(analysis, "Gemini", Broken)
-    monkeypatch.setattr(analysis, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
+    monkeypatch.setattr(analysis, "OpenRouter", Broken)
+    monkeypatch.setattr(analysis, "get_settings", lambda: SimpleNamespace(openrouter_api_key="k", analysis_model="m"))
     out = analysis.analyze({"title": "Café", "goal": "Order", "targets": ["refill"]}, "B1", [{"role": "user", "text": "hello"}], 30, "English")
     assert out.source != "llm"
 

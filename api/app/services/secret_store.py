@@ -2,8 +2,8 @@
 
 Three kinds of name can be set:
 
-- **keys** in EDITABLE: the API keys the app has code for (Gemini, R2, email ...). They replace the setting of the same name.
-- **config** in CONFIG: plain settings (the Gemini model, a feature switch ...). The value is checked against the setting's type and
+- **keys** in EDITABLE: the API keys the app has code for (OpenRouter, R2, email ...). They replace the setting of the same name.
+- **config** in CONFIG: plain settings (the AI model, a feature switch ...). The value is checked against the setting's type and
   replaces it, so changing a model needs no redeploy by hand.
 - **variables**: any other name made of capitals, digits and underscores. It becomes an environment variable of the running app, for code
   that reads it by that name (it does nothing until some code does).
@@ -41,7 +41,7 @@ log = logging.getLogger("talkwise.secrets")
 
 # name (a Settings field) -> (group, label)
 EDITABLE: dict[str, tuple[str, str]] = {
-    "gemini_api_key": ("Gemini", "Gemini API key"),
+    "openrouter_api_key": ("OpenRouter", "OpenRouter API key"),
     "english_tutor_api_key": ("English Tutor", "English Tutor API key"),
     "english_tutor_token_secret": ("English Tutor", "Token signing secret"),
     "r2_account_id": ("Pictures (R2)", "Account ID"),
@@ -71,7 +71,7 @@ EDITABLE: dict[str, tuple[str, str]] = {
 }
 # Plain settings that may be changed (typed). A setting not listed here or above cannot be touched from the page.
 CONFIG: frozenset[str] = frozenset({
-    "analysis_model", "news_models", "news_fast_models", "news_fulltext", "image_search", "word_image_sets",
+    "analysis_model", "text_model", "news_models", "news_fast_models", "news_fulltext", "image_search", "word_image_sets",
     "email_provider", "email_from", "email_from_name", "email_signup", "teacher_engine", "english_tutor_default_persona",
     "english_tutor_url", "forwarded_hops", "app_timezone", "tts_url", "tts_ref_text",
 })
@@ -159,7 +159,7 @@ def last4(value: str) -> str:
 def kind_of(name: str) -> tuple[str, str]:
     """(field, "key" | "config" | "env") for a name, or ValueError("bad_name" | "reserved_key").
 
-    A listed key may be written in any case (gemini_api_key); any other name must already be CAPITALS_DIGITS_UNDERSCORES."""
+    A listed key may be written in any case (openrouter_api_key); any other name must already be CAPITALS_DIGITS_UNDERSCORES."""
     name = name.strip()
     if name.lower() in EDITABLE:
         return name.lower(), "key"

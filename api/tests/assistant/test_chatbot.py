@@ -5,7 +5,7 @@ import pytest
 
 from app.routers import sessions
 from app.services import chatbot
-from app.services.gemini import GeminiError
+from app.services.openrouter import OpenRouterError
 
 CAFE = {"title": "Ordering at a café", "goal": "Order a drink", "targets": ["would like", "refill"], "replies": ["What size would you like?", "Anything to eat?", "Anything else?"]}
 
@@ -38,53 +38,53 @@ def test_it_asks_to_repeat_when_it_got_no_english():
 
 # ---- with Gemini ----
 
-class FakeGemini:
+class FakeOpenRouter:
     last = {}
 
     def __init__(self, key):
-        FakeGemini.last["key"] = key
+        FakeOpenRouter.last["key"] = key
 
     def chat(self, model, system, turns, max_tokens=300, as_json=False, temperature=0.8):
-        FakeGemini.last.update(model=model, system=system, turns=turns, as_json=as_json)
+        FakeOpenRouter.last.update(model=model, system=system, turns=turns, as_json=as_json)
         return "  Sure! Would you like it hot or iced?  "
 
 
 @pytest.fixture()
-def with_gemini(monkeypatch):
-    monkeypatch.setattr(chatbot, "Gemini", FakeGemini)
-    monkeypatch.setattr(chatbot, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
-    FakeGemini.last = {}
+def with_openrouter(monkeypatch):
+    monkeypatch.setattr(chatbot, "OpenRouter", FakeOpenRouter)
+    monkeypatch.setattr(chatbot, "get_settings", lambda: SimpleNamespace(openrouter_api_key="k", text_model="m"))
+    FakeOpenRouter.last = {}
 
 
-def test_gemini_plays_emma_at_the_learners_level_and_sees_the_conversation(with_gemini):
+def test_gemini_plays_emma_at_the_learners_level_and_sees_the_conversation(with_openrouter):
     text, source = chatbot.reply(CAFE, "A2", [{"role": "assistant", "text": "Welcome!"}, {"role": "user", "text": "A coffee please"}])
     assert (text, source) == ("Sure! Would you like it hot or iced?", "llm")
-    sys = FakeGemini.last["system"]
+    sys = FakeOpenRouter.last["system"]
     assert "Emma" in sys and "Ordering at a café" in sys and "refill" in sys and "A2" in sys and "simple words" in sys
-    assert FakeGemini.last["turns"] == [("user", "A coffee please")]  # a leading teacher line is dropped: it must start with the learner
-    assert FakeGemini.last["as_json"] is False
+    assert FakeOpenRouter.last["turns"] == [("user", "A coffee please")]  # a leading teacher line is dropped: it must start with the learner
+    assert FakeOpenRouter.last["as_json"] is False
 
 
-def test_the_model_only_sees_the_latest_turns(with_gemini):
+def test_the_model_only_sees_the_latest_turns(with_openrouter):
     many = [{"role": "user" if i % 2 == 0 else "assistant", "text": f"t{i}"} for i in range(61)]
     chatbot.reply(CAFE, "B1", many)
-    assert len(FakeGemini.last["turns"]) <= chatbot.HISTORY and FakeGemini.last["turns"][-1] == ("user", "t60")
+    assert len(FakeOpenRouter.last["turns"]) <= chatbot.HISTORY and FakeOpenRouter.last["turns"][-1] == ("user", "t60")
 
 
 def test_a_failing_or_empty_answer_falls_back_to_the_scripted_teacher(monkeypatch):
-    class Broken(FakeGemini):
+    class Broken(FakeOpenRouter):
         def chat(self, *a, **kw):
-            raise GeminiError("Gemini answered 429")
+            raise OpenRouterError("OpenRouter answered 429")
 
-    monkeypatch.setattr(chatbot, "Gemini", Broken)
-    monkeypatch.setattr(chatbot, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
+    monkeypatch.setattr(chatbot, "OpenRouter", Broken)
+    monkeypatch.setattr(chatbot, "get_settings", lambda: SimpleNamespace(openrouter_api_key="k", text_model="m"))
     assert chatbot.reply(CAFE, "B1", turns("A coffee")) == ("What size would you like?", "scripted")
 
-    class Empty(FakeGemini):
+    class Empty(FakeOpenRouter):
         def chat(self, *a, **kw):
             return "   "
 
-    monkeypatch.setattr(chatbot, "Gemini", Empty)
+    monkeypatch.setattr(chatbot, "OpenRouter", Empty)
     assert chatbot.reply(CAFE, "B1", turns("A coffee"))[1] == "scripted"
 
 

@@ -2,7 +2,7 @@
 
 An AI English teacher you speak with one-on-one, plus the tools around it: a personal dictionary with spaced repetition, a vocabulary-size test, a learning path, pronunciation coaching and bilingual news. The app runs in English and Vietnamese.
 
-Vite + React frontend (`web/`), FastAPI + Postgres API (`api/`), Gemini for the AI parts, and a separate Pipecat voice bot (another repo) for the live conversation. Every feature is described in more detail in [docs/features.md](docs/features.md).
+Vite + React frontend (`web/`), FastAPI + Postgres API (`api/`), Gemini (through OpenRouter) for the AI parts, and a separate Pipecat voice bot (another repo) for the live conversation. Every feature is described in more detail in [docs/features.md](docs/features.md).
 
 ![Home](docs/home.png)
 
@@ -40,7 +40,7 @@ On phones (up to 860px wide) the sidebar becomes a bottom tab bar. Settings hold
 - Every page has an address (`/vocabulary`, `/news/42`, ...): reload stays on the page and the back button goes to the page before. The server returns `index.html` for those addresses.
 - The frontend identifies a guest with an anonymous device id (`X-Device-Id`); an account (email or Google) takes over the same profile.
 - A conversation starts a session (`POST /api/sessions`), talks to the Pipecat bot over WebRTC and posts the transcript on **End session**; the API analyses it (Gemini, or heuristics without a key) and updates score, level, streak and badges. The bot reads a scenario from the public `GET /api/scenarios/{id}`.
-- Without the API the frontend falls back to an offline demo. Without a Gemini key every AI feature has a plain fallback and the green or red dot beside the version says which it is.
+- Without the API the frontend falls back to an offline demo. Without an OpenRouter key every AI feature has a plain fallback and the green or red dot beside the version says which it is.
 - Full endpoint list, progress rules and importers: [api/README.md](api/README.md).
 
 ## Run
@@ -80,7 +80,7 @@ The app shows its version in small type next to the logo (and at the bottom of S
 `render.yaml` defines one Docker service, `talkwise`. The root `Dockerfile` builds the Vite app and bakes it into the FastAPI image, so the page and `/api` share one origin (no CORS, no second service).
 
 1. In Render choose **New → Blueprint**, pick this repo and the branch `main`, and apply `render.yaml`.
-2. Set `DATABASE_URL` (the Neon connection string). `GEMINI_API_KEY` is optional.
+2. Set `DATABASE_URL` (the Neon connection string). `OPENROUTER_API_KEY` is optional.
 3. Open the service URL. The container runs the migrations and seed on every start. Import the vocabulary once from your machine: `cd api && uv run python -m scripts.import_vocab` (it uses the `DATABASE_URL` in `api/.env`).
 
 **How it deploys.** Work happens on a branch made from `main` and comes back through a pull request; there is no other long-lived branch. Each push to `main` runs CI, and only when the API and web jobs pass does it ask Render, through the deploy hook, to deploy that exact commit ([.github/workflows/deploy-render.yml](.github/workflows/deploy-render.yml)); each deploy is listed on the repository's Deployments page. For that, **Auto-Deploy must be off** on the Render service (it would deploy every push before its tests), and the hook's URL is the Actions secret `RENDER_DEPLOY_HOOK_URL`. *Run workflow* on that workflow redeploys by hand.

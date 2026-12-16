@@ -2,7 +2,7 @@ import os
 
 # Tests always run on a throwaway SQLite file, never on the configured database.
 os.environ["DATABASE_URL"] = "sqlite:///./test.db"
-os.environ["GEMINI_API_KEY"] = ""  # never the real key from the local settings file: no test may call the real model
+os.environ["OPENROUTER_API_KEY"] = ""  # never the real key from the local settings file: no test may call the real model
 os.environ["IMAGE_STORAGE"] = "off"  # never the real bucket: tests that need pictures use a fake
 os.environ["IMAGE_SEARCH"] = "off"  # and never the real picture search
 os.environ["NEWS_FULLTEXT"] = "0"  # the local settings may have it on: a test that needs it says so
@@ -37,7 +37,7 @@ def _reset_storage():
 
 
 @pytest.fixture(autouse=True)
-def _no_waiting_between_gemini_tries(monkeypatch):
-    from app.services import gemini
+def _no_waiting_between_openrouter_tries(monkeypatch):
+    from app.services import openrouter
 
-    monkeypatch.setattr(gemini, "RETRY_PAUSE", 0)
+    monkeypatch.setattr(openrouter, "RETRY_PAUSE", 0)

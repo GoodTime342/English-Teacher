@@ -2,7 +2,7 @@
 
 DailyDialog is CC BY-NC-SA 4.0 (non-commercial). Generated scenarios are tagged source="dailydialog".
 
-  uv run python -m scripts.dialogs draft --count 12     # needs GEMINI_API_KEY; writes data/scenarios_review.json
+  uv run python -m scripts.dialogs draft --count 12     # needs OPENROUTER_API_KEY; writes data/scenarios_review.json
   (open the file, set "approved": true on the ones you want, edit any text)
   uv run python -m scripts.dialogs approve              # loads approved drafts into the database
   uv run python -m scripts.dialogs approve --all        # loads every draft
@@ -81,12 +81,12 @@ def draft_one(client, model: str, dialog: list[str]) -> Draft:
 
 
 def cmd_draft(count: int, seed: int) -> None:
-    from app.services.gemini import Gemini
+    from app.services.openrouter import OpenRouter
 
     s = get_settings()
-    if not s.gemini_api_key:
-        raise SystemExit("GEMINI_API_KEY is not set (put it in the local settings file next to .env.example). Drafting needs the LLM.")
-    client = Gemini(s.gemini_api_key)
+    if not s.openrouter_api_key:
+        raise SystemExit("OPENROUTER_API_KEY is not set (put it in the local settings file next to .env.example). Drafting needs the LLM.")
+    client = OpenRouter(s.openrouter_api_key)
     dialogs = load_dialogs()
     random.Random(seed).shuffle(dialogs)
     existing = json.loads(REVIEW_FILE.read_text()) if REVIEW_FILE.exists() else []

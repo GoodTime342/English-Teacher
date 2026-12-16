@@ -50,34 +50,34 @@ def test_anything_else_says_what_it_can_do_in_the_learners_language(client):
 
 # ---- with Gemini ----
 
-class FakeGemini:
+class FakeOpenRouter:
     last = {}
 
     def __init__(self, key):
-        FakeGemini.last = {"key": key}
+        FakeOpenRouter.last = {"key": key}
 
     def chat(self, model, system, turns, max_tokens=300, as_json=False, temperature=0.8):
-        FakeGemini.last.update(model=model, system=system, turns=turns, max_tokens=max_tokens)
+        FakeOpenRouter.last.update(model=model, system=system, turns=turns, max_tokens=max_tokens)
         return " “Rude” means not polite. "
 
 
 @pytest.fixture()
-def with_gemini(monkeypatch):
-    monkeypatch.setattr(assistant, "Gemini", FakeGemini)
-    monkeypatch.setattr(assistant, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
+def with_openrouter(monkeypatch):
+    monkeypatch.setattr(assistant, "OpenRouter", FakeOpenRouter)
+    monkeypatch.setattr(assistant, "get_settings", lambda: SimpleNamespace(openrouter_api_key="k", text_model="m"))
 
 
-def test_gemini_answers_as_emma_the_helper_at_the_learners_level(client, with_gemini):
+def test_gemini_answers_as_emma_the_helper_at_the_learners_level(client, with_openrouter):
     r = ask(client, "what does rude mean").json()
     assert (r["reply"], r["source"]) == ("“Rude” means not polite.", "llm") and r["chat_id"]
-    sys = FakeGemini.last["system"]
+    sys = FakeOpenRouter.last["system"]
     assert "Emma" in sys and "Parlavo" in sys and "plain text" in sys.lower()
-    assert FakeGemini.last["turns"] == [("user", "what does rude mean")]
+    assert FakeOpenRouter.last["turns"] == [("user", "what does rude mean")]
 
 
-def test_it_answers_in_the_language_the_learner_wrote(client, with_gemini):
+def test_it_answers_in_the_language_the_learner_wrote(client, with_openrouter):
     ask(client, "what does rude mean")
-    system = FakeGemini.last["system"]
+    system = FakeOpenRouter.last["system"]
     assert "language of the learner's LAST message" in system
     assert "write the whole explanation in natural Vietnamese" in system and "each example on its own line in double quotes" in system  # Vietnamese in, Vietnamese explanation
     assert "answer only in simple English" in system and "no Vietnamese" in system  # English in, English out
@@ -85,21 +85,21 @@ def test_it_answers_in_the_language_the_learner_wrote(client, with_gemini):
     assert "{" not in system  # every placeholder was filled
 
 
-def test_the_interface_language_only_decides_when_the_language_is_unclear(client, with_gemini):
+def test_the_interface_language_only_decides_when_the_language_is_unclear(client, with_openrouter):
     ask(client, "hmm")
-    assert "answer in simple English" in FakeGemini.last["system"]
+    assert "answer in simple English" in FakeOpenRouter.last["system"]
     client.patch("/api/users/me", json={"settings": {"ui_lang": "Vietnamese"}})
     ask(client, "hmm")
-    assert "answer in Vietnamese" in FakeGemini.last["system"] and "cannot tell which language they use, answer in simple English" not in FakeGemini.last["system"]
+    assert "answer in Vietnamese" in FakeOpenRouter.last["system"] and "cannot tell which language they use, answer in simple English" not in FakeOpenRouter.last["system"]
 
 
 def test_a_failing_gemini_falls_back_to_the_scripted_assistant(client, monkeypatch, rude):
-    class Broken(FakeGemini):
+    class Broken(FakeOpenRouter):
         def chat(self, *a, **kw):
             raise RuntimeError("boom")
 
-    monkeypatch.setattr(assistant, "Gemini", Broken)
-    monkeypatch.setattr(assistant, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
+    monkeypatch.setattr(assistant, "OpenRouter", Broken)
+    monkeypatch.setattr(assistant, "get_settings", lambda: SimpleNamespace(openrouter_api_key="k", text_model="m"))
     r = ask(client, "what does rudeword mean").json()
     assert r["source"] == "scripted" and "not polite" in r["reply"]
 

@@ -2,7 +2,7 @@
 
 The recording is a 16 kHz mono WAV made in the browser. The model is told the target text (and its IPA when CMUdict has it) and
 answers with a score for the whole thing, a score and the problem for each word, the sounds to work on and a tip, in the learner's
-language. Without GEMINI_API_KEY there is nothing to listen with, so the coach says it is off (it does not guess a score).
+language. Without OPENROUTER_API_KEY there is nothing to listen with, so the coach says it is off (it does not guess a score).
 """
 
 import json
@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..config import get_settings
 from . import ipa
-from .gemini import Gemini
+from .openrouter import OpenRouter
 
 MAX_TARGET = 200  # characters in what the learner practises
 MAX_AUDIO = 1_500_000  # bytes of WAV (about 45 s at 16 kHz mono 16 bit)
@@ -122,18 +122,18 @@ LANGUAGE_RULES = {
 
 
 class AiOff(Exception):
-    """No GEMINI_API_KEY: nothing to listen with."""
+    """No OPENROUTER_API_KEY: nothing to listen with."""
 
 
 def assess(target: str, audio: bytes, ui_lang: str = "English", level: str = "B1") -> Assessment:
     s = get_settings()
-    if not s.gemini_api_key:
+    if not s.openrouter_api_key:
         raise AiOff()
     words = ipa.text_ipa(target)
     known = ", ".join(f"{w['word']} {w['ipa']}" for w in words if w["ipa"])
     prompt = f'The learner (level {level}) was asked to say: "{target}"' + (f"\nAmerican IPA of the target words: {known}" if known else "") + "\nListen to the recording and assess it."
     system = SYSTEM.replace("{language_rule}", LANGUAGE_RULES.get(ui_lang, LANGUAGE_RULES["English"]))
-    raw = Gemini(s.gemini_api_key).listen(s.analysis_model, system, prompt, audio)
+    raw = OpenRouter(s.openrouter_api_key).listen(s.analysis_model, system, prompt, audio)
     data = json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
     result = Assessment.model_validate(data)
     spoken = {w["word"].lower(): w["ipa"] for w in words if w["ipa"]}

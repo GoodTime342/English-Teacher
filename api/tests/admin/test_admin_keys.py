@@ -66,30 +66,30 @@ def hook(monkeypatch):
 
 def test_only_an_admin_can_open_the_keys(client):
     assert client.get("/api/admin/keys").status_code == 403
-    assert client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}}).status_code == 403
-    assert client.delete("/api/admin/keys/GEMINI_API_KEY").status_code == 403
+    assert client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET}}).status_code == 403
+    assert client.delete("/api/admin/keys/OPENROUTER_API_KEY").status_code == 403
 
 
 def test_the_list_names_the_keys_and_never_a_value(client, boss, master):
     body = client.get("/api/admin/keys").json()
     names = {i["name"]: i for i in body["items"]}
-    assert body["enabled"] is True and "GEMINI_API_KEY" in names
-    assert names["GEMINI_API_KEY"]["set"] is False and names["GEMINI_API_KEY"]["source"] == "none"
+    assert body["enabled"] is True and "OPENROUTER_API_KEY" in names
+    assert names["OPENROUTER_API_KEY"]["set"] is False and names["OPENROUTER_API_KEY"]["source"] == "none"
     for forbidden in ("DATABASE_URL", "SECRETS_MASTER_KEY", "ADMIN_EMAILS", "RENDER_DEPLOY_HOOK_URL"):
         assert forbidden not in names
     assert client.get("/api/admin/keys").headers["cache-control"] == "no-store"
 
 
 def test_saving_stores_it_encrypted_applies_it_and_shows_only_the_end(client, boss, master, hook):
-    r = client.put("/api/admin/keys", json={"values": {"gemini_api_key": f"  {SECRET}  "}})
+    r = client.put("/api/admin/keys", json={"values": {"openrouter_api_key": f"  {SECRET}  "}})
     assert r.status_code == 200
     assert SECRET not in r.text  # never in the answer
-    item = next(i for i in r.json()["items"] if i["name"] == "GEMINI_API_KEY")
+    item = next(i for i in r.json()["items"] if i["name"] == "OPENROUTER_API_KEY")
     assert item["set"] and item["source"] == "admin" and item["last4"] == SECRET[-4:]
-    assert r.json()["saved"] == ["GEMINI_API_KEY"] and r.json()["deploy"] == "started"
-    assert get_settings().gemini_api_key == SECRET  # in use now, no restart needed
+    assert r.json()["saved"] == ["OPENROUTER_API_KEY"] and r.json()["deploy"] == "started"
+    assert get_settings().openrouter_api_key == SECRET  # in use now, no restart needed
     with SessionLocal() as db:
-        row = db.get(AppSecret, "gemini_api_key")
+        row = db.get(AppSecret, "openrouter_api_key")
         assert SECRET not in row.ciphertext and row.ciphertext.startswith("gAAAA")  # encrypted
     assert SECRET not in client.get("/api/admin/keys").text
 
@@ -101,15 +101,15 @@ def test_a_short_value_shows_none_of_itself(client, boss, master):
 
 
 def test_clearing_brings_the_environment_value_back(client, boss, master, monkeypatch):
-    monkeypatch.setattr(get_settings(), "gemini_api_key", "from-the-environment")
+    monkeypatch.setattr(get_settings(), "openrouter_api_key", "from-the-environment")
     secret_store.reset_for_tests()  # the app remembered the environment at start-up, before this test set its value
     client.get("/api/admin/keys")  # remembers what the environment gave
-    client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}})
-    assert get_settings().gemini_api_key == SECRET
-    r = client.delete("/api/admin/keys/GEMINI_API_KEY")
-    assert r.status_code == 200 and r.json()["cleared"] == "GEMINI_API_KEY"
-    assert get_settings().gemini_api_key == "from-the-environment"
-    item = next(i for i in r.json()["items"] if i["name"] == "GEMINI_API_KEY")
+    client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET}})
+    assert get_settings().openrouter_api_key == SECRET
+    r = client.delete("/api/admin/keys/OPENROUTER_API_KEY")
+    assert r.status_code == 200 and r.json()["cleared"] == "OPENROUTER_API_KEY"
+    assert get_settings().openrouter_api_key == "from-the-environment"
+    item = next(i for i in r.json()["items"] if i["name"] == "OPENROUTER_API_KEY")
     assert item["source"] == "env"
 
 
@@ -183,9 +183,9 @@ def test_a_setting_can_be_changed_and_is_checked_against_its_type(client, boss, 
 
 
 def test_a_bad_value_for_a_setting_stores_nothing(client, boss, master):
-    r = client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET, "SESSION_DAYS": "x"}})
+    r = client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET, "SESSION_DAYS": "x"}})
     assert r.status_code == 422  # session_days is not a listed setting: refused as a whole
-    r = client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET, "NEWS_FULLTEXT": "maybe"}})
+    r = client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET, "NEWS_FULLTEXT": "maybe"}})
     assert r.status_code == 422 and r.json()["detail"] == "invalid_value"
     with SessionLocal() as db:
         assert db.scalars(select(AppSecret)).all() == []
@@ -207,7 +207,7 @@ def test_only_so_many_variables_can_be_added(client, boss, master, monkeypatch):
 
 @pytest.mark.parametrize("value", ["", "   ", "line\nbreak", "x" * 2001])
 def test_bad_values_are_refused_and_nothing_is_stored(client, boss, master, value):
-    r = client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET, "PEXELS_API_KEY": value}})
+    r = client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET, "PEXELS_API_KEY": value}})
     assert r.status_code == 422
     with SessionLocal() as db:
         assert db.scalars(select(AppSecret)).all() == []  # all or nothing
@@ -216,12 +216,12 @@ def test_bad_values_are_refused_and_nothing_is_stored(client, boss, master, valu
 def test_without_a_master_key_nothing_can_be_saved(client, boss, monkeypatch):
     monkeypatch.setattr(get_settings(), "secrets_master_key", None)
     assert client.get("/api/admin/keys").json()["enabled"] is False
-    r = client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}})
+    r = client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET}})
     assert r.status_code == 503 and r.json()["detail"] == "no_master_key"
 
 
 def test_saving_twice_quickly_redeploys_once(client, boss, master, hook):
-    assert client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}}).json()["deploy"] == "started"
+    assert client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET}}).json()["deploy"] == "started"
     assert client.put("/api/admin/keys", json={"values": {"PEXELS_API_KEY": "pexels-0123456789"}}).json()["deploy"] == "cooldown"
     assert len(hook) == 1
 
@@ -230,7 +230,7 @@ def test_without_a_deploy_hook_it_still_saves(client, boss, master, monkeypatch)
     monkeypatch.setattr(get_settings(), "render_deploy_hook_url", None)
     body = client.get("/api/admin/keys").json()
     assert body["redeploy"] is False
-    assert client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}}).json()["deploy"] == "not_configured"
+    assert client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET}}).json()["deploy"] == "not_configured"
 
 
 def test_a_failing_deploy_hook_does_not_hide_the_save_or_leak_its_url(client, boss, master, monkeypatch, caplog):
@@ -240,28 +240,28 @@ def test_a_failing_deploy_hook_does_not_hide_the_save_or_leak_its_url(client, bo
         raise OSError("network down")
 
     monkeypatch.setattr(deploy_hook.urllib.request, "urlopen", boom)
-    r = client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}})
+    r = client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET}})
     assert r.status_code == 200 and r.json()["deploy"] == "failed"
     assert "hook-secret" not in caplog.text and "hook-secret" not in r.text
 
 
 def test_the_log_names_the_key_but_never_its_value(client, boss, master, hook):
-    client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}})
-    client.delete("/api/admin/keys/GEMINI_API_KEY")
+    client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET}})
+    client.delete("/api/admin/keys/OPENROUTER_API_KEY")
     with SessionLocal() as db:
         rows = db.scalars(select(AdminAction).where(AdminAction.action.in_(["key_set", "key_clear"]))).all()
-    assert [(r.action, r.detail) for r in rows] == [("key_set", "GEMINI_API_KEY"), ("key_clear", "GEMINI_API_KEY")]
+    assert [(r.action, r.detail) for r in rows] == [("key_set", "OPENROUTER_API_KEY"), ("key_clear", "OPENROUTER_API_KEY")]
     assert SECRET not in client.get("/api/admin/log").text
 
 
 def test_a_key_that_cannot_be_decrypted_falls_back_to_the_environment(client, boss, master, monkeypatch):
-    monkeypatch.setattr(get_settings(), "gemini_api_key", "from-the-environment")
+    monkeypatch.setattr(get_settings(), "openrouter_api_key", "from-the-environment")
     secret_store.reset_for_tests()
-    client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}})
+    client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET}})
     monkeypatch.setattr(get_settings(), "secrets_master_key", Fernet.generate_key().decode())  # the master key was replaced
     with SessionLocal() as db:
         secret_store.apply_overrides(db)
-    assert get_settings().gemini_api_key == "from-the-environment"
+    assert get_settings().openrouter_api_key == "from-the-environment"
 
 
 def test_many_variables_can_be_saved_in_one_go_and_redeploy_once(client, boss, master, hook, monkeypatch):
@@ -308,13 +308,13 @@ def test_redeploy_without_a_hook_says_so(client, boss, monkeypatch):
 
 
 def test_only_an_admin_can_reveal(client):
-    assert client.post("/api/admin/keys/GEMINI_API_KEY/reveal").status_code == 403
+    assert client.post("/api/admin/keys/OPENROUTER_API_KEY/reveal").status_code == 403
 
 
 def test_reveal_shows_the_stored_value_once_asked_and_nothing_else_does(client, boss, master, hook):
-    client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": f"  {SECRET}  "}})
-    r = client.post("/api/admin/keys/GEMINI_API_KEY/reveal")
-    assert r.status_code == 200 and r.json() == {"name": "GEMINI_API_KEY", "value": SECRET, "source": "admin"}
+    client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": f"  {SECRET}  "}})
+    r = client.post("/api/admin/keys/OPENROUTER_API_KEY/reveal")
+    assert r.status_code == 200 and r.json() == {"name": "OPENROUTER_API_KEY", "value": SECRET, "source": "admin"}
     assert r.headers["cache-control"] == "no-store"
     assert SECRET not in client.get("/api/admin/keys").text  # the list still never carries a value
     assert SECRET not in client.get("/api/admin/log").text
@@ -328,21 +328,21 @@ def test_reveal_works_for_an_added_variable_and_a_setting(client, boss, master, 
 
 
 def test_a_key_that_comes_from_the_server_settings_can_be_shown_too(client, boss, master, monkeypatch):
-    monkeypatch.setattr(get_settings(), "gemini_api_key", "from-render-only-12345")
+    monkeypatch.setattr(get_settings(), "openrouter_api_key", "from-render-only-12345")
     secret_store.reset_for_tests()
-    r = client.post("/api/admin/keys/GEMINI_API_KEY/reveal")
-    assert r.status_code == 200 and r.json() == {"name": "GEMINI_API_KEY", "value": "from-render-only-12345", "source": "env"}
+    r = client.post("/api/admin/keys/OPENROUTER_API_KEY/reveal")
+    assert r.status_code == 200 and r.json() == {"name": "OPENROUTER_API_KEY", "value": "from-render-only-12345", "source": "env"}
     assert r.headers["cache-control"] == "no-store"
     assert "from-render-only" not in client.get("/api/admin/keys").text  # the list still never carries a value
 
 
 def test_the_value_saved_on_the_page_wins_and_the_server_settings_come_back_after_removing_it(client, boss, master, monkeypatch):
-    monkeypatch.setattr(get_settings(), "gemini_api_key", "from-render-only-12345")
+    monkeypatch.setattr(get_settings(), "openrouter_api_key", "from-render-only-12345")
     secret_store.reset_for_tests()
-    client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}})
-    assert client.post("/api/admin/keys/GEMINI_API_KEY/reveal").json() == {"name": "GEMINI_API_KEY", "value": SECRET, "source": "admin"}
-    client.delete("/api/admin/keys/GEMINI_API_KEY")
-    assert client.post("/api/admin/keys/GEMINI_API_KEY/reveal").json()["value"] == "from-render-only-12345"
+    client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET}})
+    assert client.post("/api/admin/keys/OPENROUTER_API_KEY/reveal").json() == {"name": "OPENROUTER_API_KEY", "value": SECRET, "source": "admin"}
+    client.delete("/api/admin/keys/OPENROUTER_API_KEY")
+    assert client.post("/api/admin/keys/OPENROUTER_API_KEY/reveal").json()["value"] == "from-render-only-12345"
 
 
 def test_a_key_that_is_not_set_anywhere_has_no_value_to_show(client, boss, master, monkeypatch):
@@ -361,12 +361,12 @@ def test_a_guarded_key_from_the_server_settings_is_never_shown(client, boss, mas
 
 
 def test_a_look_at_a_server_setting_is_logged_as_such_never_with_the_value(client, boss, master, monkeypatch):
-    monkeypatch.setattr(get_settings(), "gemini_api_key", "from-render-only-12345")
+    monkeypatch.setattr(get_settings(), "openrouter_api_key", "from-render-only-12345")
     secret_store.reset_for_tests()
-    client.post("/api/admin/keys/GEMINI_API_KEY/reveal")
+    client.post("/api/admin/keys/OPENROUTER_API_KEY/reveal")
     with SessionLocal() as db:
         rows = db.scalars(select(AdminAction).where(AdminAction.action == "key_view")).all()
-    assert [r.detail for r in rows] == ["GEMINI_API_KEY (server settings)"]
+    assert [r.detail for r in rows] == ["OPENROUTER_API_KEY (server settings)"]
     assert "from-render-only" not in client.get("/api/admin/log").text
 
 
@@ -377,20 +377,20 @@ def test_reveal_refuses_names_that_cannot_be_stored(client, boss, master, name, 
 
 
 def test_a_look_is_logged_by_name_never_by_value(client, boss, master, hook):
-    client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}})
-    client.post("/api/admin/keys/GEMINI_API_KEY/reveal")
+    client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET}})
+    client.post("/api/admin/keys/OPENROUTER_API_KEY/reveal")
     client.post("/api/admin/keys/PEXELS_API_KEY/reveal")  # nothing stored: not logged as a look
     with SessionLocal() as db:
         rows = db.scalars(select(AdminAction).where(AdminAction.action == "key_view")).all()
-    assert [r.detail for r in rows] == ["GEMINI_API_KEY"]
+    assert [r.detail for r in rows] == ["OPENROUTER_API_KEY"]
     assert SECRET not in client.get("/api/admin/log").text
 
 
 def test_an_admin_can_only_look_so_often(client, boss, master):
-    client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}})
-    codes = [client.post("/api/admin/keys/GEMINI_API_KEY/reveal").status_code for _ in range(secret_store.REVEAL_LIMIT + 2)]
+    client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET}})
+    codes = [client.post("/api/admin/keys/OPENROUTER_API_KEY/reveal").status_code for _ in range(secret_store.REVEAL_LIMIT + 2)]
     assert codes == [200] * secret_store.REVEAL_LIMIT + [429, 429]
-    assert SECRET not in client.post("/api/admin/keys/GEMINI_API_KEY/reveal").text  # the refusal carries no value
+    assert SECRET not in client.post("/api/admin/keys/OPENROUTER_API_KEY/reveal").text  # the refusal carries no value
 
 
 def test_failed_looks_count_against_the_limit_too(client, boss, master):
@@ -399,12 +399,12 @@ def test_failed_looks_count_against_the_limit_too(client, boss, master):
 
 
 def test_reveal_needs_the_master_key_that_stored_it(client, boss, master, monkeypatch):
-    client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET}})
+    client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET}})
     monkeypatch.setattr(get_settings(), "secrets_master_key", Fernet.generate_key().decode())  # the master key was replaced
-    r = client.post("/api/admin/keys/GEMINI_API_KEY/reveal")
+    r = client.post("/api/admin/keys/OPENROUTER_API_KEY/reveal")
     assert r.status_code == 409 and r.json()["detail"] == "cannot_decrypt" and SECRET not in r.text
     monkeypatch.setattr(get_settings(), "secrets_master_key", None)
-    assert client.post("/api/admin/keys/GEMINI_API_KEY/reveal").status_code == 503
+    assert client.post("/api/admin/keys/OPENROUTER_API_KEY/reveal").status_code == 503
 
 
 def test_a_line_break_in_a_value_is_reported_as_such(client, boss, master):
@@ -459,7 +459,7 @@ def test_a_hook_that_is_not_https_is_not_called(client, boss, hook, monkeypatch)
 
 
 def test_a_refusal_names_the_variable_but_never_its_value(client, boss, master):
-    r = client.put("/api/admin/keys", json={"values": {"GEMINI_API_KEY": SECRET, "DATABASE_URL": "postgres://secret-db"}})
+    r = client.put("/api/admin/keys", json={"values": {"OPENROUTER_API_KEY": SECRET, "DATABASE_URL": "postgres://secret-db"}})
     assert r.status_code == 422 and r.json() == {"detail": "reserved_key", "name": "DATABASE_URL"}
     assert SECRET not in r.text and "secret-db" not in r.text
 
@@ -511,10 +511,10 @@ def test_a_key_that_guards_a_url_is_never_shown_even_when_saved(client, boss, ma
 
 
 def test_the_list_says_which_keys_can_be_shown(client, boss, master, hook):
-    client.put("/api/admin/keys", json={"values": {**TUTOR, "GEMINI_API_KEY": SECRET, "ENGLISH_TUTOR_URL": "https://tutor.example.com"}})
+    client.put("/api/admin/keys", json={"values": {**TUTOR, "OPENROUTER_API_KEY": SECRET, "ENGLISH_TUTOR_URL": "https://tutor.example.com"}})
     items = {i["name"]: i for i in client.get("/api/admin/keys").json()["items"]}
     assert items["ENGLISH_TUTOR_API_KEY"]["revealable"] is False and items["ENGLISH_TUTOR_TOKEN_SECRET"]["revealable"] is False
-    assert items["GEMINI_API_KEY"]["revealable"] is True and items["PEXELS_API_KEY"]["revealable"] is True
+    assert items["OPENROUTER_API_KEY"]["revealable"] is True and items["PEXELS_API_KEY"]["revealable"] is True
 
 
 def test_the_url_itself_can_still_be_shown(client, boss, master, hook):

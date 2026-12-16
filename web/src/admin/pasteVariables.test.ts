@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import { formatVariables, parseVariables } from './pasteVariables.ts'
 
 test('one NAME=value per line, in order', () => {
-  const r = parseVariables('GEMINI_API_KEY=abc123\nR2_BUCKET=photos\nMY_FLAG=on')
-  assert.deepEqual(r.entries, [['GEMINI_API_KEY', 'abc123'], ['R2_BUCKET', 'photos'], ['MY_FLAG', 'on']])
+  const r = parseVariables('OPENROUTER_API_KEY=abc123\nR2_BUCKET=photos\nMY_FLAG=on')
+  assert.deepEqual(r.entries, [['OPENROUTER_API_KEY', 'abc123'], ['R2_BUCKET', 'photos'], ['MY_FLAG', 'on']])
   assert.deepEqual(r.problems, [])
 })
 

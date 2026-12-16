@@ -13,7 +13,7 @@ from sqlalchemy import select
 from ..config import get_settings
 from ..models import VocabWord
 from . import vocab_test
-from .gemini import Gemini
+from .openrouter import OpenRouter
 from .word_level import ORDER
 
 BATCH = 200  # words in one call: measured on 400 words that have a CEFR level, 200 to a call rates as well as 80 (45% exact, 88% within one level) in a third of the calls; 400 to a call is worse and misses words
@@ -56,7 +56,7 @@ def ask(rows: list[VocabWord]) -> dict[int, str]:
     call itself fails."""
     s = get_settings()
     words = [{"id": w.id, "word": w.word, "pos": w.pos, "vi": (w.definition_vi or "")[:60]} for w in rows]
-    raw = Gemini(s.gemini_api_key).generate(s.analysis_model, SYSTEM, json.dumps({"words": words}, ensure_ascii=False), MAX_TOKENS)
+    raw = OpenRouter(s.openrouter_api_key).generate(s.analysis_model, SYSTEM, json.dumps({"words": words}, ensure_ascii=False), MAX_TOKENS)
     return parse(raw, {w.id for w in rows})
 
 

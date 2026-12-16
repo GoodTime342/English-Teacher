@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from ..config import get_settings
 from ..models import VocabWord
-from .gemini import Gemini
+from .openrouter import OpenRouter
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ def ask(rows: list[VocabWord]) -> dict[int, str]:
     """Gemini's Vietnamese meaning for each word, by id (a word it did not answer well is left out). Raises on a failed call."""
     s = get_settings()
     prompt = json.dumps({"words": [{"id": w.id, "word": w.word, "pos": w.pos, "en": w.definition} for w in rows]}, ensure_ascii=False)
-    raw = Gemini(s.gemini_api_key).generate(s.analysis_model, SYSTEM, prompt, 3000)
+    raw = OpenRouter(s.openrouter_api_key).generate(s.text_model, SYSTEM, prompt, 3000)
     data = json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
     wanted = {w.id for w in rows}
     out: dict[int, str] = {}
@@ -70,7 +70,7 @@ def fill(db, rows: list[VocabWord]) -> int:
 def for_search(db, user_id, rows: list[VocabWord]) -> None:
     """Called while answering a dictionary search: translates what is missing among the results if there is a key and the learner is
     under the hourly limit. Never fails the search: on any problem the English meaning is shown alone."""
-    if not get_settings().gemini_api_key or not any(w.user_id is None and not w.definition_vi for w in rows):
+    if not get_settings().openrouter_api_key or not any(w.user_id is None and not w.definition_vi for w in rows):
         return
     limit, window = HOURLY
     now = time.monotonic()
@@ -111,7 +111,7 @@ def suggest(word: str, pos_list: tuple[str, ...]) -> dict:
     """What Gemini makes of a word the dictionary lacks: {pos, meaning, example, ipa} (empty where it did not know). Raises on a failed call."""
     s = get_settings()
     system = SUGGEST_SYSTEM.replace("{pos_list}", ", ".join(pos_list))
-    raw = Gemini(s.gemini_api_key).chat(s.analysis_model, system, [("user", json.dumps({"word": word}, ensure_ascii=False))], max_tokens=400, as_json=True, temperature=0.2)
+    raw = OpenRouter(s.openrouter_api_key).chat(s.text_model, system, [("user", json.dumps({"word": word}, ensure_ascii=False))], max_tokens=400, as_json=True, temperature=0.2)
     data = json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
     pos = str(data.get("pos", "")).strip().lower()
     return {
