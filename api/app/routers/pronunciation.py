@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from ..deps import CurrentUser, DbDep
 from ..models import PronunciationAttempt
 from ..services import ipa, limits, pronunciation, xp
-from ..services.gemini import GeminiError
+from ..services.openrouter import OpenRouterError
 
 router = APIRouter(prefix="/pronunciation", tags=["pronunciation"])
 
@@ -61,7 +61,7 @@ def progress(user: CurrentUser, db: DbDep):
 
 @router.post("/assess")
 def assess(body: AssessIn, user: CurrentUser, db: DbDep):
-    """Score a recording of the learner saying `target`: `{assessment, best, tries}`. 503 `ai_off` without a Gemini key."""
+    """Score a recording of the learner saying `target`: `{assessment, best, tries}`. 503 `ai_off` without an OpenRouter key."""
     target = " ".join(body.target.split())
     if not target or not TARGET.match(target) or not re.search(r"[A-Za-z]", target):
         raise HTTPException(422, "target_invalid")
@@ -85,7 +85,7 @@ def assess(body: AssessIn, user: CurrentUser, db: DbDep):
         result = pronunciation.assess(target, audio, (user.settings or {}).get("ui_lang", "English"), user.level)
     except pronunciation.AiOff:
         raise HTTPException(503, "ai_off")
-    except (GeminiError, ValueError, KeyError):  # an answer that is not the JSON asked for counts as a failed call
+    except (OpenRouterError, ValueError, KeyError):  # an answer that is not the JSON asked for counts as a failed call
         raise HTTPException(502, "ai_failed")
     kind = "sentence" if len(target.split()) > 1 else "word"
     db.add(PronunciationAttempt(user_id=user.id, target=target, kind=kind, score=result.overall, detail=result.model_dump()))

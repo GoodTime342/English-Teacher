@@ -1,6 +1,6 @@
 """The chatbot assistant (the round chat button on every page): a helper for English questions and a friendly basic conversation.
 
-With GEMINI_API_KEY the answer comes from Gemini. Without a key, or when the call fails, a simple scripted assistant answers:
+With OPENROUTER_API_KEY the answer comes from Gemini. Without a key, or when the call fails, a simple scripted assistant answers:
 it looks words up in the app dictionary ("what does rude mean"), and recognises greetings, thanks and "how are you".
 """
 
@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from ..config import get_settings
 from ..models import VocabWord
-from .gemini import Gemini
+from .openrouter import OpenRouter
 
 log = logging.getLogger(__name__)
 
@@ -48,8 +48,8 @@ DEFINE = [
 ]
 
 HELP = {
-    "English": "I can explain English words (try: what does rude mean), answer grammar questions and chat a little. With a Gemini key set up on the server I can do much more.",
-    "Vietnamese": "Mình có thể giải thích từ tiếng Anh (thử: what does rude mean), trả lời câu hỏi ngữ pháp và trò chuyện một chút. Khi máy chủ có khoá Gemini, mình làm được nhiều hơn.",
+    "English": "I can explain English words (try: what does rude mean), answer grammar questions and chat a little. With an OpenRouter key set up on the server I can do much more.",
+    "Vietnamese": "Mình có thể giải thích từ tiếng Anh (thử: what does rude mean), trả lời câu hỏi ngữ pháp và trò chuyện một chút. Khi máy chủ có khoá OpenRouter, mình làm được nhiều hơn.",
 }
 
 
@@ -77,13 +77,13 @@ def scripted(db, text: str, ui_lang: str = "English") -> str:
 def reply(db, level: str, ui_lang: str, messages: list[dict], learner: str = "") -> tuple[str, str]:
     """(text, source): `messages` is [{"role": "user" | "assistant", "text": ...}] ending with the learner's."""
     s = get_settings()
-    if s.gemini_api_key:
+    if s.openrouter_api_key:
         try:
             system = SYSTEM.format(level=level, language_rule=LANGUAGE_RULES.get(ui_lang, LANGUAGE_RULES["English"]), language_detail=LANGUAGE_DETAIL, learner=learner or "(nothing is known about this learner yet)")
             turns = [("user" if m["role"] == "user" else "model", m["text"]) for m in messages[-HISTORY:]]
             while turns and turns[0][0] != "user":
                 turns.pop(0)
-            text = Gemini(s.gemini_api_key).chat(s.analysis_model, system, turns, max_tokens=400).strip()
+            text = OpenRouter(s.openrouter_api_key).chat(s.text_model, system, turns, max_tokens=400).strip()
             if text:
                 return text, "llm"
         except Exception as e:  # noqa: BLE001 - the assistant must always answer

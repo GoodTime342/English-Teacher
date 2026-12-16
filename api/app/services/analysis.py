@@ -1,6 +1,6 @@
 """Post-session analysis: corrections, target-word usage, score and a headline.
 
-Uses Gemini when GEMINI_API_KEY is set; otherwise (or on any failure) falls back to heuristics
+Uses Gemini (through OpenRouter) when OPENROUTER_API_KEY is set; otherwise (or on any failure) falls back to heuristics
 built from the corrections the client already detected.
 """
 
@@ -11,7 +11,7 @@ import re
 from pydantic import BaseModel, Field, ValidationError
 
 from ..config import get_settings
-from .gemini import Gemini
+from .openrouter import OpenRouter
 
 log = logging.getLogger(__name__)
 
@@ -111,7 +111,7 @@ LANGUAGE_RULES = {
 
 def llm(scenario: dict, level: str, messages: list[dict], seconds: int, ui_lang: str = "English") -> Analysis:
     s = get_settings()
-    client = Gemini(s.gemini_api_key)
+    client = OpenRouter(s.openrouter_api_key)
     transcript = "\n".join(f"{'Learner' if m['role'] == 'user' else 'Teacher'}: {m['text']}" for m in messages)
     prompt = f"Learner level: {level}\nScenario: {scenario['title']} (goal: {scenario['goal']})\nTarget words: {', '.join(scenario['targets'])}\nSpeaking time: {seconds}s\n\nTranscript:\n{transcript}"
     raw = client.generate(s.analysis_model, SYSTEM.replace("{language_rule}", LANGUAGE_RULES.get(ui_lang, LANGUAGE_RULES["English"])), prompt, 1200)
@@ -121,7 +121,7 @@ def llm(scenario: dict, level: str, messages: list[dict], seconds: int, ui_lang:
 
 
 def analyze(scenario: dict, level: str, messages: list[dict], seconds: int, ui_lang: str = "English") -> Analysis:
-    if get_settings().gemini_api_key and any(m["role"] == "user" for m in messages):
+    if get_settings().openrouter_api_key and any(m["role"] == "user" for m in messages):
         try:
             return llm(scenario, level, messages, seconds, ui_lang)
         except (Exception, ValidationError) as e:  # noqa: BLE001 - analysis must never break session completion

@@ -5,9 +5,9 @@
     uv run python -m scripts.fill_examples --part 1/2       # half of the words: run 2 at once, each with its own model
     uv run python -m scripts.fill_examples --dry-run        # count what is left, change nothing
 
-Only an empty `example` is filled, never one that is there. It uses the same settings as the API (DATABASE_URL, GEMINI_API_KEY, and
-ANALYSIS_MODEL to choose the model): run it where those are set. 100 words go in each call (--batch; Gemini's free allowance counts
-calls); what is done stays done, so it can be stopped and run again.
+Only an empty `example` is filled, never one that is there. It uses the same settings as the API (DATABASE_URL, OPENROUTER_API_KEY, and
+TEXT_MODEL to choose the model): run it where those are set. 100 words go in each call (--batch; every call is paid for with OpenRouter
+credits); what is done stays done, so it can be stopped and run again.
 """
 import argparse
 import sys
@@ -24,8 +24,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--part", help="K/N: only every Nth word from the Kth (1/2, 2/2), so that N runs at once never write for the same word twice")
     ap.add_argument("--dry-run", action="store_true", help="count the words still waiting, change nothing")
     args = ap.parse_args(argv)
-    if not get_settings().gemini_api_key and not args.dry_run:
-        print("GEMINI_API_KEY is not set: nothing to write with.")
+    if not get_settings().openrouter_api_key and not args.dry_run:
+        print("OPENROUTER_API_KEY is not set: nothing to write with.")
         return 1
     with SessionLocal() as db:
         waiting = ai_example.pending(db)

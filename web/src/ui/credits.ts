@@ -31,4 +31,5 @@ export const SOURCES: Source[] = [
   { id: 'nasa', use: 'src.useNewsFull', name: 'NASA', licence: 'Public domain', url: 'https://www.nasa.gov' },
   { id: 'papers', use: 'src.useNewsBrief', name: 'BBC, The Guardian and NPR', licence: 'their own terms', url: 'https://www.bbc.co.uk/news' },
   { id: 'gemini', use: 'src.useAi', name: 'Google Gemini', by: 'Google', licence: 'Google terms', url: 'https://ai.google.dev' },
+  { id: 'claude', use: 'src.useAi', name: 'Claude', by: 'Anthropic', licence: 'Anthropic terms', url: 'https://www.anthropic.com' },
 ]

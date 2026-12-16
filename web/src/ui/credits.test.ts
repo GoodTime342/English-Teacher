@@ -27,7 +27,7 @@ test('every source says what it is used for, who made it, its licence and where 
 
 test('the sources the app relies on are all credited', () => {
   const ids = SOURCES.map((s) => s.id)
-  for (const need of ['vi-meanings', 'cefr', 'wordnet', 'cmudict', 'sets', 'arasaac', 'openmoji', 'openverse', 'globalvoices', 'nasa', 'papers', 'gemini']) assert.ok(ids.includes(need), need)
+  for (const need of ['vi-meanings', 'cefr', 'wordnet', 'cmudict', 'sets', 'arasaac', 'openmoji', 'openverse', 'globalvoices', 'nasa', 'papers', 'gemini', 'claude']) assert.ok(ids.includes(need), need)
 })
 
 test('the licences that ask for credit name the author and link to the licence', () => {

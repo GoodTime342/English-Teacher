@@ -6,7 +6,7 @@ The model sees each headword with its parts of speech, its level and, when CEFR-
 answers "none" for words that are too general for a themed lesson (thing, make, good) or fit no topic. Answers are kept in
 data/cache/word_topics_raw.json as they come, so a run that stops can go on where it stopped.
 
-Run from api/:  uv run python -m scripts.classify_topics      (needs GEMINI_API_KEY, like the API; commit data/word_topics.json)
+Run from api/:  uv run python -m scripts.classify_topics      (needs OPENROUTER_API_KEY, like the API; commit data/word_topics.json)
 """
 
 import csv
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 from app.config import get_settings
-from app.services.gemini import Gemini
+from app.services.openrouter import OpenRouter
 from app.services.levels import LEVELS
 
 from .import_vocab import read_entries
@@ -74,13 +74,13 @@ def candidates() -> list[dict]:
 
 def main() -> int:
     s = get_settings()
-    if not s.gemini_api_key:
-        print("GEMINI_API_KEY is not set", file=sys.stderr)
+    if not s.openrouter_api_key:
+        print("OPENROUTER_API_KEY is not set", file=sys.stderr)
         return 1
     raw: dict[str, str] = json.loads(RAW.read_text(encoding="utf-8")) if RAW.exists() else {}
     todo = [c for c in candidates() if c["w"] not in raw]
     print(f"{len(raw)} sorted before, {len(todo)} to go")
-    g = Gemini(s.gemini_api_key)
+    g = OpenRouter(s.openrouter_api_key)
     for i in range(0, len(todo), BATCH):
         chunk = todo[i : i + BATCH]
         try:

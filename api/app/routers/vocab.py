@@ -123,7 +123,7 @@ def suggest_word(body: SuggestIn, user: CurrentUser):
     word = " ".join(body.word.split())
     if not re.match(WORD_PATTERN, word):
         raise HTTPException(422, "word_invalid")
-    if not get_settings().gemini_api_key:
+    if not get_settings().openrouter_api_key:
         raise HTTPException(503, "ai_off")
     limit, window = SUGGEST_LIMIT
     now = time.monotonic()

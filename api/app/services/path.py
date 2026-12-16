@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session as Db
 from ..config import get_settings
 from ..models import DailyActivity, LearningPath, PronunciationAttempt, Scenario, Session, User, UserVocab, now
 from . import activity, clock, learner, levels, srs
-from .gemini import Gemini
+from .openrouter import OpenRouter
 from .pronunciation import BASIC_WORDS
 
 log = logging.getLogger(__name__)
@@ -167,7 +167,7 @@ def llm_text(skeleton: list[dict], prof: dict, target: str, minutes: int, ui_lan
     s = get_settings()
     system = SYSTEM.replace("{per}", str(PER_STAGE)).replace("{language_rule}", LANGUAGE_RULES.get(ui_lang, LANGUAGE_RULES["English"]))
     prompt = json.dumps({"profile": prof, "target_level": target, "minutes_a_day": minutes, "stages": [{"level": st["level"], "weeks": st["weeks"], "scenarios": st["candidates"]} for st in skeleton]}, ensure_ascii=False)
-    raw = Gemini(s.gemini_api_key).generate(s.analysis_model, system, prompt, 2500)
+    raw = OpenRouter(s.openrouter_api_key).generate(s.text_model, system, prompt, 2500)
     data = json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
     return PlanText.model_validate(data)
 
@@ -181,7 +181,7 @@ def build(db: Db, user: User, target: str, minutes: int, today: date | None = No
     skeleton = [{**w, "candidates": [{"id": s.id, "title": s.title} for s in candidates(db, w["level"])]} for w in weeks]
     fallback = template_text(skeleton, user.level, target, minutes, ui_lang)
     text, source = fallback, "rules"
-    if get_settings().gemini_api_key:
+    if get_settings().openrouter_api_key:
         try:
             text, source = llm_text(skeleton, profile(db, user, today), target, minutes, ui_lang), "llm"
         except (Exception, ValidationError) as e:  # noqa: BLE001 - a plan must never fail because the model had a bad moment

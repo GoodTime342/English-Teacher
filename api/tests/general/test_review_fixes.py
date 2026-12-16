@@ -8,7 +8,7 @@ from starlette.requests import Request
 
 from app.routers import auth, pronunciation as pron_router
 from app.services import image_fetch, news_fetch, pronunciation
-from app.services.gemini import GeminiError
+from app.services.openrouter import OpenRouterError
 from tests.vocab.test_add_box_extras import add, mine, word
 from tests.pictures.test_picture_search import PUBLIC, png, search_on  # noqa: F401
 from tests.assistant.test_pronunciation import b64, wav
@@ -82,7 +82,7 @@ def test_a_table_of_attempts_does_not_grow_without_end():
 
 def test_a_failed_assessment_still_counts_against_the_hourly_limit(client, monkeypatch):
     def fail(*a, **k):
-        raise GeminiError("down")
+        raise OpenRouterError("down")
     monkeypatch.setattr(pronunciation, "assess", fail)
     monkeypatch.setattr(pron_router, "ASSESS_LIMIT", (2, 3600))
     pron_router._hits.clear()

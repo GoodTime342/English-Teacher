@@ -1,6 +1,6 @@
 """What the teacher says next in a practice conversation.
 
-With GEMINI_API_KEY the reply comes from Gemini, playing Emma in the scenario at the learner's level. Without a key, or when the call
+With OPENROUTER_API_KEY the reply comes from Gemini, playing Emma in the scenario at the learner's level. Without a key, or when the call
 fails, a simple scripted teacher answers: it recognises greetings, thanks and "how are you", and otherwise walks through the
 scenario's own lines, so the conversation always goes on.
 """
@@ -9,7 +9,7 @@ import logging
 import re
 
 from ..config import get_settings
-from .gemini import Gemini
+from .openrouter import OpenRouter
 
 log = logging.getLogger(__name__)
 
@@ -58,13 +58,13 @@ def scripted(scenario: dict, messages: list[dict]) -> str:
 def reply(scenario: dict, level: str, messages: list[dict], about: str = "") -> tuple[str, str]:
     """(text, source) for the next teacher turn; `messages` is [{"role": "user" | "assistant", "text": ...}] ending with the learner's."""
     s = get_settings()
-    if s.gemini_api_key:
+    if s.openrouter_api_key:
         try:
             system = SYSTEM.format(title=scenario["title"], goal=scenario["goal"], targets=", ".join(scenario["targets"]), level=level, level_rule=LEVEL_RULES.get(level, ""), about=f"About the learner (private background): {about}\n" if about else "")
             turns = [("user" if m["role"] == "user" else "model", m["text"]) for m in messages[-HISTORY:]]
             while turns and turns[0][0] != "user":  # the model's turn must follow the learner's: drop a leading teacher line (the opener)
                 turns.pop(0)
-            text = Gemini(s.gemini_api_key).chat(s.analysis_model, system, turns, max_tokens=200).strip()
+            text = OpenRouter(s.openrouter_api_key).chat(s.text_model, system, turns, max_tokens=200).strip()
             if text:
                 return text, "llm"
         except Exception as e:  # noqa: BLE001 - the conversation must go on

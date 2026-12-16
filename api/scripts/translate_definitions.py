@@ -6,7 +6,7 @@
     uv run python -m scripts.translate_definitions --dry-run        # count what is left, change nothing
 
 The app also translates the words a learner looks up, one page at a time, so this is only for doing many at once (the easy levels
-first). It uses the same settings as the API (DATABASE_URL, GEMINI_API_KEY): run it where those are set. About 25 words go in each
+first). It uses the same settings as the API (DATABASE_URL, OPENROUTER_API_KEY): run it where those are set. About 25 words go in each
 call; what is done stays done, so it can be stopped and run again.
 """
 import argparse
@@ -23,8 +23,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--level", help="only this CEFR level, for example A1")
     ap.add_argument("--dry-run", action="store_true", help="count the words still waiting, change nothing")
     args = ap.parse_args(argv)
-    if not get_settings().gemini_api_key and not args.dry_run:
-        print("GEMINI_API_KEY is not set: nothing to translate with.")
+    if not get_settings().openrouter_api_key and not args.dry_run:
+        print("OPENROUTER_API_KEY is not set: nothing to translate with.")
         return 1
     with SessionLocal() as db:
         todo = db.scalars(translate.pending(db, args.level).limit(args.limit)).all()

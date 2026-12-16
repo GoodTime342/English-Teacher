@@ -7,7 +7,7 @@ import pytest
 
 from app.db import SessionLocal
 from app.models import User
-from app.services import gemini as gemini_mod, path
+from app.services import openrouter as openrouter_mod, path
 from tests.general.test_api import CAFE_MESSAGES
 
 
@@ -79,7 +79,7 @@ def test_making_a_path_is_limited_per_hour(client):
 
 # ---- Gemini writes it ----
 
-class FakeGemini:
+class FakeOpenRouter:
     last = {}
     reply = None
 
@@ -87,23 +87,23 @@ class FakeGemini:
         pass
 
     def generate(self, model, system, prompt, max_tokens=1200):
-        FakeGemini.last = {"model": model, "system": system, "prompt": json.loads(prompt), "max": max_tokens}
-        return FakeGemini.reply() if callable(FakeGemini.reply) else FakeGemini.reply
+        FakeOpenRouter.last = {"model": model, "system": system, "prompt": json.loads(prompt), "max": max_tokens}
+        return FakeOpenRouter.reply() if callable(FakeOpenRouter.reply) else FakeOpenRouter.reply
 
 
 @pytest.fixture()
-def with_gemini(monkeypatch):
-    monkeypatch.setattr(path, "Gemini", FakeGemini)
-    monkeypatch.setattr(path, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
-    FakeGemini.reply = None
+def with_openrouter(monkeypatch):
+    monkeypatch.setattr(path, "OpenRouter", FakeOpenRouter)
+    monkeypatch.setattr(path, "get_settings", lambda: SimpleNamespace(openrouter_api_key="k", text_model="m"))
+    FakeOpenRouter.reply = None
 
 
 def ask(client):
     return put(client, "C1", 25).json()["path"]
 
 
-def test_the_model_writes_the_texts_from_the_profile_and_its_scenarios_are_used(client, with_gemini):
-    FakeGemini.reply = lambda: json.dumps({
+def test_the_model_writes_the_texts_from_the_profile_and_its_scenarios_are_used(client, with_openrouter):
+    FakeOpenRouter.reply = lambda: json.dumps({
         "summary": "You are at B1 and aim for C1: start with fluency.",
         "coach_note": "Keep going!",
         "stages": [
@@ -118,14 +118,14 @@ def test_the_model_writes_the_texts_from_the_profile_and_its_scenarios_are_used(
     assert b1["title"] == "Fluency first" and b1["tips"] == ["a", "b", "c"]
     assert [s["id"] for s in b1["scenarios"]][:2] == ["hotel", "cafe"] and len(b1["scenarios"]) == 4  # topped up to four
     assert [s["id"] for s in b2["scenarios"]][0] == "interview"
-    sent = FakeGemini.last
+    sent = FakeOpenRouter.last
     assert sent["prompt"]["profile"]["level"] == "B1" and sent["prompt"]["minutes_a_day"] == 25 and sent["prompt"]["target_level"] == "C1"
     assert {st["level"] for st in sent["prompt"]["stages"]} == {"B1", "B2"} and sent["model"] == "m"
     assert "Never invent an id" in sent["system"] and "simple English" in sent["system"]
 
 
-def test_invented_scenarios_and_other_levels_are_dropped(client, with_gemini):
-    FakeGemini.reply = json.dumps({
+def test_invented_scenarios_and_other_levels_are_dropped(client, with_openrouter):
+    FakeOpenRouter.reply = json.dumps({
         "summary": "s",
         "stages": [{"level": "B1", "title": "t", "focus": "f", "tips": [], "scenario_ids": ["nope", "remote", "cafe", "cafe"]}],  # remote is C1; B2 stage missing
     })
@@ -138,26 +138,26 @@ def test_invented_scenarios_and_other_levels_are_dropped(client, with_gemini):
 
 
 @pytest.mark.parametrize("bad", ["not json at all", "{}", '{"summary": 5, "stages": "x"}'])
-def test_a_bad_answer_falls_back_to_the_templates(client, with_gemini, bad):
-    FakeGemini.reply = bad
+def test_a_bad_answer_falls_back_to_the_templates(client, with_openrouter, bad):
+    FakeOpenRouter.reply = bad
     p = ask(client)
     assert p["source"] == "rules" and len(p["stages"]) == 2 and p["stages"][0]["scenarios"]
 
 
-def test_a_failing_model_falls_back_to_the_templates(client, with_gemini):
+def test_a_failing_model_falls_back_to_the_templates(client, with_openrouter):
     def boom():
-        raise gemini_mod.GeminiError("busy")
+        raise openrouter_mod.OpenRouterError("busy")
 
-    FakeGemini.reply = boom
+    FakeOpenRouter.reply = boom
     assert ask(client)["source"] == "rules"
 
 
-def test_the_profile_sent_to_the_model_knows_the_learners_weak_spots(client, with_gemini):
+def test_the_profile_sent_to_the_model_knows_the_learners_weak_spots(client, with_openrouter):
     s = client.post("/api/sessions", json={"scenario_id": "cafe"}).json()
     client.post(f"/api/sessions/{s['id']}/complete", json={"messages": CAFE_MESSAGES, "seconds": 125})
-    FakeGemini.reply = "{}"
+    FakeOpenRouter.reply = "{}"
     ask(client)
-    prof = FakeGemini.last["prompt"]["profile"]
+    prof = FakeOpenRouter.last["prompt"]["profile"]
     assert prof["conversations_done"] == 1 and len(prof["recent_scores"]) == 1 and prof["words_on_list"] >= 0
 
 

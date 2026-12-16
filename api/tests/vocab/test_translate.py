@@ -9,10 +9,10 @@ import pytest
 
 from app.db import SessionLocal
 from app.models import VocabWord
-from app.services import gemini as gemini_mod, translate
+from app.services import openrouter as openrouter_mod, translate
 
 
-class FakeGemini:
+class FakeOpenRouter:
     calls = []
     answer = None
 
@@ -21,18 +21,18 @@ class FakeGemini:
 
     def generate(self, model, system, prompt, max_tokens=1200):
         data = json.loads(prompt)
-        FakeGemini.calls.append(data["words"])
-        if callable(FakeGemini.answer):
-            return FakeGemini.answer(data)
+        FakeOpenRouter.calls.append(data["words"])
+        if callable(FakeOpenRouter.answer):
+            return FakeOpenRouter.answer(data)
         return json.dumps({"items": [{"id": w["id"], "vi": f"nghĩa của {w['word']}"} for w in data["words"]]})
 
 
 @pytest.fixture()
-def with_gemini(monkeypatch):
-    monkeypatch.setattr(translate, "Gemini", FakeGemini)
-    monkeypatch.setattr(translate, "get_settings", lambda: SimpleNamespace(gemini_api_key="k", analysis_model="m"))
+def with_openrouter(monkeypatch):
+    monkeypatch.setattr(translate, "OpenRouter", FakeOpenRouter)
+    monkeypatch.setattr(translate, "get_settings", lambda: SimpleNamespace(openrouter_api_key="k", text_model="m"))
     translate._hits.clear()
-    FakeGemini.calls, FakeGemini.answer = [], None
+    FakeOpenRouter.calls, FakeOpenRouter.answer = [], None
 
 
 def search(client, q="ru"):
@@ -52,70 +52,70 @@ def test_without_a_key_the_search_works_and_has_no_vietnamese(client):
     assert len(items) == 3 and all(w["definition_vi"] is None and w["definition"].startswith("english") for w in items)
 
 
-def test_a_search_makes_the_vietnamese_meanings_once_in_one_call(client, with_gemini):
+def test_a_search_makes_the_vietnamese_meanings_once_in_one_call(client, with_openrouter):
     seed_words()
     items = search(client, "zzword")["items"]
     assert [w["definition_vi"] for w in items] == [f"nghĩa của zzword{i}" for i in range(3)]
-    assert len(FakeGemini.calls) == 1 and {w["word"] for w in FakeGemini.calls[0]} == {"zzword0", "zzword1", "zzword2"}
-    assert FakeGemini.calls[0][0]["en"].startswith("english") and FakeGemini.calls[0][0]["pos"] == "noun"
+    assert len(FakeOpenRouter.calls) == 1 and {w["word"] for w in FakeOpenRouter.calls[0]} == {"zzword0", "zzword1", "zzword2"}
+    assert FakeOpenRouter.calls[0][0]["en"].startswith("english") and FakeOpenRouter.calls[0][0]["pos"] == "noun"
     assert search(client, "zzword")["items"][0]["definition_vi"] == "nghĩa của zzword0"
-    assert len(FakeGemini.calls) == 1  # kept: no second call
+    assert len(FakeOpenRouter.calls) == 1  # kept: no second call
     client.headers["X-Device-Id"] = "another-device-02"  # and shared by all learners
-    assert search(client, "zzword")["items"][1]["definition_vi"] == "nghĩa của zzword1" and len(FakeGemini.calls) == 1
+    assert search(client, "zzword")["items"][1]["definition_vi"] == "nghĩa của zzword1" and len(FakeOpenRouter.calls) == 1
 
 
-def test_only_words_still_lacking_one_are_sent(client, with_gemini):
+def test_only_words_still_lacking_one_are_sent(client, with_openrouter):
     seed_words()
     with SessionLocal() as db:
         db.query(VocabWord).filter_by(word="zzword0").one().definition_vi = "đã có"
         db.commit()
     items = {w["word"]: w for w in search(client, "zzword")["items"]}
     assert items["zzword0"]["definition_vi"] == "đã có"
-    assert {w["word"] for w in FakeGemini.calls[0]} == {"zzword1", "zzword2"}
+    assert {w["word"] for w in FakeOpenRouter.calls[0]} == {"zzword1", "zzword2"}
 
 
-def test_a_failing_model_leaves_the_search_working_and_tries_again_next_time(client, with_gemini):
+def test_a_failing_model_leaves_the_search_working_and_tries_again_next_time(client, with_openrouter):
     seed_words(2)
 
     def boom(data):
-        raise gemini_mod.GeminiError("busy")
+        raise openrouter_mod.OpenRouterError("busy")
 
-    FakeGemini.answer = boom
+    FakeOpenRouter.answer = boom
     items = search(client, "zzword")["items"]
     assert len(items) == 2 and all(w["definition_vi"] is None for w in items)
-    FakeGemini.answer = None
+    FakeOpenRouter.answer = None
     assert all(w["definition_vi"] for w in search(client, "zzword")["items"])
 
 
 @pytest.mark.parametrize("bad", ["not json", "{}", '{"items": "x"}', '{"items": [{"id": 999, "vi": "x"}, {"vi": "no id"}, {"id": 1}]}'])
-def test_a_bad_answer_is_ignored(client, with_gemini, bad):
+def test_a_bad_answer_is_ignored(client, with_openrouter, bad):
     seed_words(2)
-    FakeGemini.answer = lambda data: bad
+    FakeOpenRouter.answer = lambda data: bad
     assert all(w["definition_vi"] is None for w in search(client, "zzword")["items"])
 
 
-def test_an_answer_for_some_words_keeps_those(client, with_gemini):
+def test_an_answer_for_some_words_keeps_those(client, with_openrouter):
     seed_words(2)
-    FakeGemini.answer = lambda data: json.dumps({"items": [{"id": data["words"][0]["id"], "vi": '  "xin chào"  '}, {"id": data["words"][1]["id"], "vi": "x" * 500}]})
+    FakeOpenRouter.answer = lambda data: json.dumps({"items": [{"id": data["words"][0]["id"], "vi": '  "xin chào"  '}, {"id": data["words"][1]["id"], "vi": "x" * 500}]})
     items = search(client, "zzword")["items"]
     assert items[0]["definition_vi"] == "xin chào" and items[1]["definition_vi"] is None  # trimmed; a rambling answer is not kept
 
 
-def test_batches_of_25_and_the_hourly_limit(client, with_gemini):
+def test_batches_of_25_and_the_hourly_limit(client, with_openrouter):
     seed_words(30)
     search(client, "zzword")  # 20 per page
-    assert [len(c) for c in FakeGemini.calls] == [20]
+    assert [len(c) for c in FakeOpenRouter.calls] == [20]
     # a learner over the limit gets English only, and the search still works
     translate._hits.clear()
     me = uuid.UUID(client.get("/api/users/me").json()["id"])
     for _ in range(translate.HOURLY[0]):
         translate._hits[me].append(time.monotonic())
-    before = len(FakeGemini.calls)
+    before = len(FakeOpenRouter.calls)
     items = client.get("/api/vocab/dictionary", params={"q": "zzword", "limit": 50, "offset": 20}).json()["items"]
-    assert len(items) == 10 and all(w["definition_vi"] is None for w in items) and len(FakeGemini.calls) == before
+    assert len(items) == 10 and all(w["definition_vi"] is None for w in items) and len(FakeOpenRouter.calls) == before
 
 
-def test_a_learners_own_words_are_never_translated(client, with_gemini):
+def test_a_learners_own_words_are_never_translated(client, with_openrouter):
     with SessionLocal() as db:
         from app.models import User
 
@@ -124,10 +124,10 @@ def test_a_learners_own_words_are_never_translated(client, with_gemini):
         db.add(VocabWord(word="zzmine", pos="noun", level="A1", definition="my own", user_id=u.id))
         db.commit()
         row = db.query(VocabWord).filter_by(word="zzmine").one()
-        assert translate.fill(db, [row]) == 0 and FakeGemini.calls == []
+        assert translate.fill(db, [row]) == 0 and FakeOpenRouter.calls == []
 
 
-def test_vocab_list_carries_the_vietnamese_meaning_too(client, with_gemini):
+def test_vocab_list_carries_the_vietnamese_meaning_too(client, with_openrouter):
     seed_words(1)
     w = search(client, "zzword")["items"][0]
     client.post(f"/api/vocab/dictionary/{w['id']}")

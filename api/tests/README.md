@@ -10,6 +10,6 @@
 | `vocab/` | the word list, the dictionary, adding words, reviews (SRS), word sets, the vocabulary test, word levels and meanings |
 | `pictures/` | word pictures: upload, web search, the background picture finder, the open picture sets |
 | `progress/` | XP, streaks, badges, the learning path, the app's day (clock), the arena |
-| `assistant/` | the AI teacher, its history, speech, pronunciation, Gemini and English Tutor |
+| `assistant/` | the AI teacher, its history, speech, pronunciation, OpenRouter and English Tutor |
 | `news/` | news reading and translation |
 | `general/` | the API as a whole, content checks, hosting, the frontend's pages, profile, mascot, fixes from reviews |

@@ -13,7 +13,7 @@ from sqlalchemy import select
 from ..config import get_settings
 from ..models import VocabWord
 from . import vocab_test
-from .gemini import Gemini
+from .openrouter import OpenRouter
 
 BATCH = 100  # words in one call: an answer is a sentence per word, so fewer than for a level
 MAX_BATCH = 150
@@ -65,7 +65,7 @@ def ask(rows: list[VocabWord]) -> dict[int, str]:
     call itself fails."""
     s = get_settings()
     words = [{"id": w.id, "word": w.word, "pos": w.pos, "level": w.level or w.level_ai or "", "vi": (w.definition_vi or "")[:60]} for w in rows]
-    raw = Gemini(s.gemini_api_key).generate(s.analysis_model, SYSTEM, json.dumps({"words": words}, ensure_ascii=False), MAX_TOKENS)
+    raw = OpenRouter(s.openrouter_api_key).generate(s.text_model, SYSTEM, json.dumps({"words": words}, ensure_ascii=False), MAX_TOKENS)
     return parse(raw, {w.id: w.word for w in rows})
 
 
