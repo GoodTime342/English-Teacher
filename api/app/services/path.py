@@ -213,7 +213,7 @@ def save(db: Db, user: User, target: str, minutes: int) -> LearningPath:
 
 def stage_views(db: Db, user: User, row: LearningPath) -> list[dict]:
     done_ids = set(db.scalars(select(Session.scenario_id).where(Session.user_id == user.id, Session.status == "done")).all())
-    titles = {s.id: s.title for s in db.scalars(select(Scenario).where(Scenario.id.in_({i for st in row.plan["stages"] for i in st["scenario_ids"]}))).all()}
+    titles = {s.id: s.title for s in db.scalars(select(Scenario).where(Scenario.active.is_(True), Scenario.id.in_({i for st in row.plan["stages"] for i in st["scenario_ids"]}))).all()}
     cur = levels.LEVELS.index(user.level)
     out = []
     for st in row.plan["stages"]:
@@ -253,9 +253,9 @@ def today_tasks(db: Db, user: User, row: LearningPath, today: date | None = None
     else:
         done_ids = set(db.scalars(select(Session.scenario_id).where(Session.user_id == user.id, Session.status == "done")).all())
         ordered = [db.get(Scenario, i) for i in (stage["scenario_ids"] if stage else [])]
-        scenario = next((s for s in ordered if s and s.id not in done_ids), None)
+        scenario = next((s for s in ordered if s and s.active and s.id not in done_ids), None)
         if scenario is None:  # the stage's list is done (or the learner is past it): the closest one they have not done at their level
-            scenario = next((s for s in candidates(db, user.level) if s.id not in done_ids), None) or next(iter(ordered or candidates(db, user.level)), None)
+            scenario = next((s for s in candidates(db, user.level) if s.id not in done_ids), None) or next(iter([s for s in ordered if s and s.active] or candidates(db, user.level)), None)
     if scenario is not None:
         tasks.append({"kind": "speak", "scenario_id": scenario.id, "title": scenario.title, "minutes": scenario.minutes, "done": today_session is not None})
 

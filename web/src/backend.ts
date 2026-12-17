@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOrder, AdminOrderPage, AdminOrderStatus, AdminOverview, AdminTeacherVoice, AdminTeacherVoices, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, PastSession, SessionRecord, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOrder, AdminOrderPage, AdminOrderStatus, AdminOverview, AdminScenario, AdminScenarioInput, AdminTeacherVoice, AdminTeacherVoices, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, PastSession, SessionRecord, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './vocab/dictionary'
 import { scriptedAssistant, scriptedReply } from './chat/chatReply'
@@ -33,6 +33,11 @@ export interface Backend {
   /** Days of the monthly plan given without a payment, and the plan ended now. */
   adminGivePremium(id: string, days: number): Promise<AdminUserRow>
   adminTakePremium(id: string): Promise<AdminUserRow>
+  adminScenarios(): Promise<AdminScenario[]>
+  adminAddScenario(body: AdminScenarioInput): Promise<AdminScenario>
+  adminEditScenario(id: string, body: AdminScenarioInput): Promise<AdminScenario>
+  adminShowScenario(id: string, active: boolean): Promise<AdminScenario>
+  adminDeleteScenario(id: string): Promise<void>
   adminOrders(status: AdminOrderStatus | 'all', offset?: number, q?: string): Promise<AdminOrderPage>
   /** Asks PayOS what happened to an order and settles it; `payos` is what it said. */
   adminCheckOrder(code: string): Promise<{ order: AdminOrder; payos: string }>
@@ -257,6 +262,11 @@ export const apiBackend: Backend = {
   adminDeleteUser: async (id, confirm) => void (await call(`/admin/users/${id}?confirm=${encodeURIComponent(confirm)}`, { method: 'DELETE' })),
   adminGivePremium: (id, days) => call(`/admin/users/${id}/premium`, { method: 'POST', body: { days } }),
   adminTakePremium: (id) => call(`/admin/users/${id}/premium`, { method: 'DELETE' }),
+  adminScenarios: () => call('/admin/scenarios'),
+  adminAddScenario: (body) => call('/admin/scenarios', { method: 'POST', body }),
+  adminEditScenario: (id, body) => call(`/admin/scenarios/${encodeURIComponent(id)}`, { method: 'PUT', body }),
+  adminShowScenario: (id, active) => call(`/admin/scenarios/${encodeURIComponent(id)}`, { method: 'PATCH', body: { active } }),
+  adminDeleteScenario: async (id) => void (await call(`/admin/scenarios/${encodeURIComponent(id)}`, { method: 'DELETE' })),
   adminOrders: (status, offset = 0, q = '') => call(`/admin/orders?status=${status}&limit=30&offset=${offset}&q=${encodeURIComponent(q)}`),
   adminCheckOrder: (code) => call(`/admin/orders/${code}/check`, { method: 'POST' }),
   adminLog: (offset = 0, limit = 50) => call(`/admin/log?limit=${limit}&offset=${offset}`),
@@ -487,6 +497,11 @@ export function createOfflineBackend(): Backend {
     adminDeleteUser: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminGivePremium: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminTakePremium: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminScenarios: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminAddScenario: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminEditScenario: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminShowScenario: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminDeleteScenario: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminOrders: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminCheckOrder: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminLog: async () => { throw new Error('403 {"detail":"forbidden"}') },
