@@ -40,7 +40,7 @@ def new_order_code(db: Db) -> int:
             return code
 
 
-def _aware(d: datetime) -> datetime:
+def aware(d: datetime) -> datetime:
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
@@ -48,7 +48,13 @@ def is_premium(user: User, at: datetime | None = None) -> bool:
     """A paid month that has not run out, or an admin (who always has every feature, with nothing to buy)."""
     from .admin import is_admin  # here, not at the top: admin is a small module, but keep billing importable on its own
 
-    return is_admin(user) or (user.premium_until is not None and _aware(user.premium_until) > (at or now()))
+    return is_admin(user) or (user.premium_until is not None and aware(user.premium_until) > (at or now()))
+
+
+def extend_premium(user: User, days: int) -> None:
+    """Add days of the monthly plan: to the end of the time still left, else from now."""
+    start = max(now(), aware(user.premium_until)) if user.premium_until else now()
+    user.premium_until = start + timedelta(days=days)
 
 
 def fulfil(db: Db, order: PaymentOrder) -> bool:
@@ -60,8 +66,7 @@ def fulfil(db: Db, order: PaymentOrder) -> bool:
     user = db.get(User, order.user_id) if order.user_id else None
     if user is not None:
         if order.premium_days:
-            start = max(now(), _aware(user.premium_until)) if user.premium_until else now()
-            user.premium_until = start + timedelta(days=order.premium_days)
+            extend_premium(user, order.premium_days)
     db.commit()
     db.refresh(order)
     return True

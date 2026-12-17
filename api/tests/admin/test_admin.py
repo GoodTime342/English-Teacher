@@ -124,7 +124,7 @@ def test_the_user_list_shows_emails_and_counts_but_no_device_ids(client, boss):
     body = r.json()
     assert body["total"] == 2
     assert {u["name"] for u in body["items"]} == {"Linh", "Bao"}
-    assert set(body["items"][0]) == {"id", "ref", "name", "email", "level", "kind", "joined", "last_active", "words", "disabled", "protected"}
+    assert set(body["items"][0]) == {"id", "ref", "name", "email", "level", "kind", "joined", "last_active", "words", "disabled", "premium_until", "protected"}
     mine = next(u for u in body["items"] if u["name"] == "Linh")
     assert mine["email"] == "boss@example.com" and mine["protected"] is True and mine["kind"] == "google"  # the email of the account is shown; an admin is protected
     text = r.text.lower()
