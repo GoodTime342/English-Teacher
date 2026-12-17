@@ -369,7 +369,7 @@ class AdminAction(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     admin_ref: Mapped[str] = mapped_column(String(8))  # the first 8 characters of the admin's id
-    action: Mapped[str] = mapped_column(String(20))  # rename, level, suspend, restore, delete
+    action: Mapped[str] = mapped_column(String(20))  # rename, level, suspend, restore, delete, premium_grant, premium_revoke, order_check, ...
     target_ref: Mapped[str] = mapped_column(String(8))
     detail: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)

@@ -1,7 +1,7 @@
 """Who is an admin, and what an admin may see of a learner.
 
 An admin is a user signed in with Google whose verified email is in ADMIN_EMAILS. Admin pages show a learner as a first name, the email of the
-account, a level, a kind of account and some counts, so that accounts can be found and looked after. They never show a password, a device id, a
+account, a level, a kind of account, their Premium and orders, and some counts, so that accounts can be found and looked after. They never show a password, a device id, a
 session, the learner's settings, the words they added or anything they wrote to the teacher.
 """
 from ..config import get_settings

@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOverview, AdminTeacherVoice, AdminTeacherVoices, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, PastSession, SessionRecord, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOrder, AdminOrderPage, AdminOrderStatus, AdminOverview, AdminTeacherVoice, AdminTeacherVoices, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, PastSession, SessionRecord, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './vocab/dictionary'
 import { scriptedAssistant, scriptedReply } from './chat/chatReply'
@@ -30,6 +30,12 @@ export interface Backend {
   adminUsers(offset?: number, q?: string): Promise<{ total: number; items: AdminUserRow[] }>
   adminEditUser(id: string, patch: { name?: string; level?: string; disabled?: boolean }): Promise<AdminUserRow>
   adminDeleteUser(id: string, confirm: string): Promise<void>
+  /** Days of the monthly plan given without a payment, and the plan ended now. */
+  adminGivePremium(id: string, days: number): Promise<AdminUserRow>
+  adminTakePremium(id: string): Promise<AdminUserRow>
+  adminOrders(status: AdminOrderStatus | 'all', offset?: number, q?: string): Promise<AdminOrderPage>
+  /** Asks PayOS what happened to an order and settles it; `payos` is what it said. */
+  adminCheckOrder(code: string): Promise<{ order: AdminOrder; payos: string }>
   adminLog(offset?: number, limit?: number): Promise<AdminLogPage>
   /** The API keys page (/env): values are only ever sent to the server, never back. */
   adminKeys(): Promise<AdminKeys>
@@ -249,6 +255,10 @@ export const apiBackend: Backend = {
   adminUsers: (offset = 0, q = '') => call(`/admin/users?limit=50&offset=${offset}&q=${encodeURIComponent(q)}`),
   adminEditUser: (id, patch) => call(`/admin/users/${id}`, { method: 'PATCH', body: patch }),
   adminDeleteUser: async (id, confirm) => void (await call(`/admin/users/${id}?confirm=${encodeURIComponent(confirm)}`, { method: 'DELETE' })),
+  adminGivePremium: (id, days) => call(`/admin/users/${id}/premium`, { method: 'POST', body: { days } }),
+  adminTakePremium: (id) => call(`/admin/users/${id}/premium`, { method: 'DELETE' }),
+  adminOrders: (status, offset = 0, q = '') => call(`/admin/orders?status=${status}&limit=30&offset=${offset}&q=${encodeURIComponent(q)}`),
+  adminCheckOrder: (code) => call(`/admin/orders/${code}/check`, { method: 'POST' }),
   adminLog: (offset = 0, limit = 50) => call(`/admin/log?limit=${limit}&offset=${offset}`),
   adminKeys: () => call('/admin/keys'),
   adminSaveKeys: (values) => call('/admin/keys', { method: 'PUT', body: { values } }),
@@ -475,6 +485,10 @@ export function createOfflineBackend(): Backend {
     adminUsers: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminEditUser: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminDeleteUser: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminGivePremium: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminTakePremium: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminOrders: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminCheckOrder: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminLog: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminKeys: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminSaveKeys: async () => { throw new Error('403 {"detail":"forbidden"}') },

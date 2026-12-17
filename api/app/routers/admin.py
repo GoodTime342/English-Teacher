@@ -1,7 +1,8 @@
-"""The admin pages: what learners sent, who is using the app, and looking after accounts (rename, change the level, suspend, delete). Admin only
+"""The admin pages: what learners sent, who is using the app, looking after accounts (rename, change the level, suspend, delete), and the
+payments and the monthly plan (see the orders, ask PayOS again about one, give or take away Premium). Admin only
 (ADMIN_EMAILS, see services/admin.py).
 
-A learner appears as a first name, the account's email, a level, a kind of account and counts. Never a password, a device id, a session, their
+A learner appears as a first name, the account's email, a level, a kind of account, until when they have Premium, their orders and counts. Never a password, a device id, a session, their
 settings, the words they added or anything they wrote to the teacher. An admin cannot act on an admin or on themselves, and every action is
 written to a log (without emails).
 """
@@ -12,13 +13,13 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import String, cast, delete, func, or_, select
 
 from ..deps import AdminUser, DbDep
 from ..models import AdminAction, AuthSession, DailyActivity, Feedback, PaymentOrder, User, UserVocab
 from ..schemas import CEFR_LEVELS
 from ..config import get_settings
-from ..services import accounts, clock, deploy_hook, secret_store
+from ..services import accounts, billing, clock, deploy_hook, payos, secret_store
 from ..services.admin import account_kind, is_admin, person
 from ..services.storage import get_storage
 
@@ -75,18 +76,27 @@ def _dashboard(db) -> dict:
     }
 
 
+def _utc(d: datetime | None) -> str | None:
+    return billing.aware(d).isoformat() if d else None
+
+
 def _user_row(u: User, words: int = 0, seen: date | None = None) -> dict:
     return {**person(u), "id": str(u.id), "joined": clock.local_date(u.created_at).isoformat() if u.created_at else "", "last_active": seen.isoformat() if seen else "", "words": words,
-            "disabled": u.disabled_at is not None, "protected": is_admin(u)}  # protected: an admin, whom no admin can change here
+            "disabled": u.disabled_at is not None, "premium_until": _utc(u.premium_until), "protected": is_admin(u)}  # protected: an admin, whom no admin can change here
+
+
+def _like(q: str) -> str:
+    """What was typed as a LIKE pattern ("" for nothing typed); its own wildcards are dropped."""
+    needle = q.strip().lower()
+    return f"%{needle.replace('%', '').replace('_', '')}%" if needle else ""
 
 
 @router.get("/users")
 def users(_: AdminUser, db: DbDep, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), q: str = Query("", max_length=100)):
     """The learners, newest first; `q` finds by part of the email or of the name."""
     where = []
-    needle = q.strip().lower()
-    if needle:
-        like = f"%{needle.replace('%', '').replace('_', '')}%"
+    like = _like(q)
+    if like:
         where.append(or_(func.lower(User.email).like(like), func.lower(User.name).like(like)))
     total = db.scalar(select(func.count()).select_from(User).where(*where)) or 0
     rows = db.scalars(select(User).where(*where).order_by(User.created_at.desc(), User.id).limit(limit).offset(offset)).all()
@@ -158,6 +168,81 @@ def delete_user(user_id: str, admin: AdminUser, db: DbDep, confirm: str = Query(
     for key in keys if storage is not None else []:
         storage.delete(key)
     return Response(status_code=204)
+
+
+class PremiumIn(BaseModel):
+    days: int = Field(ge=1, le=366)
+
+
+@router.post("/users/{user_id}/premium")
+def give_premium(user_id: str, body: PremiumIn, admin: AdminUser, db: DbDep):
+    """Give a learner days of the monthly plan without a payment (to make up for a problem, say): added to the end of what they have left.
+    A guest cannot have it, as a guest cannot buy it: the account may be gone with the browser."""
+    target = _target(db, admin, user_id)
+    if account_kind(target) == "guest":
+        raise HTTPException(409, "account_required")
+    billing.extend_premium(target, body.days)
+    _log(db, admin, "premium_grant", target, f"+{body.days}d")
+    db.commit()
+    return _user_row(target)
+
+
+@router.delete("/users/{user_id}/premium")
+def take_premium(user_id: str, admin: AdminUser, db: DbDep):
+    """End a learner's monthly plan now (after a refund, say). Their orders stay as they were: this moves no money."""
+    target = _target(db, admin, user_id)
+    if target.premium_until is not None:
+        _log(db, admin, "premium_revoke", target, f"was {billing.aware(target.premium_until).date().isoformat()}")
+        target.premium_until = None
+        db.commit()
+    return _user_row(target)
+
+
+# ---- Payments ------------------------------------------------------------------------------------------------------------------------------
+# An order is a record of money: it can be looked at and asked about again, never edited or deleted here.
+
+
+def _order_row(o: PaymentOrder, u: User | None) -> dict:
+    return {"code": str(o.order_code), "person": person(u), "product": o.product, "amount": o.amount, "premium_days": o.premium_days,
+            "status": o.status, "created_at": _utc(o.created_at), "paid_at": _utc(o.paid_at)}
+
+
+@router.get("/orders")
+def orders(_: AdminUser, db: DbDep, status: Literal["pending", "paid", "cancelled", "expired", "all"] = "all",
+           limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0), q: str = Query("", max_length=100)):
+    """The orders, newest first; `q` finds by part of the order code, or of the learner's email or name."""
+    query = select(PaymentOrder, User).outerjoin(User, User.id == PaymentOrder.user_id)
+    if status != "all":
+        query = query.where(PaymentOrder.status == status)
+    like = _like(q)
+    if like:
+        query = query.where(or_(cast(PaymentOrder.order_code, String).like(like), func.lower(User.email).like(like), func.lower(User.name).like(like)))
+    total = _count(db, query)
+    rows = db.execute(query.order_by(PaymentOrder.created_at.desc(), PaymentOrder.id.desc()).limit(limit).offset(offset)).all()
+    return {"total": total, "items": [_order_row(o, u) for o, u in rows]}
+
+
+@router.post("/orders/{code}/check")
+def check_order(code: int, admin: AdminUser, db: DbDep):
+    """Ask PayOS what happened to an order and settle it: for a learner who says they paid and got nothing. A paid order gives its days once
+    only (billing.fulfil), however often this is pressed; an order nobody paid gives nothing."""
+    order = db.scalar(select(PaymentOrder).where(PaymentOrder.order_code == code))
+    if order is None:
+        raise HTTPException(404, "not_found")
+    if not payos.configured():
+        raise HTTPException(503, "payments_not_set_up")
+    try:
+        status = payos.get_status(order.order_code)
+    except payos.PayosError as e:
+        raise HTTPException(502, e.code) from None
+    if status == "PAID":
+        billing.fulfil(db, order)
+    elif status in ("CANCELLED", "EXPIRED"):
+        billing.close(db, order, status.lower())
+    user = db.get(User, order.user_id) if order.user_id else None
+    db.add(AdminAction(admin_ref=str(admin.id)[:8], action="order_check", target_ref=str(order.user_id)[:8] if order.user_id else "", detail=f"{order.order_code}: {status}"[:200]))
+    db.commit()
+    return {"order": _order_row(order, user), "payos": status}
 
 
 @router.get("/log")
