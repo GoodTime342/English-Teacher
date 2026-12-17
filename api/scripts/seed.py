@@ -23,7 +23,7 @@ def seed() -> dict[str, int]:
             row = db.scalar(select(PlacementQuestion).where(PlacementQuestion.position == q["position"]))
             if row is None:
                 db.add(PlacementQuestion(**q))
-            else:
+            elif row.source == "seed":  # never overwrite an admin's question
                 for k, v in q.items():
                     setattr(row, k, v)
         for w in VOCAB:

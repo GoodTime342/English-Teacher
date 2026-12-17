@@ -47,6 +47,8 @@ test('the parts of a page that have an address of their own', () => {
   assert.equal(pathFor('admin', null, 'keys'), '/admin/keys')
   assert.deepEqual(parsePath('/admin/orders'), { page: 'admin', article: null, sub: 'orders' })
   assert.deepEqual(parsePath('/admin/scenarios'), { page: 'admin', article: null, sub: 'scenarios' })
+  assert.deepEqual(parsePath('/admin/words'), { page: 'admin', article: null, sub: 'words' })
+  assert.deepEqual(parsePath('/admin/questions'), { page: 'admin', article: null, sub: 'questions' })
   assert.deepEqual(parsePath('/admin/voices'), { page: 'admin', article: null, sub: 'voices' })
   // /vocabulary/test is the vocabulary size test, not a part of the vocabulary page
   assert.deepEqual(parsePath('/vocabulary/test'), { page: 'vtest', article: null, sub: null })

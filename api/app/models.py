@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, Uuid, text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, JSON, String, Text, Uuid, false, text, true
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -53,6 +53,8 @@ class PlacementQuestion(Base):
     prompt: Mapped[str] = mapped_column(Text)
     options: Mapped[list] = mapped_column(JSON)
     answer: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(10), default="seed", server_default="seed")  # "admin" once an admin wrote or edited it: the seed leaves it alone
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())  # hidden ones are not asked
 
 
 class Scenario(Base):
@@ -94,6 +96,7 @@ class VocabWord(Base):
     definition_vi: Mapped[str | None] = mapped_column(Text, nullable=True)  # the meaning in Vietnamese, made by the language model the first time a shared word is looked up (services/translate.py)
     level_ai: Mapped[str | None] = mapped_column(String(2), nullable=True)  # the CEFR level Gemini gave a word that has none (scripts/fill_levels.py); only shown, never used to pick words
     example: Mapped[str] = mapped_column(Text, default="")
+    edited: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # an admin wrote or changed it: the starter list does not overwrite it
     # a picture for the word: either one the learner uploaded (a key in the image bucket) or a link from an imported file
     image_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)

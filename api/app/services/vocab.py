@@ -40,6 +40,9 @@ def curated_starters(db) -> list[int]:
         if row is None:
             row = VocabWord(user_id=None, word=w["word"], pos=w["pos"], level=w["level"])
             db.add(row)
+        elif row.edited:  # an admin changed it: theirs stays
+            ids.append(row.id)
+            continue
         row.level, row.definition, row.definition_vi, row.example = w["level"], w["definition"], w["definition_vi"], w["example"]
         row.level_ai = None
         row.phonetic = row.phonetic or w["phonetic"]

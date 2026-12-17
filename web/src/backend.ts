@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOrder, AdminOrderPage, AdminOrderStatus, AdminOverview, AdminScenario, AdminScenarioInput, AdminTeacherVoice, AdminTeacherVoices, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, PastSession, SessionRecord, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOrder, AdminOrderPage, AdminOrderStatus, AdminOverview, AdminQuestion, AdminQuestionInput, AdminWord, AdminWordInput, AdminWordPage, AdminScenario, AdminScenarioInput, AdminTeacherVoice, AdminTeacherVoices, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, PastSession, SessionRecord, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './vocab/dictionary'
 import { scriptedAssistant, scriptedReply } from './chat/chatReply'
@@ -38,6 +38,15 @@ export interface Backend {
   adminEditScenario(id: string, body: AdminScenarioInput): Promise<AdminScenario>
   adminShowScenario(id: string, active: boolean): Promise<AdminScenario>
   adminDeleteScenario(id: string): Promise<void>
+  adminWords(offset?: number, q?: string, level?: string): Promise<AdminWordPage>
+  adminAddWord(body: AdminWordInput): Promise<AdminWord>
+  adminEditWord(id: number, body: AdminWordInput): Promise<AdminWord>
+  adminDeleteWord(id: number): Promise<void>
+  adminQuestions(): Promise<AdminQuestion[]>
+  adminAddQuestion(body: AdminQuestionInput): Promise<AdminQuestion>
+  adminEditQuestion(id: number, body: AdminQuestionInput): Promise<AdminQuestion>
+  adminShowQuestion(id: number, active: boolean): Promise<AdminQuestion>
+  adminDeleteQuestion(id: number): Promise<void>
   adminOrders(status: AdminOrderStatus | 'all', offset?: number, q?: string): Promise<AdminOrderPage>
   /** Asks PayOS what happened to an order and settles it; `payos` is what it said. */
   adminCheckOrder(code: string): Promise<{ order: AdminOrder; payos: string }>
@@ -267,6 +276,15 @@ export const apiBackend: Backend = {
   adminEditScenario: (id, body) => call(`/admin/scenarios/${encodeURIComponent(id)}`, { method: 'PUT', body }),
   adminShowScenario: (id, active) => call(`/admin/scenarios/${encodeURIComponent(id)}`, { method: 'PATCH', body: { active } }),
   adminDeleteScenario: async (id) => void (await call(`/admin/scenarios/${encodeURIComponent(id)}`, { method: 'DELETE' })),
+  adminWords: (offset = 0, q = '', level = '') => call(`/admin/words?limit=30&offset=${offset}&q=${encodeURIComponent(q)}&level=${level}`),
+  adminAddWord: (body) => call('/admin/words', { method: 'POST', body }),
+  adminEditWord: (id, body) => call(`/admin/words/${id}`, { method: 'PUT', body }),
+  adminDeleteWord: async (id) => void (await call(`/admin/words/${id}`, { method: 'DELETE' })),
+  adminQuestions: () => call('/admin/questions'),
+  adminAddQuestion: (body) => call('/admin/questions', { method: 'POST', body }),
+  adminEditQuestion: (id, body) => call(`/admin/questions/${id}`, { method: 'PUT', body }),
+  adminShowQuestion: (id, active) => call(`/admin/questions/${id}`, { method: 'PATCH', body: { active } }),
+  adminDeleteQuestion: async (id) => void (await call(`/admin/questions/${id}`, { method: 'DELETE' })),
   adminOrders: (status, offset = 0, q = '') => call(`/admin/orders?status=${status}&limit=30&offset=${offset}&q=${encodeURIComponent(q)}`),
   adminCheckOrder: (code) => call(`/admin/orders/${code}/check`, { method: 'POST' }),
   adminLog: (offset = 0, limit = 50) => call(`/admin/log?limit=${limit}&offset=${offset}`),
@@ -502,6 +520,15 @@ export function createOfflineBackend(): Backend {
     adminEditScenario: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminShowScenario: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminDeleteScenario: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminWords: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminAddWord: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminEditWord: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminDeleteWord: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminQuestions: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminAddQuestion: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminEditQuestion: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminShowQuestion: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminDeleteQuestion: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminOrders: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminCheckOrder: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminLog: async () => { throw new Error('403 {"detail":"forbidden"}') },

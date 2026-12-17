@@ -33,7 +33,7 @@ const SUB: Partial<Record<Page, (s: string) => boolean>> = {
   vocab: (s) => ['learn', 'review', 'words', 'sets', 'quiz', 'plan', 'settings'].includes(s) || /^sets\/[A-Za-z0-9_-]{1,60}$/.test(s),
   pron: (s) => ['sounds', 'basic', 'text'].includes(s),
   shadow: (s) => ['levels', 'text'].includes(s),
-  admin: (s) => ['overview', 'users', 'orders', 'scenarios', 'log', 'keys', 'voices'].includes(s), // the feedback tab is the page itself
+  admin: (s) => ['overview', 'users', 'orders', 'scenarios', 'words', 'questions', 'log', 'keys', 'voices'].includes(s), // the feedback tab is the page itself
   arena: (s) => /^duel\/\d{1,9}$/.test(s), // a duel being played or its result
   friends: (s) => /^add\/[A-Za-z0-9]{4,12}$/.test(s), // a friend's invite link: the add box is filled in with their code
 }
