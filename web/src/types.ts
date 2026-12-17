@@ -234,7 +234,7 @@ export type AdminPerson = { ref: string; name: string; email: string; level: str
 export type AdminFeedback = { id: number; person: AdminPerson; category: FeedbackCategory; message: string; page: string; version: string; status: FeedbackStatus; created_at: string; images: string[] }
 export type AdminFeedbackPage = { total: number; counts: Record<FeedbackStatus, number>; items: AdminFeedback[] }
 export type AdminUserRow = AdminPerson & { id: string; joined: string; last_active: string; words: number; disabled: boolean; premium_until: string | null; protected: boolean } // protected: an admin, whom no admin can change here
-export type AdminLogItem = { admin: string; action: 'rename' | 'level' | 'suspend' | 'restore' | 'delete' | 'key_set' | 'key_clear' | 'key_view' | 'redeploy' | 'voice_set' | 'voice_clear' | 'premium_grant' | 'premium_revoke' | 'order_check' | 'scenario_add' | 'scenario_edit' | 'scenario_hide' | 'scenario_show' | 'scenario_delete' | 'word_add' | 'word_edit' | 'word_delete' | 'question_add' | 'question_edit' | 'question_hide' | 'question_show' | 'question_delete'; target: string; detail: string; at: string }
+export type AdminLogItem = { admin: string; action: 'rename' | 'level' | 'suspend' | 'restore' | 'delete' | 'key_set' | 'key_clear' | 'key_view' | 'redeploy' | 'voice_set' | 'voice_clear' | 'premium_grant' | 'premium_revoke' | 'order_check' | 'scenario_add' | 'scenario_edit' | 'scenario_hide' | 'scenario_show' | 'scenario_delete' | 'word_add' | 'word_edit' | 'word_delete' | 'question_add' | 'question_edit' | 'question_hide' | 'question_show' | 'question_delete' | 'persona_add' | 'persona_edit' | 'persona_publish' | 'persona_unpublish' | 'persona_delete' | 'news_hide' | 'news_show'; target: string; detail: string; at: string }
 /** One API key on the keys page. The server never sends a value: only whether it is set, where it comes from and its last characters. */
 export type AdminKey = { name: string; group: string; label: string; set: boolean; source: 'admin' | 'env' | 'none'; last4: string; updated_at: string | null; custom: boolean; ignored: boolean; revealable: boolean }
 export type AdminKeys = { enabled: boolean; redeploy: boolean; items: AdminKey[] }
@@ -258,6 +258,10 @@ export type AdminWord = AdminWordInput & { id: number; learners: number; builtin
 export type AdminWordPage = { total: number; items: AdminWord[] }
 export type AdminQuestionInput = { level: Level; prompt: string; options: string[]; answer: number }
 export type AdminQuestion = AdminQuestionInput & { id: number; active: boolean; builtin: boolean }
+export type AdminPersonaInput = { name: string; gender: 'female' | 'male'; age_band: 'under_18' | 'adult' | 'senior' | 'unknown'; personality: string; description_vi: string; switch_greeting: string; address: Record<string, { teacher: string; learner: string }>; fillers: Record<string, string[]> }
+export type AdminPersonaProfile = AdminPersonaInput & { id: string; status: 'draft' | 'review' | 'published'; default: boolean; added_here: boolean; chats: number; learners: number }
+export type AdminArticle = { id: number; title: string; summary: string; source_name: string; url: string; level: string; published_at: string; hidden: boolean }
+export type AdminArticlePage = { total: number; items: AdminArticle[] }
 export type AdminDay = { day: string; joined: number; active: number; minutes: number; reviews: number }
 export type AdminLogPage = { total: number; items: AdminLogItem[] }
 

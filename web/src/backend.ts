@@ -1,5 +1,5 @@
 import { OFFLINE_DICTIONARY, OFFLINE_QUESTIONS, OFFLINE_SCENARIOS, OFFLINE_VOCAB } from './data'
-import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOrder, AdminOrderPage, AdminOrderStatus, AdminOverview, AdminQuestion, AdminQuestionInput, AdminWord, AdminWordInput, AdminWordPage, AdminScenario, AdminScenarioInput, AdminTeacherVoice, AdminTeacherVoices, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, PastSession, SessionRecord, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
+import type { BillingInfo, BillingOrderState, AgeBand, ArenaDuel, ArenaInbox, ArenaInfo, ArenaPerson, BoardBy, BoardInfo, DuelAnswerResult, DuelStep, AdminFeedbackPage, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOrder, AdminOrderPage, AdminOrderStatus, AdminOverview, AdminArticle, AdminArticlePage, AdminPersonaInput, AdminPersonaProfile, AdminQuestion, AdminQuestionInput, AdminWord, AdminWordInput, AdminWordPage, AdminScenario, AdminScenarioInput, AdminTeacherVoice, AdminTeacherVoices, AdminUserRow, FeedbackCategory, FeedbackStatus, Achievements, AssistantChat, AssistantChatSummary, LearningPath, Analysis, ChatMsg, Dashboard, PastSession, SessionRecord, EnglishTutorConn, DictionaryPage, ImportReport, FindPicturesStatus, LlmStatus, NewsArticle, NewsList, NewsQuery, NewsTopic, PronProgress, PronResult, PronSound, PronWord, PackCard, PackSummary, PackWord, PictureProgress, Level, PictureCandidate, PictureSource, NewWord, PlacementResult, Progress, VocabTestDone, VocabTestInfo, Question, Scenario, SessionResult, Teacher, User, VocabList, VocabProgress, VocabSchedule, VocabWord } from './types'
 import { LEVELS } from './types'
 import { isVietnamese, normalizeQuery } from './vocab/dictionary'
 import { scriptedAssistant, scriptedReply } from './chat/chatReply'
@@ -47,6 +47,13 @@ export interface Backend {
   adminEditQuestion(id: number, body: AdminQuestionInput): Promise<AdminQuestion>
   adminShowQuestion(id: number, active: boolean): Promise<AdminQuestion>
   adminDeleteQuestion(id: number): Promise<void>
+  adminPersonas(): Promise<AdminPersonaProfile[]>
+  adminAddPersona(body: AdminPersonaInput): Promise<AdminPersonaProfile>
+  adminEditPersona(id: string, body: AdminPersonaInput): Promise<AdminPersonaProfile>
+  adminPublishPersona(id: string, published: boolean): Promise<AdminPersonaProfile>
+  adminDeletePersona(id: string): Promise<void>
+  adminNews(show: 'all' | 'shown' | 'hidden', offset?: number, q?: string): Promise<AdminArticlePage>
+  adminHideArticle(id: number, hidden: boolean): Promise<AdminArticle>
   adminOrders(status: AdminOrderStatus | 'all', offset?: number, q?: string): Promise<AdminOrderPage>
   /** Asks PayOS what happened to an order and settles it; `payos` is what it said. */
   adminCheckOrder(code: string): Promise<{ order: AdminOrder; payos: string }>
@@ -285,6 +292,13 @@ export const apiBackend: Backend = {
   adminEditQuestion: (id, body) => call(`/admin/questions/${id}`, { method: 'PUT', body }),
   adminShowQuestion: (id, active) => call(`/admin/questions/${id}`, { method: 'PATCH', body: { active } }),
   adminDeleteQuestion: async (id) => void (await call(`/admin/questions/${id}`, { method: 'DELETE' })),
+  adminPersonas: () => call('/admin/personas'),
+  adminAddPersona: (body) => call('/admin/personas', { method: 'POST', body }),
+  adminEditPersona: (id, body) => call(`/admin/personas/${encodeURIComponent(id)}`, { method: 'PUT', body }),
+  adminPublishPersona: (id, published) => call(`/admin/personas/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status: published ? 'published' : 'draft' } }),
+  adminDeletePersona: async (id) => void (await call(`/admin/personas/${encodeURIComponent(id)}`, { method: 'DELETE' })),
+  adminNews: (show, offset = 0, q = '') => call(`/admin/news?show=${show}&limit=30&offset=${offset}&q=${encodeURIComponent(q)}`),
+  adminHideArticle: (id, hidden) => call(`/admin/news/${id}`, { method: 'PATCH', body: { hidden } }),
   adminOrders: (status, offset = 0, q = '') => call(`/admin/orders?status=${status}&limit=30&offset=${offset}&q=${encodeURIComponent(q)}`),
   adminCheckOrder: (code) => call(`/admin/orders/${code}/check`, { method: 'POST' }),
   adminLog: (offset = 0, limit = 50) => call(`/admin/log?limit=${limit}&offset=${offset}`),
@@ -529,6 +543,13 @@ export function createOfflineBackend(): Backend {
     adminEditQuestion: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminShowQuestion: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminDeleteQuestion: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminPersonas: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminAddPersona: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminEditPersona: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminPublishPersona: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminDeletePersona: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminNews: async () => { throw new Error('403 {"detail":"forbidden"}') },
+    adminHideArticle: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminOrders: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminCheckOrder: async () => { throw new Error('403 {"detail":"forbidden"}') },
     adminLog: async () => { throw new Error('403 {"detail":"forbidden"}') },

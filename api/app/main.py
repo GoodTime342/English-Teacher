@@ -12,7 +12,7 @@ from .db import SessionLocal, engine
 from .services import news as news_service
 from .services import secret_store
 from .spa import SPAStaticFiles
-from .routers import achievements, admin, admin_questions, admin_scenarios, admin_words, arena, assistant, billing, feedback, auth, dashboard, dev_uploads, llm, news, packs, path, pictures, placement, progress, pronunciation, scenarios, sessions, teacher_voices, teachers, users, vocab, vocab_test, word_speech
+from .routers import achievements, admin, admin_news, admin_personas, admin_questions, admin_scenarios, admin_words, arena, assistant, billing, feedback, auth, dashboard, dev_uploads, llm, news, packs, path, pictures, placement, progress, pronunciation, scenarios, sessions, teacher_voices, teachers, users, vocab, vocab_test, word_speech
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -44,7 +44,7 @@ def refuse_fake_tokens_on_render(fake_tokens: bool, environ) -> None:
 
 refuse_fake_tokens_on_render(get_settings().google_fake_tokens, os.environ)
 
-for r in (vocab_test.router, path.router, news.router, pronunciation.router, llm.router, assistant.router, auth.router, users.router, placement.router, scenarios.router, dashboard.router, sessions.router, teachers.router, teacher_voices.router, vocab.router, packs.router, pictures.router, progress.router, achievements.router, dev_uploads.router, feedback.router, admin.router, admin_scenarios.router, admin_questions.router, admin_words.router, arena.router, word_speech.router, billing.router):
+for r in (vocab_test.router, path.router, news.router, pronunciation.router, llm.router, assistant.router, auth.router, users.router, placement.router, scenarios.router, dashboard.router, sessions.router, teachers.router, teacher_voices.router, vocab.router, packs.router, pictures.router, progress.router, achievements.router, dev_uploads.router, feedback.router, admin.router, admin_scenarios.router, admin_questions.router, admin_words.router, admin_personas.router, admin_news.router, arena.router, word_speech.router, billing.router):
     app.include_router(r, prefix="/api")
 
 

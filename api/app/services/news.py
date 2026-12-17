@@ -127,7 +127,7 @@ def refresh(client: httpx.Client | None = None, sources=None) -> int:
         cutoff = datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)
         for old in db.scalars(select(NewsArticle).where(NewsArticle.published_at < cutoff)):
             db.delete(old)
-        extra = db.scalars(select(NewsArticle.id).order_by(NewsArticle.published_at.desc()).offset(KEEP_MAX)).all()
+        extra = db.scalars(select(NewsArticle.id).where(NewsArticle.hidden.is_(False)).order_by(NewsArticle.published_at.desc()).offset(KEEP_MAX)).all()  # a hidden one stays, or its feed would bring it back
         for old in db.scalars(select(NewsArticle).where(NewsArticle.id.in_(extra))) if extra else []:
             db.delete(old)
         db.commit()
@@ -398,7 +398,7 @@ def pretranslate(limit: int | None = None) -> int:
     if not get_settings().openrouter_api_key:
         return 0
     with SessionLocal() as db:
-        todo = [a.id for a in db.scalars(select(NewsArticle).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(PRETRANSLATE_WINDOW)) if not covers(a)]
+        todo = [a.id for a in db.scalars(select(NewsArticle).where(NewsArticle.hidden.is_(False)).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(PRETRANSLATE_WINDOW)) if not covers(a)]
     if limit:
         todo = todo[:limit]
     failed = threading.Event()
@@ -430,7 +430,7 @@ def ensure_translations(db) -> bool:
     with _lock:
         if _pre["running"] or time.time() - _pre["last"] < PRETRANSLATE_EVERY or state["running"] or not get_settings().openrouter_api_key:
             return False
-        newest = db.scalars(select(NewsArticle).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(PRETRANSLATE_WINDOW)).all()
+        newest = db.scalars(select(NewsArticle).where(NewsArticle.hidden.is_(False)).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(PRETRANSLATE_WINDOW)).all()
         if not any(not covers(a) for a in newest):
             return False
         _pre.update(running=True)
