@@ -92,7 +92,7 @@ def list_news(
     news.ensure_translations(db)  # the newest articles are translated before anybody asks
     mine = [t for t in (user.settings or {}).get("news_topics", []) if t in news_feeds.TOPIC_IDS]
     wanted = [t for t in topics.split(",") if t in news_feeds.TOPIC_IDS] if topics and topics != "all" else (mine if not topics else [])
-    q = select(NewsArticle).where(or_(NewsArticle.kind == "full", NewsArticle.full_at.is_not(None)))  # only articles with their whole text: a headline and a summary is not listed
+    q = select(NewsArticle).where(NewsArticle.hidden.is_(False), or_(NewsArticle.kind == "full", NewsArticle.full_at.is_not(None)))  # only articles with their whole text: a headline and a summary is not listed
     if wanted:
         q = q.where(NewsArticle.topic.in_(wanted))
     lv = [x for x in levels.split(",") if x in news_text.LEVELS]
@@ -127,7 +127,7 @@ def article(article_id: int, user: CurrentUser, db: DbDep):
     """An article to read: its paragraphs (or, for a big paper's, the summary and the link), the Vietnamese when it exists, and the
     words worth adding for this learner, each with its meaning and the spellings to mark in the text."""
     a = db.get(NewsArticle, article_id)
-    if a is None:
+    if a is None or a.hidden:
         raise HTTPException(404, "Article not found")
     remember_open(db, user, a.topic)
     news.ensure_body(db, a)  # a big paper's article: read its page now when the owner has allowed it
@@ -157,7 +157,7 @@ def article(article_id: int, user: CurrentUser, db: DbDep):
 def translate(article_id: int, user: CurrentUser, db: DbDep):
     """Start translating an article into Vietnamese (in the background, once; it is shared). Poll `GET /news/{id}` for it."""
     a = db.get(NewsArticle, article_id)
-    if a is None:
+    if a is None or a.hidden:
         raise HTTPException(404, "Article not found")
     if news.covers(a):
         return {"translating": False, "done": True}

@@ -4,6 +4,8 @@ import Orders from './Orders'
 import Scenarios from './Scenarios'
 import Words from './Words'
 import Questions from './Questions'
+import Personas from './Personas'
+import News from './News'
 import { useCallback, useEffect, useState, type ClipboardEvent } from 'react'
 import type { Backend } from '../backend'
 import { useI18n, type Key } from '../i18n'
@@ -13,7 +15,7 @@ import { NAME_RE, formatVariables, parseVariables } from './pasteVariables'
 import Segmented from '../ui/Segmented'
 import type { AdminDay, AdminFeedback, AdminFeedbackPage, AdminKey, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOverview, AdminPerson, AdminUserRow, FeedbackStatus } from '../types'
 
-const TABS = ['feedback', 'overview', 'users', 'orders', 'scenarios', 'words', 'questions', 'log', 'keys', 'voices'] as const
+const TABS = ['feedback', 'overview', 'users', 'orders', 'scenarios', 'words', 'questions', 'teachers', 'news', 'log', 'keys', 'voices'] as const
 type Tab = (typeof TABS)[number]
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
@@ -33,7 +35,7 @@ export default function Admin({ backend, sub, onSub }: { backend: Backend; sub: 
         <h1>{t('adm.title')}</h1>
         <p>{t('adm.privacy')}</p>
       </FeatureHeading>
-      <Segmented label={t('adm.title')} value={tab} onChange={setTab} options={[{ value: 'feedback', label: t('adm.feedback') }, { value: 'overview', label: t('adm.overview') }, { value: 'users', label: t('adm.users') }, { value: 'orders', label: t('adm.tabOrders') }, { value: 'scenarios', label: t('adm.tabScenarios') }, { value: 'words', label: t('adm.tabWords') }, { value: 'questions', label: t('adm.tabQuestions') }, { value: 'log', label: t('adm.tabLog') }, { value: 'keys', label: t('adm.tabKeys') }, { value: 'voices', label: t('adm.tabVoices') }]} />
+      <Segmented wrap label={t('adm.title')} value={tab} onChange={setTab} options={[{ value: 'feedback', label: t('adm.feedback') }, { value: 'overview', label: t('adm.overview') }, { value: 'users', label: t('adm.users') }, { value: 'orders', label: t('adm.tabOrders') }, { value: 'scenarios', label: t('adm.tabScenarios') }, { value: 'words', label: t('adm.tabWords') }, { value: 'questions', label: t('adm.tabQuestions') }, { value: 'teachers', label: t('adm.tabTeachers') }, { value: 'news', label: t('adm.tabNews') }, { value: 'log', label: t('adm.tabLog') }, { value: 'keys', label: t('adm.tabKeys') }, { value: 'voices', label: t('adm.tabVoices') }]} />
       {tab === 'overview' && <Overview backend={backend} />}
       {tab === 'feedback' && <Feedbacks backend={backend} />}
       {tab === 'users' && <Users backend={backend} />}
@@ -41,6 +43,8 @@ export default function Admin({ backend, sub, onSub }: { backend: Backend; sub: 
       {tab === 'scenarios' && <Scenarios backend={backend} />}
       {tab === 'words' && <Words backend={backend} />}
       {tab === 'questions' && <Questions backend={backend} />}
+      {tab === 'teachers' && <Personas backend={backend} />}
+      {tab === 'news' && <News backend={backend} />}
       {tab === 'log' && <ActionLog backend={backend} />}
       {tab === 'keys' && <Keys backend={backend} />}
       {tab === 'keys' && <FindPictures backend={backend} />}
