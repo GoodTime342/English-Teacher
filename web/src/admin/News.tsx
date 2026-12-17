@@ -3,6 +3,7 @@ import type { Backend } from '../backend'
 import { useI18n, type Key } from '../i18n'
 import Segmented from '../ui/Segmented'
 import type { AdminArticle } from '../types'
+import { appendPage, nextOffset } from './newsPaging'
 
 const FILTERS = ['all', 'shown', 'hidden'] as const
 const LABEL: Record<(typeof FILTERS)[number], Key> = { all: 'adm.all', shown: 'adm.nShown', hidden: 'adm.sHidden' }
@@ -16,12 +17,13 @@ export default function News({ backend }: { backend: Backend }) {
   const [rows, setRows] = useState<AdminArticle[]>([])
   const [total, setTotal] = useState<number | null>(null)
   const [failed, setFailed] = useState(false)
+  const [more, setMore] = useState(false) // whether the server has rows after the last page read
   const [busy, setBusy] = useState<number | null>(null)
   useEffect(() => {
     const id = window.setTimeout(() => setQ(query.trim()), 300)
     return () => window.clearTimeout(id)
   }, [query])
-  const load = useCallback((offset: number) => backend.adminNews(show, offset, q).then((p) => (setTotal(p.total), setRows((r) => (offset ? [...r, ...p.items] : p.items)), setFailed(false)), () => setFailed(true)), [backend, show, q])
+  const load = useCallback((offset: number) => backend.adminNews(show, offset, q).then((p) => (setTotal(p.total), setMore(offset + p.items.length < p.total), setRows((r) => (offset ? appendPage(r, p.items) : p.items)), setFailed(false)), () => setFailed(true)), [backend, show, q])
   useEffect(() => { void load(0) }, [load])
 
   async function toggle(a: AdminArticle) {
@@ -57,7 +59,7 @@ export default function News({ backend }: { backend: Backend }) {
           </tbody>
         </table>
       </div>
-      {total !== null && rows.length < total && <button type="button" className="btn btn-secondary" onClick={() => load(rows.length)} style={{ alignSelf: 'flex-start' }}>{t('adm.more')}</button>}
+      {more && <button type="button" className="btn btn-secondary" onClick={() => load(nextOffset(rows, show))} style={{ alignSelf: 'flex-start' }}>{t('adm.more')}</button>}
     </div>
   )
 }
