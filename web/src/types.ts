@@ -234,7 +234,7 @@ export type AdminPerson = { ref: string; name: string; email: string; level: str
 export type AdminFeedback = { id: number; person: AdminPerson; category: FeedbackCategory; message: string; page: string; version: string; status: FeedbackStatus; created_at: string; images: string[] }
 export type AdminFeedbackPage = { total: number; counts: Record<FeedbackStatus, number>; items: AdminFeedback[] }
 export type AdminUserRow = AdminPerson & { id: string; joined: string; last_active: string; words: number; disabled: boolean; premium_until: string | null; protected: boolean } // protected: an admin, whom no admin can change here
-export type AdminLogItem = { admin: string; action: 'rename' | 'level' | 'suspend' | 'restore' | 'delete' | 'key_set' | 'key_clear' | 'key_view' | 'redeploy' | 'voice_set' | 'voice_clear' | 'premium_grant' | 'premium_revoke' | 'order_check' | 'scenario_add' | 'scenario_edit' | 'scenario_hide' | 'scenario_show' | 'scenario_delete'; target: string; detail: string; at: string }
+export type AdminLogItem = { admin: string; action: 'rename' | 'level' | 'suspend' | 'restore' | 'delete' | 'key_set' | 'key_clear' | 'key_view' | 'redeploy' | 'voice_set' | 'voice_clear' | 'premium_grant' | 'premium_revoke' | 'order_check' | 'scenario_add' | 'scenario_edit' | 'scenario_hide' | 'scenario_show' | 'scenario_delete' | 'word_add' | 'word_edit' | 'word_delete' | 'question_add' | 'question_edit' | 'question_hide' | 'question_show' | 'question_delete'; target: string; detail: string; at: string }
 /** One API key on the keys page. The server never sends a value: only whether it is set, where it comes from and its last characters. */
 export type AdminKey = { name: string; group: string; label: string; set: boolean; source: 'admin' | 'env' | 'none'; last4: string; updated_at: string | null; custom: boolean; ignored: boolean; revealable: boolean }
 export type AdminKeys = { enabled: boolean; redeploy: boolean; items: AdminKey[] }
@@ -253,6 +253,11 @@ export type AdminOrder = { code: string; person: AdminPerson; product: string; a
 export type AdminOrderPage = { total: number; items: AdminOrder[] }
 export type AdminScenarioInput = { title: string; level: Level; minutes: number; description: string; goal: string; opener: string; targets: string[]; replies: string[]; title_vi: string; description_vi: string; goal_vi: string }
 export type AdminScenario = AdminScenarioInput & { id: string; active: boolean; sessions: number; builtin: boolean }
+export type AdminWordInput = { word: string; pos: string; level: string; phonetic: string; definition: string; definition_vi: string; example: string }
+export type AdminWord = AdminWordInput & { id: number; learners: number; builtin: boolean }
+export type AdminWordPage = { total: number; items: AdminWord[] }
+export type AdminQuestionInput = { level: Level; prompt: string; options: string[]; answer: number }
+export type AdminQuestion = AdminQuestionInput & { id: number; active: boolean; builtin: boolean }
 export type AdminDay = { day: string; joined: number; active: number; minutes: number; reviews: number }
 export type AdminLogPage = { total: number; items: AdminLogItem[] }
 

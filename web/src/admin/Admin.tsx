@@ -2,6 +2,8 @@ import FindPictures from '../pictures/FindPictures'
 import TeacherVoices from './TeacherVoices'
 import Orders from './Orders'
 import Scenarios from './Scenarios'
+import Words from './Words'
+import Questions from './Questions'
 import { useCallback, useEffect, useState, type ClipboardEvent } from 'react'
 import type { Backend } from '../backend'
 import { useI18n, type Key } from '../i18n'
@@ -11,7 +13,8 @@ import { NAME_RE, formatVariables, parseVariables } from './pasteVariables'
 import Segmented from '../ui/Segmented'
 import type { AdminDay, AdminFeedback, AdminFeedbackPage, AdminKey, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOverview, AdminPerson, AdminUserRow, FeedbackStatus } from '../types'
 
-type Tab = 'overview' | 'feedback' | 'users' | 'orders' | 'scenarios' | 'log' | 'keys' | 'voices'
+const TABS = ['feedback', 'overview', 'users', 'orders', 'scenarios', 'words', 'questions', 'log', 'keys', 'voices'] as const
+type Tab = (typeof TABS)[number]
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
 const KIND: Record<AdminPerson['kind'], Key> = { google: 'adm.kindGoogle', password: 'adm.kindPassword', guest: 'adm.kindGuest', deleted: 'adm.kindDeleted' }
@@ -22,7 +25,7 @@ const who = (p: AdminPerson, anon: string) => `${p.name || anon} · ${p.ref || '
  *  the kind of account: the server sends nothing more, so there is no email, device id or anything they wrote or learned to see here. */
 export default function Admin({ backend, sub, onSub }: { backend: Backend; sub: string | null; onSub: (s: string | null) => void }) {
   const { t } = useI18n()
-  const tab: Tab = sub === 'overview' || sub === 'users' || sub === 'orders' || sub === 'scenarios' || sub === 'log' || sub === 'keys' || sub === 'voices' ? sub : 'feedback' // the tab is in the address (/admin/users)
+  const tab: Tab = TABS.find((v) => v === sub) ?? 'feedback' // the tab is in the address (/admin/users)
   const setTab = (v: Tab) => onSub(v === 'feedback' ? null : v)
   return (
     <div data-admin style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 1100 }}>
@@ -30,12 +33,14 @@ export default function Admin({ backend, sub, onSub }: { backend: Backend; sub: 
         <h1>{t('adm.title')}</h1>
         <p>{t('adm.privacy')}</p>
       </FeatureHeading>
-      <Segmented label={t('adm.title')} value={tab} onChange={setTab} options={[{ value: 'feedback', label: t('adm.feedback') }, { value: 'overview', label: t('adm.overview') }, { value: 'users', label: t('adm.users') }, { value: 'orders', label: t('adm.tabOrders') }, { value: 'scenarios', label: t('adm.tabScenarios') }, { value: 'log', label: t('adm.tabLog') }, { value: 'keys', label: t('adm.tabKeys') }, { value: 'voices', label: t('adm.tabVoices') }]} />
+      <Segmented label={t('adm.title')} value={tab} onChange={setTab} options={[{ value: 'feedback', label: t('adm.feedback') }, { value: 'overview', label: t('adm.overview') }, { value: 'users', label: t('adm.users') }, { value: 'orders', label: t('adm.tabOrders') }, { value: 'scenarios', label: t('adm.tabScenarios') }, { value: 'words', label: t('adm.tabWords') }, { value: 'questions', label: t('adm.tabQuestions') }, { value: 'log', label: t('adm.tabLog') }, { value: 'keys', label: t('adm.tabKeys') }, { value: 'voices', label: t('adm.tabVoices') }]} />
       {tab === 'overview' && <Overview backend={backend} />}
       {tab === 'feedback' && <Feedbacks backend={backend} />}
       {tab === 'users' && <Users backend={backend} />}
       {tab === 'orders' && <Orders backend={backend} />}
       {tab === 'scenarios' && <Scenarios backend={backend} />}
+      {tab === 'words' && <Words backend={backend} />}
+      {tab === 'questions' && <Questions backend={backend} />}
       {tab === 'log' && <ActionLog backend={backend} />}
       {tab === 'keys' && <Keys backend={backend} />}
       {tab === 'keys' && <FindPictures backend={backend} />}
