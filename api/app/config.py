@@ -29,17 +29,20 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://localhost:5174"
     # Optional: without a key, session analysis falls back to simple heuristics.
     openrouter_api_key: str | None = None
+    # Google AI Studio key: used only to translate the news (services/news.py), straight to Gemini, not through OpenRouter.
+    gemini_api_key: str | None = None
     # Off: the big papers (BBC, The Guardian, NPR) give only a headline and summary. On: opening one reads the whole article from its page.
     news_fulltext: bool = False
     # The AI models, as OpenRouter ids. ANALYSIS_MODEL: the feedback after a chat, the pronunciation coach (so it must take audio), CEFR levels and
     # topics. TEXT_MODEL: the assistant, the legacy teacher, the learning path, the Vietnamese meanings and the example sentences.
     analysis_model: str = "google/gemini-3.1-flash-lite"
     text_model: str = "anthropic/claude-haiku-5.5"
-    # translating news: the models to try, best first (comma separated). Each is used while it answers; one that fails (busy, out of credits,
-    # too slow) is left alone for ten minutes and the next is used. "" means analysis_model only. NEWS_MODELS is for the articles translated ahead
-    # of time, NEWS_FAST_MODELS for one a reader has just opened and is waiting for.
-    news_models: str = "anthropic/claude-haiku-5.5,google/gemini-3.1-flash-lite"
-    news_fast_models: str = "anthropic/claude-haiku-5.5,google/gemini-3.1-flash-lite"
+    # translating news (with GEMINI_API_KEY, Gemini model names): the models to try, best first (comma separated). Each is used while it
+    # answers; one that fails (busy, out of quota, too slow) is left alone for ten minutes and the next is used. "" means analysis_model only.
+    # NEWS_MODELS is for the articles translated ahead of time, NEWS_FAST_MODELS for one a reader has just opened and is waiting for:
+    # measured on four paragraphs, 3.1 Flash-Lite took about 6 s, 3.5 Flash 11 s and 3.5 Flash-Lite 27 s, so the Lite of 3.1 is the one to wait for.
+    news_models: str = "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash,gemini-3.1-flash-lite"
+    news_fast_models: str = "gemini-3.1-flash-lite"
 
     # Word pictures. "auto" uses Cloudflare R2 when all four R2 values below are set and has no pictures otherwise;
     # "memory" keeps them in the API process (for trying it locally, lost on restart); "off" turns them off.
