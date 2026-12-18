@@ -42,6 +42,7 @@ log = logging.getLogger("talkwise.secrets")
 # name (a Settings field) -> (group, label)
 EDITABLE: dict[str, tuple[str, str]] = {
     "openrouter_api_key": ("OpenRouter", "OpenRouter API key"),
+    "gemini_api_key": ("Gemini (news)", "Gemini API key"),
     "english_tutor_api_key": ("English Tutor", "English Tutor API key"),
     "english_tutor_token_secret": ("English Tutor", "Token signing secret"),
     "r2_account_id": ("Pictures (R2)", "Account ID"),

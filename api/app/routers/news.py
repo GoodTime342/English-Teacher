@@ -161,7 +161,7 @@ def translate(article_id: int, user: CurrentUser, db: DbDep):
         raise HTTPException(404, "Article not found")
     if news.covers(a):
         return {"translating": False, "done": True}
-    if not get_settings().openrouter_api_key:
+    if not get_settings().gemini_api_key:
         raise HTTPException(503, "ai_off")
     limit, window = TRANSLATE_LIMIT
     now = time.monotonic()

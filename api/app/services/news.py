@@ -22,7 +22,7 @@ from ..config import get_settings
 from ..db import SessionLocal
 from ..models import NewsArticle, VocabWord
 from . import news_feeds, news_fetch, news_text
-from .openrouter import OpenRouter, OpenRouterError
+from .gemini import Gemini, GeminiError
 from .picture_pick import stem
 
 log = logging.getLogger(__name__)
@@ -275,7 +275,7 @@ _translating: set[int] = set()
 errors: dict[int, str] = {}
 
 
-def _ask(client: OpenRouter, model: str, instruction: str, payload, **limits) -> dict:
+def _ask(client: Gemini, model: str, instruction: str, payload, **limits) -> dict:
     raw = client.chat(model, SYSTEM, [("user", instruction + "\n\n" + json.dumps(payload, ensure_ascii=False))], max_tokens=7000, as_json=True, temperature=0.2, **limits)
     return json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
 
@@ -291,7 +291,7 @@ def _chunks(paras: list[str]) -> list[list[str]]:
     return out + ([cur] if cur else [])
 
 
-def translate_texts(client: OpenRouter, model: str, paras: list[str], **limits) -> list[str]:
+def translate_texts(client: Gemini, model: str, paras: list[str], **limits) -> list[str]:
     """The Vietnamese of each paragraph, in order: a chunk at a time, and paragraph by paragraph when a chunk comes back with the
     wrong number of paragraphs."""
     out: list[str] = []
@@ -332,7 +332,7 @@ def models_for(settings, urgent: bool = False) -> list[str]:
     return listed or [settings.analysis_model]
 
 
-def translate_article(client: OpenRouter, art: NewsArticle, models: list[str]) -> tuple[dict, list[str], str]:
+def translate_article(client: Gemini, art: NewsArticle, models: list[str]) -> tuple[dict, list[str], str]:
     """(title and summary, paragraphs, the model that made them) in Vietnamese. The best model is used while it answers: one that fails
     (busy, out of quota, too slow) is left alone for MODEL_REST seconds and the next is tried, down to the last, which is given the time
     it needs. A model that has others behind it is not waited for long and not retried: another one is a quicker way to an answer."""
@@ -343,17 +343,17 @@ def translate_article(client: OpenRouter, art: NewsArticle, models: list[str]) -
         try:
             head = _ask(client, m, 'Translate the title and the summary. Reply {"title": "...", "summary": "..."}:', {"title": art.title, "summary": art.summary}, **limits)
             return head, (translate_texts(client, m, art.body, **limits) if art.body else []), m
-        except OpenRouterError as e:
+        except GeminiError as e:
             _resting[m] = time.time() + MODEL_REST
             log.warning("Translation with %s failed (%s): %s", m, e, "trying the next" if i < len(ready) - 1 else "no model left")
             error = e
         except (ValueError, KeyError, TypeError) as e:  # it answered, but not in the shape asked for
             log.warning("Translation with %s gave an unusable answer (%s)", m, type(e).__name__)
             error = e
-    raise error or OpenRouterError("no model to translate with")
+    raise error or GeminiError("no model to translate with")
 
 
-def translate(article_id: int, client: OpenRouter | None = None, urgent: bool = False, track: bool = True) -> None:
+def translate(article_id: int, client: Gemini | None = None, urgent: bool = False, track: bool = True) -> None:
     """Make and keep the Vietnamese of an article (title, summary and, for a full one, every paragraph). `urgent`: a reader is waiting, so
     the fastest models are used; else the best ones (see models_for). `track`: it was started by a reader (start_translation), so the
     article is let go of when it ends."""
@@ -363,12 +363,12 @@ def translate(article_id: int, client: OpenRouter | None = None, urgent: bool = 
             art = db.get(NewsArticle, article_id)
             if art is None or covers(art):
                 return
-            client = client or OpenRouter(s.openrouter_api_key or "", client=httpx.Client(timeout=TRANSLATE_TIMEOUT))  # a thinking model takes longer than the usual minute
+            client = client or Gemini(s.gemini_api_key or "", client=httpx.Client(timeout=TRANSLATE_TIMEOUT))  # a thinking model takes longer than the usual minute
             head, paras, model = translate_article(client, art, models_for(s, urgent))
             art.translation = {"title": str(head["title"]).strip(), "summary": str(head["summary"]).strip(), "paragraphs": paras, "model": model}
             db.commit()
             errors.pop(article_id, None)
-    except (OpenRouterError, ValueError, KeyError, TypeError) as e:
+    except (GeminiError, ValueError, KeyError, TypeError) as e:
         log.warning("Translation of article %s failed: %s", article_id, e)
         errors[article_id] = "ai_failed"
     except Exception as e:  # noqa: BLE001
@@ -395,7 +395,7 @@ def pretranslate(limit: int | None = None) -> int:
     """Translate every one of the newest articles that has no Vietnamese yet (headline-only ones too: their title and summary), a few at a
     time, newest first, so a reader finds them done instead of waiting for the AI. After a failure no more are started (a busy or
     out-of-quota model must not be hammered); they are tried again later. Returns how many were done."""
-    if not get_settings().openrouter_api_key:
+    if not get_settings().gemini_api_key:
         return 0
     with SessionLocal() as db:
         todo = [a.id for a in db.scalars(select(NewsArticle).where(NewsArticle.hidden.is_(False)).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(PRETRANSLATE_WINDOW)) if not covers(a)]
@@ -428,7 +428,7 @@ def ensure_translations(db) -> bool:
     """Start translating the newest articles ahead of time in the background when there are some without Vietnamese and it was not done in
     the last PRETRANSLATE_EVERY seconds. Returns whether one started."""
     with _lock:
-        if _pre["running"] or time.time() - _pre["last"] < PRETRANSLATE_EVERY or state["running"] or not get_settings().openrouter_api_key:
+        if _pre["running"] or time.time() - _pre["last"] < PRETRANSLATE_EVERY or state["running"] or not get_settings().gemini_api_key:
             return False
         newest = db.scalars(select(NewsArticle).where(NewsArticle.hidden.is_(False)).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(PRETRANSLATE_WINDOW)).all()
         if not any(not covers(a) for a in newest):
