@@ -27,12 +27,13 @@ def _have(db, user) -> set[int]:
     return set(db.scalars(select(UserVocab.word_id).where(UserVocab.user_id == user.id))) | set(db.scalars(select(KnownWord.word_id).where(KnownWord.user_id == user.id)))
 
 
-def _card(a: NewsArticle, new_words: int) -> dict:
+def _card(a, new_words: int, title_vi=None, translated: bool | None = None, has_body: bool | None = None) -> dict:
+    """The card of an article. `a` is a whole article, or a row of the list (see LIST_COLUMNS) with the three facts it cannot carry given."""
     src = news_feeds.SOURCE_NAMES.get(a.source)
     return {
         "id": a.id,
         "title": a.title,
-        "title_vi": (a.translation or {}).get("title"),
+        "title_vi": (a.translation or {}).get("title") if translated is None else title_vi,
         "summary": a.summary,
         "kind": a.kind,
         "topic": a.topic,
@@ -44,9 +45,21 @@ def _card(a: NewsArticle, new_words: int) -> dict:
         "minutes": a.minutes,
         "words": a.words,
         "new_words": new_words,
-        "translated": news.covers(a),
-        "has_body": bool(a.body),
+        "translated": news.covers(a) if translated is None else translated,
+        "has_body": bool(a.body) if has_body is None else has_body,
     }
+
+
+def list_columns(db) -> list:
+    """What a card of the list needs. The paragraphs and the translation are the big parts of an article (about 7 KB of 8): they are only counted
+    in the database, so the list does not carry them over the network on every visit."""
+    return [
+        NewsArticle.id, NewsArticle.title, NewsArticle.summary, NewsArticle.kind, NewsArticle.topic, NewsArticle.source, NewsArticle.published_at,
+        NewsArticle.image_url, NewsArticle.level, NewsArticle.minutes, NewsArticle.words, NewsArticle.vocab,
+        NewsArticle.translation["title"].as_string().label("title_vi"),
+        news._array_length(db, NewsArticle.translation["paragraphs"]).label("translated_paragraphs"),
+        news._array_length(db, NewsArticle.body).label("body_paragraphs"),
+    ]
 
 
 def liked_topics(db, user, mine: list[str]) -> list[dict]:
@@ -92,7 +105,7 @@ def list_news(
     news.ensure_translations(db)  # the newest articles are translated before anybody asks
     mine = [t for t in (user.settings or {}).get("news_topics", []) if t in news_feeds.TOPIC_IDS]
     wanted = [t for t in topics.split(",") if t in news_feeds.TOPIC_IDS] if topics and topics != "all" else (mine if not topics else [])
-    q = select(NewsArticle).where(NewsArticle.hidden.is_(False), or_(NewsArticle.kind == "full", NewsArticle.full_at.is_not(None)))  # only articles with their whole text: a headline and a summary is not listed
+    q = select(*list_columns(db)).where(NewsArticle.hidden.is_(False), or_(NewsArticle.kind == "full", NewsArticle.full_at.is_not(None)))  # only articles with their whole text: a headline and a summary is not listed
     if wanted:
         q = q.where(NewsArticle.topic.in_(wanted))
     lv = [x for x in levels.split(",") if x in news_text.LEVELS]
@@ -102,11 +115,14 @@ def list_news(
         q = q.where(NewsArticle.minutes <= max_minutes)
     if kind:
         q = q.where(NewsArticle.kind == kind)
-    total_rows = db.scalars(q.order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).offset(offset).limit(limit + 1)).all()
+    total_rows = db.execute(q.order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).offset(offset).limit(limit + 1)).all()
     page, more = total_rows[:limit], len(total_rows) > limit
     _lex, levels_by_id = news.lexicon(db)
     have, rank = _have(db, user), _rank(user)
-    cards = [_card(a, len(news_text.suggest(a.vocab, levels_by_id, have, rank, 99))) for a in page]
+    cards = [
+        _card(a, len(news_text.suggest(a.vocab, levels_by_id, have, rank, 99)), a.title_vi, news.covered(a.title_vi, a.translated_paragraphs, a.body_paragraphs), a.body_paragraphs > 0)
+        for a in page
+    ]
     return {"items": cards, "more": more, "topics": wanted, "mine": mine, "refreshing": bool(refreshing)}
 
 

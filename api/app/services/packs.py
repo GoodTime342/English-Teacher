@@ -51,13 +51,15 @@ def matched(db) -> dict[str, list[int]]:
     size = db.scalar(select(func.count()).select_from(VocabWord).where(VocabWord.user_id.is_(None))) or 0
     if _matched is not None and _matched[0] == size:
         return _matched[1]
-    best: dict[str, VocabWord] = {}
-    for w in db.scalars(select(VocabWord).where(VocabWord.user_id.is_(None))):
-        mine = (not w.definition, POS_ORDER.get(w.pos, 9), w.id)
-        cur = best.get(w.word)
-        if cur is None or mine < (not cur.definition, POS_ORDER.get(cur.pos, 9), cur.id):
-            best[w.word] = w
-    out = {pid: [best[w].id for w in p["words"] if w in best] for pid, p in definitions().items()}
+    # the columns that decide, and whether there is a definition (not its text): the whole table would cross the network
+    best: dict[str, tuple[tuple, int]] = {}
+    rows = db.execute(select(VocabWord.id, VocabWord.word, VocabWord.pos, func.coalesce(func.length(VocabWord.definition), 0) > 0).where(VocabWord.user_id.is_(None)))
+    for wid, word, pos, has in rows:
+        mine = (not has, POS_ORDER.get(pos, 9), wid)
+        cur = best.get(word)
+        if cur is None or mine < cur[0]:
+            best[word] = (mine, wid)
+    out = {pid: [best[w][1] for w in p["words"] if w in best] for pid, p in definitions().items()}
     _matched = (size, out)
     return out
 

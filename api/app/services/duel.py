@@ -10,7 +10,7 @@ meaning), so the odd one out does not give the answer away.
 import random
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session as Db
 
 from ..models import Duel, DuelPlay, VocabWord
@@ -26,7 +26,7 @@ KINDS = ("meaning", "word", "listen")
 LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
 
 
-def _meaning(w: VocabWord) -> str:
+def _meaning(w) -> str:
     text = (w.definition_vi or w.definition or "").strip()
     return text.split(";")[0].strip()[:120]
 
@@ -35,13 +35,19 @@ def source_ok(source: str) -> bool:
     return source in LEVELS or source in packs.definitions()
 
 
-def _pool(db: Db, source: str) -> list[VocabWord]:
+def _words(*where):
+    """The words of a pool with what a question uses: the spelling and the first 300 characters of each meaning (`_meaning` keeps 120 of the
+    first sense), not whole entries."""
+    return select(VocabWord.word, func.substr(VocabWord.definition_vi, 1, 300).label("definition_vi"), func.substr(VocabWord.definition, 1, 300).label("definition")).where(*where)
+
+
+def _pool(db: Db, source: str) -> list:
     """Shared words of the source that have a meaning, one per spelling."""
     if source in LEVELS:
-        rows = db.scalars(select(VocabWord).where(VocabWord.user_id.is_(None), VocabWord.level == source)).all()
+        rows = db.execute(_words(VocabWord.user_id.is_(None), VocabWord.level == source)).all()
     else:
         ids = packs.matched(db).get(source, [])
-        rows = db.scalars(select(VocabWord).where(VocabWord.id.in_(ids))).all() if ids else []
+        rows = db.execute(_words(VocabWord.id.in_(ids))).all() if ids else []
     seen: set[str] = set()
     out = []
     for w in rows:
