@@ -568,6 +568,26 @@ def test_every_one_of_the_newest_articles_is_translated_before_anybody_asks(clie
     assert news.pretranslate() == 0 and len(FakeGemini.calls) == n  # nothing left, nothing asked again
 
 
+def test_the_light_check_of_what_is_left_to_translate_says_what_covers_says(client):
+    """The check that runs every few minutes reads three small values per article, not the articles: it must reach the same verdict as `covers`."""
+    seed(client)
+    with SessionLocal() as db:
+        arts = {a.id: a for a in db.query(NewsArticle).order_by(NewsArticle.id)}
+        first, second, third = (arts[i] for i in sorted(arts)[:3])
+        first.body, first.translation = ["a", "b"], {"title": "t", "summary": "s", "paragraphs": ["x", "y"]}  # whole
+        second.body, second.translation = ["a", "b"], {"title": "t", "summary": "s", "paragraphs": ["x"]}  # a paragraph missing
+        third.body, third.translation = None, {"title": "t", "summary": "s"}  # a summary only, and nothing else to translate
+        db.commit()
+        left = set(news.uncovered_ids(db))
+        for a in db.query(NewsArticle):
+            assert (a.id not in left) == news.covers(a), a.id
+        assert second.id in left and first.id not in left and third.id not in left
+        third.body = None  # a text that was dropped again: a JSON null, not an empty column
+        first.translation = None
+        db.commit()
+        assert first.id in set(news.uncovered_ids(db))
+
+
 def test_translating_ahead_stops_at_the_first_failure_and_respects_the_limit(client, vi, monkeypatch):
     monkeypatch.setattr(news, "PRETRANSLATE_WORKERS", 1)  # one at a time, so "the first" is one
     seed(client)

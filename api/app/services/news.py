@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import httpx
-from sqlalchemy import delete, func, select
+from sqlalchemy import case, delete, func, select
 
 from ..config import get_settings
 from ..db import SessionLocal
@@ -51,15 +51,22 @@ def lexicon(db) -> tuple[news_text.Lexicon, dict[int, int]]:
         return _lex[1], _lex[2]
     lex: news_text.Lexicon = {}
     levels: dict[int, int] = {}
-    for w in db.scalars(select(VocabWord).where(VocabWord.user_id.is_(None), VocabWord.level != "").order_by(VocabWord.id)):
-        if w.level not in news_text.LEVELS or not w.word.isalpha():
+    has_meaning: dict[str, bool] = {}  # stem -> whether the word kept in `lex` has a definition
+    # only the columns that are used, and whether there is a definition (not its text): the whole table would cross the network
+    rows = db.execute(
+        select(VocabWord.id, VocabWord.word, VocabWord.level, func.coalesce(func.length(VocabWord.definition), 0) > 0)
+        .where(VocabWord.user_id.is_(None), VocabWord.level != "").order_by(VocabWord.id)
+    )
+    for wid, word, level, has in rows:
+        if level not in news_text.LEVELS or not word.isalpha():
             continue
-        rank = news_text.LEVELS.index(w.level)
-        levels[w.id] = rank
-        key = stem(w.word.lower())
+        rank = news_text.LEVELS.index(level)
+        levels[wid] = rank
+        key = stem(word.lower())
         cur = lex.get(key)
-        if cur is None or rank < cur[1] or (rank == cur[1] and w.definition and not db.get(VocabWord, cur[0]).definition):
-            lex[key] = (w.id, rank, w.word)
+        if cur is None or rank < cur[1] or (rank == cur[1] and has and not has_meaning[key]):
+            lex[key] = (wid, rank, word)
+            has_meaning[key] = bool(has)
     _lex = (size, lex, levels)
     return lex, levels
 
@@ -320,6 +327,28 @@ def covers(art: NewsArticle) -> bool:
     return bool(t) and (not art.body or len(t.get("paragraphs", [])) == len(art.body))
 
 
+def _array_length(db, column):
+    """Length of a JSON array column in SQL, 0 when it is NULL, a JSON null or not an array (json_array_length fails on those in Postgres)."""
+    kind = func.json_typeof if db.get_bind().dialect.name == "postgresql" else func.json_type
+    return case((kind(column) == "array", func.json_array_length(column)), else_=0)
+
+
+def covered(title, translated_paragraphs: int, body_paragraphs: int) -> bool:
+    """`covers`, from the three small facts it needs: the translated title (None when there is no translation), how many paragraphs are
+    translated and how many the text has."""
+    return (title is not None or translated_paragraphs > 0) and (not body_paragraphs or translated_paragraphs == body_paragraphs)
+
+
+def uncovered_ids(db) -> list[int]:
+    """The ones among the newest PRETRANSLATE_WINDOW visible articles whose translation is not complete, newest first. Read as three small
+    values per article: it runs every few minutes and must not bring the whole articles (the text, the translation) over the network."""
+    rows = db.execute(
+        select(NewsArticle.id, NewsArticle.translation["title"].as_string(), _array_length(db, NewsArticle.translation["paragraphs"]), _array_length(db, NewsArticle.body))
+        .where(NewsArticle.hidden.is_(False)).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(PRETRANSLATE_WINDOW)
+    ).all()
+    return [i for i, title, done, total in rows if not covered(title, done, total)]
+
+
 MODEL_REST = 600  # seconds a model that failed is left alone
 PREFERRED_TIMEOUT = 45  # seconds one call to a model that has another behind it may take (the last one gets TRANSLATE_TIMEOUT)
 _resting: dict[str, float] = {}  # model -> until when it is left alone
@@ -398,7 +427,7 @@ def pretranslate(limit: int | None = None) -> int:
     if not get_settings().gemini_api_key:
         return 0
     with SessionLocal() as db:
-        todo = [a.id for a in db.scalars(select(NewsArticle).where(NewsArticle.hidden.is_(False)).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(PRETRANSLATE_WINDOW)) if not covers(a)]
+        todo = uncovered_ids(db)
     if limit:
         todo = todo[:limit]
     failed = threading.Event()
@@ -430,8 +459,7 @@ def ensure_translations(db) -> bool:
     with _lock:
         if _pre["running"] or time.time() - _pre["last"] < PRETRANSLATE_EVERY or state["running"] or not get_settings().gemini_api_key:
             return False
-        newest = db.scalars(select(NewsArticle).where(NewsArticle.hidden.is_(False)).order_by(NewsArticle.published_at.desc(), NewsArticle.id.desc()).limit(PRETRANSLATE_WINDOW)).all()
-        if not any(not covers(a) for a in newest):
+        if not uncovered_ids(db):
             return False
         _pre.update(running=True)
 
