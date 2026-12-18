@@ -6,49 +6,116 @@ import Words from './Words'
 import Questions from './Questions'
 import Personas from './Personas'
 import News from './News'
-import { useCallback, useEffect, useState, type ClipboardEvent } from 'react'
+import { useCallback, useEffect, useState, type ClipboardEvent, type MouseEvent } from 'react'
 import type { Backend } from '../backend'
 import { useI18n, type Key } from '../i18n'
+import { pathFor } from '../shell/route'
 import Modal from '../ui/Modal'
-import FeatureHeading from '../ui/FeatureHeading'
 import { NAME_RE, formatVariables, parseVariables } from './pasteVariables'
 import Segmented from '../ui/Segmented'
 import type { AdminDay, AdminFeedback, AdminFeedbackPage, AdminKey, AdminKeys, AdminKeysSaved, AdminLogPage, AdminOverview, AdminPerson, AdminUserRow, FeedbackStatus } from '../types'
+import './admin.css'
 
-const TABS = ['feedback', 'overview', 'users', 'orders', 'scenarios', 'words', 'questions', 'teachers', 'news', 'log', 'keys', 'voices'] as const
-type Tab = (typeof TABS)[number]
+const TABS = {
+  overview: { label: 'adm.overview', icon: 'squares-four' },
+  feedback: { label: 'adm.feedback', icon: 'chat-text' },
+  users: { label: 'adm.users', icon: 'users', intro: 'adm.privacy' },
+  orders: { label: 'adm.tabOrders', icon: 'receipt' },
+  scenarios: { label: 'adm.tabScenarios', icon: 'chats-circle' },
+  words: { label: 'adm.tabWords', icon: 'book-open' },
+  questions: { label: 'adm.tabQuestions', icon: 'exam' },
+  news: { label: 'adm.tabNews', icon: 'newspaper' },
+  teachers: { label: 'adm.tabTeachers', icon: 'chalkboard-teacher' },
+  voices: { label: 'adm.tabVoices', icon: 'waveform', intro: 'adm.voiceIntro' },
+  log: { label: 'adm.tabLog', icon: 'list-bullets' },
+  keys: { label: 'adm.tabKeys', icon: 'key', intro: 'adm.keysIntro' },
+} satisfies Record<string, { label: Key; icon: string; intro?: Key }>
+type Tab = keyof typeof TABS
+
+const GROUPS: { label?: Key; tabs: Tab[] }[] = [
+  { tabs: ['overview'] },
+  { label: 'adm.navOperations', tabs: ['feedback', 'users', 'orders'] },
+  { label: 'adm.navContent', tabs: ['scenarios', 'words', 'questions', 'news'] },
+  { label: 'adm.navTeaching', tabs: ['teachers', 'voices'] },
+  { label: 'adm.navSystem', tabs: ['log', 'keys'] },
+]
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
 const KIND: Record<AdminPerson['kind'], Key> = { google: 'adm.kindGoogle', password: 'adm.kindPassword', guest: 'adm.kindGuest', deleted: 'adm.kindDeleted' }
 
 const who = (p: AdminPerson, anon: string) => `${p.name || anon} · ${p.ref || '—'}`
 
-/** The admin pages: counts, the notes learners sent from the flag button, and the people using the app. A learner is only a first name, a level and
- *  the kind of account: the server sends nothing more, so there is no email, device id or anything they wrote or learned to see here. */
 export default function Admin({ backend, sub, onSub }: { backend: Backend; sub: string | null; onSub: (s: string | null) => void }) {
   const { t } = useI18n()
-  const tab: Tab = TABS.find((v) => v === sub) ?? 'feedback' // the tab is in the address (/admin/users)
-  const setTab = (v: Tab) => onSub(v === 'feedback' ? null : v)
+  const tab = sub && Object.hasOwn(TABS, sub) ? sub as Tab : 'feedback'
+  const page = TABS[tab]
+
+  function setTab(value: Tab) {
+    if (value === tab) return
+    onSub(value === 'feedback' ? null : value)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
+  function followLink(event: MouseEvent<HTMLAnchorElement>, value: Tab) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    setTab(value)
+  }
+
   return (
-    <div data-admin style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 1100 }}>
-      <FeatureHeading icon="shield-check" tone="blue">
-        <h1>{t('adm.title')}</h1>
-        <p>{t('adm.privacy')}</p>
-      </FeatureHeading>
-      <Segmented wrap label={t('adm.title')} value={tab} onChange={setTab} options={[{ value: 'feedback', label: t('adm.feedback') }, { value: 'overview', label: t('adm.overview') }, { value: 'users', label: t('adm.users') }, { value: 'orders', label: t('adm.tabOrders') }, { value: 'scenarios', label: t('adm.tabScenarios') }, { value: 'words', label: t('adm.tabWords') }, { value: 'questions', label: t('adm.tabQuestions') }, { value: 'teachers', label: t('adm.tabTeachers') }, { value: 'news', label: t('adm.tabNews') }, { value: 'log', label: t('adm.tabLog') }, { value: 'keys', label: t('adm.tabKeys') }, { value: 'voices', label: t('adm.tabVoices') }]} />
-      {tab === 'overview' && <Overview backend={backend} />}
-      {tab === 'feedback' && <Feedbacks backend={backend} />}
-      {tab === 'users' && <Users backend={backend} />}
-      {tab === 'orders' && <Orders backend={backend} />}
-      {tab === 'scenarios' && <Scenarios backend={backend} />}
-      {tab === 'words' && <Words backend={backend} />}
-      {tab === 'questions' && <Questions backend={backend} />}
-      {tab === 'teachers' && <Personas backend={backend} />}
-      {tab === 'news' && <News backend={backend} />}
-      {tab === 'log' && <ActionLog backend={backend} />}
-      {tab === 'keys' && <Keys backend={backend} />}
-      {tab === 'keys' && <FindPictures backend={backend} />}
-      {tab === 'voices' && <TeacherVoices backend={backend} />}
+    <div data-admin className="adm-layout">
+      <nav className="adm-sidebar" aria-label={t('adm.menu')}>
+        <div className="adm-sidebar-title">
+          <span className="adm-menu-icon" aria-hidden><i className="ph ph-shield-check" /></span>
+          {t('adm.title')}
+        </div>
+        {GROUPS.map(({ label, tabs }) => (
+          <div className="adm-nav-group" key={tabs[0]}>
+            {label && <div className="adm-nav-label">{t(label)}</div>}
+            <ul aria-label={label && t(label)}>
+              {tabs.map((value) => (
+                <li key={value}>
+                  <a className="adm-nav-link" href={pathFor('admin', null, value)} aria-current={tab === value ? 'page' : undefined} onClick={(event) => followLink(event, value)}>
+                    <i className={`ph ph-${TABS[value].icon}`} aria-hidden />
+                    {t(TABS[value].label)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+      <div className="adm-menu-compact">
+        <label htmlFor="admin-section">
+          <span className="adm-menu-icon" aria-hidden><i className="ph ph-shield-check" /></span>
+          {t('adm.menu')}
+        </label>
+        <select id="admin-section" className="input" value={tab} onChange={(event) => setTab(event.target.value as Tab)}>
+          {GROUPS.map(({ label, tabs }) => {
+            const options = tabs.map((value) => <option key={value} value={value}>{t(TABS[value].label)}</option>)
+            return label ? <optgroup key={label} label={t(label)}>{options}</optgroup> : options
+          })}
+        </select>
+      </div>
+      <div className="adm-content">
+        <header className="page-head adm-page-head">
+          <h1>{t(page.label)}</h1>
+          {'intro' in page && <p>{t(page.intro)}</p>}
+        </header>
+        {tab === 'overview' && <Overview backend={backend} />}
+        {tab === 'feedback' && <Feedbacks backend={backend} />}
+        {tab === 'users' && <Users backend={backend} />}
+        {tab === 'orders' && <Orders backend={backend} />}
+        {tab === 'scenarios' && <Scenarios backend={backend} />}
+        {tab === 'words' && <Words backend={backend} />}
+        {tab === 'questions' && <Questions backend={backend} />}
+        {tab === 'teachers' && <Personas backend={backend} />}
+        {tab === 'news' && <News backend={backend} />}
+        {tab === 'log' && <ActionLog backend={backend} />}
+        {tab === 'keys' && <Keys backend={backend} />}
+        {tab === 'keys' && <FindPictures backend={backend} />}
+        {tab === 'voices' && <TeacherVoices backend={backend} />}
+      </div>
     </div>
   )
 }
@@ -527,7 +594,6 @@ function Keys({ backend }: { backend: Backend }) {
 
   return (
     <div data-admin-keys style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <p className="card-meta" style={{ margin: 0 }}>{t('adm.keysIntro')}</p>
       {!keys.enabled && <p role="status" data-keys-off style={{ margin: 0, color: 'var(--color-danger)' }}>{t('adm.keysOff')}</p>}
       {keys.enabled && !keys.redeploy && <p role="status" className="card-meta" style={{ margin: 0 }}>{t('adm.keysNoHook')}</p>}
       {Object.entries(groups).map(([group, items]) => (
