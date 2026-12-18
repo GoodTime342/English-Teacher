@@ -133,7 +133,6 @@ export default function TeacherVoices({ backend }: { backend: Backend }) {
   const own = data.items.filter((x) => x.source === 'own').length
   return (
     <div data-admin-voices style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div className="card-meta">{t('adm.voiceIntro')}</div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <span className={`tag ${data.service ? 'tag-accent' : 'tag-neutral'}`} data-voice-service={data.service}>{t(data.service ? 'adm.voiceServiceOn' : 'adm.voiceServiceOff')}</span>
         <span className={`tag ${data.storage ? 'tag-accent' : 'tag-neutral'}`} data-voice-storage={data.storage}>{t(data.storage ? 'adm.voiceStorageOn' : 'adm.voiceStorageOff')}</span>
